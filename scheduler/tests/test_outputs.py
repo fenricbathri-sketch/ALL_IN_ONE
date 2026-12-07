@@ -1,6 +1,7 @@
 from datetime import date
 from app.ingestion.excel_parser import parse_excel_file
 from app.config import DEFAULT_CONFIG
+from app.branding import ACADEMY_NAME
 from app.engine.scheduler import run_scheduler
 from app.outputs.coach_schedule import generate_coach_schedule_text
 from app.outputs.admin_schedule import format_admin_schedule
@@ -15,7 +16,10 @@ def test_all_three_outputs():
 
     # Test Output 1: Coach Communication Schedule plain text
     whatsapp_text = generate_coach_schedule_text(result)
-    assert "CLEVERMATE — COACH SCHEDULE" in whatsapp_text
+    # The academy's own name (ACADEMY_NAME), never the product name (DECISIONS 2026-12-05)
+    assert f"{ACADEMY_NAME.upper()} — COACH SCHEDULE" in whatsapp_text
+    if "CLEVERMATE" not in ACADEMY_NAME.upper():
+        assert "CLEVERMATE" not in whatsapp_text.upper()
     assert "Monday, August 24, 2026" in whatsapp_text or "2026-08-24" in whatsapp_text
 
     # Test Output 2: Detailed Administrative Schedule

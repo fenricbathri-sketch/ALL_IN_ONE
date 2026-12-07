@@ -395,6 +395,21 @@ All `rpc` arguments include `p_actor = ctx.actor.id` unless noted.
 | GET `/api/vacant-batches?month` (`vacantBatches.ts:85`) | board + fills | `/api/v2/vacant-batches/board`, `change_sets` | — |
 | POST `/api/vacant-batches/assign` (`:102`) | suggested / override (reason; `acknowledge_times` override only) → change set `vacant_batch` applied | `/api/v2/vacant-batches/plan`, change sets | DB |
 
+### 3.20 coachAttendance.ts (Group K; all S, no page lock — CQ2)
+| Method Path | Does | DB / engine | Audit |
+|---|---|---|---|
+| GET `/api/coach-attendance?month` | every coach's summary for a month (default: the academy's current month) | `rpc coach_attendance_sync` (month, all coaches) → `coach_attendance_records` (paged by 1,000) → `summarize` (`shared/coachAttendance.ts`) | — |
+| GET `/api/coach-attendance/coaches/:id?month` or `?from&to` (≤ 62 days) | one coach: rows (+ verifier name), summary, Week 1–n (month only), class-type / level split, `frozen` | `rpc coach_attendance_sync` per month touched, then the rows | — |
+| GET `/api/coach-attendance/coaches/:id/months` | month picker (current month always first) | `rpc coach_attendance_months` | — |
+| POST `/api/coach-attendance/records/:id/verify` `{status, notes?}` | admin verify / override (notes: absent = keep, '' = clear) | `rpc coach_attendance_verify` | DB `coach.attendance_verified` |
+Also: `server/core/publish.ts` calls `coach_attendance_sync(null, month, null)` after every publish (errors logged, never fatal). Deps-injectable (`coachAttDeps`) for `server/lib/coachAttendanceRoutes.test.ts`. Screen (K2): `pages/CoachAttendancePage.tsx`.
+
+### 3.21 ageSegregation.ts (Group K, K3; S + page lock `contacts` — CQ1)
+| Method Path | Does | DB / engine | Audit |
+|---|---|---|---|
+| GET `/api/contacts/age-segregation?tournament_date&cutoff&rule` | current students by Under 7 … Under 30 (overlapping), live age / age on cutoff / youngest category, Missing / Invalid DOB apart (defaults: today, cutoff = tournament date, rule `exact`) | `rpc tournament_age_roster` → `segregate` (`shared/ageSegregation.ts`); fixed columns only (`ROSTER_FIELDS`) | — (read) |
+Deps-injectable (`ageDeps`) for `server/lib/ageSegregationRoutes.test.ts`.
+
 ---
 
 ## 4. Server-side libraries (`web/server/lib/`)

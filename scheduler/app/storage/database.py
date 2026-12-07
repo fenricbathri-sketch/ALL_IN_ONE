@@ -2355,6 +2355,25 @@ def get_metadata_json_db(key: str, default: Any = None, db_path: Optional[str] =
         return default
 
 
+DATA_CLEARED_KEY = "data_cleared_at"
+
+
+def data_epoch_db(db_path: Optional[str] = None) -> Optional[str]:
+    """
+    When Clevermate's Clear all last ran (public.data_clear_all writes active_metadata['data_cleared_at']), or None.
+    Read straight from the database, never from a cache: a month build compares it before saving (owner 2026-12-05 —
+    a build that started before Clear all must not put the old month back afterwards).
+    """
+    target_path = db_path or get_db_path()
+    init_db(target_path)
+    conn = get_connection(target_path)
+    try:
+        row = conn.execute("SELECT value FROM active_metadata WHERE key = ?", (DATA_CLEARED_KEY,)).fetchone()
+    finally:
+        conn.close()
+    return str(row[0]) if row and row[0] is not None else None
+
+
 def set_metadata_json_db(key: str, value: Any, db_path: Optional[str] = None) -> None:
     target_path = db_path or get_db_path()
     init_db(target_path)

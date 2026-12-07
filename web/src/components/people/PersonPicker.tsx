@@ -186,7 +186,7 @@ export const PersonPicker: React.FC<SingleProps | MultiProps> = (props) => {
               aria-label={props['aria-label'] || placeholder || (kind === 'coach' ? 'Choose a coach' : 'Choose a student')}
               aria-activedescendant={open && options[active] ? `${listId}-${options[active].id}` : undefined}
               className="flex-1 bg-transparent outline-none py-1 placeholder:text-fg-subtle"
-              placeholder={placeholder || (kind === 'coach' ? 'Search coach by name' : 'Search student by name or Clevermate ID')}
+              placeholder={placeholder || (kind === 'coach' ? 'Search coach by name' : 'Search student by name or Student ID')}
               value={q}
               disabled={disabled}
               onChange={(e) => (setQ(e.target.value), setOpen(true))}

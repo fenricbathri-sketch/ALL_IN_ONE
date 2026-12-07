@@ -5,6 +5,7 @@
  *   • the database gets the person, the PIN and the target; its refusal is an error, never "deleted"
  *   • an account delete removes the login; the engine forgets before months are re-published (this month on only)
  *   • a Coaches / Admins page delete removes the logins of deleted accounts only (not of Admin + Coach accounts kept)
+ *   • the photos of the people that went are removed (security sweep 2026-12-05); a refused delete removes none
  */
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,6 +41,9 @@ beforeEach(() => {
     calls.push(`resync:${months.join(',')}`);
     return months;
   }) as any;
+  forceDeps.removePhotos = async (opts: { tidyAlive?: boolean } = {}) => {
+    calls.push(opts.tidyAlive ? 'photos:tidy' : 'photos');
+  };
 });
 after(() => Object.assign(forceDeps, original));
 
@@ -71,7 +75,7 @@ test('an account: the database gets person, PIN and target; the login goes; the 
   rpcAnswer = { ok: true, name: 'Test Coach', username: 'tc', classes: 3, students_unassigned: 2, months: ['2000-01', '2999-12'] };
   const res: any = await route('POST', '/api/force-delete/accounts/:id').handler(ctx({ pin: '4826', confirm: 'DELETE' }, { id: TARGET }));
   assert.deepEqual(rpcCalls[0], { fn: 'account_force_delete', args: { p_actor: ACTOR.id, p_pin: '4826', p_target: TARGET } });
-  assert.deepEqual(calls, [`login:${TARGET}`, 'forget', 'resync:2999-12'], 'past months are not re-published');
+  assert.deepEqual(calls, [`login:${TARGET}`, 'photos', 'forget', 'resync:2999-12'], 'past months are not re-published');
   assert.equal(res.body.students_unassigned, 2);
 });
 
@@ -85,7 +89,7 @@ test('a Coaches page delete removes the logins of deleted accounts only', async 
   rpcAnswer = { ok: true, label: 'Coaches', accounts: [{ id: 'a1', mode: 'account' }, { id: 'a2', mode: 'coaching' }], kept: [], months: [] };
   const res: any = await route('POST', '/api/force-delete/pages/:page').handler(ctx({ pin: '4826', confirm: 'DELETE' }, { page: 'coaches' }));
   assert.deepEqual(rpcCalls[0].args, { p_actor: ACTOR.id, p_pin: '4826', p_page: 'coaches' });
-  assert.deepEqual(calls, ['login:a1', 'forget']);
+  assert.deepEqual(calls, ['login:a1', 'photos', 'forget']);
   assert.equal(res.body.logins_removed, 1);
 });
 
@@ -101,7 +105,7 @@ test('a sleeping engine never holds the answer: the delete answers after the sho
     const res: any = await route('POST', '/api/force-delete/students').handler(ctx({ pin: '4826', confirm: 'DELETE', ids: [TARGET] }));
     assert.ok(Date.now() - started < 2_000, 'answered without waiting for the engine');
     assert.equal(res.body.engine_forgot, 'pending');
-    assert.deepEqual(calls, ['forget', 'resync:2999-12']);
+    assert.deepEqual(calls, ['photos', 'forget', 'resync:2999-12']);
   } finally {
     forceDeps.engineWaitMs = original.engineWaitMs;
   }
@@ -118,7 +122,7 @@ test('many students go in batches; the counts and months add up; one engine forg
   assert.deepEqual(rpcCalls.map((c) => c.args.p_students.length), [25, 25, 10]);
   assert.equal(res.body.count, 60);
   assert.equal(res.body.classes_removed, 3);
-  assert.deepEqual(calls, ['forget', 'resync:2999-11,2999-12']);
+  assert.deepEqual(calls, ['photos', 'forget', 'resync:2999-11,2999-12']);
 });
 
 test('a wrong PIN stops at the first batch: nothing is deleted', async () => {
@@ -142,7 +146,7 @@ test('a later batch failing says how many went; what went is still forgotten and
     (e: any) => e instanceof HttpError && e.code === 'partial' && /25 of 60 students were deleted/.test(e.message) && e.status === 504,
   );
   assert.equal(rpcCalls.length, 2, 'stops at the failing batch');
-  assert.deepEqual(calls, ['forget', 'resync:2999-12']);
+  assert.deepEqual(calls, ['photos', 'forget', 'resync:2999-12']);
 });
 
 test('an unexpected database failure says what kind it was, with the code, never the database text', () => {
@@ -151,6 +155,18 @@ test('an unexpected database failure says what kind it was, with the code, never
   assert.match(dbFailureText('40P01'), /same moment/);
   assert.match(dbFailureText('XX000'), /database code XX000/);
   assert.match(dbFailureText(undefined), /could not be reached/);
+});
+
+test('a Contacts page delete: the cards go, so do their photos (people who stay keep only what a card still uses)', async () => {
+  rpcAnswer = { ok: true, label: 'Contacts', removed: { 'public.student_contacts': 3 }, accounts: [], kept: [] };
+  await route('POST', '/api/force-delete/pages/:page').handler(ctx({ pin: '4826', confirm: 'DELETE' }, { page: 'contacts' }));
+  assert.deepEqual(calls, ['photos:tidy']);
+});
+
+test('a page delete that removes no people and no cards leaves the photos alone', async () => {
+  rpcAnswer = { ok: true, label: 'Fees', removed: {}, accounts: [], kept: [] };
+  await route('POST', '/api/force-delete/pages/:page').handler(ctx({ pin: '4826', confirm: 'DELETE' }, { page: 'fees' }));
+  assert.deepEqual(calls, []);
 });
 
 test('students: ids are checked and de-duplicated', async () => {

@@ -34,6 +34,8 @@ const ROUTES: RouteInfo[] = [
   { pattern: /^\/students\/[^/]+\/([^/]+)\/?$/, title: 'Student profile', parent: '/students' },
   { pattern: /^\/students\/[^/]+\/?$/, title: 'Student profile', parent: '/students' },
   { pattern: /^\/students\/?$/, title: 'Students', parent: '/today' },
+  { pattern: /^\/age-groups\/?$/, title: 'Tournament Age Segregation', parent: '/today' },
+  { pattern: /^\/coaches\/attendance\/?$/, title: 'Coach attendance', parent: '/coaches' },
   { pattern: /^\/schedule\/([^/]+)\/?$/, title: (m) => `Schedule · ${SCHEDULE_TABS[m[1]] || 'Schedule'}`, parent: '/today' },
   { pattern: /^\/schedule\/?$/, title: 'Schedule', parent: '/today' },
   { pattern: /^\/settings\/([^/]+)\/?$/, title: (m) => `Settings · ${SETTINGS_TABS[m[1]] || 'Settings'}`, parent: '/today' },

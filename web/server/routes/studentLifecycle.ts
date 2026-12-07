@@ -99,7 +99,7 @@ interface StudentCtx {
 /** The student, their lifecycle, the engine's breaks and the batch seats they hold — one database round trip. */
 async function context(actor: Actor, id: string, needCode = true): Promise<StudentCtx> {
   const c = await deps.rpc<StudentCtx>('student_action_context', { p_actor: actor.id, p_student: id });
-  if (needCode && !c.student_code) throw new HttpError(422, 'This student has no Clevermate ID yet (set the batch type first).');
+  if (needCode && !c.student_code) throw new HttpError(422, 'This student has no Student ID yet (set the batch type first).');
   return { ...c, breaks: c.breaks || [], batches: c.batches || [], break_details: c.break_details || [] };
 }
 
@@ -255,7 +255,7 @@ export const studentLifecycleRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/students/past',
     auth: 'staff',
-    summary: 'Past Students: leaving date, reason, level at leaving, last class, Clevermate ID',
+    summary: 'Past Students: leaving date, reason, level at leaving, last class, Student ID',
     handler: async (ctx) => ok({ success: true, rows: await deps.rpc('students_past_list', { p_actor: ctx.actor.id }) }),
   },
   {

@@ -341,6 +341,8 @@ Everything else (≈250 functions) is **SR**. Each of them takes `p_actor`, chec
 67. `…221000000_mail_settings`: mail_settings + save.
 - Later: `…228000000_owner_pin_reset`: owner_pin_resets (Forgot PIN links for the Force delete / deletion PIN), force_pin_problem / delete_pin_problem (one set of rules; the two PINs never equal), owner_pin_reset_request / _consume.
 - Later: `…227000000_force_delete`: Force delete PIN, account / student / page force deletes, purged_identities, data_clear_all(actor, pin); coach_purge dropped.
+- Later: `…231030000_coach_attendance`: coach_attendance_records (snapshot per scheduled class, natural key, guard trigger: no delete / past month only via verify / held class keeps its snapshot / ADMIN_VERIFIED never reverts; student-delete scrub trigger; live counter `coach_attendance` in live_version()), `app_private.coach_att_suggest`, `coach_attendance_sync` / `_verify` / `_months` (SR only), `purge_tables()` + this table first.
+- Later: `…231040000_tournament_age_roster`: `tournament_age_roster(actor)` (SR only, staff actor): current students + DOB text + level / class-type / batch names + assigned coach (else this month's main coach). No table, no column; ages are never stored.
 
 ---
 

@@ -78,7 +78,7 @@ export const SecuritySettings: React.FC = () => {
       <OwnerLoginIdCard />
       <Card>
         <CardHeader title="Backup / export" subtitle="One JSON file of the academy's data. Contacts, Achievements and Fees are included only if you unlocked those pages in this session (or their lock is off). PINs and recovery data are never exported." />
-        <Button onClick={() => downloadApiFile('/api/admin/export', 'clevermate-export.json').catch((e) => setError(e.message))}>Download export</Button>
+        <Button onClick={() => downloadApiFile('/api/admin/export', 'academy-export.json').catch((e) => setError(e.message))}>Download export</Button>
       </Card>
     </div>
   );

@@ -342,7 +342,7 @@ const RecordForm: React.FC<{
           <p className="text-sm text-fg">Student: <b>{fixedStudent.name}</b></p>
         ) : (
           <Field label="Student" htmlFor="rf-student" required={req('student_id')} error={errors.student_id}>
-            <PersonPicker id="rf-student" kind="student" status="all" value={f.student_id || null} placeholder="Choose a student by name or Clevermate ID"
+            <PersonPicker id="rf-student" kind="student" status="all" value={f.student_id || null} placeholder="Choose a student by name or Student ID"
               onChange={(id) => set('student_id', id || '')} invalid={Boolean(errors.student_id)} />
           </Field>
         )}

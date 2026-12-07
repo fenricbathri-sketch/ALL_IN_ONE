@@ -63,6 +63,10 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/class-logs/:id/students` | — | ✓ | ✓ | ✓ | Class log ↔ students by ID (picker, requirement 3); the typed class name stays in the log as history |
 | `GET` | `/api/class-reports/markers` | — | ✓ | ✓ | ✓ | Weekly Class Reports: tournament, C and "Absent" per class log (a coach: their own class logs only) |
 | `GET` | `/api/class-statuses` | — | ✓ | ✓ | ✓ | "Absent" everywhere: attended / absent / waiting / not submitted / holiday per student per class (coach: own only) |
+| `GET` | `/api/coach-attendance` | — | — | ✓ | ✓ | Coach attendance: every coach's numbers for one month |
+| `GET` | `/api/coach-attendance/coaches/:id` | — | — | ✓ | ✓ | Coach attendance: one coach's classes, numbers, weeks and class split for a month or a week |
+| `GET` | `/api/coach-attendance/coaches/:id/months` | — | — | ✓ | ✓ | Coach attendance: the months with records or published classes for one coach (month picker) |
+| `POST` | `/api/coach-attendance/records/:id/verify` | — | — | ✓ | ✓ | Coach attendance: an admin verifies or overrides one class (Present / Absent / Pending / Cancelled + note), audited |
 | `PUT` | `/api/coach-priority/:level` | — | — | 🔒 settings | 🔒 settings | Who may teach a level, in priority order (first = first choice) |
 | `PUT` | `/api/coaches/:id/max-in-a-row` | — | — | ✓ | ✓ | A coach's most classes in a row (empty = no limit; audited) |
 | `PUT` | `/api/coaches/:id/max-per-week` | — | — | ✓ | ✓ | H9 upgrade 9: a coach's most classes a week, Monday–Sunday (empty = no limit; audited) |
@@ -79,6 +83,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/compensation-requests/scan` | — | — | ✓ | ✓ | Compensation dry run: ranked classes inside the times (saved request or form values) — nothing is saved |
 | `GET` | `/api/compensation-requests/student/:studentId` | — | — | ✓ | ✓ | Compensation form: a student's level, batch type, quota, classes, coach and own times for a month |
 | `GET` | `/api/config-status` | ✓ | ✓ | ✓ | ✓ | Which server settings are present (booleans only) |
+| `GET` | `/api/contacts/age-segregation` | — | — | 🔒 contacts | 🔒 contacts | Tournament Age Segregation: current students by Under 7 … Under 30 (overlapping), live age from the date of birth |
 | `GET` | `/api/contacts/birthdays` | — | — | 🔒 contacts | 🔒 contacts | Birthdays on a day (Today page) |
 | `POST` | `/api/contacts/photo-upload` | — | — | 🔒 contacts | 🔒 contacts | Signed one-time upload URL for a person photo |
 | `GET` | `/api/contacts/settings` | — | — | 🔒 contacts | 🔒 contacts | "Enable Required Details" toggle state |
@@ -134,7 +139,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/my/sessions.ics` | — | ✓ | ✓ | ✓ | Coach: my sessions as a calendar file |
 | `GET` | `/api/nav-counts` | — | — | ✓ | ✓ | Sidebar badges: pending approvals (approvers only), schedule attention |
 | `GET` | `/api/people/lookup` | — | ✓ | ✓ | ✓ | Person picker: names for already-chosen IDs (same non-sensitive fields as search) |
-| `GET` | `/api/people/search` | — | ✓ | ✓ | ✓ | Person picker: students or coaches by name / Clevermate ID (no contacts, fees or records) |
+| `GET` | `/api/people/search` | — | ✓ | ✓ | ✓ | Person picker: students or coaches by name / Student ID (no contacts, fees or records) |
 | `GET` | `/api/planning/capacity` | — | — | ✓ | ✓ | Capacity: demand vs supply per level / weekday / start, "No coach available", the gap kinds, coach flags (read-only) |
 | `POST` | `/api/planning/forecast` | — | — | ✓ | ✓ | Demand forecast + proactive hiring: the next 1–3 months with the expected new students → a queued engine task (Admins / Super Admins; nothing saved) |
 | `POST` | `/api/planning/hiring` | — | — | ✓ | ✓ | Hiring advice: virtual coaches until another one adds nothing → a queued engine task (Admins / Super Admins) |
@@ -202,7 +207,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/student-tickets/:id/plans` | — | — | ✓ | ✓ | The engine plans of a ticket (Same routine / Best fit / Finish soonest) |
 | `POST` | `/api/student-tickets/:id/preview` | — | — | ✓ | ✓ | Preview a chosen plan of a ticket as one change set (nothing changes until it is applied) |
 | `POST` | `/api/student-tickets/:id/undo` | — | — | ✓ | ✓ | Undo a ticket decision (its classes come back; the ticket is open again) |
-| `POST` | `/api/students` | — | — | ✓ | ✓ | Create a student (name, level, batch type, weekly availability required; Clevermate ID given) |
+| `POST` | `/api/students` | — | — | ✓ | ✓ | Create a student (name, level, batch type, weekly availability required; Student ID given) |
 | `PATCH` | `/api/students/:id` | — | — | ✓ | ✓ | Edit a student (missing required details must be completed on edit) |
 | `GET` | `/api/students/:id/academic` | — | ✓ | ✓ | ✓ | Group I, I3a: the academic Student Profile for coaches and Admins (one database function, fixed columns: no contact, fee, note or evidence data); ?month=YYYY-MM&parts=header,syllabus,month,months,tournaments |
 | `POST` | `/api/students/:id/break` | — | — | ✓ | ✓ | Break: start, expected end, reason → On break, seat freed, schedule kept as the paused schedule |
@@ -227,7 +232,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/students/:id/time-preferences` | — | — | ✓ | ✓ | A student's preferred times (ranked starts, strictness, day wishes, temporary changes, source) |
 | `PUT` | `/api/students/:id/time-preferences` | — | — | ✓ | ✓ | Save a student's preferred times (validated and audited by the database; the engine follows on its next read) |
 | `GET` | `/api/students/:id/timeline` | — | ✓ | ✓ | ✓ | Group I, I4: the performance timeline, month by month (one database function, fixed columns: no contact, fee, note or evidence data); ?months=12 |
-| `GET` | `/api/students/past` | — | — | ✓ | ✓ | Past Students: leaving date, reason, level at leaving, last class, Clevermate ID |
+| `GET` | `/api/students/past` | — | — | ✓ | ✓ | Past Students: leaving date, reason, level at leaving, last class, Student ID |
 | `GET` | `/api/students/status` | — | ✓ | ✓ | ✓ | Lifecycle of every student (Active / On break / Left); staff also get break dates and what is pending |
 | `GET` | `/api/supabase/status` | ✓ | ✓ | ✓ | ✓ | Database connection status |
 | `GET` | `/api/today/staff` | — | — | ✓ | ✓ | Command Center: classes now & next, approvals, not submitted, quota alerts |

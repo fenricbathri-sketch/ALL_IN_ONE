@@ -208,7 +208,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
               level={levelNum ?? levelNumber(cls?.student_level)}
               value={pickerIds}
               exclude={[]}
-              placeholder="Add a student by name or Clevermate ID"
+              placeholder="Add a student by name or Student ID"
               onChange={(_ids, people: PersonOption[]) => {
                 const have = new Set(roster.map((r) => r.id));
                 const fresh = people.filter((p) => p.code && !have.has(p.code)).map((p) => ({ id: p.code as string, name: p.full_name }));

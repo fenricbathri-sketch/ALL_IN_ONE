@@ -16,7 +16,7 @@ import { GlobalSearch } from '../features/search/GlobalSearch';
 import { DisplayButton } from '../features/account/DisplayDialog';
 import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigation';
 import { apiFetch } from '../lib/api';
-import { PRODUCT_NAME, useAcademyLogo, useAcademyName } from '../lib/branding';
+import { useAcademyLogo, useAcademyName } from '../lib/branding';
 import { AcademyMark } from '../components/BoardMark';
 
 /** Bottom-bar label: "My workspace" → "Workspace". */
@@ -163,7 +163,7 @@ export const AppShell: React.FC = () => {
           </button>
         )}
         <span className="md:hidden flex items-center gap-2 min-w-0">
-          <AcademyMark name={academy} logo={logo} />
+          <AcademyMark name={academy} logo={logo} size="md" />
           <span className="font-semibold text-fg truncate">{academy}</span>
         </span>
         <button
@@ -216,16 +216,15 @@ export const AppShell: React.FC = () => {
   );
 };
 
-/** The academy's mark and name (Settings → Academy); the product name sits under it, quietly. */
+/** The academy's mark and name (Settings → Academy). No product name under it (owner 2026-12-06). */
 const Brand: React.FC<{ name: string; logo: string | null; iconOnly?: boolean }> = ({ name, logo, iconOnly }) => (
-  <div className={cx('h-[var(--cm-topbar-height)] flex items-center gap-3 border-b border-border', iconOnly ? 'justify-center px-2' : 'px-4')} title={iconOnly ? name : undefined}>
-    <AcademyMark name={name} logo={logo} className={iconOnly ? 'max-w-10' : undefined} />
+  <div className={cx('min-h-[var(--cm-topbar-height)] flex items-center gap-3 border-b border-border', iconOnly ? 'justify-center px-2 py-2' : 'px-4 py-3')} title={iconOnly ? name : undefined}>
+    <AcademyMark name={name} logo={logo} size={iconOnly ? 'md' : 'lg'} className={iconOnly ? 'max-w-10' : undefined} />
     {iconOnly ? (
       <span className="sr-only">{name}</span>
     ) : (
       <span className="min-w-0 leading-tight">
-        <span className="block font-semibold text-fg truncate">{name}</span>
-        {name !== PRODUCT_NAME && <span className="block text-xs text-fg-subtle">{PRODUCT_NAME}</span>}
+        <span className="block font-semibold text-fg leading-snug line-clamp-2 break-words">{name}</span>
       </span>
     )}
   </div>

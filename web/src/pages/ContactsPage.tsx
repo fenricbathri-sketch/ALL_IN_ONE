@@ -78,6 +78,18 @@ const ContactsBody: React.FC = () => {
     setRows(null);
     load();
   }, [load]);
+  // A link from another page (Tournament ages → Fix) opens one person's form once the list is in
+  const editId = params.get('edit');
+  useEffect(() => {
+    if (!editId || !rows?.length) return;
+    const row = rows.find((r) => r.id === editId);
+    if (row) setEditing(row);
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('edit');
+      return next;
+    }, { replace: true });
+  }, [editId, rows, setParams]);
 
   const toggleRequired = async (on: boolean) => {
     try {

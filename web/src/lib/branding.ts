@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../app/AuthContext';
 
-export const PRODUCT_NAME = 'Clevermate';
+export const PRODUCT_NAME = 'Academy Management';
 
 export const ACCENTS = [
   { id: 'ink', label: 'Ink', hint: 'Score-sheet blue' },

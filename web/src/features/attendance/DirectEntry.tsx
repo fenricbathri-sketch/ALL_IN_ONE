@@ -130,7 +130,7 @@ export const DirectEntry: React.FC = () => {
           </ul>
           <div className="flex gap-2 mt-2">
             <div className="flex-1">
-              <PersonPicker kind="student" value={null} exclude={[...selected]} placeholder="Add a student by name or Clevermate ID" aria-label="Add a student"
+              <PersonPicker kind="student" value={null} exclude={[...selected]} placeholder="Add a student by name or Student ID" aria-label="Add a student"
                 onChange={(id, p) => {
                   if (!id) return;
                   if (p && !students.some((s) => s.id === id)) setStudents((all) => [...all, { id, full_name: p.full_name, level: p.level ?? 0 }]);

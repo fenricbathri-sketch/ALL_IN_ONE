@@ -194,7 +194,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       onClose={onClose}
       size="lg"
       title={editing ? `Edit student · ${editing.full_name}` : 'Add student'}
-      description={editing?.student_code ? `Clevermate ID ${editing.student_code}` : 'The Clevermate ID is given automatically when you save.'}
+      description={editing?.student_code ? `Student ID ${editing.student_code}` : 'The Student ID is given automatically when you save.'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -204,12 +204,12 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     >
       <form id="student-form" onSubmit={submit} className="space-y-4" noValidate>
         <fieldset className="rounded-md border border-border p-3 space-y-2">
-          <legend className="px-1 text-xs font-medium">Clevermate details</legend>
+          <legend className="px-1 text-xs font-medium">Academy details</legend>
           <div className="grid sm:grid-cols-3 gap-3">
-            <Field label="Clevermate Student ID" hint={editing?.student_code ? (editing.previous_codes?.length ? `Earlier ID: ${editing.previous_codes.join(', ')}` : 'Never changes') : 'CM + batch letter + level + number, e.g. CMI1001'}>
-              <Input value={editing?.student_code || 'Given automatically on save'} readOnly aria-label="Clevermate Student ID" />
+            <Field label="Student ID" hint={editing?.student_code ? (editing.previous_codes?.length ? `Earlier ID: ${editing.previous_codes.join(', ')}` : 'Never changes') : 'CM + batch letter + level + number, e.g. CMI1001'}>
+              <Input value={editing?.student_code || 'Given automatically on save'} readOnly aria-label="Student ID" />
             </Field>
-            <Field label="Clevermate Credit" htmlFor="sf-credit" error={errors.clevermate_credit} hint="Typed by staff only; never calculated">
+            <Field label="Academy Credit" htmlFor="sf-credit" error={errors.clevermate_credit} hint="Typed by staff only; never calculated">
               <Input id="sf-credit" inputMode="decimal" value={f.credit} disabled={!creditLoaded} placeholder="e.g. 2.5" onChange={(e) => set('credit', e.target.value.replace(/[^\d.]/g, ''))} />
             </Field>
             <Field label="Time zone" htmlFor="sf-tz" error={errors.region_timezone} hint="Classes stay in academy time (IST)">

@@ -49,6 +49,13 @@ export async function publishMonth(month: string, actorId: string | null, opts: 
     .map((st) => ({ student_id: idByCode.get(String(st.student_id || '').toUpperCase()), quota: Number(st.required_classes) }))
     .filter((q) => q.student_id && Number.isFinite(q.quota) && q.quota >= 0);
   const quotas = await rpc<{ seeded: number }>('seed_monthly_quotas', { p_month: month, p_quotas: quotaRows });
+  // Coach attendance (Group K): bring this month's coach_attendance_records up to date with what was just published.
+  // Never fatal — the Coach Attendance page re-syncs on every read; a past month is never rewritten (only first capture).
+  try {
+    await rpc('coach_attendance_sync', { p_actor: null, p_month: month, p_coach: null });
+  } catch (e: any) {
+    console.error('[publish] coach attendance sync', month, e?.message || e);
+  }
   if (actorId) {
     await audit(actorId, 'scheduler.publish', 'class_sessions', month, {
       month, sessions: res.sessions, cancelled: res.cancelled, quotas_seeded: quotas.seeded,

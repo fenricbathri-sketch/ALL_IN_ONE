@@ -99,7 +99,7 @@ export const MailSettingsCard: React.FC = () => {
       <CardHeader
         icon={<Send className="w-4 h-4" />}
         title="E-mail sending"
-        subtitle="The account Clevermate sends “Forgot PIN” and recovery e-mails from. Change it here at any time; the next e-mail uses it."
+        subtitle="The account the app sends “Forgot PIN” and recovery e-mails from. Change it here at any time; the next e-mail uses it."
         action={status}
       />
       {loadErr && <Alert tone="danger">{loadErr}</Alert>}

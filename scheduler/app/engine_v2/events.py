@@ -420,7 +420,7 @@ def _seats_freed(ctx: Ctx, ev: Dict[str, Any]) -> Dict[str, Any]:
     left = ev["type"] == "student_left"
     still = [c for c in _mine(ctx, sid) if str(c.get("date")) >= when and _upcoming(ctx, c["date"])]
     why = [f"{_name(ctx, sid)} {'left the academy' if left else 'is on break'} from {_day_month(when)}: their seat in every "
-           f"class from then is free at once (Clevermate's rule: no seat is held{'' if left else ', the break never ends by itself'})."]
+           f"class from then is free at once (the academy's rule: no seat is held{'' if left else ', the break never ends by itself'})."]
     notes = [o["summary"] for o in offers]
     if still:
         why.append(f"{len(still)} upcoming class{'es' if len(still) != 1 else ''} still list them — the engine has not seen the change yet; "

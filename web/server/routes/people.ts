@@ -37,7 +37,7 @@ export const peopleRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/people/search',
     auth: 'user',
-    summary: 'Person picker: students or coaches by name / Clevermate ID (no contacts, fees or records)',
+    summary: 'Person picker: students or coaches by name / Student ID (no contacts, fees or records)',
     handler: async (ctx) => {
       const kind = ctx.query.get('kind') === 'coach' ? 'coach' : 'student';
       const level = ctx.query.get('level');
@@ -88,7 +88,7 @@ export const peopleRoutes: RouteDef[] = [
     method: 'POST',
     path: '/api/students',
     auth: 'staff',
-    summary: 'Create a student (name, level, batch type, weekly availability required; Clevermate ID given)',
+    summary: 'Create a student (name, level, batch type, weekly availability required; Student ID given)',
     handler: async (ctx) => {
       const r = await rpc<{ id: string; student_code: string }>('student_save', { p_actor: ctx.actor.id, p_id: null, p_fields: pick(ctx.body, STUDENT_FIELDS) });
       return ok({ success: true, id: r.id, student_code: r.student_code }, 201);

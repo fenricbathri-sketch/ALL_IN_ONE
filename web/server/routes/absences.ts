@@ -46,7 +46,7 @@ export async function rescheduleOps(items: { case: any; option: any }[]) {
   const groups = new Map<string, { option: any; rows: { case: any; code: string }[] }>();
   for (const it of items) {
     const code = who.code(it.case.student_id);
-    if (!code) throw new HttpError(422, 'A student has no Clevermate ID, so the engine cannot place them.');
+    if (!code) throw new HttpError(422, 'A student has no Student ID, so the engine cannot place them.');
     const o = { ...(it.option || {}) };
     if (!o.coach && o.coach_id) {
       o.coach = who.coachKey(String(o.coach_id));
@@ -248,7 +248,7 @@ export const absenceRoutes: RouteDef[] = [
       if (!UUID.test(sid) || !MONTH.test(month)) throw new HttpError(400, 'Give the student and the month.');
       const who = await identity();
       const code = who.code(sid);
-      if (!code) throw new HttpError(422, 'This student has no Clevermate ID yet.');
+      if (!code) throw new HttpError(422, 'This student has no Student ID yet.');
       const res = await enginePost('/api/plans/compensation', { student_id: code, month, missed: {}, include_tournaments: false }, ctx.actor, 'find a class');
       return ok({ success: true, ...res });
     },
@@ -263,7 +263,7 @@ export const absenceRoutes: RouteDef[] = [
       if (!UUID.test(sid)) throw new HttpError(400, 'Give the student.');
       const who = await identity();
       const code = who.code(sid);
-      if (!code) throw new HttpError(422, 'This student has no Clevermate ID yet.');
+      if (!code) throw new HttpError(422, 'This student has no Student ID yet.');
       const option = { ...(ctx.body?.option || {}) };
       if (!option.coach && option.coach_id) option.coach = who.coachKey(String(option.coach_id));
       const op: any = optionOp(option, [code], {}, 'One class placed from the Action Center');

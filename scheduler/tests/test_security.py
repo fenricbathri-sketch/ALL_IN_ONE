@@ -59,6 +59,25 @@ def test_private_routes_need_login(client, with_password):
     assert client.post("/api/master/clear-all").status_code == 401
 
 
+@pytest.mark.parametrize("header", ["X-Matched-Path", "X-Vercel-Matched-Path"])
+@pytest.mark.parametrize("open_path", ["/health", "/api/health"])
+def test_a_matched_path_header_never_turns_an_open_path_into_a_private_one(client, with_password, header, open_path):
+    """Security sweep 2026-12-06: /health (no token needed) + "X-Matched-Path: /api/..." used to reach that engine route."""
+    for target in ("/api/master/students", "/api/audit-logs", "/api/master/stats"):
+        r = client.get(open_path, headers={header: target})
+        assert r.status_code in (200, 404), (open_path, target, r.status_code)
+        assert "students" not in r.text and "logs" not in r.text, r.text[:200]
+    # the header changes nothing for a private path either: still the token
+    assert client.get("/api/master/stats", headers={header: "/api/health"}).status_code == 401
+    assert client.post("/health", headers={header: "/api/master/clear-all"}).status_code in (404, 405)
+
+
+def test_the_old_index_py_rewrite_still_needs_the_token(client, with_password):
+    assert client.get("/api/index.py/master/stats").status_code == 401
+    assert client.get("/index.py/master/stats").status_code == 401
+    assert client.get("/api/index.py/master/stats", headers=bearer(TOKEN)).status_code == 200
+
+
 def test_wrong_and_right_password(client, with_password):
     assert client.get("/api/master/stats", headers=bearer("wrong")).status_code == 401
     assert client.get("/api/master/stats", headers={"Authorization": f"Basic {TOKEN}"}).status_code == 401
@@ -207,3 +226,13 @@ def test_upload_rejects_oversized_files(client):
     big = b"PK\x03\x04" + b"0" * MAX_UPLOAD_BYTES
     r = client.post("/api/upload", files={"file": ("big.xlsx", big, "application/octet-stream")})
     assert r.status_code == 413
+
+
+def test_a_token_pasted_as_its_own_command_is_reported_as_unsafe():
+    """Security sweep 2026-12-06: long enough, but the same text in every copy of the setup guide."""
+    from app.security import token_weakness
+    for bad in ("$(openssl rand -hex 32)", "${{ secret(32) }}", "`openssl rand -hex 32`", "aaaaaaaaaaaaaaaaaaaaaaaa", "abc abcabcabcabcabcabcabc"):
+        assert token_weakness(bad), bad
+    for good in ("test-service-token-0123456789abcdef", "Zq3vN8xPp1LmR7tKc2WbY9sHd4FgJ6aE"):
+        assert token_weakness(good) is None, good
+    assert token_weakness("") is None, "not set is reported separately"

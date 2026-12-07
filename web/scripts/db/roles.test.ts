@@ -278,8 +278,9 @@ test('every account change moves the accounts counter that open screens poll (li
   await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [x]);
   assert.ok((await v()) > before, 'deactivated');
   const keys = Object.keys((await t.service(`select public.live_version() j`))[0].j).sort();
-  assert.deepEqual(keys, ['accounts_version', 'attendance_version', 'audit_version', 'class_logs_version', 'config_version',
-                          'curriculum_version', 'schedule_version']);
+  // coach_attendance_version: Group K (migration 20261231030000) — the Coach Profile reloads when a class is verified
+  assert.deepEqual(keys, ['accounts_version', 'attendance_version', 'audit_version', 'class_logs_version', 'coach_attendance_version',
+                          'config_version', 'curriculum_version', 'schedule_version']);
   await assert.rejects(t.as(x, `select * from public.live_counters`), /permission denied/);
 });
 

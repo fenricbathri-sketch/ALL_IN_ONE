@@ -268,7 +268,7 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
           <p className="text-sm text-fg-muted">{full} of {rows.length} fully scheduled · average completion {avg}%{onBreak.length ? ` · ${onBreak.length} on break (not counted)` : ''}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Input aria-label="Search students" placeholder="Search name or Clevermate ID" className="w-56" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input aria-label="Search students" placeholder="Search name or Student ID" className="w-56" value={q} onChange={(e) => setQ(e.target.value)} />
           <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}>
             <option value="">All levels</option>
             {levels.map((l) => <option key={l} value={l}>{l}</option>)}
@@ -284,7 +284,7 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
                 <tr key={r.id} className="border-t border-border">
                   <td className="py-1.5 pr-3">
                     <StudentName code={r.id} className="font-medium">{displayStudentName(r.name)}</StudentName>{' '}
-                    <button type="button" className="text-xs text-fg-muted hover:text-fg inline-flex items-center gap-0.5 cursor-pointer" title="Copy the Clevermate ID"
+                    <button type="button" className="text-xs text-fg-muted hover:text-fg inline-flex items-center gap-0.5 cursor-pointer" title="Copy the Student ID"
                       onClick={async () => { if (await copyToClipboard(r.id)) { setCopied(r.id); setTimeout(() => setCopied(''), 1500); } }}>
                       {r.id} {copied === r.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                     </button>

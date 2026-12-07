@@ -8,10 +8,11 @@ import { mailSubject } from '../core/branding';
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { hashIp, hashToken, isLockKey, LOCK_LABELS, LockKey, newToken } from '../core/locks';
-import { env, getAdmin, rpc, serverClient, supabaseUrl } from '../core/supabase';
+import { getAdmin, rpc } from '../core/supabase';
 import { appUrl, deliveryOf, forgetMailConfig, getMailConfig, mailFailureText, mailSecret, MailError, NOT_SET_UP, sendMail } from '../mailer';
 import { sealSecret, secretHint } from '../lib/secretBox';
 import { audit } from '../core/audit';
+import { checkOwnPassword } from '../core/passwordCheck';
 import { LEAVE_TIMER_CHOICES, LeaveSeconds, leaveTimerLabel } from '../../shared/lockTimer';
 
 const pageParam = (ctx: RouteContext): LockKey => {
@@ -33,14 +34,8 @@ export const maskEmail = (email: string) => {
 const ip = (ctx: RouteContext) => hashIp(ctx.req.clientIp);
 const ua = (ctx: RouteContext) => (ctx.req.userAgent || '').slice(0, 120) || null;
 
-/** Re-checks the Super Admin's login password (fresh proof of presence for PIN changes). */
-async function verifyPassword(ctx: RouteContext, password: unknown): Promise<boolean> {
-  if (typeof password !== 'string' || !password || password.length > 128) return false;
-  getAdmin();
-  const verifier = serverClient(supabaseUrl(), env('SUPABASE_SERVICE_ROLE_KEY'));
-  const { error } = await verifier.auth.signInWithPassword({ email: ctx.actor.email, password });
-  return !error;
-}
+/** Re-checks the Super Admin's login password (fresh proof of presence for PIN changes); 5 wrong ones lock it for 15 minutes. */
+const verifyPassword = (ctx: RouteContext, password: unknown) => checkOwnPassword(ctx.actor, password, 'page_pin');
 
 export const securityRoutes: RouteDef[] = [
   {
@@ -123,7 +118,7 @@ export const securityRoutes: RouteDef[] = [
           to: email.toLowerCase(),
           subject: await mailSubject('confirm your recovery e-mail'),
           text:
-            `Hello ${ctx.actor.fullName},\n\nConfirm this address for page-PIN recovery by opening this link while signed in to Clevermate as yourself (valid 24 hours):\n` +
+            `Hello ${ctx.actor.fullName},\n\nConfirm this address for page-PIN recovery by opening this link while signed in to the academy app as yourself (valid 24 hours):\n` +
             `${appUrl()}/security/verify-email?token=${encodeURIComponent(token)}\n\nIf you did not ask for this, ignore this e-mail.`,
         });
       } catch (e) {
@@ -191,7 +186,7 @@ export const securityRoutes: RouteDef[] = [
           to: r.email,
           subject: await mailSubject(`reset the ${label}`),
           text:
-            `Hello ${ctx.actor.fullName},\n\nYou asked to reset the ${label}. Open this link while signed in to Clevermate as yourself ` +
+            `Hello ${ctx.actor.fullName},\n\nYou asked to reset the ${label}. Open this link while signed in to the academy app as yourself ` +
             `(valid 30 minutes, works once; only the newest link works):\n` +
             `${appUrl()}/security/reset-owner-pin?kind=${kind}&token=${encodeURIComponent(token)}\n\n` +
             `If you did not ask for this, ignore this e-mail — the PIN stays unchanged.`,
@@ -281,7 +276,7 @@ export const securityRoutes: RouteDef[] = [
         how = await sendMail({
           to,
           subject: await mailSubject('test e-mail'),
-          text: `This is a test from Clevermate (Settings → Page locks & PINs → E-mail sending), sent by ${ctx.actor.fullName}.\n\nIf you received it, "Forgot PIN" e-mails will arrive too.`,
+          text: `This is a test from the academy app (Settings → Page locks & PINs → E-mail sending), sent by ${ctx.actor.fullName}.\n\nIf you received it, "Forgot PIN" e-mails will arrive too.`,
         });
       } catch (e) {
         throw new HttpError(e instanceof MailError && e.code !== 'refused' ? 409 : 502, mailFailureText(e));

@@ -35,7 +35,7 @@ export const StudentSchedulePanel: React.FC<{ student: ActionStudent; onChanged:
     onChanged();
   };
 
-  if (!student.student_code) return <Alert tone="warning">This student has no Clevermate ID yet (set the batch type on the Students form), so the engine can't plan them.</Alert>;
+  if (!student.student_code) return <Alert tone="warning">This student has no Student ID yet (set the batch type on the Students form), so the engine can't plan them.</Alert>;
   const breaks = [...(info?.breaks || [])].sort((a, b) => (b.start_date || '').localeCompare(a.start_date || ''));
   return (
     <div className="space-y-4">
@@ -71,7 +71,7 @@ export const StudentSchedulePanel: React.FC<{ student: ActionStudent; onChanged:
 
       {student.status === 'current' && (
         <Card>
-          <CardHeader title="Level" subtitle="A level change re-checks their upcoming classes; the history is kept. The Clevermate ID does not change." />
+          <CardHeader title="Level" subtitle="A level change re-checks their upcoming classes; the history is kept. The Student ID does not change." />
           <div className="grid sm:grid-cols-3 gap-2 items-end">
             <Field label={`Now Level ${student.level}`} htmlFor="lv-to">
               <Select id="lv-to" value={level.to} onChange={(e) => setLevel({ ...level, to: e.target.value })}>

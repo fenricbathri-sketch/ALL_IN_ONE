@@ -262,6 +262,8 @@ def apply_proposal(month: str, run_id: int) -> Dict[str, Any]:
     from app.engine_v2.proposal import signature
     from app.main import ScheduleRequest, build_summary, finalized_schedule_guard
     from app.routers.schedule import _finish_run
+    from app.storage.database import data_epoch_db
+    epoch = data_epoch_db()  # a Clear all while v2 builds: nothing is saved (see _finish_run)
     run = get_shadow_run(month, run_id)
     if run is None or not run.get("proposal"):
         raise ShadowError(404, "That comparison is no longer kept. Compare again.")
@@ -279,7 +281,11 @@ def apply_proposal(month: str, run_id: int) -> Dict[str, Any]:
                                "Compare again, then apply the new plan.")
     col["proposal_id"] = prop.get("proposal_id")
     req = ScheduleRequest(year=s_date.year, month=s_date.month, level_mixing=mode, engine="v2")
-    res = _finish_run(req, result, s_date, e_date, mode or "", "v2", "v2", col)
+    from fastapi import HTTPException
+    try:
+        res = _finish_run(req, result, s_date, e_date, mode or "", "v2", "v2", col, epoch=epoch)
+    except HTTPException as e:
+        raise ShadowError(int(e.status_code), str(e.detail))
     out = build_summary(res)
     out.update(engine_version="v2", proposal_id=prop.get("proposal_id"), run_id=int(run_id), signature_v2=fresh)
     return out

@@ -1,5 +1,5 @@
 import {
-  Activity, BadgeIndianRupee, BookOpen, CalendarDays, CheckSquare, ClipboardList, Contact, Home, LayoutGrid,
+  Activity, BadgeIndianRupee, BookOpen, Cake, CalendarDays, CheckSquare, ClipboardList, Contact, Home, LayoutGrid,
   MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers, CalendarCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -42,6 +42,7 @@ export const STAFF_NAV: NavItem[] = [
   { path: '/fees', label: 'Fees', icon: BadgeIndianRupee, group: 'Records', lock: 'fees' },
   { path: '/achievements', label: 'Achievements', icon: Trophy, group: 'Records', lock: 'records' },
   { path: '/contacts', label: 'Contacts', icon: Contact, group: 'Records', lock: 'contacts' },
+  { path: '/age-groups', label: 'Tournament ages', icon: Cake, group: 'Records', lock: 'contacts' },
   { path: '/audit', label: 'Audit log', icon: ScrollText, group: 'System' },
   { path: '/settings', label: 'Settings', icon: Settings, group: 'System', lock: 'settings' },
 ];

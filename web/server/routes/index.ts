@@ -28,8 +28,10 @@ import { planningRoutes } from './planning';
 import { compensationRequestRoutes } from './compensationRequests';
 import { vacantBatchRoutes } from './vacantBatches';
 import { forceDeleteRoutes } from './forceDelete';
+import { coachAttendanceRoutes } from './coachAttendance';
+import { ageSegregationRoutes } from './ageSegregation';
 
 /** Every API route of Clevermate. Order does not matter (paths are exact patterns). */
 export function buildRoutes(): RouteDef[] {
-  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes, ...lockRoutes, ...securityRoutes, ...contactRoutes, ...recordRoutes, ...feeRoutes, ...overviewRoutes, ...exportRoutes, ...academyConfigRoutes, ...peopleRoutes, ...absenceRoutes, ...holidayRoutes, ...tournamentRoutes, ...studentLifecycleRoutes, ...auditRoutes, ...settingsRoutes, ...enginePrefsRoutes, ...waitingListRoutes, ...engineEventRoutes, ...actionCenterRoutes, ...planningRoutes, ...compensationRequestRoutes, ...vacantBatchRoutes, ...forceDeleteRoutes];
+  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes, ...lockRoutes, ...securityRoutes, ...contactRoutes, ...recordRoutes, ...feeRoutes, ...overviewRoutes, ...exportRoutes, ...academyConfigRoutes, ...peopleRoutes, ...absenceRoutes, ...holidayRoutes, ...tournamentRoutes, ...studentLifecycleRoutes, ...auditRoutes, ...settingsRoutes, ...enginePrefsRoutes, ...waitingListRoutes, ...engineEventRoutes, ...actionCenterRoutes, ...planningRoutes, ...compensationRequestRoutes, ...vacantBatchRoutes, ...forceDeleteRoutes, ...coachAttendanceRoutes, ...ageSegregationRoutes];
 }

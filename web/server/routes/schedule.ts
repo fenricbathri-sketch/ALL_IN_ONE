@@ -21,17 +21,38 @@ const SUPER_ONLY = [/^master\/clear-all$/, /^master\/all$/];
  * Engine paths that belong to Settings (Engine rules, Master data import summary, Clear all): behind the Settings PIN
  * when that lock is ON (Group G, requirement 16). Every other engine path is the schedule itself and stays open to staff.
  */
-export const SETTINGS_ENGINE_PATHS = [/^engine\/settings$/, /^master\/clear-all$/, /^data\/summary$/];
+// config (security sweep 2026-12-06): the engine's whole rule set, read only by Settings → Engine rules → "How the engine decides"
+export const SETTINGS_ENGINE_PATHS = [/^engine\/settings$/, /^master\/clear-all$/, /^data\/summary$/, /^config$/];
+
+/**
+ * Security sweep 2026-12-05: the proxy's engine path, as segments. The router hands over the DECODED path, so an encoded
+ * "?", "#" or "/" (…/master/clear-all%3F, …/engine/settings%2F) used to slip past the lists below — they compare whole
+ * strings — and was then forwarded raw, reaching the engine route the list was meant to block (and skipping the Settings
+ * PIN). Now: no empty, "." or ".." segment, no control character or backslash; the lists see the segments joined with
+ * "/", and the engine gets each segment percent-encoded, so a "?" or "#" stays part of a name and never starts a query.
+ */
+export function engineSubpath(splat: string): { rest: string; forward: string } {
+  const segs = String(splat || '').split('/');
+  if (!segs.length || segs.some((s) => !s || s === '.' || s === '..' || /[\u0000-\u001f\u007f\\]/.test(s))) {
+    throw new HttpError(404, 'Not found.');
+  }
+  return { rest: segs.join('/'), forward: `/api/${segs.map(encodeURIComponent).join('/')}` };
+}
 const settingsEngine = {
   page: 'settings' as const,
-  when: (ctx: RouteContext) => SETTINGS_ENGINE_PATHS.some((re) => re.test(ctx.params.splat || '')),
+  when: (ctx: RouteContext) => SETTINGS_ENGINE_PATHS.some((re) => re.test(engineSubpath(ctx.params.splat || '').rest)),
   note: 'Engine rules, Import summary, Clear all',
 };
 /** Engine paths the proxy never forwards (old self-hosted UI, docs, file serving). */
 // master/clear-all (2026-12-04): the engine-only clear left every published class, attendance and quota behind (Today kept
 // showing them). Clear all is now POST /api/admin/data/clear-all, which clears both in one transaction.
 // master/forget (force delete, 2026-12-04): only the server asks the engine to forget deleted people (server/core/forget.ts)
-const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./, /^deleted-records\/[^/]+\/permanent$/, /^master\/all$/, /^master\/clear-all$/, /^master\/forget$/];
+// Security sweep 2026-12-06 — no Clevermate screen uses these, and each one gave any Admin more than their pages do:
+//   audit-logs    the engine's own change history (Clevermate's Audit page keeps the record, with its page locks)
+//   master/data   every engine table in one answer
+//   events/stream a never-ending live stream: through this proxy it only held a request open until the 55 s timeout
+const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./, /^deleted-records\/[^/]+\/permanent$/, /^master\/all$/, /^master\/clear-all$/, /^master\/forget$/,
+  /^audit-logs$/, /^master\/data$/, /^events\/stream$/];
 /**
  * Engine writes for data Clevermate now owns (the engine reads them from Clevermate, so an engine-side edit would be
  * overwritten and silently lost). Refused with where to make the change instead.
@@ -40,6 +61,13 @@ const CLEVERMATE_OWNED: { re: RegExp; methods: string[]; where: string }[] = [
   { re: /^master\/coaches\/priority/, methods: ['POST', 'PUT', 'DELETE'], where: 'Settings → Engine rules → Trainer priority matrix' },
   { re: /^config$/, methods: ['POST', 'PUT'], where: 'Settings → Academy Configuration' },
   { re: /^master\/students$/, methods: ['POST'], where: 'Students' },
+  // Security sweep 2026-12-06: the engine's own "delete student" moved them to Past Students behind Clevermate's back (no
+  // Student left record, open classes and quotas left as they were). No screen uses it; the server's forget step does not
+  // come through this proxy.
+  { re: /^master\/students\/[^/]+$/, methods: ['DELETE'], where: 'Students → Student left, or Force delete' },
+  // …and the deleted-records ledger is written by the engine's own deletes, never by hand (a hand-made or re-scoped entry
+  // could hide a record from Restore). Reading it and Restore stay open.
+  { re: /^deleted-records(\/[^/]+\/scope)?$/, methods: ['POST', 'PUT'], where: 'the delete and Restore buttons (the engine writes this list itself)' },
   { re: /^master\/coaches(\/[^/]+)?$/, methods: ['POST', 'DELETE'], where: 'Coaches' },
   // Group D: several changes at once only through Clevermate's change sets (they keep absences, holidays and
   // tournaments in step with the schedule and give one Undo)
@@ -103,14 +131,14 @@ const READ_ONLY_POSTS = [/^action-center\/preview$/,
   /^activity\/refused$/];
 
 async function proxy(ctx: RouteContext): Promise<ApiResponse> {
-  const rest = ctx.params.splat || '';
+  const { rest, forward } = engineSubpath(ctx.params.splat || '');
   if (BLOCKED.some((r) => r.test(rest))) throw new HttpError(404, 'Not found.');
   if (SUPER_ONLY.some((r) => r.test(rest)) && ctx.actor.role !== 'super_admin') {
     throw new HttpError(403, 'Only a Super Admin can clear all scheduling data.', 'forbidden');
   }
   const method = ctx.req.method.toUpperCase();
   const owned = CLEVERMATE_OWNED.find((o) => o.re.test(rest) && o.methods.includes(method));
-  if (owned) throw new HttpError(409, `This is managed in Clevermate now: use ${owned.where}.`, 'managed_in_clevermate');
+  if (owned) throw new HttpError(409, `This is managed in the app now: use ${owned.where}.`, 'managed_in_clevermate');
   // M9.03: a draft with blocking errors is never activated (the button is disabled and the server refuses too)
   if (method === 'POST' && rest === 'baseline/activate') {
     const month = String(ctx.body?.month || '');
@@ -123,7 +151,7 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   }
   const seats = batchSeatsChanged(method, rest, ctx.body);
   if (method === 'POST' && rest === 'master/batches' && ctx.body && typeof ctx.body === 'object') ctx.body.remove_from_other_batches = true;
-  const r = await schedulerFetch(`/api/${rest}`, {
+  const r = await schedulerFetch(forward, {
     method,
     query: ctx.req.query,
     body: method === 'GET' || method === 'DELETE' ? undefined : ctx.body,

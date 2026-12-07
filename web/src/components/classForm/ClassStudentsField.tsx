@@ -4,7 +4,7 @@ import { PersonPicker } from '../people/PersonPicker';
 import type { PersonOption } from '../../features/people/api';
 
 /**
- * Requirement 3 — the students of a class are chosen in the shared picker (by name or Clevermate ID). The class log
+ * Requirement 3 — the students of a class are chosen in the shared picker (by name or Student ID). The class log
  * stores their record IDs (batch_students); its name text is written from the chosen students, so the WhatsApp report,
  * history search and Weekly Class Reports keep reading it as before. Names typed earlier (old class logs) are kept exactly
  * as typed, and a demo class may name a trial student who is not registered yet — typing never creates a record.
@@ -33,7 +33,7 @@ export const ClassStudentsField: React.FC<Props> = ({ ids, onIds, others, onOthe
       <label className="block text-xs font-semibold text-neutral-600 mb-1" htmlFor="class-students-picker">
         Students <span className="text-danger-500">*</span>
       </label>
-      <PersonPicker id="class-students-picker" kind="student" multiple value={ids} onChange={onIds} invalid={invalid} placeholder="Pick students by name or Clevermate ID" aria-label="Students of this class" />
+      <PersonPicker id="class-students-picker" kind="student" multiple value={ids} onChange={onIds} invalid={invalid} placeholder="Pick students by name or Student ID" aria-label="Students of this class" />
       {others.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5" id="class-typed-names">
           {others.map((n) => (

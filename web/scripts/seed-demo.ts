@@ -11,6 +11,8 @@
  *                                     past demo class not submitted yet, with about 1 student in 12 absent (fixed, the
  *                                     same students every run) — so the Action Center → Absences has real cases to try.
  *                                     Demo classes only; --remove deletes it all again.
+ *   npm run seed:demo -- --set=presentation   instead of the 200-student academy: levels 1–5 only, two coaches and five
+ *                                     students (1 Individual, 2 Squad, 2 Group) per level (scripts/demo/presentation.ts)
  *   options: --db <postgres url> (default SUPABASE_DB_URL) · --auth=local-test (local throw-away database only:
  *            logins are inserted directly instead of through the Supabase Admin API)
  *
@@ -25,6 +27,7 @@ import { randomUUID } from 'node:crypto';
 import { usernameToAuthEmail } from '../shared/accounts';
 import { generateTempPassword } from '../server/apiCore';
 import { buildDemoData, DEMO_ASSIST_COACHES, DEMO_COACHES, demoCoachAvailability } from './demo/data';
+import { buildPresentationData, PRESENTATION_COACHES } from './demo/presentation';
 
 dotenv.config();
 
@@ -37,6 +40,11 @@ const arg = (name: string) => {
 const REMOVE = args.includes('--remove');
 const SCHEDULE = args.includes('--schedule');
 const ATTENDANCE = args.includes('--attendance');
+const SET = arg('set') || 'full';
+if (!['full', 'presentation'].includes(SET)) {
+  console.error('--set is "full" (the default) or "presentation".');
+  process.exit(1);
+}
 /** About 1 student in ABSENT_EVERY is absent from a demo class (deterministic, FNV-1a hash of class + student). */
 const ABSENT_EVERY = 12;
 const fnv = (text: string) => {
@@ -81,7 +89,9 @@ async function ensureCoaches(c: pg.Client): Promise<{ id: string; level: number;
   const out: { id: string; level: number; engineKey: string; assist: boolean }[] = [];
   const printed: string[] = [];
   // Main coaches first, then the assistants (demo_seed puts each assistant right after the level's main coach).
-  const all = [...DEMO_COACHES.map((x) => ({ ...x, assist: false })), ...DEMO_ASSIST_COACHES.map((x) => ({ ...x, assist: true }))];
+  const all: { level: number; name: string; username: string; assist: boolean }[] = SET === 'presentation'
+    ? [...PRESENTATION_COACHES.filter((x) => !x.assist), ...PRESENTATION_COACHES.filter((x) => x.assist)]
+    : [...DEMO_COACHES.map((x) => ({ ...x, assist: false })), ...DEMO_ASSIST_COACHES.map((x) => ({ ...x, assist: true }))];
   for (const coach of all) {
     const existing = (await c.query(`select id, is_demo, role from public.profiles where lower(username) = $1`, [coach.username])).rows[0];
     let id: string;
@@ -91,7 +101,7 @@ async function ensureCoaches(c: pg.Client): Promise<{ id: string; level: number;
       await c.query(`update public.profiles set account_status = 'active' where id = $1 and account_status <> 'active'`, [id]);
       await c.query(`insert into public.coach_profiles (user_id) values ($1) on conflict (user_id) do update set coach_status = 'active' where public.coach_profiles.coach_status <> 'active'`, [id]);
     } else {
-      const password = generateTempPassword();
+      const password = generateTempPassword(coach.username);
       const email = usernameToAuthEmail(coach.username);
       if (LOCAL_AUTH) {
         id = randomUUID();
@@ -129,13 +139,16 @@ async function ensureCoaches(c: pg.Client): Promise<{ id: string; level: number;
 async function seed(c: pg.Client) {
   const actor = await actorId(c);
   const coaches = await ensureCoaches(c);
-  const { students, batches, splits } = buildDemoData();
+  const presentation = SET === 'presentation' ? buildPresentationData() : null;
+  const full = presentation ? null : buildDemoData();
+  const { students, batches } = presentation || full!;
   const avail = demoCoachAvailability();
   const payload = {
     coaches: coaches.map((x) => ({ profile_id: x.id, level: x.level, engine_key: x.engineKey, ...avail, ...(x.assist ? { assist: true } : {}) })),
     students,
     batches,
-    morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] },
+    // the presentation set has no Morning students: the academy's morning setting is left as it is
+    ...(presentation ? {} : { morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] } }),
     // The day the demo students "join" (India time): the current month is planned from today on.
     start_date: new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10),
   };
@@ -144,9 +157,13 @@ async function seed(c: pg.Client) {
     const r = (await c.query(`select public.demo_seed($1, $2::jsonb) r`, [actor, JSON.stringify(payload)])).rows[0].r;
     await c.query('commit');
     console.log(`Demo data ready: ${r.coaches} coaches (with the assistants), ${r.students} students (${r.students_created} created, ${r.students_updated} updated), ${r.batches_changed} batch(es) changed.`);
-    console.log('Batch types per level (Group classes / Squad / Individual):');
-    for (let l = 1; l <= 10; l++) console.log(`  Level ${String(l).padStart(2)}: Group ${splits[l].G.join(' + ')} · Squad ${splits[l].S} · Individual ${splits[l].I}`);
-    console.log('Morning slots are switched on (Mon–Sat 6–8 AM) for the Morning students; --remove puts the previous setting back.');
+    if (presentation) {
+      for (const s of students) console.log(`  Level ${s.level} ${({ I: 'Individual', S: 'Squad', G: 'Group' } as const)[s.batch_type].padEnd(10)} ${s.name.padEnd(16)} ${presentation.days[s.name]}`);
+    } else {
+      console.log('Batch types per level (Group classes / Squad / Individual):');
+      for (let l = 1; l <= 10; l++) console.log(`  Level ${String(l).padStart(2)}: Group ${full!.splits[l].G.join(' + ')} · Squad ${full!.splits[l].S} · Individual ${full!.splits[l].I}`);
+      console.log('Morning slots are switched on (Mon–Sat 6–8 AM) for the Morning students; --remove puts the previous setting back.');
+    }
   } catch (e) {
     await c.query('rollback');
     throw e;
@@ -198,7 +215,7 @@ async function buildAndPublish(c: pg.Client) {
       p_actor: actor, p_month: month, p_locked: true,
       p_publish: { sessions: pub.sessions, cancelled: pub.cancelled, quotas_seeded: pub.quotasSeeded, unmatched_students: pub.unmatchedStudents.length },
     });
-    const ac = (await schedulerFetch(`/api/action-center?month=${month}`, { timeoutMs: 120_000 })).json || {};
+    const ac = (await schedulerFetch('/api/action-center', { query: `month=${month}`, timeoutMs: 120_000 })).json || {};
     const n = ac.counts || {};
     console.log(`${month}: built in ${Math.round((Date.now() - started) / 1000)} s — ${sum.classes} classes; ` +
       `${sum.students_full} of ${sum.students} students have all their classes, ${sum.students_short} short (${sum.classes_missing} classes missing).`);

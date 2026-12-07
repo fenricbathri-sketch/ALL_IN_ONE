@@ -25,16 +25,19 @@ export const BoardMark: React.FC<{ name: string; size?: 'sm' | 'lg'; className?:
  * The academy's logo when one is set (Settings → Academy), otherwise the board mark. A wide logo keeps its shape
  * (fixed height, width up to a limit); if the picture cannot load, the board mark shows instead.
  */
-export const AcademyMark: React.FC<{ name: string; logo: string | null; size?: 'sm' | 'lg'; className?: string }> = ({ name, logo, size = 'sm', className }) => {
+export type MarkSize = 'sm' | 'md' | 'lg' | 'xl';
+/** Logo heights (owner 2026-12-06: "it shows too small"): sm 32 px · md 40 px (phone top bar) · lg 56 px (menu) · xl 112 px (sign-in). */
+const LOGO_SIZE: Record<MarkSize, string> = { sm: 'h-8 max-w-28', md: 'h-10 max-w-36', lg: 'h-14 max-w-52', xl: 'h-28 max-w-80' };
+export const AcademyMark: React.FC<{ name: string; logo: string | null; size?: MarkSize; className?: string }> = ({ name, logo, size = 'sm', className }) => {
   const [failed, setFailed] = React.useState<string | null>(null);
-  if (!logo || failed === logo) return <BoardMark name={name} size={size} className={className} />;
+  if (!logo || failed === logo) return <BoardMark name={name} size={size === 'sm' || size === 'md' ? 'sm' : 'lg'} className={className} />;
   return (
     <img
       src={logo}
       alt=""
       aria-hidden
       onError={() => setFailed(logo)}
-      className={cx('shrink-0 object-contain rounded-md', size === 'lg' ? 'h-12 max-w-48' : 'h-8 max-w-28', className)}
+      className={cx('shrink-0 object-contain rounded-md', LOGO_SIZE[size], className)}
     />
   );
 };

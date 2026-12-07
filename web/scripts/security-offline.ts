@@ -125,6 +125,10 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     check(`Every /api/${page === 'records' ? 'records' : page} route declares page lock "${page}"`, rs.length > 0 && rs.every((r) => r.page === page && r.auth !== 'public' && r.auth !== 'user'), rs.filter((r) => r.page !== page).map((r) => `${r.method} ${r.path}`).join(', '));
   }
 
+  // Group K, K3 (10 CQ1): Tournament Age Segregation shows dates of birth — staff only, behind the Contacts lock, read-only
+  const ages = all.filter((r) => r.path === '/api/contacts/age-segregation');
+  check('Tournament Age Segregation is staff only, behind the Contacts PIN, read-only', ages.length === 1 && ages[0].method === 'GET' && ages[0].auth === 'staff' && ages[0].page === 'contacts');
+
   // Group G (requirement 16): every Settings API needs the Settings PIN when that lock is ON — Users (accounts), Security
   // (except the two e-mailed links), Academy Configuration changes and history, Engine rules (trainer priority), export.
   const SETTINGS_APIS: [string, RegExp][] = [
@@ -179,6 +183,7 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['*', /^\/api\/planning\//],          // Capacity, what-if, hiring, months ahead (H7, H9 upgrade 3): Admins only (Q71)
     ['*', /^\/api\/compensation-requests(\/|$)/],   // Compensation Management (Group J): Admins only (09 CQ5)
     ['*', /^\/api\/vacant-batches(\/|$)/],          // Vacant Batch Management (Group J): Admins only (09 CQ5)
+    ['*', /^\/api\/coach-attendance(\/|$)/],        // Coach Attendance & Performance (Group K): Admins only (10 CQ2)
     ['*', /^\/api\/sessions$/],
     ['*', /^\/api\/students\/[^/]+\//],
     ['*', /^\/api\/attendance\/requests\/[^/]+\/review$/],

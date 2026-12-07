@@ -142,7 +142,6 @@ export const engine = {
   markLeft: (id: string, left_date: string, reason: string) => post(`/master/students/${encodeURIComponent(id)}/leave`, { left_date, reason }),
   reactivate: (id: string) => post(`/master/students/${encodeURIComponent(id)}/reactivate`),
   leftStudents: () => get('/master/students-left'),
-  deleteStudent: (id: string, scope = 'remove_from_schedule') => del(`/master/students/${encodeURIComponent(id)}${q({ scope })}`),
   saveCoach: (c: unknown) => post('/master/coaches', c),
   deleteCoach: (name: string, scope = 'remove_from_schedule') => del(`/master/coaches/${encodeURIComponent(name)}${q({ scope })}`),
   batches: () => getShared('/master/batches'),
@@ -282,7 +281,7 @@ export async function downloadEngineFile(path: string, fallbackName: string) {
 }
 
 export const engineFiles = {
-  template: () => downloadEngineFile('/download-template', 'clevermate_import_template.xlsx'),
+  template: () => downloadEngineFile('/download-template', 'academy_import_template.xlsx'),
   monthlyMatrix: (scheduleId: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/export-monthly-excel${q({ month })}`, `schedule_${month}.xlsx`),
   coachExcel: (scheduleId: string, coach: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/coach/${encodeURIComponent(coach)}/export-excel${q({ month })}`, `${coach}_${month}.xlsx`),
   coachIcs: (scheduleId: string, coach: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/coach/${encodeURIComponent(coach)}/export-ics${q({ month })}`, `${coach}_${month}.ics`),

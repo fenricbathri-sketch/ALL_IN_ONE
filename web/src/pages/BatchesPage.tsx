@@ -187,7 +187,7 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
         <Field label="Students" hint={`${roster.length} of ${max}`}>
           <div className="space-y-2">
             <ul className="flex flex-wrap gap-1">{roster.map((r) => <li key={r.id} className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5">{displayStudentName(r.name)}<button type="button" aria-label={`Remove ${r.name}`} className="px-1 text-fg-muted hover:text-danger-700 cursor-pointer" onClick={() => setRoster((x) => x.filter((y) => y.id !== r.id))}>×</button></li>)}{roster.length === 0 && <li className="text-xs text-fg-muted">No students yet</li>}</ul>
-            <PersonPicker kind="student" multiple level={levelNum} value={picker} placeholder="Enrol a student by name or Clevermate ID"
+            <PersonPicker kind="student" multiple level={levelNum} value={picker} placeholder="Enrol a student by name or Student ID"
               onChange={(_ids, people: PersonOption[]) => { const have = new Set(roster.map((r) => r.id)); const fresh = people.filter((p) => p.code && !have.has(p.code)).map((p) => ({ id: p.code as string, name: p.full_name })); if (fresh.length) setRoster((x) => [...x, ...fresh]); setPicker([]); }} />
             <p className="text-xs text-fg-muted">One student, one batch: a student who is in another batch leaves it when you save.</p>
           </div>

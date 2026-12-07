@@ -27,7 +27,10 @@ export async function schedulerFetch(
   const base = env('SCHEDULER_URL').replace(/\/+$/, '');
   const token = env('SCHEDULER_TOKEN');
   if (!base || !token) throw new HttpError(503, 'The scheduling engine is not configured yet (SCHEDULER_URL / SCHEDULER_TOKEN).', 'scheduler_not_configured');
-  if (!/^\/api\//.test(path) || path.includes('..')) throw new HttpError(400, 'Invalid scheduler path.');
+  // The path is a path only: a query goes in opts.query, never smuggled in with "?" / "#" (security sweep 2026-12-05)
+  if (!/^\/api\//.test(path) || path.includes('..') || /[?#\\\s\u0000-\u001f\u007f]/.test(path) || path.includes('//')) {
+    throw new HttpError(400, 'Invalid scheduler path.');
+  }
 
   const url = `${base}${path}${opts.query ? `?${opts.query}` : ''}`;
   const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: 'application/json' };

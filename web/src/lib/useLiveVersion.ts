@@ -8,16 +8,16 @@
  *
  * Counters: schedule data (the engine's data version), academy configuration, accounts (role, coaching on / off,
  * approver switch, active / inactive, name — owner 2026-11-18), attendance (requests, records), class logs (Weekly
- * reports), curriculum, and audit (the newest audit entry: Recent changes).
+ * reports), coach attendance (Group K), curriculum, and audit (the newest audit entry: Recent changes).
  */
 import { useEffect, useRef } from 'react';
 import { apiFetch } from './api';
 import { getSupabase } from './supabase';
 import { duringRefresh } from './sharedCache';
 
-export type LiveKind = 'schedule' | 'config' | 'accounts' | 'attendance' | 'class_logs' | 'curriculum' | 'audit';
+export type LiveKind = 'schedule' | 'config' | 'accounts' | 'attendance' | 'class_logs' | 'coach_attendance' | 'curriculum' | 'audit';
 type Versions = Partial<Record<LiveKind, number | null>>;
-const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'class_logs', 'curriculum', 'audit'];
+const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'class_logs', 'coach_attendance', 'curriculum', 'audit'];
 const POLL_MS = 30_000;
 /** Focus and visibilitychange arrive together: one check covers both. */
 const MIN_GAP_MS = 4_000;

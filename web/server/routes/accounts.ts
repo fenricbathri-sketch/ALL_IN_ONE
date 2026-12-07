@@ -19,7 +19,8 @@ import { audit } from '../core/audit';
 import { syncContactFromAccount } from '../core/contactSync';
 import type { RouteDef } from '../core/router';
 import { getAcademyConfig } from '../core/config';
-import { forceInput } from './forceDelete';
+import { forceDeps, forceInput } from './forceDelete';
+import { checkOwnPassword } from '../core/passwordCheck';
 
 /** Structured security event for the server/function logs. Never pass passwords, PINs or tokens. */
 export function securityLog(event: string, data: Record<string, unknown>) {
@@ -42,10 +43,20 @@ function requireStaff(actor: Actor) {
 }
 
 /** Generates a readable temporary password, e.g. "Knight-4821-Rook". */
-export function generateTempPassword(): string {
+/**
+ * A temporary password the person must change at first sign-in. Security sweep 2026-12-05: before, two of ten words and
+ * five digits (~26 bits, guessable offline in seconds); now a word and six random letters / digits as well (~50 bits),
+ * still easy to read out. Never contains the login ID (validatePassword would refuse it).
+ */
+export function generateTempPassword(username?: string): string {
   const words = ['Knight', 'Bishop', 'Rook', 'Queen', 'Pawn', 'Castle', 'Gambit', 'Check', 'Endgame', 'Opening'];
+  const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; // no look-alikes (i, l, o, 0, 1)
   const pick = () => words[randomInt(words.length)];
-  return `${pick()}-${randomInt(1000, 10000)}-${pick()}${randomInt(10, 100)}`;
+  const chunk = (n: number) => Array.from({ length: n }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+  for (;;) {
+    const pw = `${pick()}-${chunk(3)}${randomInt(10, 100)}-${chunk(3)}${pick()}`;
+    if (!validatePassword(pw, username)) return pw;
+  }
 }
 
 export function cleanOptional(value: unknown, max: number): string | null {
@@ -133,10 +144,10 @@ async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
   let password: string = typeof body?.password === 'string' ? body.password : '';
   let generated = false;
   if (!password) {
-    password = generateTempPassword();
+    password = generateTempPassword(username);
     generated = true;
   }
-  const pwError = validatePassword(password);
+  const pwError = validatePassword(password, username);
   if (pwError) throw new HttpError(400, pwError);
 
   const contactEmail = cleanOptional(body?.contact_email, 254);
@@ -515,10 +526,10 @@ async function resetPassword(actor: Actor, id: string, body: any): Promise<ApiRe
   let password: string = typeof body?.password === 'string' ? body.password : '';
   let generated = false;
   if (!password) {
-    password = generateTempPassword();
+    password = generateTempPassword(target.username);
     generated = true;
   }
-  const pwError = validatePassword(password);
+  const pwError = validatePassword(password, target.username);
   if (pwError) throw new HttpError(400, pwError);
 
   const admin = getAdmin();
@@ -544,6 +555,7 @@ async function deleteAccount(actor: Actor, id: string, body: any): Promise<ApiRe
   // The profile is gone: now remove the login itself
   const { error } = await getAdmin().auth.admin.deleteUser(id);
   if (error) console.error('[accounts] coach deleted but the login could not be removed:', error.message);
+  await forceDeps.removePhotos();
   return ok({ success: true, ...r });
 }
 
@@ -554,6 +566,8 @@ async function deleteAccount(actor: Actor, id: string, body: any): Promise<ApiRe
 async function clearAllData(actor: Actor, body: any): Promise<ApiResponse> {
   const pin = forceInput(body);
   const r = await rpc<{ students: number; classes: number; removed: Record<string, number> }>('data_clear_all', { p_actor: actor.id, p_pin: pin });
+  // Every student is gone: so are their photos (security sweep 2026-12-05; before, the files stayed in storage for good)
+  await forceDeps.removePhotos();
   return ok({ success: true, students: r.students, classes: r.classes, removed: r.removed });
 }
 
@@ -563,17 +577,13 @@ async function changeOwnPassword(actor: Actor, body: any): Promise<ApiResponse> 
   if (typeof current !== 'string' || !current || current.length > 128) {
     throw new HttpError(400, 'Enter your current password.');
   }
-  const pwError = validatePassword(password);
+  const pwError = validatePassword(password, actor.username);
   if (pwError) throw new HttpError(400, pwError);
   if (current === password) throw new HttpError(400, 'The new password must be different from the current one.');
 
-  // Re-verify the current password so a stolen or unattended session can't take over the account.
-  // A throwaway client authenticated with the server key: Supabase skips the CAPTCHA check for
-  // server-key requests, and the session it creates is never stored or returned.
-  getAdmin(); // ensures the server key is configured
-  const verifier = serverClient(supabaseUrl(), env('SUPABASE_SERVICE_ROLE_KEY'));
-  const { error: verifyErr } = await verifier.auth.signInWithPassword({ email: actor.email, password: current });
-  if (verifyErr) {
+  // Re-verify the current password so a stolen or unattended session can't take over the account
+  // (5 wrong ones in 15 minutes lock the check for 15 minutes: core/passwordCheck.ts).
+  if (!(await checkOwnPassword(actor, current, 'password_change'))) {
     securityLog('password_change.wrong_current_password', { user_id: actor.id });
     throw new HttpError(400, 'Your current password is incorrect.');
   }
@@ -603,10 +613,7 @@ async function changeOwnLoginId(actor: Actor, body: any): Promise<ApiResponse> {
   if (typeof current !== 'string' || !current || current.length > 128) throw new HttpError(400, 'Enter your current password.');
   if (next.toLowerCase() === actor.username.toLowerCase()) throw new HttpError(400, 'That is already your login ID.');
 
-  getAdmin();
-  const verifier = serverClient(supabaseUrl(), env('SUPABASE_SERVICE_ROLE_KEY'));
-  const { error: verifyErr } = await verifier.auth.signInWithPassword({ email: actor.email, password: current });
-  if (verifyErr) {
+  if (!(await checkOwnPassword(actor, current, 'login_id_change'))) {
     securityLog('login_id_change.wrong_current_password', { user_id: actor.id });
     throw new HttpError(400, 'Your current password is incorrect.');
   }

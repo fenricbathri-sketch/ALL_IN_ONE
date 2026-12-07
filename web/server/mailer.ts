@@ -29,7 +29,7 @@ export interface MailConfig {
 
 const env = (k: string) => (process.env[k] || '').trim();
 export const mailSecret = () => env('MAIL_SECRET') || env('SUPABASE_SERVICE_ROLE_KEY');
-const DEFAULT_FROM = 'Clevermate <no-reply@clevermate.invalid>';
+const DEFAULT_FROM = 'Academy Management <no-reply@clevermate.invalid>';
 
 export function appUrl(): string {
   const railway = env('RAILWAY_PUBLIC_DOMAIN');

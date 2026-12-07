@@ -4,7 +4,7 @@
  */
 import { getAdmin, isConfigured } from './supabase';
 
-export const PRODUCT_NAME = 'Clevermate';
+export const PRODUCT_NAME = 'Academy Management';
 export const ACCENTS = ['ink', 'board', 'walnut', 'clay', 'plum', 'slate'] as const;
 export type Accent = (typeof ACCENTS)[number];
 export interface Branding {

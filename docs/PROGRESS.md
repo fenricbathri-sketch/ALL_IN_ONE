@@ -2,6 +2,159 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group K — phase K5 · Full verification · 2026-12-07 · **done — waiting for the owner's OK** (not committed; migrations not applied to live)
+
+> Owner 2026-12-07: "Group K: do phase K5". Model: Opus 5.5 (the table recommends high effort).
+
+**The brief's Phase 3 checklist — every box run and confirmed.** New: `web/scripts/db/groupKChecklist.test.ts`, one test per box. It runs the real route handlers (`coachAttendance.ts`, `ageSegregation.ts`) against real Postgres (PGlite, every migration). The SQL functions and the shared formulas are the ones the page uses.
+
+| Box | Result |
+|---|---|
+| 100% baseline | 20 regular classes, no absence → 100%; 2 marked Absent → 90%, 10% leave, 2 leave days ✅ |
+| Drawer | from the 90%: Absent / Leave dates "Mon, 09 Mar 2026" with 17:00–18:00 beside each. Every row matches the coach's own class list field by field (date, times, batch, class type, level, students and codes); 18 untaken classes stay Pending, never Absent ✅ |
+| Extra isolation | 20/20 + 2 Extra conducted → 100% (not 110%), +2 Extra; 2 absences + 2 Extra → 90%, +2 Extra; extras added later to a 90% coach → still 90% ✅ |
+| Cancelled | marked Cancelled → S_reg 19, no absence, still 100%; with one real absence 94.7% (counted as an absence it would be 90%) ✅ |
+| Student absent ≠ coach absent | 0 of 2 students present → coach Pending with "verify coach presence", not an absence; Admin verifies Present → Present, 100% ✅ |
+| Historical immutability | March captured, then today moves to April. April planned and re-planned, March re-published with other times and another coach, and a class removed (the test confirms the schedule really changed). Every stored March record is identical and each coach's March numbers are the same ✅ |
+| Overlapping ages | age 5 → Under 7–30 (24); 9 → Under 10–30 (21, not Under 9); 14 → Under 15–30 (16, not Under 14); turning 10 ON the cutoff → 10, from Under 11; the day after → 9, from Under 10; 29 Feb → 9 on 28 Feb, 10 on 1 Mar; missing / future / under-2 DOB set apart with the reason; 30 on the cutoff → valid, no group; no duplicates in any group, count = list; no "Open" anywhere ✅ |
+| Live sync | a DOB correction through Contacts → new age and group counts on the next read, and the counter the open page follows moves; a missing DOB filled in leaves the Missing list ✅ |
+
+**Proof the checks bite** — a mutation check, run on temporary copies, restored byte-for-byte afterwards:
+- extras added into the percentage → the extra-isolation test fails;
+- the birthday counted one day late → the age test fails.
+
+**Regression — existing features untouched**
+- Group K's two migrations add one table, its triggers and functions, and one roster function. They redefine only two existing functions, and only by adding a line:
+  - `live_version` (+ the `coach_attendance` counter);
+  - `app_private.purge_tables` (+ the new table, so Force delete / Clear all empty it).
+- Nothing is dropped or renamed. The only `drop trigger if exists` lines re-create Group K's own triggers.
+- No scheduler (engine) file, coach allocation / qualification, or sign-in code was changed by Group K. Its app changes are new pages, two menu / route entries, the live counter and Contacts' `?edit=` link.
+- Results: lint ✅, build ✅, offline security 50/50 (the age page and coach attendance included: a coach gets 403 and an Admin without the Contacts PIN 423, through the real router), unit 163/163, database 326/326 (8 new). Scheduler: 556 passed, 1 skipped (includes the KPI regression gate).
+- **Not run:** the live part of `npm run test:security` and `npm run check:integrity` (both use the live Supabase project, forbidden here). Run them once on deploy.
+
+**Group K is complete (K1–K5).** To ship: commit when you say so, then on deploy run `npm run db:migrate` (migrations `20261231030000_coach_attendance`, `20261231040000_tournament_age_roster`).
+
+## Group K — phase K4 · Tournament Age Segregation screens · 2026-12-07 · **built — waiting for the owner's OK** (not committed; migrations not applied to live)
+
+> Owner 2026-12-07: "defaults are fine" (#107, #109); #108: the brochure gives a specific date, so a search by that cutoff shows everyone within each limit, each Under group as its own block; #110: these are outside tournaments checked by hand, nothing to save; "do phase K4". Model: Sonnet 5.5.
+
+**Built** — page **Records → Tournament ages** (`/age-groups`), Admin / Super Admin, behind the Contacts PIN when that lock is ON.
+- Cutoff date as three pickers (day, month, year), age rule (exact / calendar year), optional tournament name and date. All of it lives in the page address; nothing is saved.
+- Totals: current students, valid date of birth, missing / invalid. The last opens a list with the reason and **Fix**, which opens that student's form in Contacts.
+- Under 7 … Under 30 buttons (a list on phones), each with its live count.
+- **All age groups:** one block per group, youngest first. Each student is listed once, at the youngest group they can play; the block shows how many can play it in total, and **See all** lists them. Then "No age group" (30+, or born after the cutoff).
+- **One group:** everyone eligible, younger students included.
+- Table: name (opens the profile), date of birth, age today, age on the cutoff (when it differs from today), level, batch, coach, eligibility. Search + level, class type and coach filters.
+- Live: reloads on a student / contact change (the audit counter) and when the India date changes while the page is open. Cutoff and rule changes are worked out in the page with the same shared functions as the server (no refetch).
+
+**Files** — new: `web/src/pages/AgeSegregationPage.tsx`, `web/src/features/ageSegregation/{api.ts, ConfigPanel.tsx, StudentRows.tsx, DobDrawer.tsx}`. Changed: `web/shared/ageSegregation.ts` (`clustersOf`, `ymdFromParts`, `shortDateOf`), `web/server/lib/ageSegregation.test.ts` (+2), `web/src/App.tsx`, `web/src/app/nav.ts`, `web/src/lib/navigation.ts`, `web/src/pages/ContactsPage.tsx` (`?edit=<student id>` opens that form). No new route, no migration.
+
+**Tests** — lint ✅, build ✅, offline security 50/50, unit 163/163, database 318/318. Scheduler: 556 passed, 1 skipped.
+- Screens checked in a browser on made-up students, desktop and phone: both rules, the cutoff-day boundary, group picking and Back, filters, a 31st clamped to February, Fix → Contacts → Back, reload on a student change and on a date rollover, no console errors.
+- **Not run:** the live part of `npm run test:security` and `npm run check:integrity` (both use the live Supabase project, forbidden here).
+
+**What to click** — after deploy (`npm run db:migrate`): Records → **Tournament ages** → pick the brochure's cutoff date → read the blocks, or press an Under button.
+
+**Questions** — none new.
+
+## Group K — phase K3 · Tournament Age Segregation backend · 2026-12-07 · **built — waiting for the owner's OK** (not committed; migrations not applied to live)
+
+> Owner 2026-12-07: "Group K: do phase K3". Model: Opus 5.5 (the table recommends xhigh effort).
+
+**Discovery**
+- Date of birth: `student_contacts.date_of_birth` (a `date`; Contacts already refuses future dates and years before 1900). Contacts PIN = page lock `contacts`, enforced by the router before any handler.
+- Level: `students.level` (+ curriculum level name). Class type: `students.batch_type`, the academy code I / S / G (older "L" rows were turned into S), named by Academy Configuration. Batch: `students.batch_id` → the engine's `scheduler.batches.batch_name`. Coach: `students.assigned_coach_id`. The same fields the Student Profile header reads.
+- Live updates: a contact save and every student change already write an audit row, so the existing live "audit" counter moves on a DOB correction, a level / batch / coach change and a new student. No new counter needed.
+
+**Built**
+- **The rules** — `web/shared/ageSegregation.ts` (pure, shared with K4's page):
+  - `calculateExactAge(dob, reference)`: the brief's calendar formula on the date's own numbers (no `Date`, no time zone). A 29 Feb birthday counts on 1 Mar in other years.
+  - `checkDob`: Missing / Invalid when empty, not a real date, in the future, or under 2 / over 100.
+  - `eligibleFrom` / `categoriesFor`: Under 7 … Under 30 (24, no Open), overlapping, under the exact rule (default) or the calendar-year rule. Nobody born after the cutoff date gets a category.
+  - `segregate`: one entry per student; counts per category.
+- **The data** — migration `20261231040000_tournament_age_roster.sql`: one function, `tournament_age_roster`.
+  - It lists current students with a fixed set of columns: DOB as 'YYYY-MM-DD' text, level, class type, batch, and the coach (assigned, else the one with most of this month's classes).
+  - Staff actor only; service role only. No table, no column; no age is stored anywhere (a test checks every column name).
+- **The API** — `GET /api/contacts/age-segregation?tournament_date&cutoff&rule`.
+  - Access: staff only, behind the Contacts PIN when that lock is ON, never a coach.
+  - Defaults: tournament date today, cutoff = tournament date, rule exact.
+  - It returns totals, the 24 category counts, the students with live age, age on the cutoff and youngest category, and the Missing / Invalid DOB list with the reason.
+
+**Files** — new: `web/shared/ageSegregation.ts`, `web/supabase/migrations/20261231040000_tournament_age_roster.sql`, `web/server/routes/ageSegregation.ts`, `web/server/lib/ageSegregation.test.ts` (11), `web/server/lib/ageSegregationRoutes.test.ts` (5), `web/scripts/db/ageSegregation.test.ts` (6). Changed: `web/server/routes/index.ts`, `web/scripts/security-offline.ts` (one more check). Docs: DECISIONS, OPEN_QUESTIONS #107–#110, FEATURE_MAP L10–L11, SECURITY_MATRIX (+1 route), MAP_server §3.21, MAP_database, prompt.md, COACH_AGE_PROMPT log.
+
+**Tests** — lint ✅, build ✅, offline security 50/50, unit 161/161, database 318/318 (22 new tests). Scheduler: 556 passed, 1 skipped.
+- The tests cover:
+  - the age formula against an independent birthday count (9,000+ date pairs, two leap years);
+  - 29 Feb (including 2100, which is not a leap year);
+  - the India midnight;
+  - every Missing / Invalid case and the 2 / 100 edges;
+  - age 5 → 24 categories, 9 → 21 (not Under 9), 14 → 16 (not Under 14), 29 → Under 30, 30+ → none, no Open;
+  - turning 10 on the cutoff day (Under 11 up) vs the day after (Under 10 up);
+  - both forms of the calendar-year rule agree over three years of birthdays;
+  - no duplicates in a category;
+  - live changes move the counter; coach, browser and anonymous are refused; no age column.
+- **Not run:** the live part of `npm run test:security` and `npm run check:integrity` (both use the live Supabase project, forbidden here).
+
+**What to click** — nothing on screen until K4. To see it work: `cd web && npx tsx --test server/lib/ageSegregation.test.ts scripts/db/ageSegregation.test.ts`. On deploy: `npm run db:migrate` (adds the one function).
+
+**Questions** — OPEN_QUESTIONS #107 (which coach: assigned, else this month's main coach), #108 (calendar rule and a birth after the cutoff), #109 (current students only), #110 (tournament settings not saved). Defaults are built; nothing waits on them.
+
+**Next** — switch to Sonnet 5.5 · high, then send `Group K: do phase K4`.
+
+## Group K — phase K2 · Coach Attendance screens · 2026-12-07 · **built — waiting for the owner's OK** (not committed; migration not applied to live)
+
+> Owner 2026-12-07: "is_compensation yes, Group K: do phase K2". Model: Sonnet 5.5 (the table's recommendation).
+
+**Rule change first** — `class_origin` is now EXTRA when `class_sessions.is_compensation` is set (at least one make-up "C" student in the class) or `kind = 'extra'`. Such a class is not in `S_reg`: a coach's absence from it does not lower the percentage. Changed in place in the K1 migration (never applied anywhere) and in its database test.
+
+**Built — Coaches → Coach attendance** (`/coaches/attendance`, Admin + Super Admin, no PIN)
+- No coach picked: every coach's month in a table (percentage, scheduled, conducted, extra, absent, pending, cancelled).
+- Coach picked: details (levels, specialisation, experience); Weekly / Monthly, Current / Previous week and month, ‹ Previous / Next ›, month history; KPI cards; Monthly performance (Week 1–n, by class type and level); the period's classes; Complete history, one month at a time.
+- The percentage (card and panel) opens the slide-over drawer: percentage badges, counts, six tabs, each class with date, time, class type, level, batch, students "(C)", Regular / Extra, status and the students' hint.
+- Verify / Change on any class: note + one of 4 statuses; the page, panel and drawer recalculate at once, and other open pages follow (live counter `coach_attendance`).
+- Reuses the existing Card, Table, Tabs, Drawer, Badge and Month picker; tokens only; stacks on phones.
+
+**Files** — new: `web/src/pages/CoachAttendancePage.tsx`, `web/src/features/coachAttendance/{api.ts,ClassRows.tsx,BreakdownDrawer.tsx,panels.tsx}`. Changed: `web/shared/coachAttendance.ts` (date labels, week's month, class count), `web/src/App.tsx`, `web/src/lib/{navigation.ts,useLiveVersion.ts}`, `web/src/pages/managerPages.tsx` and `web/src/components/admin/AdminDashboard.tsx` (the two ways in), the K1 migration and its two test files.
+
+**Tests** — lint ✅, build ✅, offline security 49/49, unit 145/145, database 312/312. Scheduler: 556 passed, 1 skipped. Screens checked in a browser against made-up data with no database: 20 regular / 2 absent shows 90%; the Absent tab lists exactly those dates; marking one more Absent in the drawer moves drawer, card and panel to 85%; Present is disabled for a future class; past month shows "N/A"; Back returns to the previous month; no sideways scroll on a 390 px phone. **Not run:** the live part of `npm run test:security`, `npm run check:integrity`, and the page against a real database (all would use the live project).
+
+**What to click** (after `npm run db:migrate` and a deploy) — Coaches → **Coach attendance** (top right), pick a coach, click the percentage, press Verify on a class.
+
+**Questions** — none new; #102–#106 stand with their defaults.
+
+**Next** — switch to Opus 5.5 · xhigh, then send `Group K: do phase K3`.
+
+## Group K — phase K1 · Coach Attendance backend · 2026-12-07 · **built — waiting for the owner's OK** (not committed; migration not applied to live)
+
+> Owner 2026-12-07: "Group K: do phase K1 from COACH_AGE_PROMPT.md". Model: Opus 5.5 · xhigh (the table's recommendation).
+
+**Discovery (10 §1 checked against the code)**
+- Stack: React 19 + TypeScript + Vite; Express-style API (`web/server/routes/*`, each route declares `auth` and any page lock); Supabase Postgres with RLS, the server calling SECURITY DEFINER functions as the service role; database tests on PGlite.
+- The published schedule is `public.class_sessions` + `class_session_students`, written only by `publish_class_sessions` (upsert by `session_key`, so a class keeps its id; a class that leaves the plan is marked cancelled, never deleted).
+- Coach Login's class row (Today, `CoachToday.tsx`): 12-hour start time, title = tournament name or batch label or level name, student names with "(C)" for make-up students. The snapshot stores exactly these (title, batch label, students with name, code and make-up flag), plus class type and level.
+- Student attendance: `attendance_requests` (the coach's submission: pending → reviewed) and `attendance_records` (official, per class).
+- The "extra" marker: `class_session_students.compensation` (behind `class_sessions.is_compensation`). `exception_id` / `change_marker` mark every class an exception touched (moves, students added, new students' classes), so they can't mean "extra" (DECISIONS 2026-12-07).
+- Class-type names: Academy Configuration `academy_batch_types` (I / S / G; the engine's "L" is Squad). Coach leave: `cancel_reason = 'coach_leave'` or a coaches-only holiday.
+
+**Built**
+- **Records** — `public.coach_attendance_records`: one row per class per coach with every column of 10 §4 item 1.2 and the unique `(coach_id, class_date, start_time, schedule_session_id)`. The snapshot holds coach name, class type (the academy's own name), level, title / batch / students. `class_origin` is EXTRA when every student is a make-up student, otherwise REGULAR. Browsers can't read the table.
+- **Sync** — runs on every read and after every publish (non-fatal). A class still to come follows the schedule in place; a class that took place keeps its snapshot; a class that left a coach's schedule becomes CANCELLED (never deleted); a past month is never rewritten (first capture only). A live month of 1,750 classes re-checks in ~0.8 s on the slow in-memory test database.
+- **Statuses** — students' attendance only suggests: ≥ 1 student present → PRESENT (STUDENT_INFERRED); every student absent → PENDING "Student(s) absent — verify coach presence"; coach leave → PENDING "confirm Absent / Leave" (CQ5); other cancellations → CANCELLED. Nothing but an admin sets ABSENT.
+- **Admin verify / override** — any of the 4 statuses + note, ADMIN_VERIFIED with who / when, one audit row (`coach.attendance_verified`), never overwritten; a future class can't be marked Present.
+- **History in the database itself** — a trigger refuses deleting a record, changing a past month except by verifying, changing a held class's snapshot, and un-verifying. A force-deleted student's name and code become "Deleted student" in every snapshot; a force-deleted coach's records go with them; Clear all empties the table.
+- **Formulas** — `web/shared/coachAttendance.ts` (shared with K2's screens): S_reg, P_reg, A_reg, U_reg, C_reg, E_total, E_conducted, Attendance % / Absence % (one decimal, clamped to 0–100, `null` = "N/A" when S_reg = 0), total conducted, leave days, Week 1–n (Sunday–Saturday, CQ3), class-type / level split, drawer tabs. Calendar-date maths only.
+- **API** (Admin + Super Admin, no PIN — CQ2): `GET /api/coach-attendance?month`, `GET /api/coach-attendance/coaches/:id?month` or `?from&to` (≤ 62 days), `GET …/coaches/:id/months`, `POST /api/coach-attendance/records/:id/verify`.
+
+**Files** — new: `web/supabase/migrations/20261231030000_coach_attendance.sql`, `web/shared/coachAttendance.ts`, `web/server/routes/coachAttendance.ts`, `web/server/lib/coachAttendance.test.ts` (10), `web/server/lib/coachAttendanceRoutes.test.ts` (9), `web/scripts/db/coachAttendance.test.ts` (11). Changed: `web/server/routes/index.ts`, `web/server/core/publish.ts` (sync after publish), `web/scripts/security-offline.ts` (`/api/coach-attendance` staff-only), `web/scripts/db/roles.test.ts` (live_version has one more key), `scheduler/tests/test_outputs.py` (it still expected "CLEVERMATE" in the WhatsApp header after the 2026-12-05 wording change; now checks the academy's name). Docs: DECISIONS, OPEN_QUESTIONS #102–#106, FEATURE_MAP section L, SECURITY_MATRIX (+4 routes), prompt.md (requirement 20, Step 13, Group K), MAP_server, MAP_database, COACH_AGE_PROMPT progress log.
+
+**Tests** — lint ✅, build ✅, offline security 49/49, unit 144/144, database 312/312 (30 new tests). Scheduler: 555 passed, 1 skipped, 1 failed in the full run — that failure was the stale "CLEVERMATE" header assertion above, which now passes on its own. **Not run:** the live part of `npm run test:security` and `npm run check:integrity` — both connect to the live Supabase project, which the Group K rules forbid. The offline security suite (part of test:offline) ran.
+
+**What to click** — nothing on screen yet; the Coach Profile page comes in K2. To see the backend work: `cd web && npx tsx --test scripts/db/coachAttendance.test.ts`. On deploy, apply the migration as usual (`npm run db:migrate`). Until it is applied, publishing still works (the sync logs and continues) and only the new routes fail; no screen calls them yet.
+
+**Questions** — OPEN_QUESTIONS #102 (ad-hoc / cover classes count as REGULAR), #103 (Sunday vs Monday weeks), #104 (late approvals after the month closes), #105 (should coaches see their own record?), #106 (Force delete by page). Defaults are built; nothing waits on them.
+
+**Next** — switch to Sonnet 5.5 · high, then send `Group K: do phase K2`.
+
 ## E-mail sending in Settings · 2026-12-04 · **built, migration applied — waiting for push + deploy**
 
 > Owner 2026-12-04: "Forgot PIN e-mails can't be sent yet … it should be in Settings, we use the PIN to open Settings, so it is safe".

@@ -5,6 +5,8 @@
  */
 import { CoachRules } from '../features/coaches/CoachRules';
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarCheck } from 'lucide-react';
 import { useAuth, useProfile } from '../app/AuthContext';
 import { Workspace } from '../components/Workspace';
 import { StudentsPage } from '../components/students/StudentsPage';
@@ -75,6 +77,11 @@ export const CoachesRoute: React.FC = () => {
         initialTab="coaches"
         title="Coaches"
         description="Coach and admin accounts: create, reset passwords, activate / deactivate, coach role, availability and classes."
+        headerActions={
+          <Link to="/coaches/attendance" id="coach-attendance-link" className="px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-muted text-fg text-xs font-semibold inline-flex items-center gap-1.5">
+            <CalendarCheck className="w-3.5 h-3.5" /> Coach attendance
+          </Link>
+        }
       />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-6">
         <CoachRules />

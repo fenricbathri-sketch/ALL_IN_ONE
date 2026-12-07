@@ -34,11 +34,13 @@ All routes except `/account/password` render inside `<AppShell/>` (layout route 
 | `/students` | `StudentsRoute` → `components/students/StudentsPage` | — (coaches get the view-only list, owner Q22, App.tsx:109) | |
 | `/students/:id`, `/students/:id/:tab` | `StudentProfileRoute` (pages/CoachStudentPage.tsx:16-27) | staff get `StudentProfilePage`; coaches get `features/students/AcademicProfileView` (UUID only) | |
 | `/coaches` | `CoachesRoute` → `AdminDashboard` tabs coaches/admins/overview/classes/archive + `features/coaches/CoachRules` (managerPages.tsx:64-84) | `RequireStaff` | |
+| `/coaches/attendance` | `pages/CoachAttendancePage` + `features/coachAttendance/` (Group K: KPI cards, week / month, drawer, verify; `?coach&mode&month&week`) | `RequireStaff` | opened from the Coaches page; live counter `coach_attendance` |
 | `/batches` | `BatchesPage` | `RequireStaff` | |
 | `/attendance` | `AttendancePage` | `RequireStaff` | |
 | `/fees` | `FeesPage` (LockGate `fees`) | `RequireStaff` | hidden in nav when `fees_module_enabled===false` |
 | `/achievements` | `AchievementsPage` (LockGate `records`) | `RequireStaff` | |
 | `/contacts` | `ContactsPage` (LockGate `contacts`) | `RequireStaff` | |
+| `/age-groups` | `pages/AgeSegregationPage` + `features/ageSegregation/` (Group K: Tournament Age Segregation, LockGate `contacts`; `?cutoff&date&name&rule&group&q&level&type&coach`) | `RequireStaff` | Records menu; `/contacts?edit=<student id>` is its Fix link |
 | `/audit` | `AuditPage` | `RequireStaff` | Security module superOnly |
 | `/settings`, `/settings/:tab` | `SettingsPage` (LockGate `settings`) | `RequireStaff`; tabs `security` and `deletion` are Super Admin only (SettingsPage.tsx:31-32) | |
 | `/month-end` | `MonthEndPage` | `RequireStaff` | not in the sidebar; linked from elsewhere |

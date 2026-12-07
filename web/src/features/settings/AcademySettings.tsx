@@ -65,7 +65,7 @@ export const AcademySettings: React.FC = () => {
           </Button>
         </form>
         <div className="mt-4 flex items-center gap-3 text-sm text-fg-muted">
-          <AcademyMark name={name.trim() || 'Clevermate'} logo={logo} size="lg" />
+          <AcademyMark name={name.trim() || 'Academy'} logo={logo} size="lg" />
           <span>{logo ? 'Your logo shows next to the name' : 'Without a logo, the mark uses the first letters of the name and the academy colour'}</span>
         </div>
       </Card>

@@ -151,7 +151,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
           </ul>
           <div className="flex gap-2 mt-2">
             <div className="flex-1">
-              <PersonPicker kind="student" value={null} exclude={everyone.map((x) => x.id)} placeholder="Add a make-up / guest student (name or Clevermate ID)" aria-label="Add a make-up or guest student"
+              <PersonPicker kind="student" value={null} exclude={everyone.map((x) => x.id)} placeholder="Add a make-up / guest student (name or Student ID)" aria-label="Add a make-up or guest student"
                 onChange={(id, p) => {
                   if (!id || !p || everyone.some((x) => x.id === id)) return;
                   setExtra((e) => [...e, { id, full_name: p.full_name, level: p.level ?? 0 }]);

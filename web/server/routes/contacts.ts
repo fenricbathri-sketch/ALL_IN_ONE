@@ -8,6 +8,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { istToday } from '../core/dates';
+import { tidyPersonPhotos } from '../core/photos';
 
 const BUCKET = 'people-photos';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -104,7 +105,11 @@ export const contactRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const fields = pick(ctx.body, ['full_name', 'date_of_birth', 'email', 'parent_phone', 'student_phone', 'gender', 'photo_path']);
       await checkPhoto(fields);
-      return ok({ success: true, ...(await rpc('contacts_save_student', { p_actor: ctx.actor.id, p_student_id: uuid(ctx.params.id, 'student'), p_fields: fields })) });
+      const id = uuid(ctx.params.id, 'student');
+      const res = await rpc('contacts_save_student', { p_actor: ctx.actor.id, p_student_id: id, p_fields: fields });
+      // A replaced or removed photo leaves storage too (security sweep 2026-12-05; before, every old photo stayed)
+      if ('photo_path' in fields) await tidyPersonPhotos('students', id);
+      return ok({ success: true, ...res });
     },
   },
   {
@@ -120,6 +125,7 @@ export const contactRoutes: RouteDef[] = [
       const res = await rpc('contacts_save_staff', { p_actor: ctx.actor.id, p_profile_id: id, p_fields: fields });
       // C1.08: the account's phone / e-mail follow (one value for the coach's card, the Coaches page and Contacts)
       await syncAccountFromContact(id, fields);
+      if ('photo_path' in fields) await tidyPersonPhotos('staff', id);
       return ok({ success: true, ...res });
     },
   },

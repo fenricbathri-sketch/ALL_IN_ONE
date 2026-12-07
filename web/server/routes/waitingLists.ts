@@ -128,7 +128,7 @@ export const waitingListRoutes: RouteDef[] = [
       const swap = p.kind === 'swap';
       const moves = swap ? (p.students_moved || []).map((code: string) => {
         const id = who.idByCode(code);
-        if (!id) throw new HttpError(409, 'A student of this swap is no longer in Clevermate. Refresh.', 'stale');
+        if (!id) throw new HttpError(409, 'A student of this swap is no longer in the academy records. Refresh.', 'stale');
         return { student_id: id, month };
       }) : [];
       const title = String(p.summary || (swap ? 'Golden-hour swap' : 'Waiting-list offer')).slice(0, 300);
@@ -178,7 +178,7 @@ export const waitingListRoutes: RouteDef[] = [
       const who = await identity();
       const moves = (p.students_moved || []).map((code: string) => {
         const id = who.idByCode(code);
-        if (!id) throw new HttpError(409, 'That student is no longer in Clevermate. Refresh.', 'stale');
+        if (!id) throw new HttpError(409, 'That student is no longer in the academy records. Refresh.', 'stale');
         return { student_id: id, month };
       });
       const title = String(p.summary || 'Better place').slice(0, 300);

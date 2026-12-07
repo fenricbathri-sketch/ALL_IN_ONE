@@ -90,7 +90,7 @@ type ScanParams = { student: string; code: string; month: string; count: number;
 
 function studentCode(who: Who, student: string) {
   const code = who.code(student);
-  if (!code) throw new HttpError(422, 'This student has no Clevermate ID yet, so the engine cannot place them.');
+  if (!code) throw new HttpError(422, 'This student has no Student ID yet, so the engine cannot place them.');
   return code;
 }
 
@@ -215,7 +215,7 @@ async function forStudent(ctx: RouteContext) {
       engineNote = e?.message || 'The engine could not read this student.';
     }
   } else {
-    engineNote = 'This student has no Clevermate ID yet, so the engine cannot place them.';
+    engineNote = 'This student has no Student ID yet, so the engine cannot place them.';
   }
   return {
     student: { id: s.id, full_name: s.full_name, student_code: s.student_code, level: s.level, batch_type: s.batch_type, status: s.status,

@@ -24,7 +24,7 @@ const NUMBERS: [string, string, string][] = [
   ['release_if_batch_below', 'Release a held seat when the class would be under', 'Students'],
   ['churn_moves_per_month', 'Moves of existing students a month (most)', 'Each move approved by an Admin (Q69)'],
   ['churn_months_per_student', 'A student is moved at most once in … months', 'Q69'],
-  ['break_hold_days', 'Hold a seat on a break for … days', '0 = freed at once (Clevermate\'s rule, Q68)'],
+  ['break_hold_days', 'Hold a seat on a break for … days', '0 = freed at once (the academy\'s rule)'],
   ['fair_months_back', 'Fair across months: look back … months', '1–3; a student short in these months goes first'],
 ];
 

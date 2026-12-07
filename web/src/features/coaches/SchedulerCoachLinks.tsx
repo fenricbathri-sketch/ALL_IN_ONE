@@ -33,7 +33,7 @@ export const SchedulerCoachLinks: React.FC = () => {
 
   return (
     <Card>
-      <CardHeader icon={<Link2 className="w-4 h-4" />} title="Scheduler coaches ↔ accounts" subtitle="Link each coach name used by the scheduling engine to the coach's Clevermate account." />
+      <CardHeader icon={<Link2 className="w-4 h-4" />} title="Scheduler coaches ↔ accounts" subtitle="Link each coach name used by the scheduling engine to the coach's account in the app." />
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
       {links === null ? (
         <Spinner label="Loading…" />

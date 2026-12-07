@@ -1,6 +1,7 @@
 import re
 from datetime import datetime, timedelta
 from typing import List, Dict, Any
+from app.branding import ACADEMY_NAME
 
 def parse_time_slot(date_str: str, time_slot: str):
     """
@@ -33,10 +34,10 @@ def generate_coach_ics(coach_name: str, scheduled_classes: List[Dict[str, Any]])
     ics_lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Clevermate Chess Academy//Scheduler Engine v1.0//EN",
+        f"PRODID:-//{ACADEMY_NAME}//Scheduler Engine v1.0//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
-        f"X-WR-CALNAME:Clevermate - Coach {coach_name} Schedule",
+        f"X-WR-CALNAME:{ACADEMY_NAME} - Coach {coach_name} Schedule",
         "X-WR-TIMEZONE:Asia/Kolkata"
     ]
 
@@ -65,7 +66,7 @@ def generate_coach_ics(coach_name: str, scheduled_classes: List[Dict[str, Any]])
             f"DTEND:{dtend_str}",
             f"SUMMARY:♟️ Chess Class: {level} (Batch {batch_type})",
             f"DESCRIPTION:Coach: {coach_name}\\nLevel: {level}\\nBatch Type: {batch_type}\\nStudents ({len(stu_ids)}): {formatted_students}",
-            "LOCATION:Clevermate Chess Academy / Online Session",
+            f"LOCATION:{ACADEMY_NAME} / Online Session",
             "STATUS:CONFIRMED",
             "END:VEVENT"
         ])

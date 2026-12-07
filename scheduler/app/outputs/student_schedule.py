@@ -1,4 +1,5 @@
 from typing import List, Dict, Any
+from app.branding import ACADEMY_NAME
 from datetime import datetime
 from app.models.schedule import ScheduleResult
 from app.utils.time_utils import parse_time_slot_sort_key
@@ -157,10 +158,10 @@ def generate_student_ics(student_id_or_name: str, scheduled_classes: List[Dict[s
     ics_lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Clevermate Chess Academy//Student Engine v1.0//EN",
+        f"PRODID:-//{ACADEMY_NAME}//Student Engine v1.0//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
-        f"X-WR-CALNAME:Clevermate - Student {student_display_name} Schedule",
+        f"X-WR-CALNAME:{ACADEMY_NAME} - Student {student_display_name} Schedule",
         "X-WR-TIMEZONE:Asia/Kolkata"
     ]
 
@@ -186,7 +187,7 @@ def generate_student_ics(student_id_or_name: str, scheduled_classes: List[Dict[s
             f"DTEND:{dtend_str}",
             f"SUMMARY:♟️ Chess Class with Coach {coach_name} ({level})",
             f"DESCRIPTION:Student: {student_display_name}\\nCoach: {coach_name}\\nLevel: {level}\\nBatch Type: {batch_type}",
-            "LOCATION:Clevermate Chess Academy",
+            f"LOCATION:{ACADEMY_NAME}",
             "STATUS:CONFIRMED",
             "END:VEVENT"
         ])

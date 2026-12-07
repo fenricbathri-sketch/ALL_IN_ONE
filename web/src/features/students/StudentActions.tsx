@@ -442,7 +442,7 @@ const ReactivateDialog: React.FC<{ student: ActionStudent; onClose: () => void; 
   const safe = useSafeSave();
   return (
     <ConfirmDialog open danger={false} busy={busy} title={`Reactivate ${name(student)} (${student.student_code})?`}
-      message="They come back as the same record with the same Clevermate ID. A Resume — reassign ticket opens in the Action Center to give them their classes again."
+      message="They come back as the same record with the same Student ID. A Resume — reassign ticket opens in the Action Center to give them their classes again."
       confirmLabel="Reactivate" onClose={onClose}
       onConfirm={async () => {
         setBusy(true);

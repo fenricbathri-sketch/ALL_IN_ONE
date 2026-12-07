@@ -36,8 +36,12 @@ const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
 app.disable('x-powered-by');
-// Only trust X-Forwarded-For when explicitly deployed behind a reverse proxy.
-if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY);
+// Only trust X-Forwarded-For when deployed behind a reverse proxy. Railway always is (security sweep 2026-12-05): without
+// this every request seemed to come from Railway's proxy, so the whole academy shared ONE rate-limit bucket (30 Settings /
+// account requests a minute for everyone) and every log line had the same address. One hop = the address Railway's edge
+// saw (the right-most X-Forwarded-For entry), which a client cannot fake. TRUST_PROXY still wins when set.
+const trustProxy = process.env.TRUST_PROXY || (process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PUBLIC_DOMAIN ? '1' : '');
+if (trustProxy) app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
 
 // Security headers on every response (CSP + HSTS in production only).
 const headers = securityHeaders(isProduction);
@@ -55,6 +59,10 @@ if (isProduction) {
   });
 }
 
+// The Excel import sends its file as base64 (up to 8 MB → about 11 MB of JSON); every other request stays at 1 MB.
+// Before (security sweep 2026-12-05) a workbook over ~750 KB was refused as "Invalid request body." The route itself
+// still checks the decoded size (≤ 8 MB), the file type and the Settings lock.
+app.use('/api/schedule/upload', express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 // No CORS middleware on purpose: the API is same-origin only, so browsers block other sites.

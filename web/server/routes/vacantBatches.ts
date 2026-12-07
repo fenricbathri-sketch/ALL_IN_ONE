@@ -128,7 +128,7 @@ export const vacantBatchRoutes: RouteDef[] = [
       if (acknowledge && mode !== 'override') throw new HttpError(400, "Only a manual override may go outside the student's times.");
       const who = await deps.identity();
       const code = who.code(student);
-      if (!code) throw new HttpError(422, 'This student has no Clevermate ID yet, so the engine cannot place them.');
+      if (!code) throw new HttpError(422, 'This student has no Student ID yet, so the engine cannot place them.');
       const plan = await deps.enginePost<any>('/api/v2/vacant-batches/plan', {
         month, batch_key: key, student_id: code, mode, dates, allow_level_apart: b.allow_level_apart === true,
         acknowledge_times: acknowledge,

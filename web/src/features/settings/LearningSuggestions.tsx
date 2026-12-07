@@ -55,7 +55,7 @@ export const LearningSuggestions: React.FC = () => {
         setMsg({ tone: 'success', text: `"${pending.s.label}" is now ${pending.s.suggested}. New suggestions use it at once.` });
       } else {
         const id = pending.s.clevermate_id;
-        if (!id) throw new Error('This student has no Clevermate record to save to.');
+        if (!id) throw new Error('This student has no student record to save to.');
         const { prefs } = await apiFetch<{ prefs: Record<string, any> | null }>(`/api/students/${id}/time-preferences`);
         const note = `Strictness set from the decision history (${pending.s.text.split(':')[1]?.trim().split('.')[0] || 'learning'}).`.slice(0, 300);
         await apiFetch(`/api/students/${id}/time-preferences`, { method: 'PUT', body: { ...(prefs || {}), strictness: pending.s.suggested, source_note: note } });

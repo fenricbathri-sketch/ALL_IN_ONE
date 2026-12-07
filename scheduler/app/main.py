@@ -91,14 +91,17 @@ app.add_middleware(
 @app.middleware("http")
 async def normalize_serverless_routing(request, call_next):
     """
-    Normalizes incoming request paths across local, Docker, Render, and Vercel serverless environments.
-    Handles rewrites where /api/(.*) -> /api/index.py or proxy headers strip/add prefixes.
+    Old serverless rewrite: /api/index.py/<x> and /index.py/<x> are served as /api/<x>.
+
+    Security sweep 2026-12-06: this middleware runs AFTER the service-token check (Starlette runs the last-registered
+    middleware first, and install_security below is registered later). It used to trust an X-Matched-Path /
+    X-Vercel-Matched-Path header and rewrite the path to it, so a request for the open /health path carrying
+    "X-Matched-Path: /api/<anything>" reached any engine route without the token. Clevermate never runs behind Vercel, so
+    no header is trusted any more. The two rewrites left only start from paths that are not open, so the token check has
+    already run for them.
     """
     path = request.scope.get("path", "")
-    matched_path = request.headers.get("x-matched-path") or request.headers.get("x-vercel-matched-path")
-    if matched_path and matched_path.startswith("/api/") and not path.startswith("/api/"):
-        request.scope["path"] = matched_path
-    elif path.startswith("/api/index.py"):
+    if path.startswith("/api/index.py"):
         sub = path[len("/api/index.py"):]
         request.scope["path"] = ("/api" + sub) if sub else "/api/health"
     elif path.startswith("/index.py"):
@@ -1848,7 +1851,11 @@ def build_summary(res: Dict[str, Any]) -> Dict[str, Any]:
         return {"protected": True, "reason": res.get("protected_reason"), "schedule_id": res.get("schedule_id")}
     short = [u for u in res.get("unscheduled_records", []) or [] if (u.get("remaining_classes") or 0) > 0]
     total = int(res.get("total_students_considered") or 0)
+    # Clevermate's Clear all as the build started (None = never cleared): public.schedule_month_record_build refuses a
+    # build that started before the latest Clear all, so its old numbers never come back on Today
+    epoch = {"data_epoch": res.get("data_epoch")} if "data_epoch" in res else {}
     return {
+        **epoch,
         "protected": False,
         "schedule_id": res.get("schedule_id"),
         "classes": len(res.get("scheduled_classes", []) or []),

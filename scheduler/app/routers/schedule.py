@@ -8,7 +8,7 @@ from typing import Optional
 from app.engine.clock import current_month
 from fastapi import APIRouter
 
-from app.storage.database import load_clevermate_config_db, read_only_request
+from app.storage.database import data_epoch_db, load_clevermate_config_db, read_only_request
 from app import main as _m
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
@@ -19,6 +19,8 @@ router = APIRouter()
 @router.post("/api/schedule/run")
 @router.post("/api/schedule/generate")
 def trigger_scheduling_run(req: ScheduleRequest):
+    # Clevermate's Clear all as this build starts: checked again just before saving (see _finish_run)
+    epoch = data_epoch_db()
     ensure_active_data()
     if not _m.ACTIVE_DATA.get("students") and not _m.ACTIVE_DATA.get("batches"):
         raise HTTPException(status_code=400, detail="No master students or batches exist in Master Data Hub. Please create students and batches first.")
@@ -74,7 +76,7 @@ def trigger_scheduling_run(req: ScheduleRequest):
                                reschedule_student_ids=req.reschedule_student_ids or None, engine=engine, collector=collector)
     except ScheduleIntegrityError as e:
         raise HTTPException(status_code=422, detail=f"Schedule rejected: {e}")
-    return _finish_run(req, result, s_date, e_date, mode, engine, version, collector)
+    return _finish_run(req, result, s_date, e_date, mode, engine, version, collector, epoch=epoch)
 
 
 def engine_students(s_date: date, e_date: date) -> List[StudentModel]:
@@ -101,8 +103,24 @@ def engine_students(s_date: date, e_date: date) -> List[StudentModel]:
     return students
 
 
-def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str, version: str, collector: Dict[str, Any]):
+_UNCHECKED = object()
+
+CLEARED_DURING_BUILD = ("All data was cleared while this month was being built, so this build was not saved "
+                        "(it was made from the old students). Build the month again.")
+
+
+def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str, version: str, collector: Dict[str, Any],
+                epoch: Any = _UNCHECKED):
+    """
+    Saves a finished run. `epoch` = data_epoch_db() when the run started: if Clevermate's Clear all ran since then, the run
+    was made from data that no longer exists and nothing is saved (owner 2026-12-05: January's 200 students came back on
+    Today after Clear all). The build summary carries the epoch, so Clevermate also refuses to record such a build.
+    """
+    if epoch is not _UNCHECKED and data_epoch_db() != epoch:
+        raise HTTPException(status_code=409, detail=CLEARED_DURING_BUILD)
     res_dict = result.model_dump()
+    if epoch is not _UNCHECKED:
+        res_dict["data_epoch"] = epoch
     res_dict["engine_version"] = engine           # every month carries the engine that built it
     if collector.get("v2"):
         res_dict["engine_v2"] = {"status": "/".join(sorted({i.get("status", "") for i in collector["v2"]})),
@@ -268,7 +286,7 @@ def export_monthly_matrix_excel_api(schedule_id: str, month: Optional[str] = Que
         config=_m.CURRENT_CONFIG
     )
     s_date_str = result.start_date or "month"
-    filename = f"Clevermate_Schedule_{s_date_str[:7]}.xlsx"
+    filename = f"Academy_Schedule_{s_date_str[:7]}.xlsx"
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

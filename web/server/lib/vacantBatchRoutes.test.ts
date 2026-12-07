@@ -124,7 +124,7 @@ test('bad input never reaches the engine; a refused apply leaves no preview behi
   await refused(assign({ ...base, month: '2030-02' }), 400, /has passed/);
   await refused(assign({ ...base, student_id: 'x' }), 400, /student/);
   await refused(assign({ ...base, dates: ['5 March'] }), 400, /Dates/);
-  await refused(assign({ ...base, student_id: '99999999-9999-4999-8999-999999999999' }), 422, /Clevermate ID/);
+  await refused(assign({ ...base, student_id: '99999999-9999-4999-8999-999999999999' }), 422, /Student ID/);
   assert.equal(calls.engine.length, 0);
   vacantDeps.applyChangeSet = (async () => { throw new HttpError(409, 'The schedule changed since the preview.', 'stale'); }) as any;
   await refused(assign(base), 409, /changed/);

@@ -14,8 +14,8 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Clevermate',
-          short_name: 'Clevermate',
+          name: 'Academy Management',
+          short_name: 'Academy',
           description: 'Chess academy management: schedule, attendance, students, coaches, curriculum and reports.',
           theme_color: '#ffffff',
           background_color: '#ffffff',

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Users, UserCheck, UserX, Shield, CalendarDays, BookOpen, CalendarClock, Layers, Search, UserPlus,
+  Users, UserCheck, UserX, Shield, CalendarDays, CalendarCheck, BookOpen, CalendarClock, Layers, Search, UserPlus,
   Eye, Edit3, KeyRound, Power, Trash2, RefreshCw, ScrollText, Settings, Archive, LayoutDashboard, GraduationCap, ShieldCheck,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { displayCoachName } from '../../../shared/names';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, ROLE_COMBOS } from '../../../shared/roles';
 import { LockedScreen } from '../ui';
@@ -35,6 +36,8 @@ interface AdminDashboardProps {
   initialTab?: AdminTab;
   title?: string;
   description?: string;
+  /** Extra buttons next to Refresh (the Coaches page links to Coach attendance). */
+  headerActions?: React.ReactNode;
 }
 
 const StatCard: React.FC<{ label: string; value: number | string; icon: React.ReactNode; tone?: string }> = ({ label, value, icon, tone = 'text-primary-600' }) => (
@@ -57,7 +60,7 @@ const StatusPill: React.FC<{ status: string }> = ({ status }) => (
   </span>
 );
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, settings, onSettingsChanged, onMyCoachProfileChanged, navbar = null, visibleTabs, initialTab, title = 'Admin Dashboard', description }) => {
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, settings, onSettingsChanged, onMyCoachProfileChanged, navbar = null, visibleTabs, initialTab, title = 'Admin Dashboard', description, headerActions }) => {
   const isSuper = profile.role === 'super_admin';
   const [tab, setTab] = useState<AdminTab>(initialTab || visibleTabs?.[0] || 'overview');
   const [people, setPeople] = useState<UserProfile[]>([]);
@@ -337,6 +340,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     <button onClick={() => setViewing(p)} title="View profile & syllabus" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><Eye className="w-3.5 h-3.5" /></button>
                     <button onClick={() => { setClassesCoach(p.id); setTab('classes'); }} title="View / assign classes" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><CalendarDays className="w-3.5 h-3.5" /></button>
+                    <Link to={`/coaches/attendance?coach=${p.id}`} title="Coach attendance" aria-label={`Attendance of ${p.full_name}`} className="p-1 rounded inline-block text-neutral-600 hover:bg-neutral-100"><CalendarCheck className="w-3.5 h-3.5" /></Link>
                     {canManage(p) && (
                       <>
                         <button onClick={() => setCoachEditing(p)} title="Edit coach profile" className="p-1 rounded text-success-700 hover:bg-success-50"><GraduationCap className="w-3.5 h-3.5" /></button>
@@ -424,9 +428,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
             <h1 className="text-fg font-semibold text-lg">{title}</h1>
             <p className="text-xs text-fg-muted">{description || `Signed in as ${profile.full_name} · ${COMBO_LABELS[comboOf(profile.role, coachingOn(profile))]}`}</p>
           </div>
-          <button onClick={load} className="px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-muted text-fg text-xs font-semibold inline-flex items-center gap-1.5">
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {headerActions}
+            <button onClick={load} className="px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-muted text-fg text-xs font-semibold inline-flex items-center gap-1.5">
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            </button>
+          </div>
         </div>
         <nav className={`max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto ${tabs.filter((t) => t.show !== false).length < 2 ? 'hidden' : ''}`}>
           {tabs.filter((t) => t.show !== false).map((t) => (

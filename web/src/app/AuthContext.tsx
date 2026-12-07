@@ -33,6 +33,10 @@ export interface AuthState {
 
 const Ctx = createContext<AuthState | null>(null);
 
+/** What the browser may read of app_settings (every column but recovery_owner_id: migration 20261231020000). */
+const APP_SETTINGS_COLUMNS = 'id, coach_can_delete_classes, coach_can_delete_month, archive_retention_days, contacts_required_enabled, '
+  + 'records_required_enabled, fees_module_enabled, academy_name, accent, logo_version, updated_at';
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -60,9 +64,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const reloadSettings = useCallback(async () => {
-    const { data } = await getSupabase()!.from('app_settings').select('*').eq('id', 1).maybeSingle();
+    const supabase = getSupabase()!;
+    let { data, error } = await supabase.from('app_settings').select(APP_SETTINGS_COLUMNS).eq('id', 1).maybeSingle();
+    // a database that has not run every migration yet (no logo_version, say) still has the table-wide read
+    if (error) ({ data } = await supabase.from('app_settings').select('*').eq('id', 1).maybeSingle());
     if (data) {
-      setSettings(data as AppSettings);
+      // Which account is the owner: staff only (security sweep 2026-12-06, migration 20261231020000). Until that migration
+      // has run the function is missing and the column is still readable, so read it the old way.
+      let ownerId: string | null = null;
+      const owner = await supabase.rpc('app_owner_id');
+      if (!owner.error) {
+        ownerId = (owner.data as string | null) ?? null;
+      } else {
+        const old = await supabase.from('app_settings').select('recovery_owner_id').eq('id', 1).maybeSingle();
+        ownerId = ((old.data as any)?.recovery_owner_id as string | null) ?? null;
+      }
+      setSettings({ ...(data as any), recovery_owner_id: ownerId } as AppSettings);
       rememberBranding((data as any).academy_name, (data as any).accent, 'logo_version' in (data as any) ? (data as any).logo_version ?? null : undefined);
     }
   }, []);

@@ -21,9 +21,12 @@ import { getAdmin, rpc } from '../core/supabase';
 import { queueResync } from '../core/resync';
 import { istMonth } from '../core/dates';
 import { forgetInEngine } from '../core/forget';
+import { removePhotosSoon } from '../core/photos';
 
 export const FORCE_PAGES = ['coaches', 'classes', 'admins', 'archive', 'class_reports', 'curriculum', 'attendance', 'month_end', 'fees', 'achievements', 'contacts', 'audit'] as const;
 export type ForcePage = (typeof FORCE_PAGES)[number];
+/** Page deletes that remove people or their contact cards (their photos go too). */
+const PEOPLE_PAGES = new Set<ForcePage>(['coaches', 'admins', 'contacts']);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,6 +45,8 @@ export const forceDeps = {
   engineWaitMs: 4_000,
   /** Students per database transaction in a many-student delete (see deleteStudents). */
   studentBatch: 25,
+  /** The photos of the people that went (security sweep 2026-12-05): best effort, bounded wait, never throws. */
+  removePhotos: (opts: { tidyAlive?: boolean } = {}) => removePhotosSoon(opts),
 };
 
 function uuid(v: unknown, what: string): string {
@@ -86,6 +91,7 @@ async function deleteAccount(actor: Actor, id: string, body: any) {
   const pin = forceInput(body);
   const r = await forceDeps.rpc<any>('account_force_delete', { p_actor: actor.id, p_pin: pin, p_target: id });
   const login = await forceDeps.deleteLogin(id);
+  await forceDeps.removePhotos();
   const after = await afterDelete(r.months, 'account deleted permanently');
   return ok({ success: true, name: r.name, username: r.username, classes: r.classes, students_unassigned: r.students_unassigned, login_removed: login, ...after });
 }
@@ -113,7 +119,8 @@ async function deleteStudents(actor: Actor, body: any) {
       if (e instanceof HttpError && e.code === 'not_found' && i + part.length < ids.length) continue;
       if (e instanceof HttpError && e.code === 'not_found' && count) break;
       if (!count) throw e;
-      // what went is gone for good: the engine still has to forget it and its months re-published
+      // what went is gone for good: its photos go, the engine still has to forget it and its months re-published
+      await forceDeps.removePhotos();
       await afterDelete([...months], 'students deleted permanently').catch(() => undefined);
       const status = e instanceof HttpError ? e.status : 500;
       throw new HttpError(status, `${count} of ${ids.length} students were deleted for good; the other ${ids.length - count} were not: ${e?.message || 'the delete stopped.'} Choose the remaining students and delete again.`, 'partial', { deleted: count });
@@ -122,6 +129,7 @@ async function deleteStudents(actor: Actor, body: any) {
     classesRemoved += Number(r?.classes_removed || 0);
     for (const m of Array.isArray(r?.months) ? r.months : []) months.add(String(m));
   }
+  await forceDeps.removePhotos();
   const after = await afterDelete([...months].sort(), 'students deleted permanently');
   return ok({ success: true, count, classes_removed: classesRemoved, ...after });
 }
@@ -133,6 +141,8 @@ async function deletePage(actor: Actor, which: ForcePage, body: any) {
   for (const a of (r.accounts || []) as { id: string; mode: string }[]) {
     if (a.mode === 'account' && (await forceDeps.deleteLogin(a.id))) logins++;
   }
+  // Accounts or contact cards went: so do their photos
+  if (PEOPLE_PAGES.has(which) || (r.accounts || []).length) await forceDeps.removePhotos({ tidyAlive: which === 'contacts' });
   const after = which === 'coaches' || which === 'admins' ? await afterDelete(r.months, `${r.label} deleted permanently`) : {};
   return ok({ success: true, page: which, label: r.label, removed: r.removed || {}, accounts: (r.accounts || []).length, kept: r.kept || [], logins_removed: logins, ...after });
 }

@@ -12,6 +12,8 @@ import { ApprovalsPage } from './pages/ApprovalsPage';
 import { SchedulePage } from './pages/SchedulePage';
 import { MessagesPage } from './pages/MessagesPage';
 import { StudentProfileRoute } from './pages/CoachStudentPage';
+import { CoachAttendancePage } from './pages/CoachAttendancePage';
+import { AgeSegregationPage } from './pages/AgeSegregationPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { FeesPage } from './pages/FeesPage';
 import { AchievementsPage } from './pages/AchievementsPage';
@@ -32,7 +34,7 @@ export default function App() {
     return (
       <MessageScreen
         title="Not connected"
-        message="Clevermate is not connected to its database yet. The administrator must set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the server environment."
+        message="The app is not connected to its database yet. The administrator must set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the server environment."
       />
     );
   }
@@ -112,11 +114,14 @@ const AppRoutes: React.FC = () => (
       <Route path="/students/:id" element={<StudentProfileRoute />} />
       <Route path="/students/:id/:tab" element={<StudentProfileRoute />} />
       <Route path="/coaches" element={<RequireStaff><CoachesRoute /></RequireStaff>} />
+      {/* Group K: Admin / Super Admin only (a coach sees their own classes in My schedule) */}
+      <Route path="/coaches/attendance" element={<RequireStaff><CoachAttendancePage /></RequireStaff>} />
       <Route path="/batches" element={<RequireStaff><BatchesPage /></RequireStaff>} />
       <Route path="/attendance" element={<RequireStaff><AttendancePage /></RequireStaff>} />
       <Route path="/fees" element={<RequireStaff><FeesPage /></RequireStaff>} />
       <Route path="/achievements" element={<RequireStaff><AchievementsPage /></RequireStaff>} />
       <Route path="/contacts" element={<RequireStaff><ContactsPage /></RequireStaff>} />
+      <Route path="/age-groups" element={<RequireStaff><AgeSegregationPage /></RequireStaff>} />
       <Route path="/audit" element={<RequireStaff><AuditPage /></RequireStaff>} />
       <Route path="/settings" element={<RequireStaff><SettingsPage /></RequireStaff>} />
       <Route path="/settings/:tab" element={<RequireStaff><SettingsPage /></RequireStaff>} />

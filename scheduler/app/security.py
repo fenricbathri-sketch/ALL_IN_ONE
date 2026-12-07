@@ -43,6 +43,11 @@ DEV_ORIGINS = {"http://localhost:5173", "http://127.0.0.1:5173"}
 LOGIN_MAX_FAILURES = 10          # failed logins allowed per client address ...
 LOGIN_WINDOW_SECONDS = 15 * 60   # ... within this window, then 429 until the window passes
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+# An .xlsx is a zip: a 10 MB file can unpack to gigabytes (a "zip bomb") when the workbook is read. Real academy sheets
+# unpack to a few MB; anything past these limits is refused before it is opened (security sweep 2026-12-05).
+MAX_XLSX_UNPACKED_BYTES = 200 * 1024 * 1024
+MAX_XLSX_ENTRIES = 2000
+MAX_XLSX_RATIO = 200
 MAX_BODY_BYTES = 12 * 1024 * 1024
 MIN_PASSWORD_LENGTH = 12
 
@@ -156,6 +161,23 @@ LOGIN_LIMITER = LoginLimiter()
 
 
 MIN_TOKEN_LENGTH = 20
+
+
+def token_weakness(token: str):
+    """
+    Why a configured SCHEDULER_TOKEN looks unsafe, or None (security sweep 2026-12-06). A token pasted as the command
+    that was meant to MAKE it ("$(openssl rand -hex 32)", "${{ secret() }}", `...`) is long enough to pass the length
+    check but is the same text in every copy of the setup guide; so is one character repeated. Logged at start-up only:
+    refusing every request would take the schedule offline on a server that is working today.
+    """
+    t = token or ""
+    if not t:
+        return None
+    if "$(" in t or "${" in t or "`" in t or any(c.isspace() for c in t):
+        return "it looks like the command that makes a token, not a token (set the command's OUTPUT instead)"
+    if len(set(t)) < 6:
+        return "it uses fewer than 6 different characters"
+    return None
 
 
 def _bearer(header: str):
@@ -275,13 +297,37 @@ async def read_excel_upload(file: UploadFile) -> bytes:
         raise HTTPException(status_code=413, detail=f"File is too large (limit {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
     if not content.startswith(EXCEL_SIGNATURES):
         raise HTTPException(status_code=400, detail="File not imported. This file is not a real Excel workbook.")
+    if content.startswith(b"PK"):
+        check_xlsx_unpacked_size(content)
     return content
+
+
+def check_xlsx_unpacked_size(content: bytes) -> None:
+    """Refuses an .xlsx whose parts would unpack to far more than any real sheet (sizes from the zip's own directory)."""
+    import io
+    import zipfile
+    bad = HTTPException(status_code=400, detail="File not imported. This workbook is damaged or far larger inside than a real sheet.")
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            infos = z.infolist()
+    except (zipfile.BadZipFile, ValueError, OSError):
+        raise bad
+    total = sum(max(0, i.file_size) for i in infos)
+    if len(infos) > MAX_XLSX_ENTRIES or total > MAX_XLSX_UNPACKED_BYTES:
+        raise bad
+    for i in infos:
+        if i.file_size > 1024 * 1024 and i.compress_size and i.file_size / i.compress_size > MAX_XLSX_RATIO:
+            raise bad
 
 
 def install_security(app) -> None:
     """Registers the middleware (last added runs first): headers -> cross-site check -> login."""
     if not os.environ.get("SCHEDULER_TOKEN", ""):
         log.warning("SCHEDULER_TOKEN is not set: only requests made directly on this computer will be answered")
+    weak = token_weakness(os.environ.get("SCHEDULER_TOKEN", ""))
+    if weak:
+        log.error("SCHEDULER_TOKEN is unsafe: %s. Make a new one (for example: python -c \"import secrets; "
+                  "print(secrets.token_urlsafe(32))\") and set it on both the web app and this engine.", weak)
     app.middleware("http")(auth_middleware)
     app.middleware("http")(same_origin_middleware)
     app.middleware("http")(security_headers_middleware)

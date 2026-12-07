@@ -1179,7 +1179,7 @@ def download_excel_template():
         raise HTTPException(status_code=404, detail="The import template is not installed on this server.")
     return FileResponse(
         path=sample_path,
-        filename="clevermate_import_template.xlsx",
+        filename="academy_import_template.xlsx",
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
 

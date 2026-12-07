@@ -3,20 +3,27 @@
  * classes, students with all their classes, classes still missing — with Build next month, the Action Center and the
  * coach messages. (Health score and the full list stay in the Action Center, which asks the engine.)
  */
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarCheck, Hammer, MessageSquare } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../../components/ui';
 import { MonthState, scheduling } from '../schedule/engineApi';
 import { addMonths, monthLabel, monthOf, todayISO } from '../schedule/shared';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 
 export const ScheduleCard: React.FC = () => {
   const now = monthOf(todayISO());
   const next = addMonths(now, 1);
   const [rows, setRows] = useState<MonthState[] | null>(null);
-  useEffect(() => {
+  const load = useCallback(() => {
     scheduling.months(now, next).then(setRows).catch(() => setRows([]));
   }, [now, next]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  // A build, publish, Clear all or Force delete anywhere: the two months' lines follow (owner 2026-12-05: January's 200
+  // students stayed on Today after Clear all until the page was opened again)
+  useLiveVersion(load, ['schedule']);
   const by = new Map<string, MonthState>((rows || []).map((r) => [r.month, r] as [string, MonthState]));
   const line = (m: string) => {
     const r = by.get(m);

@@ -248,7 +248,7 @@ test('clear all: also holidays, curriculum and Action Center marks; accounts, co
     'public.academy_logo', 'public.app_settings', 'public.engine_policy', 'public.level_names', 'public.level_tournament_targets',
     'public.curriculum_levels', 'public.curriculum_state', 'public.mail_settings', 'scheduler.active_metadata',
     // PINs, locks and recovery
-    'public.app_secrets', 'public.page_locks', 'public.page_unlock_sessions', 'public.pin_attempts', 'public.force_pin_attempts',
+    'public.app_secrets', 'public.page_locks', 'public.page_unlock_sessions', 'public.pin_attempts', 'public.force_pin_attempts', 'public.password_check_attempts',
     'public.pin_recovery_tokens', 'public.owner_pin_resets', 'public.recovery_contacts',
     // counters and bookkeeping: change counters, the next student number, the engine's forget list, the one new audit line
     'public.live_counters', 'scheduler.data_version', 'public.student_id_counters', 'public.purged_identities', 'public.audit_logs',
@@ -271,6 +271,33 @@ test('clear all: also holidays, curriculum and Action Center marks; accounts, co
   const audit = await t.service<any>(`select action from public.audit_logs`);
   assert.deepEqual(audit.map((a: any) => a.action), ['data.cleared_all']);
   assert.equal(await snaps('clear_all'), 1);
+});
+
+test('clear all: a month built before the clear never comes back on Today; a build after it is recorded (owner 2026-12-05)', async () => {
+  const stamp = (await t.service<any>(`select value from scheduler.active_metadata where key = 'data_cleared_at'`))[0]?.value;
+  assert.ok(stamp, 'Clear all stamps the moment it ran (the engine reads it)');
+  const LATER = '2099-01';
+  const record = (summary: Record<string, unknown>, task: string) =>
+    rpc('schedule_month_record_build', [owner, LATER, 'straight', JSON.stringify(summary), task]);
+  // the engine started this build before the clear (no stamp then): its 200 students are refused
+  const old = await record({ students: 200, students_full: 200, classes: 640, data_epoch: null }, 'T-OLD');
+  assert.equal(old.ok, false, JSON.stringify(old));
+  assert.equal(old.error, 'cleared');
+  assert.equal(await n(`public.schedule_months where month = $1`, [LATER]), 0, 'nothing recorded for the month');
+  const stale = await record({ students: 200, classes: 640, data_epoch: '2000-01-01T00:00:00.000000Z' }, 'T-OLDER');
+  assert.equal(stale.ok, false, 'an earlier clear is not this clear');
+  // a build that started after the clear carries the same stamp
+  assert.equal((await record({ students: 0, students_full: 0, classes: 0, data_epoch: stamp }, 'T-NEW')).ok, true);
+  assert.equal(await n(`public.schedule_months where month = $1`, [LATER]), 1);
+  // an engine older than this change sends no data_epoch: recorded as before
+  assert.equal((await record({ students: 0, classes: 0 }, 'T-LEGACY')).ok, true);
+  const built = await t.service<any>(`select metadata from public.audit_logs where action = 'schedule.built' order by id desc limit 1`);
+  assert.equal(built[0]?.metadata?.summary?.data_epoch, undefined, 'the stamp is bookkeeping, not part of the audit line');
+  // a second Clear all moves the stamp on
+  assert.equal((await rpc('data_clear_all', [owner, PIN])).ok, true);
+  const again = (await t.service<any>(`select value from scheduler.active_metadata where key = 'data_cleared_at'`))[0]?.value;
+  assert.notEqual(again, stamp);
+  assert.equal(await n(`public.schedule_months`), 0, 'the month built in between is gone again');
 });
 
 test('the snapshot is hidden from every app role, and audit tables stay append-only outside a purge', async () => {

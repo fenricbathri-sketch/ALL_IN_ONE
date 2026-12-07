@@ -3,17 +3,21 @@ import { Lock, User, LogIn, AlertCircle, KeyRound, Check } from 'lucide-react';
 import { signInWithUsername, apiFetch } from '../lib/api';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '../../shared/accounts';
 import { Turnstile, TURNSTILE_SITE_KEY } from './Turnstile';
-import { PRODUCT_NAME, usePublicBranding } from '../lib/branding';
+import { usePublicBranding } from '../lib/branding';
 import { AcademyMark } from './BoardMark';
 
 /** Sign-in and account screens: the academy's mark and name above one quiet card (fix plan step 4). */
 const Shell: React.FC<{ title: string; subtitle?: string; children: React.ReactNode }> = ({ title, subtitle, children }) => {
   const { name, logo } = usePublicBranding();
+  // the browser tab shows the academy's name on the sign-in screens too
+  React.useEffect(() => {
+    document.title = name;
+  }, [name]);
   return (
     <div className="min-h-screen bg-bg flex flex-col items-center justify-center p-4">
-      <div className="flex items-center gap-3 mb-6">
-        <AcademyMark name={name} logo={logo} size="lg" />
-        <span className="text-lg font-semibold text-fg">{name}</span>
+      <div className="flex flex-col items-center gap-3 mb-6 text-center">
+        <AcademyMark name={name} logo={logo} size="xl" />
+        <span className="text-xl font-semibold text-fg">{name}</span>
       </div>
       <div className="w-full max-w-md rounded-xl bg-surface border border-border p-6 shadow-md text-fg">
         <div className="pb-4 border-b border-border">
@@ -22,7 +26,7 @@ const Shell: React.FC<{ title: string; subtitle?: string; children: React.ReactN
         </div>
         {children}
       </div>
-      <p className="mt-6 text-xs text-fg-subtle">{PRODUCT_NAME} · chess academy management</p>
+      <p className="mt-6 text-xs text-fg-subtle">Chess academy management</p>
     </div>
   );
 };
@@ -147,7 +151,7 @@ export const ChangePasswordScreen: React.FC<{
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!current) return setError('Enter your current password.');
-    const v = validatePassword(pw);
+    const v = validatePassword(pw, username);
     if (v) return setError(v);
     if (pw !== pw2) return setError('The two passwords do not match.');
     if (pw === current) return setError('The new password must be different from the current one.');

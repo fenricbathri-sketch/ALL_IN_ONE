@@ -3,6 +3,8 @@
  * The server and the database check the role and the PIN again; these calls only carry them.
  */
 import { apiFetch } from '../../lib/api';
+import { invalidateShared } from '../../lib/sharedCache';
+import { refreshLiveVersion } from '../../lib/useLiveVersion';
 
 export type ForcePage =
   | 'coaches' | 'classes' | 'admins' | 'archive' | 'class_reports' | 'curriculum' | 'attendance' | 'month_end'
@@ -36,21 +38,33 @@ export interface PagePreview {
 
 const CONFIRM = 'DELETE';
 
+/**
+ * After a permanent delete (owner 2026-12-05: Today still showed January's 200 students after Clear all): the shared copies
+ * of the engine's answers (month health, Action Center, the month's schedule) are dropped at once and every open screen
+ * checks for changes now, instead of showing the old numbers until the next 30-second check or for up to 5 minutes.
+ */
+function afterPurge<T>(p: Promise<T>): Promise<T> {
+  return p.finally(() => {
+    invalidateShared();
+    refreshLiveVersion();
+  });
+}
+
 export const forceApi = {
   pinStatus: () => apiFetch<ForcePinStatus>('/api/force-delete/pin'),
   setPin: (current: string | null, next: string) =>
     apiFetch<{ action: 'created' | 'changed' }>('/api/force-delete/pin', { method: 'PUT', body: { current_pin: current, new_pin: next } }),
   accountPreview: (id: string) => apiFetch<AccountPreview>(`/api/force-delete/accounts/${id}`),
   deleteAccount: (id: string, pin: string) =>
-    apiFetch<{ name: string; classes: number; students_unassigned: number }>(`/api/force-delete/accounts/${id}`, { method: 'POST', body: { pin, confirm: CONFIRM } }),
+    afterPurge(apiFetch<{ name: string; classes: number; students_unassigned: number }>(`/api/force-delete/accounts/${id}`, { method: 'POST', body: { pin, confirm: CONFIRM } })),
   deleteStudents: (ids: string[], pin: string) =>
-    apiFetch<{ count: number; classes_removed: number }>('/api/force-delete/students', { method: 'POST', body: { ids, pin, confirm: CONFIRM } }),
+    afterPurge(apiFetch<{ count: number; classes_removed: number }>('/api/force-delete/students', { method: 'POST', body: { ids, pin, confirm: CONFIRM } })),
   pagePreview: (page: ForcePage) => apiFetch<PagePreview>(`/api/force-delete/pages/${page}`),
   deletePage: (page: ForcePage, pin: string) =>
-    apiFetch<{ label: string; removed: Record<string, number>; accounts: number; kept: { name: string; why: string }[] }>(
-      `/api/force-delete/pages/${page}`, { method: 'POST', body: { pin, confirm: CONFIRM } }),
+    afterPurge(apiFetch<{ label: string; removed: Record<string, number>; accounts: number; kept: { name: string; why: string }[] }>(
+      `/api/force-delete/pages/${page}`, { method: 'POST', body: { pin, confirm: CONFIRM } })),
   clearAll: (pin: string) =>
-    apiFetch<{ students: number; classes: number; removed: Record<string, number> }>('/api/admin/data/clear-all', { method: 'POST', body: { pin, confirm: CONFIRM } }),
+    afterPurge(apiFetch<{ students: number; classes: number; removed: Record<string, number> }>('/api/admin/data/clear-all', { method: 'POST', body: { pin, confirm: CONFIRM } })),
 };
 
 /** Plain names for what a page delete removes (the database answers with table names). */

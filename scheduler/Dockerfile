@@ -13,4 +13,4 @@ RUN python -m compileall -q app
 RUN useradd --create-home --uid 10001 engine && chown -R engine /app
 USER engine
 EXPOSE 8000
-CMD ["sh", "-c", "python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers"]
+CMD ["sh", "-c", "python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --no-server-header"]
