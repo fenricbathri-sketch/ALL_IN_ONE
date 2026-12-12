@@ -50,21 +50,26 @@ export const EmptyState: React.FC<{ icon?: React.ReactNode; title: string; messa
   </div>
 );
 
-export const PageHeader: React.FC<{ title: string; description?: React.ReactNode; actions?: React.ReactNode; icon?: React.ReactNode }> = ({
+/**
+ * `actionsBeside`: the actions stay at the top right beside the title at every width (they take at most 60% of the
+ * row and wrap inside it, right-aligned) instead of dropping under the title when the row is narrow.
+ */
+export const PageHeader: React.FC<{ title: string; description?: React.ReactNode; actions?: React.ReactNode; icon?: React.ReactNode; actionsBeside?: boolean }> = ({
   title,
   description,
   actions,
   icon,
+  actionsBeside,
 }) => (
-  <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
-    <div className="min-w-0">
+  <div className={cx('flex items-start justify-between gap-3 mb-5', !actionsBeside && 'flex-wrap')}>
+    <div className={cx('min-w-0', actionsBeside && 'flex-1')}>
       <h1 className="text-xl font-semibold text-fg flex items-center gap-2">
         {icon && <span className="text-fg-muted">{icon}</span>}
         {title}
       </h1>
       {description && <p className="text-sm text-fg-muted mt-1 max-w-2xl">{description}</p>}
     </div>
-    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    {actions && <div className={cx('flex flex-wrap items-center gap-2', actionsBeside && 'justify-end max-w-[60%]')}>{actions}</div>}
   </div>
 );
 

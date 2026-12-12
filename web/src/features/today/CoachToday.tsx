@@ -75,6 +75,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
       <PageHeader
         title={`Hello, ${profile.full_name.split(' ')[0]}`}
         description={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+        actionsBeside
         actions={
           <>
             {headerRight}

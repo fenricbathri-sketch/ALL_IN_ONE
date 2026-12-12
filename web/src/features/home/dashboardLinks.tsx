@@ -2,7 +2,7 @@
  * Dashboard links (owner request 2026-12-12): the link icons on every role's home dashboard, and the editor (Admins and
  * Super Admins) used both in Settings → Dashboard links and from the pencil on the icon row.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, CalendarDays, FileText, Globe, Link2, MessageCircle, Pencil, Trophy, Video } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Alert, Button, Card, Drawer, Field, Input, Skeleton, cx, toast } from '../../components/ui';
@@ -33,15 +33,53 @@ function useLinks() {
   return { links, error, load };
 }
 
-/** The icon row on the home dashboard. Nothing at all for a coach when no link is set. */
-export const DashboardLinksRow: React.FC = () => {
+const PILL = 'inline-flex items-center gap-2 rounded-full border border-border bg-surface text-sm font-medium text-fg shadow-sm';
+
+/** How much width the row may use: its share of the page header (beside the title), or the whole line on a phone. */
+function roomFor(nav: HTMLElement): number {
+  const holder = nav.parentElement;
+  if (!holder || !getComputedStyle(holder).display.includes('flex')) return nav.clientWidth;
+  const row = holder.parentElement;
+  const max = getComputedStyle(holder).maxWidth;
+  let room = row ? (max.endsWith('%') ? (row.clientWidth * parseFloat(max)) / 100 : row.clientWidth) : holder.clientWidth;
+  const gap = parseFloat(getComputedStyle(holder).columnGap) || 0;
+  for (const el of Array.from(holder.children)) if (el !== nav) room -= (el as HTMLElement).offsetWidth + gap;
+  return room;
+}
+
+/**
+ * The link icons at the top right of the home page. Each shows its name beside the icon when all of them fit on one
+ * line; otherwise icons only (the name stays as the tooltip and the screen-reader name). Nothing at all for a coach
+ * when no link is set.
+ */
+export const DashboardLinksRow: React.FC<{ className?: string }> = ({ className }) => {
   const { isStaff } = useAuth();
   const { links } = useLinks();
   const [editing, setEditing] = useState(false);
+  const [compact, setCompact] = useState(true);
+  const navRef = useRef<HTMLElement>(null);
+  const fullRef = useRef<HTMLDivElement>(null);
+  const editRef = useRef<HTMLSpanElement>(null);
   const shown = (links || []).filter((l) => safeHref(l.url));
+  const shape = shown.map((l) => `${l.icon}:${l.label}`).join('|');
+
+  useLayoutEffect(() => {
+    const nav = navRef.current, full = fullRef.current;
+    if (!nav || !full || !shape) return;
+    const decide = () => {
+      const pencil = editRef.current ? editRef.current.offsetWidth + 8 : 0;
+      setCompact(full.scrollWidth + pencil > roomFor(nav) + 0.5);
+    };
+    decide();
+    const ro = new ResizeObserver(decide);
+    ro.observe(nav.parentElement?.parentElement || nav.parentElement || nav);
+    ro.observe(full);
+    return () => ro.disconnect();
+  }, [shape]);
+
   if (!links || (!shown.length && !isStaff)) return null;
   return (
-    <nav aria-label="Links" className="flex flex-wrap items-center justify-end gap-2">
+    <nav ref={navRef} aria-label="Links" className={cx('flex flex-wrap items-center justify-end gap-2', className)}>
       {shown.map((l) => {
         const Icon = LINK_ICON[l.icon] || Link2;
         return (
@@ -52,18 +90,32 @@ export const DashboardLinksRow: React.FC = () => {
             rel="noopener noreferrer"
             title={`${l.label} (opens in a new tab)`}
             aria-label={`${l.label} (opens in a new tab)`}
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface p-2 sm:px-3 sm:py-1.5 text-sm font-medium text-fg shadow-sm hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className={cx(PILL, compact ? 'p-2' : 'px-3 py-1.5', 'hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus')}
           >
-            <Icon className="w-4 h-4 text-primary-600" aria-hidden />
-            <span className="hidden sm:inline">{l.label}</span>
+            <Icon className="w-4 h-4 shrink-0 text-primary-600" aria-hidden />
+            {!compact && <span className="max-w-[10rem] truncate">{l.label}</span>}
           </a>
         );
       })}
       {isStaff && (
-        <Button size="sm" variant="ghost" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing(true)} aria-label="Edit the dashboard links">
-          {shown.length ? '' : 'Add links'}
-        </Button>
+        <span ref={editRef} className="inline-flex">
+          <Button size="sm" variant="ghost" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing(true)} aria-label="Edit the dashboard links">
+            {shown.length ? '' : 'Add links'}
+          </Button>
+        </span>
       )}
+      {/* the same links with their names, never seen: its width says whether the names fit */}
+      <div ref={fullRef} aria-hidden className="fixed left-0 top-0 invisible pointer-events-none flex gap-2 whitespace-nowrap">
+        {shown.map((l) => {
+          const Icon = LINK_ICON[l.icon] || Link2;
+          return (
+            <span key={l.slot} className={cx(PILL, 'px-3 py-1.5')}>
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="max-w-[10rem] truncate">{l.label}</span>
+            </span>
+          );
+        })}
+      </div>
       <Drawer open={editing} onClose={() => setEditing(false)} size="lg" title="Dashboard links" description="Up to 4 links every role sees on the home page.">
         <DashboardLinksEditor />
       </Drawer>

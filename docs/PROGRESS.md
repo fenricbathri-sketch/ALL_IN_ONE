@@ -11,7 +11,7 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
   - Autosave 1 s after typing, on blur, and when the page is hidden or closed (keepalive).
   - Status "Saving…", "Saved", "Not saved, retrying". Character counter. "Clear note" with a confirm.
   - Two devices at once: the text typed here stays, and the other device's text is shown to copy.
-- **Link icons** (every role, top right of the Home page header, beside the title; on a phone they wrap under it as icons only, owner 2026-12-12): up to 4. An icon shows only when its link is set.
+- **Link icons** (every role, top right of the Home page, owner 2026-12-12: beside the title on tablets and laptops, in their own row above the greeting on phones; each name shows beside its icon when they all fit on one line, otherwise icons only with the name as tooltip; checked at 16 widths from 320 to 1920 px): up to 4. An icon shows only when its link is set.
   - Admins and Super Admins edit them in Settings → **Dashboard links**, or with the pencil at the end of the icon row.
   - Each slot has a label, an https:// link, one of 8 icons, and Remove.
 
