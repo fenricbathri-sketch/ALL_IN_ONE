@@ -4,7 +4,7 @@
  *     anyone else's through the table, the functions, the server's secret key, any view or function that could search or
  *     export it, and a browser that is not signed in
  *   • autosave and the stale-version path; 20,000 characters; control characters stripped (also on a direct write); clear
- *   • deleted with the account (Force delete), never copied into the purge snapshot; never in an audit row
+ *   • deleted with the account (Delete account and Force delete), never copied into the purge snapshot; never in an audit row
  * Made-up names and text only.
  */
 import { test, before, after } from 'node:test';
@@ -124,4 +124,13 @@ test('deleted with the account (Force delete): the note goes, and the purge snap
   const snaps = JSON.stringify((await t.db.query(`select data from app_private.purge_snapshots`)).rows);
   assert.ok(!snaps.includes(text) && !snaps.includes('zebra-'), 'no note text in any snapshot');
   assert.equal(Number((await t.db.query<any>(`select count(*) n from public.private_notes`)).rows[0].n), 3, 'everyone else keeps theirs');
+});
+
+test('deleted with the account (ordinary Delete account): the note goes too', async () => {
+  const extra = await t.createAccount({ role: 'admin', fullName: 'Leaving Admin Test' });
+  assert.equal((await save(extra, 'Leaving admin note', 0)).version, 1);
+  await t.db.query(`update public.profiles set account_status = 'inactive' where id = $1`, [extra]); // the app's "power icon" step
+  const r = (await t.service(`select public.account_delete($1, $2) r`, [owner, extra]))[0].r;
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(Number((await t.db.query<any>(`select count(*) n from public.private_notes where user_id = $1`, [extra])).rows[0].n), 0);
 });
