@@ -11,7 +11,7 @@ import { addDays, todayISO } from '../schedule/shared';
 import { StudentName, StudentNames } from '../students/StudentPanel';
 
 /** Coach landing page: today's classes in time order, each with Finish class; what still needs submitting. */
-export const CoachToday: React.FC = () => {
+export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ headerRight }) => {
   const profile = useProfile();
   const today = todayISO();
   const [sessions, setSessions] = useState<ClassSession[] | null>(null);
@@ -76,9 +76,12 @@ export const CoachToday: React.FC = () => {
         title={`Hello, ${profile.full_name.split(' ')[0]}`}
         description={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
         actions={
-          <Button icon={<CalendarPlus className="w-4 h-4" />} onClick={() => setOpen({ session: null })}>
-            Log a class
-          </Button>
+          <>
+            {headerRight}
+            <Button icon={<CalendarPlus className="w-4 h-4" />} onClick={() => setOpen({ session: null })}>
+              Log a class
+            </Button>
+          </>
         }
       />
       {notice && <Alert tone="success" className="mb-3">{notice}</Alert>}

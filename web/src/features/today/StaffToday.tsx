@@ -50,7 +50,7 @@ function useLocked<T>(url: string | null): Locked<T> {
 }
 
 /** Admin landing: the Command Center (NAVIGATION.md → Today). */
-export const StaffToday: React.FC = () => {
+export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ headerRight }) => {
   const { settings, profile, canApprove } = useAuth();
   const [d, setD] = useState<TodayData | null>(null);
   const attention = useNavCounts(true).attention;
@@ -97,7 +97,7 @@ export const StaffToday: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Today" description={`${new Date(`${todayStr}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · good ${now.getHours() < 12 ? 'morning' : now.getHours() < 17 ? 'afternoon' : 'evening'}, ${profile?.full_name.split(' ')[0]}`} />
+      <PageHeader title="Today" description={`${new Date(`${todayStr}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · good ${now.getHours() < 12 ? 'morning' : now.getHours() < 17 ? 'afternoon' : 'evening'}, ${profile?.full_name.split(' ')[0]}`} actions={headerRight} />
       <div className="flex flex-wrap gap-2 mb-4">
         <Link to="/students?new=1"><Button size="sm" icon={<UserPlus className="w-4 h-4" />}>Student</Button></Link>
         {canApprove && <Link to="/approvals?tab=direct"><Button size="sm" icon={<ClipboardCheck className="w-4 h-4" />}>Record attendance</Button></Link>}

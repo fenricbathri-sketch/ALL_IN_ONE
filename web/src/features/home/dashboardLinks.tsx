@@ -41,7 +41,7 @@ export const DashboardLinksRow: React.FC = () => {
   const shown = (links || []).filter((l) => safeHref(l.url));
   if (!links || (!shown.length && !isStaff)) return null;
   return (
-    <nav aria-label="Links" className="mb-4 flex flex-wrap items-center gap-2">
+    <nav aria-label="Links" className="flex flex-wrap items-center justify-end gap-2">
       {shown.map((l) => {
         const Icon = LINK_ICON[l.icon] || Link2;
         return (
@@ -51,10 +51,11 @@ export const DashboardLinksRow: React.FC = () => {
             target="_blank"
             rel="noopener noreferrer"
             title={`${l.label} (opens in a new tab)`}
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium text-fg shadow-sm hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            aria-label={`${l.label} (opens in a new tab)`}
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface p-2 sm:px-3 sm:py-1.5 text-sm font-medium text-fg shadow-sm hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <Icon className="w-4 h-4 text-primary-600" aria-hidden />
-            {l.label}
+            <span className="hidden sm:inline">{l.label}</span>
           </a>
         );
       })}
