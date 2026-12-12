@@ -662,6 +662,21 @@ only loads when opened). Test: every card of the old list appears exactly once o
 | L12 | Age Segregation screens: configuration, KPI strip, category selector with counts, per-category table, live re-render (midnight rollover) | K4: `/age-groups` (`AgeSegregationPage` + `features/ageSegregation/`), Records menu, Contacts PIN gate; cutoff pickers + rule, totals + Missing / Invalid drawer with Fix into Contacts, 24 counted groups, ordered blocks (`clustersOf`) and per-group list, search / filters, reload on student change and date rollover | ✅ | K4 |
 | L13 | Full verification of 10 §4's Phase 3 list (cutoff-day boundary, Feb 29) + regression pass | K5: `web/scripts/db/groupKChecklist.test.ts` — one test per box through the real routes on PGlite; mutation-checked; regression: only additive changes to `live_version` / `purge_tables`, all suites green | ✅ | K5 |
 
+## M. Home dashboard: My notes + link icons (owner request 2026-12-12)
+
+**Built 2026-12-12.** Two cards on every role's home page (Today). Nothing else on the page changed.
+
+| # | Feature | In Clevermate today | Status |
+|---|---|---|:-:|
+| M1 | One private plain-text note per signed-in person, nobody else can read it (Super Admin and owner included) | `public.private_notes` (migration `20261231050000_private_notes.sql`): one row per `user_id` (→ profiles, on delete cascade), RLS forced, one policy `user_id = auth.uid()` for every command; no grant to `service_role` or `anon`; the server reads and writes it **as the person** (their own token, `userClient` / `userRpc` in `server/core/supabase.ts`) | ✅ |
+| M2 | ≤ 20,000 characters, control characters stripped except new line / tab, paste keeps plain text | `public.note_plain_text` + trigger on every write; `check (char_length(body) <= 20000)`; the same rule in `web/shared/privateNotes.ts` for the page and the API | ✅ |
+| M3 | Autosave 1 s after typing, on blur, on page hidden / closed (keepalive); "Saving…", "Saved", "Not saved, retrying"; no Save button | `web/src/features/home/MyNotesCard.tsx` (retries 3 s → 30 s; Ctrl+S saves); `apiKeepalive` in `src/lib/api.ts`; loads once, never polls | ✅ |
+| M4 | Optimistic version; on a conflict keep the newer text and show the other to copy | `note_save(p_body, p_expected_version)` → `conflict: true` with the stored text; the card keeps what was typed here and shows the other text with "Copy it" | ✅ |
+| M5 | Clear note with a confirm step | `note_clear()`; ConfirmDialog "Clear your note?" | ✅ |
+| M6 | API, any signed-in role, 60 saves a minute a person; note text never in audit or logs | `GET` / `PUT /api/notes/me` (`server/routes/notes.ts`); saves not audited (spec); a conflict is answered 200 so no refused-request log holds text | ✅ |
+| M7 | Up to 4 link icons (Academy site, Meeting link, 2 spare), shown only when set, open in a new tab (`noopener noreferrer`) | `public.dashboard_links` (migration `20261231060000_dashboard_links.sql`): slot 1–4, label 1–30, https:// only ≤ 2048, icon from a fixed set; `DashboardLinksRow` in `src/features/home/dashboardLinks.tsx` | ✅ |
+| M8 | Admins and Super Admins edit (Settings → Dashboard links, and the pencil on the icon row); coaches only see and click; every change audited with old and new values | `dashboard_link_set` / `dashboard_link_remove` (SECURITY DEFINER, refuse a Coach; audit `dashboard_link.set` / `.remove`); `PUT` / `DELETE /api/dashboard-links/:slot` (staff), `GET /api/dashboard-links` (any role) | ✅ |
+
 ## Appendix 1 — Legacy Scheduler API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
 
 | Area | Endpoints (UI ✓ / not yet —) |

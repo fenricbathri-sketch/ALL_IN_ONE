@@ -23,7 +23,7 @@ export const SCHEDULE_TAB_LIST = [
 ] as const;
 export const SETTINGS_TAB_LIST = [
   ['academy', 'Academy'], ['academy-config', 'Academy configuration'], ['users', 'Users'], ['holidays', 'Holidays'], ['validation', 'Validation'],
-  ['security', 'Page locks & PINs'], ['deletion', 'Deletion & archive'], ['import', 'Master data import'], ['engine', 'Engine rules'],
+  ['security', 'Page locks & PINs'], ['links', 'Dashboard links'], ['deletion', 'Deletion & archive'], ['import', 'Master data import'], ['engine', 'Engine rules'],
 ] as const;
 const SCHEDULE_TABS: Record<string, string> = Object.fromEntries(SCHEDULE_TAB_LIST);
 const SETTINGS_TABS: Record<string, string> = Object.fromEntries(SETTINGS_TAB_LIST);

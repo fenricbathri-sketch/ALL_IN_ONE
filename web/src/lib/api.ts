@@ -74,6 +74,27 @@ export function apiSignal(path: string): void {
   }
 }
 
+/**
+ * A JSON request that still goes out while the tab is closing or being hidden (fetch keepalive), with the last sign-in.
+ * Nothing reads the answer. Browsers cap a keepalive body at 64 KB: false (nothing sent) when it is bigger.
+ */
+export function apiKeepalive(path: string, method: 'PUT' | 'POST', body: unknown): boolean {
+  const json = JSON.stringify(body);
+  if (new Blob([json]).size > 60_000) return false;
+  try {
+    void fetch(path, {
+      method,
+      keepalive: true,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', ...(lastToken ? { Authorization: `Bearer ${lastToken}` } : {}) },
+      body: json,
+    }).catch(() => undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The server did not answer (time limit, lost connection): the request may or may not have been carried out. */
 export function isUnanswered(e: unknown): boolean {
   return e instanceof ApiError && (e.code === 'timeout' || e.code === 'network');

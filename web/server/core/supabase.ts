@@ -58,9 +58,41 @@ export function dbFailureStatus(code?: string): number {
   return 500;
 }
 
+/** The public (anon) key: what a browser uses. With a person's own sign-in it acts as that person, under RLS. */
+export function anonKey(): string {
+  return env('SUPABASE_ANON_KEY') || env('VITE_SUPABASE_ANON_KEY');
+}
+
+/**
+ * A client that acts AS the signed-in person (their own access token, the public key): auth.uid() is them and every RLS
+ * policy applies. For data only its owner may touch (private notes) and for functions that identify the caller by
+ * auth.uid() alone. Never cached: one per request.
+ */
+export function userClient(authorization: string | null | undefined): SupabaseClient {
+  const url = supabaseUrl();
+  const key = anonKey();
+  if (!url || !key) throw new HttpError(503, 'Server is not configured: SUPABASE_ANON_KEY (or VITE_SUPABASE_ANON_KEY) is missing.', 'not_configured');
+  const token = (authorization || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) throw new HttpError(401, 'Not signed in.', 'unauthenticated');
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    realtime: { transport: WebSocket as any },
+    global: { fetch: countingFetch, headers: { Authorization: `Bearer ${token}` } },
+  });
+}
+
+/** rpc() as the signed-in person (see userClient). */
+export function userRpc<T = any>(authorization: string | null | undefined, fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  return rpcWith<T>(userClient(authorization), fn, args);
+}
+
 /** Calls a SECURITY DEFINER function and turns its {ok:false,...} jsonb result into an HttpError. */
 export async function rpc<T = any>(fn: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await getAdmin().rpc(fn, args);
+  return rpcWith<T>(getAdmin(), fn, args);
+}
+
+async function rpcWith<T>(client: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await client.rpc(fn, args);
   if (error) {
     // Deliberate messages from our functions use SQLSTATE P0001 / 22023 / 23505 / 42501.
     const code = (error as any).code as string | undefined;

@@ -93,6 +93,9 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/contacts/students` | — | — | 🔒 contacts | 🔒 contacts | Student contact list (completeness, missing required) |
 | `GET` | `/api/contacts/students/:id` | — | — | 🔒 contacts | 🔒 contacts | One student's contact details (Student Profile tab) |
 | `PUT` | `/api/contacts/students/:id` | — | — | 🔒 contacts | 🔒 contacts | Save a student's contact details |
+| `GET` | `/api/dashboard-links` | — | ✓ | ✓ | ✓ | Dashboard links: the link icons every role sees on the home dashboard (only those that are set) |
+| `DELETE` | `/api/dashboard-links/:slot` | — | — | ✓ | ✓ | Dashboard links: remove one — Admins and Super Admins, audited |
+| `PUT` | `/api/dashboard-links/:slot` | — | — | ✓ | ✓ | Dashboard links: set one (label, https:// link, icon) — Admins and Super Admins, audited |
 | `GET` | `/api/engine-events` | — | — | ✓ | ✓ | Schedule → Changes: the event log (every change that can touch the schedule), newest first, with each repair |
 | `POST` | `/api/engine-events/:id/dismiss` | — | — | ✓ | ✓ | No repair needed (with a reason; audited); a waiting proposal is discarded |
 | `POST` | `/api/engine-events/:id/repair` | — | — | ✓ | ✓ | Suggest a repair: the engine re-plans the change's neighbourhood (< 1.5 s); ops → a change set preview (audited) |
@@ -138,6 +141,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/my/sessions` | — | ✓ | ✓ | ✓ | Coach: my published sessions (with roster names) |
 | `GET` | `/api/my/sessions.ics` | — | ✓ | ✓ | ✓ | Coach: my sessions as a calendar file |
 | `GET` | `/api/nav-counts` | — | — | ✓ | ✓ | Sidebar badges: pending approvals (approvers only), schedule attention |
+| `GET` | `/api/notes/me` | — | ✓ | ✓ | ✓ | My notes: the signed-in person's own private note (read as them; nobody else's, whatever the role) |
+| `PUT` | `/api/notes/me` | — | ✓ | ✓ | ✓ | My notes: autosave or clear the signed-in person's own note (optimistic version; 60 saves a minute) |
 | `GET` | `/api/people/lookup` | — | ✓ | ✓ | ✓ | Person picker: names for already-chosen IDs (same non-sensitive fields as search) |
 | `GET` | `/api/people/search` | — | ✓ | ✓ | ✓ | Person picker: students or coaches by name / Student ID (no contacts, fees or records) |
 | `GET` | `/api/planning/capacity` | — | — | ✓ | ✓ | Capacity: demand vs supply per level / weekday / start, "No coach available", the gap kinds, coach flags (read-only) |

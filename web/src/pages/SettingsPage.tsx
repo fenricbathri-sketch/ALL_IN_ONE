@@ -15,8 +15,9 @@ import { HolidaysPanel } from '../features/absences/HolidaysPanel';
 import { LockGate } from '../features/locks/LockGate';
 import { TournamentTargetsSettings } from '../features/settings/TournamentTargetsSettings';
 import { SETTINGS_TAB_LIST } from '../lib/navigation';
+import { DashboardLinksEditor } from '../features/home/dashboardLinks';
 
-type Tab = 'academy' | 'academy-config' | 'users' | 'holidays' | 'validation' | 'security' | 'deletion' | 'import' | 'engine';
+type Tab = 'academy' | 'academy-config' | 'users' | 'holidays' | 'validation' | 'security' | 'deletion' | 'import' | 'engine' | 'links';
 
 /**
  * Settings (NAVIGATION.md #14). Security and Deletion are Super Admin only (the API enforces it too).
@@ -64,6 +65,7 @@ export const SettingsPage: React.FC = () => {
       {t === 'deletion' && <SettingsView settings={settings} onSaved={reloadSettings} />}
       {t === 'import' && <ImportSettings />}
       {t === 'engine' && <EngineSettings />}
+      {t === 'links' && <DashboardLinksEditor />}
       </LockGate>
     </>
   );

@@ -243,10 +243,12 @@ test('clear all: also holidays, curriculum and Action Center marks; accounts, co
     // accounts, coach details and rules, coaches' own syllabus documents and contact cards
     'public.profiles', 'public.coach_profiles', 'public.coach_scheduling', 'public.coach_level_priority', 'scheduler.coach_rules',
     'public.syllabuses', 'public.syllabus_history', 'public.staff_contacts', 'public.user_display_prefs',
+    // each person's private note (only its writer may ever read it: never copied into a snapshot — it goes with its account)
+    'public.private_notes',
     // academy and engine settings, level names, the curriculum's ten level slots
     'public.academies', 'public.academy_settings', 'public.academy_hours', 'public.academy_batch_types', 'public.academy_config_versions',
     'public.academy_logo', 'public.app_settings', 'public.engine_policy', 'public.level_names', 'public.level_tournament_targets',
-    'public.curriculum_levels', 'public.curriculum_state', 'public.mail_settings', 'scheduler.active_metadata',
+    'public.curriculum_levels', 'public.curriculum_state', 'public.mail_settings', 'scheduler.active_metadata', 'public.dashboard_links',
     // PINs, locks and recovery
     'public.app_secrets', 'public.page_locks', 'public.page_unlock_sessions', 'public.pin_attempts', 'public.force_pin_attempts', 'public.password_check_attempts',
     'public.pin_recovery_tokens', 'public.owner_pin_resets', 'public.recovery_contacts',

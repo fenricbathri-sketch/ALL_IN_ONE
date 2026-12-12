@@ -2,6 +2,38 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Home dashboard — My notes + link icons · 2026-12-12 · **built and committed locally** (not pushed; migrations not applied to live)
+
+> Owner 2026-12-12: the "My notes" and "link icons" spec. FEATURE_MAP section M.
+
+**What was built**
+- **My notes** (every role, Today page, under the day's cards): one private plain-text note per person.
+  - Autosave 1 s after typing, on blur, and when the page is hidden or closed (keepalive).
+  - Status "Saving…", "Saved", "Not saved, retrying". Character counter. "Clear note" with a confirm.
+  - Two devices at once: the text typed here stays, and the other device's text is shown to copy.
+- **Link icons** (every role, top of Today): up to 4. An icon shows only when its link is set.
+  - Admins and Super Admins edit them in Settings → **Dashboard links**, or with the pencil at the end of the icon row.
+  - Each slot has a label, an https:// link, one of 8 icons, and Remove.
+
+**Migrations (additive only):** `20261231050000_private_notes.sql`, `20261231060000_dashboard_links.sql`.
+
+**Tests**
+- New: `scripts/db/privateNotes.test.ts` (7), `scripts/db/dashboardLinks.test.ts` (5), `server/lib/privateNotesRoutes.test.ts` (7), `server/lib/dashboardLinksRoutes.test.ts` (5), plus 2 checks in `scripts/security-offline.ts`.
+- What the notes tests prove:
+  - A Super Admin, the owner, an Admin and a Coach each get zero rows of another person's note, by table read, update, delete or insert.
+  - The service role and anon get nothing. The functions take no user id. No view or other function reads the table.
+  - The stale-version path; the 20,000 limit (emoji included); control characters stripped (also on a direct write).
+  - Clear; no audit row and no text anywhere; the note goes with the account on Force delete, and the purge snapshot never holds it.
+- What the links tests prove:
+  - A Coach is refused every write, in the database and through the routes; an Admin cannot write the table directly.
+  - Non-https links, bad labels, icons and slots are refused.
+  - Audit rows hold the before and after values. Unset or unsafe links are never sent.
+- Also checked in a browser on mocked data, at desktop and phone width: autosave, conflict, retry, keepalive, Clear, the bad-link message, and `rel`.
+- Results: lint ✅, build ✅, offline security 52/52, unit 175/175, database 338/338, scheduler 556 passed, 1 skipped (KPI gate included; no scheduler file changed).
+- **Not run:** the live part of `npm run test:security` (uses the live Supabase project, forbidden here). Run it once on deploy.
+
+**To ship:** push, then `npm run db:migrate`. The web server needs `VITE_SUPABASE_ANON_KEY` (or `SUPABASE_ANON_KEY`) at run time. It already has it on Railway: the account and system routes use it.
+
 ## Group K — phase K5 · Full verification · 2026-12-07 · **done — waiting for the owner's OK** (not committed; migrations not applied to live)
 
 > Owner 2026-12-07: "Group K: do phase K5". Model: Opus 5.5 (the table recommends high effort).

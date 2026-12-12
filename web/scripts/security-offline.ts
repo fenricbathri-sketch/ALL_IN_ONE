@@ -47,6 +47,7 @@ const COACH_OWN_WORK = new Set([
   'PUT /api/account/display',           // own text size and font (2026-12-03): only the caller's own row, audited
   'PUT /api/account/availability',      // own teaching hours (2026-12-04): only the caller's own coach_scheduling row, checked, audited
   'POST /api/locks/revoke-all',
+  'PUT /api/notes/me',                  // own private note (2026-12-12): saved AS the caller (auth.uid()), no user id from the browser
 ]);
 
 /** In-memory lock store: lock ON for every page; one valid session token per (user, page). */
@@ -128,6 +129,14 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   // Group K, K3 (10 CQ1): Tournament Age Segregation shows dates of birth — staff only, behind the Contacts lock, read-only
   const ages = all.filter((r) => r.path === '/api/contacts/age-segregation');
   check('Tournament Age Segregation is staff only, behind the Contacts PIN, read-only', ages.length === 1 && ages[0].method === 'GET' && ages[0].auth === 'staff' && ages[0].page === 'contacts');
+  // My notes (2026-12-12): exactly one read and one write, both for the caller's own note only — no route takes a person
+  const notes = all.filter((r) => r.path.startsWith('/api/notes'));
+  check('My notes: only GET / PUT /api/notes/me, any signed-in role, no other note route (nobody reads another person\'s note)',
+    notes.length === 2 && notes.every((r) => r.path === '/api/notes/me' && r.auth === 'user' && !r.page) && notes.some((r) => r.method === 'GET') && notes.some((r) => r.method === 'PUT'));
+  // Dashboard links (2026-12-12): everyone reads; only Admins / Super Admins write
+  const links = all.filter((r) => r.path.startsWith('/api/dashboard-links'));
+  check('Dashboard links: read by any signed-in role, set / removed by Admins and Super Admins only',
+    links.length === 3 && links.every((r) => (r.method === 'GET' ? r.auth === 'user' : r.auth === 'staff')));
 
   // Group G (requirement 16): every Settings API needs the Settings PIN when that lock is ON — Users (accounts), Security
   // (except the two e-mailed links), Academy Configuration changes and history, Engine rules (trainer priority), export.
