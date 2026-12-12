@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { Badge, Card, CardHeader, EmptyState, Skeleton } from '../../components/ui';
 import { FIDE_FORMATS, FIDE_LABELS, FideRecord, fideOf, formatFideRating } from '../../../shared/fide';
 import { FideHistoryRow, lifecycle, niceDate } from './lifecycle';
+import { LineChart, slot } from '../../components/charts';
 
 const SOURCE: Record<FideHistoryRow['source'], string> = { registration: 'Registration', tournament_record: 'Tournament', manual_correction: 'Correction' };
 
@@ -14,12 +15,18 @@ export const FideHistoryCard: React.FC<{ studentId: string; current: FideRecord 
   const [rows, setRows] = useState<FideHistoryRow[] | null>(null);
   const [withRecords, setWithRecords] = useState(false);
   const [err, setErr] = useState('');
+  // A new student clears the card; a reload of the same student (live check, own save) keeps the old line until the
+  // new history arrives, so the chart glides instead of flashing a skeleton. `current` is compared by value.
+  const currentKey = JSON.stringify(current ?? null);
+  useEffect(() => setRows(null), [studentId]);
   useEffect(() => {
-    setRows(null);
+    let live = true;
+    setErr('');
     lifecycle.fideHistory(studentId, true)
-      .then((r) => { setRows(r); setWithRecords(true); })
-      .catch(() => lifecycle.fideHistory(studentId, false).then((r) => { setRows(r); setWithRecords(false); }).catch((e) => setErr(e.message)));
-  }, [studentId, current]);
+      .then((r) => { if (live) { setRows(r); setWithRecords(true); } })
+      .catch(() => lifecycle.fideHistory(studentId, false).then((r) => { if (live) { setRows(r); setWithRecords(false); } }).catch((e) => live && setErr(e.message)));
+    return () => { live = false; };
+  }, [studentId, currentKey]);
   return (
     <Card>
       <CardHeader title="FIDE" subtitle="Each format has its own FIDE ID and rating. The history is kept for good; a newer FIDE tournament record updates the current rating." />
@@ -40,6 +47,7 @@ export const FideHistoryCard: React.FC<{ studentId: string; current: FideRecord 
         <EmptyState compact title="No FIDE history yet" description="Ratings typed at registration and FIDE tournament records appear here." />
       ) : (
         <div className="space-y-3">
+          <RatingLine rows={rows} />
           {FIDE_FORMATS.filter((f) => rows.some((r) => r.format === f)).map((f) => (
             <div key={f}>
               <p className="text-xs font-medium text-fg-muted mb-1">{FIDE_LABELS[f]}</p>
@@ -62,5 +70,26 @@ export const FideHistoryCard: React.FC<{ studentId: string; current: FideRecord 
         </div>
       )}
     </Card>
+  );
+};
+
+/** Rating over time, one line per format; a rating holds until the next one (UI_REDESIGN_PROMPT.md section 6). */
+const RatingLine: React.FC<{ rows: FideHistoryRow[] }> = ({ rows }) => {
+  const rated = rows.filter((r) => r.rating != null);
+  const dates: string[] = Array.from(new Set<string>(rated.map((r) => String(r.rated_on)))).sort();
+  if (dates.length < 2) return null;
+  const series = FIDE_FORMATS.filter((f) => rated.some((r) => r.format === f)).map((f, i) => {
+    let last: number | null = null;
+    const values = dates.map((d) => {
+      const hit = rated.filter((r) => r.format === f && r.rated_on === d).sort((a, b) => a.recorded_at.localeCompare(b.recorded_at)).pop();
+      if (hit) last = hit.rating;
+      return last;
+    });
+    return { key: f, label: FIDE_LABELS[f], color: slot(i), values };
+  });
+  return (
+    <div className="mb-2">
+      <LineChart height={180} ariaLabel="FIDE rating over time" labels={dates.map((d) => String(niceDate(d)))} series={series} legend={series.length > 1} />
+    </div>
   );
 };

@@ -32,6 +32,7 @@ import { VacantBatchesSection } from '../vacantBatches/VacantBatchesSection';
 import { vacantBatches as vacantApi } from '../vacantBatches/api';
 import { lifecycle } from '../students/lifecycle';
 import { StudentName } from '../students/StudentPanel';
+import { C, SegmentedBar } from '../../components/charts';
 
 type SectionId = 'schedule' | AbsenceSection | 'students' | 'compensation' | 'vacant';
 const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' | 'compensation' | 'vacant' }[] = [
@@ -409,6 +410,13 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                   <Button className="ml-auto" variant="success" icon={<CheckCheck className="w-4 h-4" />} onClick={() => setBulk(ready)}>Accept all recommended ({ready.length})</Button>
                 )}
               </Card>
+              {items.length > 0 && (
+                <SegmentedBar ariaLabel="Issues by group" parts={[
+                  { key: 'fix_now', label: 'Fix now', value: items.filter((i) => i.group === 'fix_now').length, color: C.critical },
+                  { key: 'decision', label: 'Your decision', value: items.filter((i) => i.group === 'decision').length, color: C.warning },
+                  { key: 'fyi', label: 'For your info', value: items.filter((i) => i.group === 'fyi').length, color: C.muted },
+                ]} />
+              )}
               <div className="flex flex-wrap gap-2">
                 {filterBtn('missing', 'Missing classes', counts.missing_classes ?? 0, 'text-danger-700')}
                 {filterBtn('fix', 'Needs a fix', counts.needs_fix ?? 0, 'text-danger-700')}

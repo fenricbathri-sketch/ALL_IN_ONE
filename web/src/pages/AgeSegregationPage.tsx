@@ -21,6 +21,7 @@ import { ageApi, AgeRoster, AgeRosterRow } from '../features/ageSegregation/api'
 import { CheckSettings, ConfigPanel } from '../features/ageSegregation/ConfigPanel';
 import { eligibleText, Student, studentName, StudentRows } from '../features/ageSegregation/StudentRows';
 import { DobDrawer } from '../features/ageSegregation/DobDrawer';
+import { BarChart, C, ChartCard, SegmentedBar } from '../components/charts';
 
 export const AgeSegregationPage: React.FC = () => (
   <>
@@ -76,7 +77,8 @@ const Body: React.FC = () => {
   }, [handleLockError]);
   useEffect(() => load(), [load]);
   // A date of birth, level, batch or coach change and a new student all write an audit row
-  useLiveVersion(load, ['audit', 'schedule', 'config', 'accounts']);
+  // students: a date of birth typed or corrected anywhere moves a student between groups (UI_REDESIGN_PROMPT.md section 6)
+  useLiveVersion(load, ['audit', 'schedule', 'config', 'accounts', 'students']);
   useNewDay(load);
 
   if (error && !data) {
@@ -160,6 +162,22 @@ const Results: React.FC<{ data: AgeRoster }> = ({ data }) => {
           hint={result.invalid.length ? <Button size="sm" onClick={() => setFixing(true)}>Show and fix</Button> : 'Nothing to fix'}
         />
       </div>
+
+      {result.valid.length > 0 && (
+        <ChartCard className="mb-4" title="Students per age group" subtitle="Each student at the youngest group they can play; the tooltip and table also give everyone eligible. Click a bar to list the group" live={['students', 'config']}
+          table={{ columns: ['Group', 'Youngest group here', 'Everyone eligible'], rows: AGE_CATEGORIES.map((n) => [categoryLabel(n), result.valid.filter((s) => s.eligible_from === n).length, countOf(n)]) }}>
+          <BarChart height={190} ariaLabel="Students per age group"
+            data={AGE_CATEGORIES.map((n) => ({ label: `U${n}`, hint: `${categoryLabel(n)} · ${countOf(n)} eligible in all`, values: [result.valid.filter((s) => s.eligible_from === n).length] }))}
+            series={[{ key: 'n', label: 'Students', color: C.accent }]} highlight={group === null ? undefined : AGE_CATEGORIES.indexOf(group)}
+            onSelect={(i) => pickGroup(group === AGE_CATEGORIES[i] ? null : AGE_CATEGORIES[i])} />
+          <div className="mt-4">
+            <SegmentedBar ariaLabel="Dates of birth on file" parts={[
+              { key: 'ok', label: 'Valid date of birth', value: result.valid.length, color: C.good },
+              { key: 'bad', label: 'Missing or invalid', value: result.invalid.length, color: C.warning },
+            ]} />
+          </div>
+        </ChartCard>
+      )}
 
       <p className="text-sm text-fg mb-2" data-testid="check-summary">
         {settings.name && <strong className="font-semibold">{settings.name} · </strong>}

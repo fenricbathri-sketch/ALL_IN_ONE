@@ -279,8 +279,9 @@ test('every account change moves the accounts counter that open screens poll (li
   assert.ok((await v()) > before, 'deactivated');
   const keys = Object.keys((await t.service(`select public.live_version() j`))[0].j).sort();
   // coach_attendance_version: Group K (migration 20261231030000) — the Coach Profile reloads when a class is verified
+  // fees / records / students: live charts (migration 20261231070000, UI_REDESIGN_PROMPT.md section 3)
   assert.deepEqual(keys, ['accounts_version', 'attendance_version', 'audit_version', 'class_logs_version', 'coach_attendance_version',
-                          'config_version', 'curriculum_version', 'schedule_version']);
+                          'config_version', 'curriculum_version', 'fees_version', 'records_version', 'schedule_version', 'students_version']);
   await assert.rejects(t.as(x, `select * from public.live_counters`), /permission denied/);
 });
 
@@ -344,4 +345,28 @@ test("only the owner changes the owner's login ID, to a free one; every other pa
   await assert.rejects(t.service(`update public.profiles set username = 'sneaky' where id = $1`, [owner]), /permanent/, 'no other path');
   const a = await t.service(`select metadata from public.audit_logs where action = 'account.login_id_changed'`);
   assert.deepEqual(a[0].metadata.changes.login_id, { from: 'owner01', to: 'OWNERNEW' });
+});
+
+test('live charts: fees, achievements and students each move their own counter (UI_REDESIGN_PROMPT.md section 3)', async () => {
+  const lv = async () => (await t.service(`select public.live_version() j`))[0].j as Record<string, number>;
+  let before = await lv();
+  await t.service(`update public.fee_payments set amount = amount where false`);
+  assert.ok((await lv()).fees_version > before.fees_version, 'fee payments');
+  before = await lv();
+  await t.service(`update public.fee_plans set monthly_fee = monthly_fee where false`);
+  assert.ok((await lv()).fees_version > before.fees_version, 'fee plans');
+  before = await lv();
+  await t.service(`update public.tournament_records set position = position where false`);
+  assert.ok((await lv()).records_version > before.records_version, 'tournament records');
+  before = await lv();
+  await t.service(`update public.students set full_name = full_name where false`);
+  const after = await lv();
+  assert.ok(after.students_version > before.students_version, 'students');
+  assert.equal(after.fees_version, before.fees_version, 'a student edit does not reload fee charts');
+  before = await lv();
+  await t.service(`update public.student_contacts set email = email where false`);
+  assert.ok((await lv()).students_version > before.students_version, 'student contacts');
+  before = await lv();
+  await t.service(`update public.staff_contacts set email = email where false`);
+  assert.ok((await lv()).accounts_version > before.accounts_version, 'staff contacts (Contacts → Coaches)');
 });

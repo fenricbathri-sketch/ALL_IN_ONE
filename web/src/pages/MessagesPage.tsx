@@ -20,6 +20,7 @@ import { useLiveVersion } from '../lib/useLiveVersion';
 import { getSupabase } from '../lib/supabase';
 import { NEUTRAL_THEME } from '../lib/themes';
 import type { Batch, CoachDirectoryEntry } from '../types';
+import { BarChart, C, ChartCard, KpiRow, StatTile } from '../components/charts';
 
 type Tab = 'days' | 'coach' | 'academy' | 'daily';
 
@@ -91,6 +92,7 @@ const CoachSchedule: React.FC<{ month: string }> = ({ month }) => {
   const [coach, setCoach] = useState('');
   const [dispatch, setDispatch] = useState(false);
   const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
+  useLiveVersion(reload);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState('');
   // A new month: pick the coach again (their text is for one month)
@@ -133,9 +135,29 @@ const CoachSchedule: React.FC<{ month: string }> = ({ month }) => {
             <DispatchDialog open={dispatch} onClose={() => setDispatch(false)} coach={coach} scheduleId={scheduleId || null} month={month} />
             {error && <Alert tone="danger">{error}</Alert>}
             {!coach ? (
-              <Card>
-                <EmptyState title="Choose a coach" message="Their schedule for the month appears here, ready to send." />
-              </Card>
+              (eff.coach_summaries || []).length ? (() => {
+                const list: { coach_name: string; classes_scheduled: number }[] = [...(eff.coach_summaries || [])].sort((a: any, b: any) => b.classes_scheduled - a.classes_scheduled);
+                const total = list.reduce((a, c) => a + (c.classes_scheduled || 0), 0);
+                return (
+                  <>
+                  {/* Messages are copied or shared outside the app, so there is no "sent" count; these come from the month's schedule */}
+                  <KpiRow className="mb-4">
+                    <StatTile label="Coaches with classes" value={list.filter((c) => c.classes_scheduled > 0).length} hint={`of ${list.length} in the schedule`} />
+                    <StatTile label="Classes this month" value={total} hint="across every coach's message" />
+                    <StatTile label="Most classes" value={list[0]?.classes_scheduled ?? 0} hint={list[0] ? displayCoachName(list[0].coach_name) : undefined} />
+                  </KpiRow>
+                  <ChartCard title="Classes per coach this month" subtitle="Click a coach to open their message" live={['schedule']}
+                    table={{ columns: ['Coach', 'Classes'], rows: list.map((c) => [displayCoachName(c.coach_name), c.classes_scheduled]) }}>
+                    <BarChart horizontal endLabels ariaLabel="Classes per coach" data={list.map((c) => ({ label: displayCoachName(c.coach_name), values: [c.classes_scheduled || 0] }))}
+                      series={[{ key: 'n', label: 'Classes', color: C.accent }]} onSelect={(i) => load(list[i].coach_name)} />
+                  </ChartCard>
+                  </>
+                );
+              })() : (
+                <Card>
+                  <EmptyState title="Choose a coach" message="Their schedule for the month appears here, ready to send." />
+                </Card>
+              )
             ) : text === null && !error ? (
               <Card>
                 <Skeleton lines={8} />

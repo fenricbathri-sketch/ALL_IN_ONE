@@ -2,6 +2,7 @@
 import React from 'react';
 import { CalendarCheck, CalendarDays, CircleSlash, Clock, ListChecks, UserCheck, UserX } from 'lucide-react';
 import { Card, CardHeader, Column, EmptyState, ProgressBar, StatCard, Table, cx } from '../../components/ui';
+import { BarChart, C, ChartCard, slot } from '../../components/charts';
 import {
   CoachAttendanceSummary, DistributionBucket, WeekSummary, formatPct, heldCount, monthLabelOf, rangeLabelOf,
 } from '../../../shared/coachAttendance';
@@ -102,6 +103,16 @@ export const PerformancePanel: React.FC<{
               <dd className="text-xs text-fg-muted">{s.leave_days} leave day{s.leave_days === 1 ? '' : 's'}</dd>
             </div>
           </dl>
+          <ChartCard title="Week by week" subtitle="Regular classes present, absent and pending, plus extra classes" live={['coach_attendance']}
+            table={{ columns: ['Week', 'Present', 'Absent', 'Pending', 'Extra'], rows: weeks.map((w) => [`Week ${w.week} · ${rangeLabelOf(w.from, w.to)}`, w.summary.P_reg, w.summary.A_reg, w.summary.U_reg, w.summary.E_conducted]) }}>
+            <BarChart
+              stacked
+              height={190}
+              data={weeks.map((w) => ({ label: `Week ${w.week}`, hint: rangeLabelOf(w.from, w.to), values: [w.summary.P_reg, w.summary.A_reg, w.summary.U_reg, w.summary.E_conducted] }))}
+              series={[{ key: 'p', label: 'Present', color: C.good }, { key: 'a', label: 'Absent', color: C.critical }, { key: 'u', label: 'Pending', color: C.muted }, { key: 'e', label: 'Extra held', color: slot(0) }]}
+              ariaLabel="Coach classes per week by status"
+            />
+          </ChartCard>
           <Table columns={columns} rows={weeks} rowKey={(w) => String(w.week)} />
           <div className="grid md:grid-cols-2 gap-4">
             <Distribution title="By class type" items={distribution.byType} total={held} />

@@ -21,6 +21,7 @@ import { CoachView, coachesInView, coachViewCounts } from './coachFilter';
 import { AccountForceDelete } from '../../features/forceDelete/AccountForceDelete';
 import { OwnerPinForgot } from '../../features/settings/OwnerPinForgot';
 import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
+import { BarChart, C, ChartCard, Donut, SegmentedBar, slot } from '../charts';
 
 export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'settings';
 
@@ -124,7 +125,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   useEffect(() => {
     load();
   }, [load]);
-  useLiveVersion(load, ['accounts']);
+  // class_logs: "Classes logged this month" per coach; schedule: section 6 (live charts, 2026-12-12)
+  useLiveVersion(load, ['accounts', 'class_logs', 'schedule']);
 
   const perUser = useMemo(() => new Map((stats?.per_user || []).map((u) => [u.user_id, u])), [stats]);
   const coachById = useMemo(() => new Map(coachProfiles.map((c) => [c.user_id, c])), [coachProfiles]);
@@ -408,6 +410,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     </div>
   );
 
+  // Charts (UI_REDESIGN_PROMPT.md section 6): classes logged per coach this month, roles, current vs past coaches
+  const accountCharts = (
+    <div className="grid lg:grid-cols-3 gap-4">
+      {(() => {
+        const ranked = coaches
+          .map((c) => ({ name: displayCoachName(c.full_name), n: perUser.get(c.id)?.month_count ?? 0 }))
+          .filter((x) => x.n > 0)
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 10);
+        return (
+          <ChartCard className="lg:col-span-2" title="Classes logged this month" subtitle="Per coach, top 10" live={['class_logs', 'accounts']}
+            table={{ columns: ['Coach', 'Classes'], rows: ranked.map((x) => [x.name, x.n]) }}>
+            <BarChart horizontal endLabels ariaLabel="Classes logged per coach this month" data={ranked.map((x) => ({ label: x.name, values: [x.n] }))}
+              series={[{ key: 'n', label: 'Classes', color: C.accent }]} />
+          </ChartCard>
+        );
+      })()}
+      {(() => {
+        const roleParts = (['super_admin', 'admin', 'coach'] as AppRole[]).map((r, i) => ({ key: r, label: ROLE_LABELS[r], value: people.filter((p) => p.role === r).length, color: slot(i) })).filter((x) => x.value > 0);
+        const current = coaches.filter((c) => coachActive(c)).length;
+        return (
+          <ChartCard title="Accounts" subtitle="By role; coaches current vs past" live={['accounts']}
+            table={{ columns: ['Group', 'Accounts'], rows: [...roleParts.map((x) => [x.label, x.value] as (string | number)[]), ['Current coaches', current], ['Past coaches', coaches.length - current]] }}>
+            <Donut size={130} ariaLabel="Accounts by role" parts={roleParts} center={{ value: people.length, label: 'accounts' }} />
+            <div className="mt-4">
+              <SegmentedBar ariaLabel="Current and past coaches" parts={[
+                { key: 'cur', label: 'Current coaches', value: current, color: C.accent },
+                { key: 'past', label: 'Past', value: coaches.length - current, color: C.muted },
+              ]} />
+            </div>
+          </ChartCard>
+        );
+      })()}
+    </div>
+  );
+
   const allTabs: { id: AdminTab; label: string; icon: React.ReactNode; show?: boolean }[] = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
     { id: 'coaches', label: 'Coaches', icon: <Users className="w-3.5 h-3.5" /> },
@@ -472,6 +510,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
               <StatCard label="Today's Classes" value={stats?.today_classes ?? '—'} icon={<CalendarClock className="w-3.5 h-3.5" />} tone="text-primary-600" />
               <StatCard label="This Month's Classes" value={stats?.month_classes ?? '—'} icon={<CalendarDays className="w-3.5 h-3.5" />} tone="text-primary-600" />
             </div>
+            {accountCharts}
             <div className="bg-surface border border-neutral-200 rounded-lg p-4">
               <div className="text-xs font-semibold text-neutral-500 mb-2">Coach availability</div>
               {coaches.length === 0 ? (
@@ -504,6 +543,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 </button>
               ))}
             </div>
+            {accountCharts}
             {coachView === 'past' && <p className="text-xs text-neutral-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
             {roleLegend}
             {renderSearchBar('Create Coach', () => openCreate('coach'), false)}

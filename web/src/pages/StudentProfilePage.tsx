@@ -22,7 +22,9 @@ import { TIME_ZONES } from '../features/students/StudentForm';
 import { FIELD_LABELS } from '../features/contacts/validation';
 import { searchPeople } from '../features/people/api';
 import { useLockStatus } from '../features/locks/api';
-import { AcademicProfileView } from '../features/students/AcademicProfileView';
+import { AcademicProfileView, AttendanceTrend } from '../features/students/AcademicProfileView';
+import { Meter } from '../components/charts';
+import { useLiveVersion } from '../lib/useLiveVersion';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -63,7 +65,9 @@ export const StudentProfilePage: React.FC = () => {
   const [error, setError] = useState('');
   const [life, setLife] = useState<StudentLifecycleInfo | null>(null);
   const [toast, setToast] = useState('');
+  const [rev, setRev] = useState(0);
   const load = () => {
+    setRev((n) => n + 1);
     lifecycle.info(id).then(setLife).catch(() => setLife(null));
     return apiFetch<{ student: Profile; quota: QuotaRow | null; month: string }>(`/api/students/${id}/profile`)
       .then((r) => {
@@ -78,6 +82,8 @@ export const StudentProfilePage: React.FC = () => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  // Live: another person's attendance approval, record or student edit redraws the header quota and the charts
+  useLiveVersion(() => { if (!byCode && id) void load(); }, ['attendance', 'students', 'records', 'schedule'], !byCode && Boolean(id));
   const photo = useHeaderPhoto(byCode ? '' : id);
 
   if (byCode) return codeError ? <Alert tone="danger">{codeError}</Alert> : <Card><Skeleton lines={3} /></Card>;
@@ -104,7 +110,7 @@ export const StudentProfilePage: React.FC = () => {
           {quota?.quota != null ? (
             <>
               <div className="flex justify-between text-xs mb-1"><span>{month}: {quota.completed}/{quota.quota} classes</span><span className={quota.over_quota ? 'text-danger-700' : 'text-fg-muted'}>{quota.over_quota ? 'over quota' : `${quota.remaining} left · ${quota.percent ?? 0}%`}</span></div>
-              <ProgressBar value={quota.completed} max={quota.quota} tone={quota.over_quota ? 'danger' : 'primary'} />
+              <Meter value={quota.completed} max={quota.quota} tone={quota.over_quota ? 'critical' : 'accent'} ariaLabel={`Quota ${month}: ${quota.completed} of ${quota.quota} classes`} />
             </>
           ) : (
             <span className="text-xs text-fg-muted">No quota set for {month} · {quota?.completed ?? 0} classes done</span>
@@ -129,7 +135,7 @@ export const StudentProfilePage: React.FC = () => {
           { id: 'contact', label: <>Contact <Lock className="w-3.5 h-3.5 text-fg-subtle" aria-label="locked" /></> },
         ]}
       />
-      {t === 'overview' && <div className="space-y-4"><Overview p={p} /><FideHistoryCard studentId={id} current={p} /></div>}
+      {t === 'overview' && <div className="space-y-4"><AttendanceTrend studentId={id} rev={rev} /><Overview p={p} /><FideHistoryCard studentId={id} current={p} /></div>}
       {t === 'schedule' && <ScheduleTab id={id} />}
       {t === 'breaks' && <StudentSchedulePanel student={actionStudent} onChanged={load} />}
       {t === 'attendance' && <StudentAttendancePanel studentId={id} month={month || monthOf(todayISO())} initialQuota={quota?.quota ?? null} onChanged={load} />}
@@ -228,7 +234,7 @@ const ProgressTab: React.FC<{ id: string }> = ({ id }) => {
   if (!p) return <Card><Skeleton lines={5} /></Card>;
   return (
     <div className="space-y-4">
-      <AcademicProfileView studentId={id} showHeader={false} />
+      <AcademicProfileView studentId={id} showHeader={false} showTrend={false} />
       <div className="grid md:grid-cols-3 gap-3">
         {p.levels.map((l: any) => {
           const pct = l.total ? Math.round((100 * l.covered) / l.total) : 0;

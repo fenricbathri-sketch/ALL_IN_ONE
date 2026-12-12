@@ -1,0 +1,142 @@
+/*
+ * Looks (UI_REDESIGN_PROMPT.md §5): a per-person choice on top of the tokens, <html data-skin="…"> (src/lib/theme.ts).
+ * Classic = no data-skin: today's graphite tournament hall, light / dark / system, the academy's accent.
+ * Every other look brings its own mode (theme.ts sets data-theme to match), neutrals, accent, nav, shadows and radius.
+ * Chart slots come from tokens.css (light or dark column, chosen by the mode) and were validated with the dataviz
+ * validator against each look's --cm-white (card surface). Contrast of every look: npm run check:contrast.
+ * Loaded after tokens.css, so these rules win over data-accent and the dark block.
+ */
+
+/* ── Paper: warm cream score sheet, ink-blue accent (light) ── */
+:root[data-skin="paper"] {
+  --cm-white: #fffdf8;
+  --cm-black: #14110d;
+  --cm-neutral-50: #f7f2e8;
+  --cm-neutral-100: #efe8da;
+  --cm-neutral-200: #e2d8c5;
+  --cm-neutral-300: #cdbfa6;
+  --cm-neutral-400: #66594a;
+  --cm-neutral-500: #5a4e40;
+  --cm-neutral-600: #4a4034;
+  --cm-neutral-700: #3a3229;
+  --cm-neutral-800: #2a241d;
+  --cm-neutral-900: #1f1a14;
+  --cm-neutral-950: #14110d;
+  --cm-accent-50: #f0f3fa;  --cm-accent-100: #dde4f4; --cm-accent-200: #bccaea; --cm-accent-300: #8fa6da;
+  --cm-accent-400: #6481c6; --cm-accent-500: #4563b0; --cm-accent-600: #344d96; --cm-accent-700: #2b3f7b;
+  --cm-accent-800: #263666; --cm-accent-900: #222f55; --cm-accent-950: #161d36;
+  --cm-nav-bg: #f2ecdf;
+  --cm-radius-lg: 0.875rem;
+  --cm-radius-xl: 1.125rem;
+  --cm-shadow-sm: 0 1px 2px rgb(60 45 20 / 0.06);
+  --cm-shadow-md: 0 8px 24px rgb(60 45 20 / 0.08);
+  --cm-shadow-lg: 0 16px 40px rgb(60 45 20 / 0.12);
+}
+
+/* ── Arctic: cool grey-blue, crisp corners, steel-blue accent (light) ── */
+:root[data-skin="arctic"] {
+  --cm-white: #ffffff;
+  --cm-black: #0d1116;
+  --cm-neutral-50: #f3f6f9;
+  --cm-neutral-100: #e8edf2;
+  --cm-neutral-200: #d8e0e8;
+  --cm-neutral-300: #c0ccd8;
+  --cm-neutral-400: #56636f;
+  --cm-neutral-500: #4b5866;
+  --cm-neutral-600: #3d4855;
+  --cm-neutral-700: #2f3843;
+  --cm-neutral-800: #212831;
+  --cm-neutral-900: #151b22;
+  --cm-neutral-950: #0d1116;
+  --cm-accent-50: #ecf6fb;  --cm-accent-100: #d3ebf6; --cm-accent-200: #a9d8ec; --cm-accent-300: #72bddd;
+  --cm-accent-400: #3e9ec6; --cm-accent-500: #2382aa; --cm-accent-600: #1a678a; --cm-accent-700: #185672;
+  --cm-accent-800: #18485f; --cm-accent-900: #173d51; --cm-accent-950: #0d2635;
+  --cm-nav-bg: #eaeff4;
+  --cm-radius-md: 0.375rem;
+  --cm-radius-lg: 0.5rem;
+  --cm-radius-xl: 0.625rem;
+  --cm-shadow-sm: 0 1px 2px rgb(13 30 50 / 0.06);
+  --cm-shadow-md: 0 6px 20px rgb(13 30 50 / 0.08);
+  --cm-shadow-lg: 0 14px 36px rgb(13 30 50 / 0.12);
+}
+
+/* ── Contrast: maximum contrast, black ink, strong borders (light) ── */
+:root[data-skin="contrast"] {
+  --cm-white: #ffffff;
+  --cm-black: #000000;
+  --cm-neutral-50: #ffffff;
+  --cm-neutral-100: #f0f0f0;
+  --cm-neutral-200: #d6d6d6;
+  --cm-neutral-300: #8f8f8f;
+  --cm-neutral-400: #2e2e2e;
+  --cm-neutral-500: #262626;
+  --cm-neutral-600: #1a1a1a;
+  --cm-neutral-700: #111111;
+  --cm-neutral-800: #080808;
+  --cm-neutral-900: #000000;
+  --cm-neutral-950: #000000;
+  --cm-accent-50: #eef1ff;  --cm-accent-100: #dbe1fe; --cm-accent-200: #b9c5fc; --cm-accent-300: #8b9ef8;
+  --cm-accent-400: #5a73f0; --cm-accent-500: #3550dc; --cm-accent-600: #1f37b8; --cm-accent-700: #192c94;
+  --cm-accent-800: #172677; --cm-accent-900: #152161; --cm-accent-950: #0d143d;
+  --cm-border: #5c5c5c;
+  --cm-border-strong: #000000;
+  --cm-nav-bg: #ffffff;
+  --cm-nav-fg: #000000;
+  --cm-chart-grid: #c4c4c4;
+  --cm-chart-axis: #5c5c5c;
+  --cm-chart-muted: #8f8f8f;
+}
+:root[data-skin="contrast"] :focus-visible { outline-width: 3px; outline-color: var(--cm-black); }
+
+/* ── Midnight: deep navy night session, sky accent (dark) ── */
+:root[data-skin="midnight"] {
+  --cm-white: #121a30;
+  --cm-black: #eef1f7;
+  --cm-neutral-50: #0a0f1e;
+  --cm-neutral-100: #161f37;
+  --cm-neutral-200: #222c48;
+  --cm-neutral-300: #313d5e;
+  --cm-neutral-400: #8e99b3;
+  --cm-neutral-500: #a3adc4;
+  --cm-neutral-600: #bac2d4;
+  --cm-neutral-700: #d1d7e3;
+  --cm-neutral-800: #e3e7ef;
+  --cm-neutral-900: #eef1f7;
+  --cm-neutral-950: #f8f9fb;
+  --cm-accent-50: #eff8ff;  --cm-accent-100: #dbeefe; --cm-accent-200: #bfe2fe; --cm-accent-300: #93cffd;
+  --cm-accent-400: #60b4fa; --cm-accent-500: #3b96f6; --cm-accent-600: #2579eb; --cm-accent-700: #1d63d8;
+  --cm-accent-800: #1e50af; --cm-accent-900: #1e468a; --cm-accent-950: #172c54;
+  --cm-nav-bg: #070b17;
+  --cm-radius-lg: 0.875rem;
+  --cm-radius-xl: 1.125rem;
+}
+
+/* ── Forest: green-black board felt, mint accent (dark) ── */
+:root[data-skin="forest"] {
+  --cm-white: #111c17;
+  --cm-black: #eff4f1;
+  --cm-neutral-50: #0a120e;
+  --cm-neutral-100: #15221b;
+  --cm-neutral-200: #1f3028;
+  --cm-neutral-300: #2d4136;
+  --cm-neutral-400: #8a9d93;
+  --cm-neutral-500: #a1b3a9;
+  --cm-neutral-600: #b8c7bf;
+  --cm-neutral-700: #cfdbd5;
+  --cm-neutral-800: #e2eae6;
+  --cm-neutral-900: #eff4f1;
+  --cm-neutral-950: #f7faf8;
+  --cm-accent-50: #ecfdf5;  --cm-accent-100: #d1fae5; --cm-accent-200: #a7f3d0; --cm-accent-300: #6ee7b7;
+  --cm-accent-400: #34d399; --cm-accent-500: #10b981; --cm-accent-600: #059669; --cm-accent-700: #047857;
+  --cm-accent-800: #065f46; --cm-accent-900: #064e3b; --cm-accent-950: #022c22;
+  --cm-nav-bg: #060d09;
+}
+
+/* ── Picker previews (Display → Look): a few fixed colours per look so every look can be shown side by side ── */
+[data-skin-preview] { --pv-c1: #257de0; --pv-c2: #f47230; --pv-c3: #00b894; }
+[data-skin-preview="classic"]  { --pv-bg: #fafaf9; --pv-card: #ffffff; --pv-fg: #1a1918; --pv-muted: #d2d0cc; --pv-accent: var(--cm-accent-600); }
+[data-skin-preview="paper"]    { --pv-bg: #f7f2e8; --pv-card: #fffdf8; --pv-fg: #1f1a14; --pv-muted: #cdbfa6; --pv-accent: #344d96; }
+[data-skin-preview="arctic"]   { --pv-bg: #f3f6f9; --pv-card: #ffffff; --pv-fg: #151b22; --pv-muted: #c0ccd8; --pv-accent: #1a678a; }
+[data-skin-preview="contrast"] { --pv-bg: #ffffff; --pv-card: #ffffff; --pv-fg: #000000; --pv-muted: #8f8f8f; --pv-accent: #1f37b8; }
+[data-skin-preview="midnight"] { --pv-bg: #0a0f1e; --pv-card: #121a30; --pv-fg: #eef1f7; --pv-muted: #313d5e; --pv-accent: #60b4fa; --pv-c1: #338ced; --pv-c2: #e76624; --pv-c3: #00a888; }
+[data-skin-preview="forest"]   { --pv-bg: #0a120e; --pv-card: #111c17; --pv-fg: #eff4f1; --pv-muted: #2d4136; --pv-accent: #34d399; --pv-c1: #338ced; --pv-c2: #e76624; --pv-c3: #00a888; }

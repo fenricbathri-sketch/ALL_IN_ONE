@@ -24,6 +24,7 @@ import { coachAtt, CoachAttRow, CoachOverview, CoachPeriod } from '../features/c
 import { ClassRows } from '../features/coachAttendance/ClassRows';
 import { BreakdownDrawer } from '../features/coachAttendance/BreakdownDrawer';
 import { KpiCards, PerformancePanel } from '../features/coachAttendance/panels';
+import { BarChart, C, ChartCard, KpiRow, StatTile, slot } from '../components/charts';
 
 type Mode = 'weekly' | 'monthly';
 
@@ -146,6 +147,7 @@ const AllCoaches: React.FC<{ month: string; onMonth: (m: string) => void; onPick
         <MonthPicker value={month} onChange={onMonth} />
       </FilterBar>
       {error && <ErrorBox message={error} retry={reload} />}
+      {data && data.coaches.length > 0 && <OverviewCharts data={data} month={month} onPick={onPick} />}
       {!data ? (!error && <Card><Skeleton lines={6} /></Card>) : (
         <Table
           columns={columns}
@@ -333,5 +335,37 @@ const HistoryMonth: React.FC<{ coachId: string; month: string; today: string; on
         <ClassRows rows={data.rows} today={today} empty="No classes" onVerified={(r) => { patch((d) => withRecord(d, r)); onVerified(r); }} />
       )}
     </section>
+  );
+};
+
+/** All coaches, one month (UI_REDESIGN_PROMPT.md section 6): totals as tiles, and every coach's classes by status. */
+const OverviewCharts: React.FC<{ data: CoachOverview; month: string; onPick: (id: string) => void }> = ({ data, month, onPick }) => {
+  const t = data.coaches.reduce(
+    (a, c) => ({ reg: a.reg + c.summary.S_reg, p: a.p + c.summary.P_reg, ab: a.ab + c.summary.A_reg, u: a.u + c.summary.U_reg, e: a.e + c.summary.E_conducted }),
+    { reg: 0, p: 0, ab: 0, u: 0, e: 0 }
+  );
+  const decided = t.p + t.ab;
+  const sorted = [...data.coaches].sort((a, b) => b.summary.S_reg + b.summary.E_total - (a.summary.S_reg + a.summary.E_total));
+  return (
+    <div className="space-y-4 mb-4">
+      <KpiRow className="xl:grid-cols-4">
+        <StatTile label="Regular classes" value={t.reg} hint={monthLabelOf(month)} />
+        <StatTile label="Attendance" value={decided ? Math.round((100 * t.p) / decided) : null} suffix="%" tone={decided && t.p / decided < 0.9 ? 'warning' : 'good'} hint={`${t.p} present of ${decided} decided`} />
+        <StatTile label="Absent" value={t.ab} tone={t.ab ? 'critical' : 'neutral'} />
+        <StatTile label="Pending" value={t.u} hint={`+${t.e} extra classes held`} />
+      </KpiRow>
+      <ChartCard title={`Every coach · ${monthLabelOf(month)}`} subtitle="Regular classes by status, plus extra classes held · click a coach to open them" live={['coach_attendance', 'schedule', 'attendance']}
+        table={{ columns: ['Coach', 'Present', 'Absent', 'Pending', 'Extra held'], rows: sorted.map((c) => [displayCoachName(c.name), c.summary.P_reg, c.summary.A_reg, c.summary.U_reg, c.summary.E_conducted]) }}>
+        <BarChart
+          horizontal
+          stacked
+          endLabels
+          data={sorted.map((c) => ({ label: displayCoachName(c.name), values: [c.summary.P_reg, c.summary.A_reg, c.summary.U_reg, c.summary.E_conducted] }))}
+          series={[{ key: 'p', label: 'Present', color: C.good }, { key: 'a', label: 'Absent', color: C.critical }, { key: 'u', label: 'Pending', color: C.muted }, { key: 'e', label: 'Extra held', color: slot(0) }]}
+          ariaLabel="Classes per coach by status"
+          onSelect={(i) => onPick(sorted[i].coach_id)}
+        />
+      </ChartCard>
+    </div>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { BarChart, C, ChartCard } from '../charts';
 import {
   BookOpenCheck, ChevronDown, ChevronRight, Edit3, GripVertical, ListTree, Plus, RefreshCw, Search, Trash2, Layers,
 } from 'lucide-react';
@@ -452,6 +453,15 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
 
         {cur && tab === 'levels' && (
           <>
+            {totalTopics > 0 && (
+              <ChartCard title="Topics per level" subtitle="Click a level to jump to it" live={['curriculum']}
+                table={{ columns: ['Level', 'Name', 'Topics'], rows: cur.levels.map((l) => [`Level ${l.level_number}`, l.name, l.topics.filter((t) => !t.is_other).length]) }}>
+                <BarChart height={150} ariaLabel="Topics per level"
+                  data={cur.levels.map((l) => ({ label: `L${l.level_number}`, hint: `Level ${l.level_number} · ${l.name}`, values: [l.topics.filter((t) => !t.is_other).length] }))}
+                  series={[{ key: 'n', label: 'Topics', color: C.accent }]}
+                  onSelect={(i) => document.getElementById(`level-card-${cur.levels[i].level_number}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+              </ChartCard>
+            )}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-semibold text-neutral-500 mr-1">Jump to:</span>
               {cur.levels.map((l) => (

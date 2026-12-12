@@ -10,6 +10,7 @@ import { ChooseApprovers } from '../features/attendance/ChooseApprovers';
 import { clock } from '../features/sessions/api';
 import { addDays, todayISO } from '../features/schedule/shared';
 import { StudentName, StudentNames } from '../features/students/StudentPanel';
+import { BarChart, C, ChartCard, SegmentedBar } from '../components/charts';
 
 type Tab = 'inbox' | 'direct' | 'reviewed';
 
@@ -164,6 +165,7 @@ const Inbox: React.FC = () => {
       </div>
       {notice && <Alert tone="success" className="mb-3">{notice}</Alert>}
       {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
+      {rows.length > 0 && <InboxCharts rows={rows} />}
       {rows.length === 0 ? (
         <Card>
           <EmptyState icon={<Check className="w-5 h-5" />} title="Nothing waiting" message="New requests appear here as coaches finish their classes." />
@@ -370,5 +372,40 @@ const Reviewed: React.FC = () => {
         ))}
       </ul>
     </Card>
+  );
+};
+
+/** Inbox charts (UI_REDESIGN_PROMPT.md section 6): how old the waiting requests are, whose they are, and how many the
+ * one-click approval can clear. Drawn from the same list the inbox shows, so a review elsewhere redraws them. */
+const AGE_BANDS = ['Today', '1 day', '2 days', '3–6 days', '7+ days'];
+const InboxCharts: React.FC<{ rows: AttendanceRequest[] }> = ({ rows }) => {
+  const today = todayISO();
+  const age = (d: string) => Math.max(0, Math.round((new Date(`${today}T00:00:00`).getTime() - new Date(`${d}T00:00:00`).getTime()) / 86_400_000));
+  const band = (n: number) => (n === 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 6 ? 3 : 4);
+  const ages = AGE_BANDS.map(() => 0);
+  rows.forEach((r) => (ages[band(age(r.class_date))] += 1));
+  const byCoach = new Map<string, number>();
+  rows.forEach((r) => byCoach.set(displayCoachName(r.coach_name), (byCoach.get(displayCoachName(r.coach_name)) || 0) + 1));
+  const coaches = [...byCoach.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const match = rows.filter((r) => r.matches_schedule).length;
+  return (
+    <div className="grid lg:grid-cols-5 gap-4 mb-4">
+      <ChartCard className="lg:col-span-2" title="How long they have waited" subtitle={`${rows.length} requests, by class date`} live={['attendance']}
+        table={{ columns: ['Waiting', 'Requests'], rows: AGE_BANDS.map((b, i) => [b, ages[i]]) }}>
+        <BarChart height={160} ariaLabel="Waiting requests by age" data={AGE_BANDS.map((b, i) => ({ label: b, values: [ages[i]] }))}
+          series={[{ key: 'n', label: 'Requests', color: C.accent }]} highlight={ages[4] ? 4 : ages[3] ? 3 : undefined} />
+      </ChartCard>
+      <ChartCard className="lg:col-span-3" title="Whose requests" subtitle="Top coaches by waiting requests" live={['attendance']}
+        table={{ columns: ['Coach', 'Requests'], rows: coaches }}>
+        <BarChart horizontal endLabels ariaLabel="Waiting requests per coach" data={coaches.map(([n, v]) => ({ label: n, values: [v] }))}
+          series={[{ key: 'n', label: 'Requests', color: C.accent }]} />
+        <div className="mt-4">
+          <SegmentedBar ariaLabel="Requests that match the schedule" parts={[
+            { key: 'm', label: 'Match the schedule (one click)', value: match, color: C.good },
+            { key: 'r', label: 'Need a look', value: rows.length - match, color: C.warning },
+          ]} />
+        </div>
+      </ChartCard>
+    </div>
   );
 };

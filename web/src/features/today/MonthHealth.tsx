@@ -15,6 +15,7 @@ import { addMonths, monthLabel, monthOf, todayISO } from '../schedule/shared';
 import { BuildScheduleDialog } from '../schedule/BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useAcademyConfig } from '../academy/api';
+import { Gauge } from '../../components/charts';
 import { ResyncNotice } from '../schedule/ResyncNotice';
 
 interface Health {
@@ -95,13 +96,10 @@ export const MonthHealthCards: React.FC = () => {
           <Alert tone="danger" className="mb-3 flex items-center justify-between gap-2"><span>{h.error}</span><Button size="sm" onClick={reload}>Try again</Button></Alert>
         )}
         {!h ? <Skeleton lines={3} /> : h.ac && (
-          <div className="flex flex-wrap items-stretch gap-3">
-            <div className={cx('rounded-lg border-2 px-4 py-2 flex flex-col items-center justify-center min-w-28', band?.ring || 'border-border')}
-              aria-label={`Health score ${health?.score ?? '—'} out of 100${band ? `: ${band.word}` : ''}`}
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-col items-center justify-center min-w-40"
               title={health?.parts ? `Missing classes ${health.parts.missing_classes ?? 0} · rule problems ${health.parts.rule_problems ?? 0} · decisions ${health.parts.decisions ?? 0}` : undefined}>
-              <span className="text-3xl font-semibold tabular-nums">{health?.score ?? '—'}</span>
-              <span className="text-xs">of 100</span>
-              <span className="text-xs font-semibold mt-0.5">{band?.word || ''}</span>
+              <Gauge value={typeof health?.score === 'number' ? health.score : null} size={152} label="of 100" tone={health?.band === 'green' ? 'good' : health?.band === 'amber' ? 'warning' : health?.band === 'red' ? 'critical' : undefined} caption={band ? <Badge tone={band.tone}>{band.word}</Badge> : undefined} />
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2 flex-1 min-w-0">
               <Stat label="Missing classes" icon={<AlertCircle className="w-3.5 h-3.5" />} tone={counts.missing_classes ? 'danger' : 'success'} value={counts.missing_classes ?? 0}

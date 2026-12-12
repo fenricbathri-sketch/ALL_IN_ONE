@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { StudentPanelProvider } from '../features/students/StudentPanel';
-import { ArrowLeft, ChevronDown, KeyRound, Lock, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, X, Monitor } from 'lucide-react';
+import { ArrowLeft, ChevronDown, KeyRound, Lock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { COACH_NAV, COLLAPSIBLE_GROUPS, NavItem, STAFF_GROUPS, STAFF_NAV } from './nav';
 import { useNavCounts } from './useNavCounts';
@@ -11,9 +11,9 @@ import { RecentChangesToaster } from '../features/schedule/RecentChanges';
 import { OfflineIndicator } from '../components/OfflineIndicator';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { rolesLabel } from '../types';
-import { getThemePref, setThemePref, ThemePref } from '../lib/theme';
 import { GlobalSearch } from '../features/search/GlobalSearch';
 import { DisplayButton } from '../features/account/DisplayDialog';
+import { LookButton } from '../features/account/LookPicker';
 import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigation';
 import { apiFetch } from '../lib/api';
 import { useAcademyLogo, useAcademyName } from '../lib/branding';
@@ -179,7 +179,7 @@ export const AppShell: React.FC = () => {
           <OfflineIndicator />
           <PWAInstallButton />
           <DisplayButton />
-          <ThemeSwitch />
+          <LookButton />
         </div>
       </header>
 
@@ -310,26 +310,6 @@ const AccountBox: React.FC<{ name: string; role: string; onSignOut: () => void }
         </button>
       </div>
     </div>
-  );
-};
-
-const ThemeSwitch: React.FC = () => {
-  const [pref, setPref] = useState<ThemePref>(getThemePref());
-  const next: Record<ThemePref, ThemePref> = { light: 'dark', dark: 'system', system: 'light' };
-  const Icon = pref === 'light' ? Sun : pref === 'dark' ? Moon : Monitor;
-  return (
-    <button
-      className="p-2 rounded-md hover:bg-surface-muted text-fg-muted cursor-pointer"
-      title={`Theme: ${pref} (click to change)`}
-      aria-label={`Theme: ${pref}`}
-      onClick={() => {
-        const n = next[pref];
-        setPref(n);
-        setThemePref(n);
-      }}
-    >
-      <Icon className="w-4 h-4" />
-    </button>
   );
 };
 

@@ -3,17 +3,13 @@ import { Type } from 'lucide-react';
 import { Alert, Button, Modal, Toggle, cx, toast } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { Density, DisplayPrefs, FontStyle, TEXT_SIZES, TextSize, applyDensity, applyDisplay, getCachedDisplay, getDensity, setDensity, setDisplay } from '../../lib/display';
-import { ThemePref, applyTheme, getThemePref, setThemePref } from '../../lib/theme';
+import { SkinId, ThemePref, applyTheme, getSkin, getThemePref, setSkin, setThemePref } from '../../lib/theme';
+import { LookPicker } from './LookPicker';
 
 const SIZE_LABEL: Record<TextSize, string> = { 100: 'Normal', 112: 'Large', 125: 'Larger', 150: 'Very large', 175: 'Largest' };
 const DENSITIES: { id: Density; label: string; hint: string }[] = [
   { id: 'comfortable', label: 'Comfortable', hint: 'More room around rows and buttons' },
   { id: 'compact', label: 'Compact', hint: 'More rows on the screen' },
-];
-const THEMES: { id: ThemePref; label: string }[] = [
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'system', label: 'Same as this device' },
 ];
 const FONTS: { id: FontStyle; label: string; hint: string }[] = [
   { id: 'standard', label: 'Standard', hint: 'Figtree, the font of the app' },
@@ -29,19 +25,21 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
   const [prefs, setPrefs] = useState<DisplayPrefs>(getCachedDisplay);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [startLook, setStartLook] = useState(() => ({ density: getDensity(), theme: getThemePref() }));
+  const [startLook, setStartLook] = useState(() => ({ density: getDensity(), theme: getThemePref(), skin: getSkin() }));
   const [density, setDensityState] = useState<Density>(getDensity);
   const [theme, setThemeState] = useState<ThemePref>(getThemePref);
+  const [skin, setSkinState] = useState<SkinId>(getSkin);
 
   useEffect(() => {
     if (!open) return;
     const now = getCachedDisplay();
     setStart(now);
     setPrefs(now);
-    const look = { density: getDensity(), theme: getThemePref() };
+    const look = { density: getDensity(), theme: getThemePref(), skin: getSkin() };
     setStartLook(look);
     setDensityState(look.density);
     setThemeState(look.theme);
+    setSkinState(look.skin);
     setError('');
   }, [open]);
 
@@ -49,9 +47,10 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
     setDensityState(d);
     applyDensity(d);
   };
-  const pickTheme = (t: ThemePref) => {
+  const pickLook = (k: SkinId, t: ThemePref) => {
+    setSkinState(k);
     setThemeState(t);
-    applyTheme(t);
+    applyTheme(t, k);
   };
 
   const change = (p: Partial<DisplayPrefs>) => {
@@ -63,7 +62,7 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
   const cancel = () => {
     applyDisplay(start);
     applyDensity(startLook.density);
-    applyTheme(startLook.theme);
+    applyTheme(startLook.theme, startLook.skin);
     onClose();
   };
 
@@ -75,7 +74,8 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
       setDisplay(prefs);
       setDensity(density);
       setThemePref(theme);
-      toast.show('Display saved. Text size and font follow your account; density and theme stay on this device.', { tone: 'success' });
+      setSkin(skin);
+      toast.show('Display saved. Text size and font follow your account; density and look stay on this device.', { tone: 'success' });
       onClose();
     } catch (e: any) {
       setError(e?.message || 'Could not save the display settings.');
@@ -89,7 +89,7 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
       open={open}
       onClose={cancel}
       title="Display"
-      description="Text size and font are saved on your account, so every device you sign in on uses them. Density and theme are for this device."
+      description="Text size and font are saved on your account, so every device you sign in on uses them. Density and look are for this device."
       footer={
         <>
           <Button
@@ -191,25 +191,8 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
         </fieldset>
 
         <fieldset>
-          <legend className="text-sm font-medium text-fg mb-2">Theme</legend>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Theme">
-            {THEMES.map((t) => (
-              <button
-                key={t.id}
-                id={`display-theme-${t.id}`}
-                type="button"
-                role="radio"
-                aria-checked={theme === t.id}
-                onClick={() => pickTheme(t.id)}
-                className={cx(
-                  'p-3 rounded-md border text-sm text-fg cursor-pointer',
-                  theme === t.id ? 'border-primary bg-primary-50 ring-2 ring-primary' : 'border-border hover:bg-surface-muted'
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <legend className="text-sm font-medium text-fg mb-2">Look</legend>
+          <LookPicker skin={skin} mode={theme} onChange={pickLook} />
         </fieldset>
 
         <div className="rounded-md border border-border bg-surface-muted p-3">
@@ -230,7 +213,7 @@ export const DisplayButton: React.FC = () => {
     <>
       <button
         className="p-2 rounded-md hover:bg-surface-muted text-fg-muted cursor-pointer"
-        title="Display: text size, font, density and theme"
+        title="Display: text size, font, density and look"
         aria-label="Display settings"
         onClick={() => setOpen(true)}
       >

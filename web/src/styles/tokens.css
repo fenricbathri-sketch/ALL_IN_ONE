@@ -154,6 +154,38 @@
   --cm-nav-active-fg: var(--cm-neutral-900);
   --cm-nav-active-mark: var(--cm-primary-600);
 
+  /* ── Charts (UI_REDESIGN_PROMPT.md §4; dataviz skill reference palette, validated with its validate_palette.js against
+     each look's own --cm-surface). Categorical slots are assigned in this fixed order, never cycled; past 8 → "Other".
+     Single-series charts use --cm-chart-accent (the look's accent) and --cm-chart-muted for context. Text in charts
+     always wears --cm-fg / --cm-fg-muted, never a series colour. ── */
+  --cm-chart-1: #257de0;  /* blue */
+  --cm-chart-2: #f47230;  /* orange */
+  --cm-chart-3: #00b894;  /* aqua */
+  --cm-chart-4: #f2a600;  /* yellow */
+  --cm-chart-5: #ee7fac;  /* magenta */
+  --cm-chart-6: #008a17;  /* green */
+  --cm-chart-7: #6a4ce2;  /* violet */
+  --cm-chart-8: #ec4647;  /* red */
+  --cm-chart-accent: var(--cm-primary-600);
+  --cm-chart-accent-soft: var(--cm-primary-200);
+  --cm-chart-muted: var(--cm-neutral-300);
+  --cm-chart-grid: var(--cm-neutral-200);
+  --cm-chart-axis: var(--cm-neutral-300);
+  --cm-chart-context: var(--cm-neutral-400);  /* plan / context lines (dashed), behind the series that matters */
+  --cm-chart-area-opacity: 0.12;
+  /* status (fixed meaning, ship with icon + label) */
+  --cm-chart-good: #0aac23;
+  --cm-chart-warning: #fbb315;
+  --cm-chart-serious: #f18a59;
+  --cm-chart-critical: #dc3c3d;
+  /* sequential = the accent ramp, light → dark (heatmaps); mirrored automatically in dark mode */
+  --cm-seq-0: var(--cm-neutral-100);
+  --cm-seq-1: var(--cm-primary-100);
+  --cm-seq-2: var(--cm-primary-200);
+  --cm-seq-3: var(--cm-primary-300);
+  --cm-seq-4: var(--cm-primary-500);
+  --cm-seq-5: var(--cm-primary-700);
+
   color-scheme: light;
 }
 
@@ -267,6 +299,20 @@
   --cm-shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.02);
   --cm-shadow-md: 0 8px 24px rgb(0 0 0 / 0.45);
   --cm-shadow-lg: 0 16px 40px rgb(0 0 0 / 0.55);
+  /* chart slots stepped for the dark band (dataviz reference palette, dark column) */
+  --cm-chart-1: #338ced;
+  --cm-chart-2: #e76624;
+  --cm-chart-3: #00a888;
+  --cm-chart-4: #d28e05;
+  --cm-chart-5: #e24d8b;
+  --cm-chart-6: #0aac23;
+  --cm-chart-7: #9887ef;
+  --cm-chart-8: #eb6263;
+  --cm-chart-muted: var(--cm-neutral-300);
+  /* meter tracks: the quietest step of the accent ramp, so the fill (not the track) carries the figure in the dark */
+  --cm-chart-accent-soft: var(--cm-primary-50);
+  --cm-chart-area-opacity: 0.18;
+  --cm-seq-0: var(--cm-neutral-100);
   color-scheme: dark;
 }
 

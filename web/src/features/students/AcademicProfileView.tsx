@@ -14,6 +14,7 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { displayStudentName } from '../../../shared/names';
 import { AcademicMonth, AcademicProfile, ClassStatus, SyllabusMark, Timeline, TopicStatus, fetchAcademicMonth, fetchAcademicProfile, fetchTimeline } from './academicProfile';
 import { MarkDialog } from './SyllabusCard';
+import { BarChart, C, ChartCard, ChartEmpty, Donut, Meter, pct, slot } from '../../components/charts';
 
 const dmy = (d?: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -43,47 +44,91 @@ const TOPIC: Record<TopicStatus, { label: string; tone: BadgeTone }> = {
 };
 const STATE_TEXT = { learned: 'learned', continuing: 'continuing', missed: 'missed', waiting: 'waiting for approval' } as const;
 
-/** Done vs remaining of the current level: a two-part donut (part of a whole), labelled, with a legend and tooltips. */
-const SyllabusDonut: React.FC<{ done: number; total: number }> = ({ done, total }) => {
-  const r = 42;
-  const c = 2 * Math.PI * r;
-  const frac = total ? done / total : 0;
-  const pct = Math.round(frac * 100);
-  const gap = done > 0 && done < total ? 2 : 0; // 2px surface gap between the two parts
+/** Done vs remaining of the current level: one whole in two parts (kit Donut: tooltips, legend, sweeps when it changes). */
+const SyllabusDonut: React.FC<{ done: number; total: number }> = ({ done, total }) => (
+  <Donut
+    size={112}
+    ariaLabel={`${done} of ${total} topics done, ${pct(done, total)}%`}
+    center={{ value: `${pct(done, total)}%`, label: 'done' }}
+    parts={[
+      { key: 'done', label: 'Done', value: done, color: C.accent },
+      { key: 'left', label: 'Remaining', value: Math.max(0, total - done), color: C.muted, hatch: true },
+    ]}
+  />
+);
+
+const shortMonth = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: 'short' });
+/** Every month from `from` to `to` (YYYY-MM), oldest first: months without classes still get their (empty) column. */
+const monthsBetween = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let m = from; m <= to && out.length < 40; m = shiftMonth(m, 1)) out.push(m);
+  return out;
+};
+
+/**
+ * The profile's main chart (UI_REDESIGN_PROMPT §6): classes attended per month over the last 12 months, regular and
+ * make-up stacked. Same one call as the timeline (shared cache); `rev` changes when the profile reloads (live check or
+ * an own save), and the previous columns stay on screen, dimmed, until the new numbers arrive.
+ */
+export const AttendanceTrend: React.FC<{ studentId: string; rev: number }> = ({ studentId, rev }) => {
+  const [t, setT] = useState<Timeline | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setT(null), [studentId]);
+  useEffect(() => {
+    let live = true;
+    setBusy(true);
+    setError('');
+    fetchTimeline(studentId, 12)
+      .then((x) => live && setT(x))
+      .catch((e) => live && setError(e.message))
+      .finally(() => live && setBusy(false));
+    return () => { live = false; };
+  }, [studentId, rev]);
+  const months = useMemo(() => {
+    if (!t) return [];
+    const by = new Map<string, Timeline['months'][number]>(t.months.map((m) => [m.month, m]));
+    return monthsBetween(t.from, t.to).map((m) => ({ month: m, present: by.get(m)?.present || 0, compensatory: by.get(m)?.compensatory || 0 }));
+  }, [t]);
+  const total = months.reduce((a, m) => a + m.present + m.compensatory, 0);
   return (
-    <figure className="flex items-center gap-4" aria-label={`${done} of ${total} topics done, ${pct}%`}>
-      <svg viewBox="0 0 100 100" className="w-24 h-24 shrink-0 -rotate-90" role="img" aria-hidden>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--cm-neutral-200)" strokeWidth="12">
-          <title>{`Remaining: ${total - done}`}</title>
-        </circle>
-        {done > 0 && (
-          <circle cx="50" cy="50" r={r} fill="none" stroke="var(--cm-primary-600)" strokeWidth="12" strokeLinecap="butt"
-            strokeDasharray={`${Math.max(frac * c - gap, 0)} ${c}`}>
-            <title>{`Done: ${done}`}</title>
-          </circle>
-        )}
-      </svg>
-      <figcaption className="text-sm">
-        <div className="text-2xl font-semibold text-fg tabular-nums">{pct}%</div>
-        <div className="text-fg-muted">{done} of {total} topics done</div>
-        <ul className="mt-1 space-y-0.5 text-xs text-fg-muted">
-          <li className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--cm-primary-600)' }} />Done {done}</li>
-          <li className="flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--cm-neutral-200)' }} />Remaining {total - done}</li>
-        </ul>
-      </figcaption>
-    </figure>
+    <ChartCard
+      title="Classes attended per month"
+      subtitle="Approved classes, last 12 months. Make-up classes are stacked on top of the regular ones."
+      live={['attendance']}
+      busy={busy && Boolean(t)}
+      table={{ columns: ['Month', 'Regular', 'Make-up', 'Total'], rows: months.map((m) => [monthName(m.month), m.present, m.compensatory, m.present + m.compensatory]) }}
+    >
+      {error ? <Alert tone="danger">{error}</Alert> : !t ? <Skeleton lines={5} /> : total === 0 ? <ChartEmpty text="No approved classes in the last 12 months" /> : (
+        <BarChart
+          stacked
+          legend
+          height={200}
+          ariaLabel={`Classes attended per month, ${total} in the last 12 months`}
+          data={months.map((m) => ({ label: shortMonth(m.month), hint: monthName(m.month), values: [m.present, m.compensatory] }))}
+          series={[
+            // the fixed categorical pair (validated in every look); the academy accent is not used beside another
+            // hue, because several accents (clay, walnut) cannot be told apart from slot 2's orange
+            { key: 'regular', label: 'Regular', color: slot(0) },
+            { key: 'makeup', label: 'Make-up', color: slot(1) },
+          ]}
+        />
+      )}
+    </ChartCard>
   );
 };
 
-export const AcademicProfileView: React.FC<{ studentId: string; compact?: boolean; showHeader?: boolean }> = ({ studentId, compact, showHeader = true }) => {
+export const AcademicProfileView: React.FC<{ studentId: string; compact?: boolean; showHeader?: boolean; showTrend?: boolean }> = ({ studentId, compact, showHeader = true, showTrend = true }) => {
   const [p, setP] = useState<AcademicProfile | null>(null);
   const [month, setMonth] = useState<AcademicMonth | null>(null);
   const [monthBusy, setMonthBusy] = useState(false);
   const [error, setError] = useState('');
   const [monthError, setMonthError] = useState('');
   const [highlight, setHighlight] = useState<string | null>(null);
+  const [rev, setRev] = useState(0);
   const load = useCallback(() => {
     setError('');
+    setRev((n) => n + 1);
     fetchAcademicProfile(studentId)
       .then((r) => {
         setP(r);
@@ -96,7 +141,8 @@ export const AcademicProfileView: React.FC<{ studentId: string; compact?: boolea
     load();
   }, [load]);
   // The one shared copy is dropped when attendance, class logs, the curriculum or the configuration change
-  useLiveVersion(load, ['attendance', 'class_logs', 'curriculum', 'config']);
+  // records: outside tournaments and FIDE ratings; students: level, batch and coach in the header (live charts, 2026-12-12)
+  useLiveVersion(load, ['attendance', 'class_logs', 'curriculum', 'config', 'records', 'students']);
 
   const pickMonth = (m: string, focus?: string) => {
     setMonthError('');
@@ -117,6 +163,7 @@ export const AcademicProfileView: React.FC<{ studentId: string; compact?: boolea
   return (
     <div className={cx('space-y-4', compact && 'text-sm')}>
       {showHeader && <HeaderCard h={h} />}
+      {!compact && showTrend && <AttendanceTrend studentId={studentId} rev={rev} />}
       <SyllabusSection p={p} studentId={studentId} staff={staff} onChanged={() => { invalidateShared(); load(); }} />
       <MonthSection months={p.months || []} month={month} busy={monthBusy} error={monthError} highlight={highlight} onPick={pickMonth} today={p.syllabus.today} />
       <TournamentSection t={p.tournaments} />
@@ -292,6 +339,15 @@ const MonthSection: React.FC<{ months: string[]; month: AcademicMonth | null; bu
             <Stat label="Attendance" value={c!.attendance_pct === null ? '—' : `${c!.attendance_pct}%`} hint="regular classes present ÷ held" />
             <Stat label="Classes given" value={c!.promised === null ? String(c!.classes_given) : `${c!.classes_given} of ${c!.promised}`} hint="present + compensatory" />
           </div>
+          {c!.promised !== null && c!.promised > 0 && (
+            <div className="mb-3">
+              <div className="flex justify-between text-xs text-fg-muted mb-1">
+                <span>Monthly quota</span>
+                <span className="font-mono tabular-nums">{c!.classes_given} / {c!.promised}{c!.classes_given >= c!.promised ? ' · complete' : ` · ${c!.promised - c!.classes_given} left`}</span>
+              </div>
+              <Meter value={c!.classes_given} max={c!.promised} tone={c!.classes_given >= c!.promised ? 'good' : 'accent'} ariaLabel="Monthly quota: classes given of promised" />
+            </div>
+          )}
           {month.rows.length === 0 ? <EmptyState compact title={`No classes in ${monthName(month.month)}`} /> : (
             <ul className="divide-y divide-border">
               {month.rows.map((r, i) => (
@@ -350,9 +406,7 @@ const TournamentSection: React.FC<{ t: NonNullable<AcademicProfile['tournaments'
               <span className="text-fg">Level {tg.level} target: <b className="tabular-nums">{tg.count} of {tg.target}</b>{met ? ' ✓' : ''}</span>
               <span className="text-fg-muted text-xs">{tg.since ? `since ${dmy(tg.since)}` : ''}</span>
             </div>
-            <div className="h-2 rounded-full bg-neutral-200 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={tg.target} aria-valuenow={tg.count} aria-label="Tournament target">
-              <div className={cx('h-full rounded-full', met ? 'bg-success-600' : 'bg-primary-600')} style={{ width: `${tg.target ? Math.min(100, (100 * tg.count) / tg.target) : 100}%` }} />
-            </div>
+            <Meter value={tg.count} max={tg.target || 1} tone={met ? 'good' : 'accent'} ariaLabel="Tournament target" />
           </>
         )}
       </div>

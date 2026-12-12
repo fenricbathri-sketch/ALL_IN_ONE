@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
+@import "./styles/skins.css";
 
 /*
  * Tailwind theme = Clevermate tokens. The default Tailwind palette is removed, so a colour class
@@ -111,6 +112,17 @@
   --color-danger-800: var(--cm-danger-800);
   --color-danger-900: var(--cm-danger-900);
   --color-danger-950: var(--cm-danger-950);
+  /* charts (UI_REDESIGN_PROMPT.md section 4) */
+  --color-chart-1: var(--cm-chart-1);
+  --color-chart-2: var(--cm-chart-2);
+  --color-chart-3: var(--cm-chart-3);
+  --color-chart-4: var(--cm-chart-4);
+  --color-chart-5: var(--cm-chart-5);
+  --color-chart-6: var(--cm-chart-6);
+  --color-chart-7: var(--cm-chart-7);
+  --color-chart-8: var(--cm-chart-8);
+  --color-chart-accent: var(--cm-chart-accent);
+  --color-chart-muted: var(--cm-chart-muted);
 }
 
 @layer base {
@@ -143,3 +155,10 @@
 @media (hover: none) and (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1rem) !important; }
 }
+
+/* Menus and popovers enter with a short fade and rise (one curve, tokens.css) */
+@keyframes cm-pop-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.cm-pop { animation: cm-pop-in var(--cm-dur-menu) var(--cm-ease); }
+/* The live dot (signature detail, UI_REDESIGN_PROMPT.md section 1): a soft ring only right after new data arrived */
+@keyframes cm-live-ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cm-chart-good) 55%, transparent); } to { box-shadow: 0 0 0 6px transparent; } }
+.cm-live-fresh { animation: cm-live-ping 900ms var(--cm-ease) 2; }

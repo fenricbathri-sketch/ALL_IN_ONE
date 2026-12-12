@@ -7,7 +7,8 @@ import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Filt
 import { useAuth } from '../app/AuthContext';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch } from '../lib/api';
-import { PaidPendingDonut } from '../features/fees/PaidPendingDonut';
+import { BarChart, C, ChartCard, Donut, KpiRow, StatTile, slot } from '../components/charts';
+import { useLiveVersion } from '../lib/useLiveVersion';
 import { todayISO } from '../features/schedule/shared';
 import { StudentProfileButton } from '../features/students/StudentPanel';
 
@@ -89,6 +90,8 @@ const FeesBody: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
+  // Live: a payment or a fee change by anyone redraws the tiles, the charts and the grid
+  useLiveVersion(() => void load(), ['fees', 'students']);
   useEffect(() => {
     const sid = params.get('student');
     if (sid && rows) {
@@ -114,19 +117,47 @@ const FeesBody: React.FC = () => {
       {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
 
       {summary && (
-        <div className="grid lg:grid-cols-3 gap-4 mb-4">
-          <div className="lg:col-span-2 grid grid-cols-2 md:grid-cols-3 gap-3">
-            <StatCard label="Students billed" value={summary.total_students} hint={focusMonth ? `${MONTHS[focusMonth - 1]} ${year}` : `${year}`} />
-            <StatCard label="Fully paid" value={summary.paid_students} tone="success" />
-            <StatCard label="Not paid" value={summary.pending_students} tone="danger" />
-            <StatCard label="Collected" value={inr(summary.collected)} tone="success" hint="Actual amounts received" />
-            <StatCard label="Pending" value={inr(summary.pending_amount)} tone="danger" hint="Each student's own fee minus paid" />
+        <>
+          <KpiRow className="mb-4">
+            <StatTile label="Students billed" value={summary.total_students} hint={focusMonth ? `${MONTHS[focusMonth - 1]} ${year}` : `${year}`} />
+            <StatTile label="Fully paid" value={summary.paid_students} tone="good" hint={`${Math.round((100 * summary.paid_students) / Math.max(1, summary.total_students))}% of billed`} />
+            <StatTile label="Not paid" value={summary.pending_students} tone={summary.pending_students ? 'critical' : 'neutral'} />
+            <StatTile label="Collected" value={summary.collected} format={inr} hint="Actual amounts received" trend={summary.monthly.map((m) => m.collected)} />
+            <StatTile label="Pending" value={summary.pending_amount} format={inr} tone={summary.pending_amount ? 'warning' : 'neutral'} hint="Each student's own fee minus paid" trend={summary.monthly.map((m) => m.pending)} />
+          </KpiRow>
+          <div className="grid lg:grid-cols-3 gap-4 mb-4">
+            <ChartCard
+              className="lg:col-span-2"
+              title={`Collection in ${year}`}
+              subtitle="Collected and still pending, month by month · click a month to focus it"
+              live={['fees']}
+              table={{ columns: ['Month', 'Collected', 'Pending', 'Paid', 'Not paid'], rows: summary.monthly.map((m) => [MONTHS[m.month - 1], inr(m.collected), inr(m.pending), m.paid_count, m.unpaid_count]) }}
+            >
+              <BarChart
+                stacked
+                height={230}
+                data={summary.monthly.map((m) => ({ label: MONTHS[m.month - 1], hint: `${MONTHS[m.month - 1]} ${year}`, values: [m.collected, m.pending] }))}
+                series={[{ key: 'collected', label: 'Collected', color: slot(0) }, { key: 'pending', label: 'Pending', color: C.serious }]}
+                format={(n) => inr(n)}
+                ariaLabel={`Fees collected and pending per month in ${year}`}
+                onSelect={(i) => setFocusMonth(i + 1)}
+              />
+            </ChartCard>
+            <ChartCard title={focusMonth ? `${MONTHS[focusMonth - 1]} ${year}` : `${year}`} subtitle="Students fully paid vs pending" live={['fees']}
+              table={{ columns: ['', 'Students'], rows: [['Fully paid', summary.paid_students], ['Pending', summary.pending_students]] }}>
+              <Donut
+                size={140}
+                legend="below"
+                ariaLabel="Students fully paid vs pending"
+                center={{ value: `${Math.round((100 * summary.paid_students) / Math.max(1, summary.paid_students + summary.pending_students))}%`, label: 'paid' }}
+                parts={[
+                  { key: 'paid', label: 'Fully paid', value: summary.paid_students, color: C.good, icon: <Check className="w-3.5 h-3.5 text-success-700" /> },
+                  { key: 'pending', label: 'Pending', value: summary.pending_students, color: C.critical, hatch: true },
+                ]}
+              />
+            </ChartCard>
           </div>
-          <Card>
-            <CardHeader title={focusMonth ? `${MONTHS[focusMonth - 1]} ${year}` : `${year}`} subtitle="Students fully paid vs pending" />
-            <PaidPendingDonut paid={summary.paid_students} pending={summary.pending_students} />
-          </Card>
-        </div>
+        </>
       )}
 
       {rows === null ? (
@@ -182,21 +213,6 @@ const FeesBody: React.FC = () => {
         ))}
       </div>
 
-      {summary && (
-        <Card className="mt-4">
-          <CardHeader title={`Monthly collection ${year}`} />
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[700px]">
-              <thead className="text-fg-muted"><tr><th className="text-left py-1">Month</th>{MONTHS.map((m) => <th key={m} className="text-right py-1">{m}</th>)}</tr></thead>
-              <tbody>
-                <tr className="border-t border-border"><td className="py-1">Collected</td>{summary.monthly.map((m) => <td key={m.month} className="text-right tabular-nums">{inr(m.collected)}</td>)}</tr>
-                <tr className="border-t border-border"><td className="py-1">Pending</td>{summary.monthly.map((m) => <td key={m.month} className="text-right tabular-nums text-danger-700">{m.pending ? inr(m.pending) : '—'}</td>)}</tr>
-                <tr className="border-t border-border"><td className="py-1">Paid / not</td>{summary.monthly.map((m) => <td key={m.month} className="text-right tabular-nums">{m.paid_count} / {m.unpaid_count}</td>)}</tr>
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
 
       {openCell && <MonthDialog year={year} row={openCell.row} cell={openCell.cell} onClose={() => setOpenCell(null)} onChanged={() => { setOpenCell(null); load(); }} />}
       {editFee && <FeeDialog year={year} row={editFee} onClose={() => setEditFee(null)} onSaved={() => { setEditFee(null); load(); }} />}

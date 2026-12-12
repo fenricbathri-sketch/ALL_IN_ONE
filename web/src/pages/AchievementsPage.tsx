@@ -10,6 +10,8 @@ import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch, ApiError } from '../lib/api';
 import { getSupabase } from '../lib/supabase';
 import { StudentName } from '../features/students/StudentPanel';
+import { BarChart, C, ChartCard, Donut, slot } from '../components/charts';
+import { useLiveVersion } from '../lib/useLiveVersion';
 
 export interface RecordRow {
   id: string;
@@ -90,6 +92,8 @@ export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }
   useEffect(() => {
     load();
   }, [load]);
+  // Live: a record added or changed by anyone redraws the list and the charts
+  useLiveVersion(() => void load(), ['records', 'students']);
 
   const years = useMemo(() => [...new Set((rows || []).map((r) => r.tournament_date?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse(), [rows]);
   const shown = (rows || []).filter(
@@ -120,6 +124,7 @@ export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }
 
   return (
     <>
+      {!studentId && rows && rows.length > 0 && <RecordCharts rows={shown} />}
       {!studentId && (
         <Card className="mb-4">
           <Toggle
@@ -430,5 +435,58 @@ const RecordForm: React.FC<{
         }}
       />
     </Drawer>
+  );
+};
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Achievements charts (UI_REDESIGN_PROMPT.md section 6), scoped by the page's filters: records per month by category,
+ *  how students finished, and the students with the most records. */
+const RecordCharts: React.FC<{ rows: RecordRow[] }> = ({ rows }) => {
+  const months = useMemo(() => {
+    const now = new Date();
+    const keys = Array.from({ length: 12 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    });
+    const cats = ['district', 'state', 'fide'];
+    return keys.map((k) => ({
+      label: MONTH_SHORT[Number(k.slice(5)) - 1],
+      hint: k,
+      values: cats.map((c) => rows.filter((r) => r.tournament_date?.startsWith(k) && r.category === c).length).concat(rows.filter((r) => r.tournament_date?.startsWith(k) && !r.category).length),
+    }));
+  }, [rows]);
+  const finish = useMemo(() => {
+    const n = (f: (p: number | null) => boolean) => rows.filter((r) => f(r.position)).length;
+    return [
+      { key: '1', label: '1st place', value: n((p) => p === 1), color: slot(0) },
+      { key: '2', label: '2nd place', value: n((p) => p === 2), color: slot(1) },
+      { key: '3', label: '3rd place', value: n((p) => p === 3), color: slot(2) },
+      { key: '10', label: '4th to 10th', value: n((p) => p !== null && p >= 4 && p <= 10), color: slot(3) },
+      { key: 'other', label: 'Other or not given', value: n((p) => p === null || p > 10), color: C.muted },
+    ];
+  }, [rows]);
+  const top = useMemo(() => {
+    const m = new Map<string, number>();
+    rows.forEach((r) => r.student_name && m.set(r.student_name, (m.get(r.student_name) || 0) + 1));
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
+  }, [rows]);
+  const podium = finish.slice(0, 3).reduce((a, p) => a + p.value, 0);
+  return (
+    <div className="grid lg:grid-cols-3 gap-4 mb-4">
+      <ChartCard className="lg:col-span-2" title="Tournament records per month" subtitle="Last 12 months, by category" live={['records']}
+        table={{ columns: ['Month', 'District', 'State', 'FIDE', 'No category'], rows: months.map((m) => [m.hint, ...m.values]) }}>
+        <BarChart stacked height={210} data={months} ariaLabel="Tournament records per month by category"
+          series={[{ key: 'district', label: 'District', color: slot(0) }, { key: 'state', label: 'State', color: slot(1) }, { key: 'fide', label: 'FIDE', color: slot(2) }, { key: 'none', label: 'No category', color: C.muted }]} />
+      </ChartCard>
+      <ChartCard title="How they finished" subtitle={`${rows.length} records`} live={['records']} table={{ columns: ['Finish', 'Records'], rows: finish.map((f) => [f.label, f.value]) }}>
+        <Donut size={132} legend="below" parts={finish} ariaLabel="Records by finishing position" center={{ value: String(podium), label: 'on the podium' }} />
+      </ChartCard>
+      {top.length > 0 && (
+        <ChartCard className="lg:col-span-3" title="Most tournament records" subtitle="Students, top 8" live={['records']} table={{ columns: ['Student', 'Records'], rows: top }}>
+          <BarChart horizontal endLabels data={top.map(([n, v]) => ({ label: n, values: [v] }))} series={[{ key: 'n', label: 'Records', color: C.accent }]} ariaLabel="Students with the most records" />
+        </ChartCard>
+      )}
+    </div>
   );
 };

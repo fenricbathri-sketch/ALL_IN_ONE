@@ -6,6 +6,8 @@ import { Alert, Badge, Button, Card, FilterBar, PageHeader, Skeleton, cx } from 
 import { apiFetch } from '../lib/api';
 import { useAuth } from '../app/AuthContext';
 import { addMonths, MonthPicker, monthLabel, monthOf, todayISO } from '../features/schedule/shared';
+import { C, ChartCard, Gauge, SegmentedBar, StatTile } from '../components/charts';
+import { useLiveVersion } from '../lib/useLiveVersion';
 
 interface Data { month: string; steps: Record<string, { done: boolean; at: string }>; counts: { pending: number; not_submitted: number; sessions: number; under_quota: number; over_quota: number; no_quota: number; on_hold?: number; open_absences?: number } }
 
@@ -15,11 +17,13 @@ export const MonthEndPage: React.FC = () => {
   const [month, setMonth] = useState(addMonths(monthOf(todayISO()), -1));
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState('');
-  const load = useCallback(() => {
-    setD(null);
+  const load = useCallback((quiet?: boolean) => {
+    if (quiet !== true) setD(null);
     apiFetch<Data>(`/api/month-end?month=${month}`).then(setD).catch((e) => setError(e.message));
   }, [month]);
-  useEffect(load, [load]);
+  useEffect(() => load(), [load]);
+  // Live: counts follow attendance and schedule changes; ticks made by others show within one check
+  useLiveVersion(() => load(true), ['attendance', 'schedule', 'fees']);
 
   const next = addMonths(month, 1);
   const steps = d
@@ -37,7 +41,7 @@ export const MonthEndPage: React.FC = () => {
   const toggle = async (key: string, done: boolean) => {
     try {
       await apiFetch('/api/month-end', { method: 'PUT', body: { month, step: key, done } });
-      load();
+      load(true);
     } catch (e: any) {
       setError(e.message);
     }
@@ -49,10 +53,38 @@ export const MonthEndPage: React.FC = () => {
         title="Month-end close"
         icon={<CalendarCheck className="w-5 h-5" />}
         description="Close a month in six steps. Ticks are saved, so several people can share the work."
-        actions={<ForcePageButton page="month_end" onDone={load} what="Every month's month-end checklist (the ticked steps) goes for good. The counts on this page come from attendance and the schedule, which stay." />}
+        actions={<ForcePageButton page="month_end" onDone={() => load()} what="Every month's month-end checklist (the ticked steps) goes for good. The counts on this page come from attendance and the schedule, which stay." />}
       />
       <FilterBar><MonthPicker value={month} onChange={setMonth} /></FilterBar>
       {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
+      {d && (() => {
+        const doneN = steps.filter((s) => d.steps[s.key]?.done).length;
+        const c = d.counts;
+        const submitted = Math.max(0, c.sessions - c.not_submitted);
+        return (
+          <div className="grid lg:grid-cols-3 gap-4 mb-4">
+            <ChartCard title="Progress" subtitle={`${doneN} of ${steps.length} steps ticked`} live={['attendance', 'schedule']}
+              table={{ columns: ['Step', 'Done'], rows: steps.map((s) => [s.title, d.steps[s.key]?.done ? 'Yes' : 'No']) }}>
+              <div className="flex justify-center py-1">
+                <Gauge value={steps.length ? Math.round((100 * doneN) / steps.length) : 0} size={152} label="% closed" tone={doneN === steps.length ? 'good' : doneN >= steps.length / 2 ? 'warning' : 'critical'} />
+              </div>
+            </ChartCard>
+            <ChartCard className="lg:col-span-2" title={`Attendance of ${monthLabel(month)}`} subtitle={`${c.sessions} scheduled classes`} live={['attendance']}
+              table={{ columns: ['Group', 'Classes'], rows: [['Submitted', submitted], ['Not submitted', c.not_submitted], ['Requests pending', c.pending]] }}>
+              <SegmentedBar tall ariaLabel="Classes submitted and not submitted" parts={[
+                { key: 'sub', label: 'Submitted', value: submitted, color: C.good },
+                { key: 'ns', label: 'Not submitted', value: c.not_submitted, color: C.critical },
+              ]} />
+              <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                <StatTile label="Pending requests" value={c.pending} tone={c.pending ? 'warning' : 'good'} to="/approvals" />
+                <StatTile label="Under quota" value={c.under_quota} to="/attendance" />
+                <StatTile label="Over quota" value={c.over_quota} tone={c.over_quota ? 'warning' : 'neutral'} to="/attendance" />
+                <StatTile label="Owed classes" value={(c.open_absences ?? 0) + (c.on_hold ?? 0)} to="/schedule/attention?section=on_hold" />
+              </div>
+            </ChartCard>
+          </div>
+        );
+      })()}
       {!d ? <Card><Skeleton lines={6} /></Card> : (
         <ol className="space-y-2">
           {steps.map((s, i) => {

@@ -17,6 +17,7 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useUrlState } from '../../lib/navigation';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentNames } from '../students/StudentPanel';
+import { ScheduleInsights } from './ScheduleInsights';
 
 type SortKey = 'date' | 'coach' | 'level' | 'size';
 
@@ -99,6 +100,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
                 {scheduleId && <Button size="sm" icon={<ListChecks className="w-4 h-4" />} onClick={() => validate(scheduleId)}>Validate</Button>}
               </div>
             </FilterBar>
+            <ScheduleInsights rows={rows} month={month} />
             <p className="text-sm text-fg-muted mb-2">Showing {rows.length} of {all.length} classes{span ? ` · ${span}` : ''}</p>
             {validation && (
               <Alert tone={validation.ok ? 'success' : 'warning'} className="mb-2">

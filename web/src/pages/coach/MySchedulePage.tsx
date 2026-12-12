@@ -6,6 +6,8 @@ import { ClassSession, clock, sessionsApi } from '../../features/sessions/api';
 import { MonthPicker, monthOf, todayISO } from '../../features/schedule/shared';
 import { downloadApiFile } from '../../lib/download';
 import { StudentName } from '../../features/students/StudentPanel';
+import { BarChart, C, ChartCard } from '../../components/charts';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 
 /** Coach: my published classes for a month, grouped by day, with a calendar (.ics) download. */
 export const MySchedulePage: React.FC = () => {
@@ -13,8 +15,9 @@ export const MySchedulePage: React.FC = () => {
   const [rows, setRows] = useState<ClassSession[] | null>(null);
   const [error, setError] = useState('');
 
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    setRows(null);
+    if (tick === 0) setRows(null);
     setError('');
     sessionsApi
       .mine({ month })
@@ -23,7 +26,10 @@ export const MySchedulePage: React.FC = () => {
         setError(e.message);
         setRows([]);
       });
-  }, [month]);
+  }, [month, tick]);
+  useEffect(() => setTick(0), [month]);
+  // A re-published month shows here within one live check
+  useLiveVersion(() => setTick((t) => t + 1), ['schedule']);
 
   const byDay = useMemo(() => {
     const m = new Map<string, ClassSession[]>();
@@ -31,6 +37,11 @@ export const MySchedulePage: React.FC = () => {
     return [...m.entries()];
   }, [rows]);
   const today = todayISO();
+  const perDay = new Map(byDay.map(([d, list]) => [d, list.length]));
+  const days = (() => {
+    const [y, m] = month.split('-').map(Number);
+    return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+  })();
 
   return (
     <>
@@ -59,8 +70,14 @@ export const MySchedulePage: React.FC = () => {
         </Card>
       ) : (
         <div className="space-y-3">
+          <ChartCard title="My classes, day by day" subtitle="Click a day to jump to it; today is highlighted" live={['schedule']}
+            table={{ columns: ['Date', 'Classes'], rows: days.map((d) => [d, perDay.get(d) || 0]) }}>
+            <BarChart height={150} ariaLabel="My classes per day" data={days.map((d) => ({ label: String(Number(d.slice(8))), hint: d, values: [perDay.get(d) || 0] }))}
+              series={[{ key: 'n', label: 'Classes', color: C.accent }]} highlight={days.indexOf(today) >= 0 ? days.indexOf(today) : undefined}
+              onSelect={(i) => document.getElementById(`day-${days[i]}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+          </ChartCard>
           {byDay.map(([day, list]) => (
-            <Card key={day} className={day === today ? 'border-primary-300' : ''}>
+            <Card key={day} id={`day-${day}`} className={day === today ? 'border-primary-300 scroll-mt-20' : 'scroll-mt-20'}>
               <h3 className="text-sm font-semibold text-fg mb-2">
                 {new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
                 {day === today && <Badge tone="primary" className="ml-2">Today</Badge>}

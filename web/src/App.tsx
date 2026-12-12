@@ -28,6 +28,8 @@ import { ProfilePage } from './pages/coach/ProfilePage';
 import { OwnerPinResetPage, PinResetPage, VerifyEmailPage } from './pages/PinResetPage';
 import { MonthEndPage } from './pages/MonthEndPage';
 import { BatchesPage } from './pages/BatchesPage';
+/** Development only: the chart kit with demo numbers (never in a production build: import.meta.env.DEV is false there). */
+const ChartGallery = import.meta.env.DEV ? React.lazy(() => import('./dev/ChartGallery').then((m) => ({ default: m.ChartGallery }))) : null;
 
 export default function App() {
   if (!isSupabaseConfigured()) {
@@ -50,6 +52,7 @@ export default function App() {
 const AuthGate: React.FC = () => {
   const { authUserId, checkingSession, loadingProfile, profile, profileError, signOut, reloadProfile, loginNotice } = useAuth();
 
+  if (ChartGallery && window.location.pathname === '/__gallery') return <React.Suspense fallback={null}><ChartGallery /></React.Suspense>;
   if (checkingSession || (authUserId && loadingProfile && !profile)) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">

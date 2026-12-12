@@ -7,7 +7,8 @@
  */
 import React, { useMemo, useState } from 'react';
 import { Layers, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, Select, StatCard, Textarea } from '../components/ui';
+import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, Select, Textarea } from '../components/ui';
+import { BarChart, C, ChartCard, Donut, MeterList, slot, StatTile } from '../components/charts';
 import { PersonPicker } from '../components/people/PersonPicker';
 import type { PersonOption } from '../features/people/api';
 import { engine } from '../features/schedule/engineApi';
@@ -44,11 +45,12 @@ const statusOf = (b: Batch, max: number, min: number) => {
   return 'Optimal';
 };
 const TONE: Record<string, 'neutral' | 'danger' | 'warning' | 'success'> = { Empty: 'neutral', Overfilled: 'danger', 'Below min': 'warning', Full: 'success', Optimal: 'success' };
+const STATUSES = ['Empty', 'Below min', 'Optimal', 'Full', 'Overfilled'];
 
 export const BatchesPage: React.FC = () => {
   const { config } = useAcademyConfig();
   const { state, reload, refreshing, updatedAt } = useEngine(() => Promise.all([engine.batches(), engine.masterStudents()]), []);
-  useLiveVersion(reload);
+  useLiveVersion(reload, ['schedule', 'config', 'students']);
   const [q, setQ] = useUrlState('q');
   const [type, setType] = useUrlState('type');
   const [level, setLevel] = useUrlState('level');
@@ -85,13 +87,50 @@ export const BatchesPage: React.FC = () => {
             return !needle || `${b.batch_name} ${b.batch_id} ${b.fixed_trainer || ''} ${b.level}`.toLowerCase().includes(needle);
           });
           const seats = batches.reduce((n, b) => n + (b.student_ids || []).length, 0);
+          // charts: status, type and seats per level, from the same batches the cards show
+          const maxOf = (b: Batch) => b.capacity_max ?? cap(b.batch_type)?.max_size ?? 8;
+          const statusCount: Record<string, number> = {};
+          batches.forEach((b) => {
+            const k = statusOf(b, maxOf(b), b.capacity_min ?? cap(b.batch_type)?.min_size ?? 1);
+            statusCount[k] = (statusCount[k] || 0) + 1;
+          });
+          const capTotal = batches.reduce((n, b) => n + maxOf(b), 0);
+          const typeCodes = [...new Set(batches.map((b) => b.batch_type))];
+          const typeParts = typeCodes.slice(0, 6).map((code, i) => ({ key: code, label: cap(code)?.name || code, value: batches.filter((b) => b.batch_type === code).length, color: slot(i) }));
+          const levels = [...new Set(batches.map((b) => b.level))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+          const levelRows = levels.map((l) => {
+            const bs = batches.filter((b) => b.level === l);
+            const used = bs.reduce((n, b) => n + (b.student_ids || []).length, 0);
+            const max = bs.reduce((n, b) => n + maxOf(b), 0);
+            return { key: l, label: l, value: used, max, tone: used > max ? 'critical' as const : 'accent' as const, figure: <span className="tabular-nums">{used}<span className="text-fg-muted"> / {max}</span></span>, onClick: () => setLevel(level === l ? '' : l) };
+          });
           return (
             <>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
-                <StatCard label="Batches" value={batches.length} />
-                {(config?.batch_types || []).map((b) => <StatCard key={b.code} label={`${b.name} batches`} value={batches.filter((x) => x.batch_type === b.engine_code).length} />)}
-                <StatCard label="Students enrolled" value={seats} />
+                <StatTile label="Batches" value={batches.length} />
+                <StatTile label="Students enrolled" value={seats} />
+                <StatTile label="Seats free" value={Math.max(0, capTotal - seats)} hint={`of ${capTotal} seats`} />
+                <StatTile label="Overfilled" value={statusCount.Overfilled || 0} tone={statusCount.Overfilled ? 'critical' : 'neutral'} />
               </div>
+              {batches.length > 0 && (
+                <div className="grid lg:grid-cols-3 gap-4 mb-3">
+                  <ChartCard title="Batches by status" subtitle="Click a bar to filter the cards" live={['schedule']}
+                    table={{ columns: ['Status', 'Batches'], rows: STATUSES.map((x) => [x, statusCount[x] || 0]) }}>
+                    <BarChart height={170} ariaLabel="Batches by status" data={STATUSES.map((x) => ({ label: x, values: [statusCount[x] || 0] }))}
+                      series={[{ key: 'n', label: 'Batches', color: C.accent }]} highlight={stat ? STATUSES.indexOf(stat) : undefined}
+                      onSelect={(i) => setStat(stat === STATUSES[i] ? '' : STATUSES[i])} />
+                  </ChartCard>
+                  <ChartCard title="By batch type" subtitle="Click a part to filter" live={['schedule']}
+                    table={{ columns: ['Type', 'Batches'], rows: typeParts.map((p) => [p.label, p.value]) }}>
+                    <Donut size={140} ariaLabel="Batches by type" parts={typeParts} center={{ value: batches.length, label: 'batches' }}
+                      onSelect={(k) => setType(type === k ? '' : k)} />
+                  </ChartCard>
+                  <ChartCard title="Seats used per level" subtitle="Enrolled vs the batches' maximum" live={['schedule']}
+                    table={{ columns: ['Level', 'Enrolled', 'Seats'], rows: levelRows.map((r) => [r.key, r.value, r.max]) }}>
+                    <MeterList rows={levelRows} />
+                  </ChartCard>
+                </div>
+              )}
               <FilterBar>
                 <Input aria-label="Search" placeholder="Search batch, trainer, level…" className="w-64" value={q} onChange={(e) => setQ(e.target.value)} />
                 <Select aria-label="Batch type" className="w-auto" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{(config?.batch_types || []).map((b) => <option key={b.code} value={b.engine_code}>{b.name}</option>)}</Select>

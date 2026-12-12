@@ -10,6 +10,8 @@ import { apiFetch, ApiError } from '../lib/api';
 import { getSupabase } from '../lib/supabase';
 import { contactErrors, ContactKind, EmergencyContact, emailSuggestion, FIELD_LABELS, REQUIRED, resizeImage } from '../features/contacts/validation';
 import { StudentProfileButton } from '../features/students/StudentPanel';
+import { BarChart, C, ChartCard, MeterList, SegmentedBar } from '../components/charts';
+import { useLiveVersion } from '../lib/useLiveVersion';
 
 type Tab = 'students' | 'coaches';
 
@@ -78,6 +80,8 @@ const ContactsBody: React.FC = () => {
     setRows(null);
     load();
   }, [load]);
+  // Live: contact cards and accounts edited by someone else redraw the list and the charts
+  useLiveVersion(() => void load(), ['students', 'accounts']);
   // A link from another page (Tournament ages → Fix) opens one person's form once the list is in
   const editId = params.get('edit');
   useEffect(() => {
@@ -149,6 +153,7 @@ const ContactsBody: React.FC = () => {
         )}
       </Card>
       <Tabs<Tab> value={tab} onChange={(t) => setParams({ tab: t })} tabs={[{ id: 'students', label: 'Students' }, { id: 'coaches', label: 'Coaches' }]} />
+      {rows && rows.length > 0 && <ContactCharts rows={rows} kind={tab} />}
       <FilterBar>
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tab}`} />
         <label className="text-sm text-fg inline-flex items-center gap-2">
@@ -354,3 +359,37 @@ const EmergencyList: React.FC<{ value: EmergencyContact[]; onChange: (v: Emergen
     {error && <p className="text-xs text-danger-700 mt-1">{error}</p>}
   </div>
 );
+
+/** Contacts at a glance (UI_REDESIGN_PROMPT.md section 6): how complete the cards are, per field, and birthdays per month. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ContactCharts: React.FC<{ rows: Row[]; kind: Tab }> = ({ rows, kind }) => {
+  const fields = (kind === 'students' ? ['date_of_birth', 'gender', 'email', 'parent_phone', 'student_phone'] : ['date_of_birth', 'gender', 'email', 'personal_phone', 'emergency_contacts']);
+  const has = (r: Row, f: string) => {
+    const v = r.raw?.[f];
+    return Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && String(v).trim() !== '';
+  };
+  const complete = rows.filter((r) => r.filled === r.total).length;
+  const missingReq = rows.filter((r) => r.missing_required.length > 0).length;
+  const births = MONTHS.map((_, i) => rows.filter((r) => /^\d{4}-\d{2}/.test(r.raw?.date_of_birth || '') && Number(String(r.raw.date_of_birth).slice(5, 7)) === i + 1).length);
+  const thisMonth = new Date().getMonth();
+  return (
+    <div className="grid lg:grid-cols-2 gap-4 mb-4">
+      <ChartCard title="How complete the cards are" subtitle={`${rows.length} ${kind}`} live={['students', 'accounts']}
+        table={{ columns: ['Detail', 'Filled', 'Of'], rows: fields.map((f) => [FIELD_LABELS[f], rows.filter((r) => has(r, f)).length, rows.length]) }}>
+        <SegmentedBar ariaLabel="Complete, partly filled and missing required" parts={[
+          { key: 'all', label: 'Complete', value: complete, color: C.good },
+          { key: 'part', label: 'Partly filled', value: rows.length - complete - missingReq, color: C.muted },
+          { key: 'req', label: 'Missing required', value: missingReq, color: C.critical },
+        ]} />
+        <div className="mt-4">
+          <MeterList rows={fields.map((f) => ({ key: f, label: FIELD_LABELS[f], value: rows.filter((r) => has(r, f)).length, max: rows.length, tone: 'accent' as const }))} />
+        </div>
+      </ChartCard>
+      <ChartCard title="Birthdays per month" subtitle="From the dates of birth on file; this month is highlighted" live={['students', 'accounts']}
+        table={{ columns: ['Month', 'Birthdays'], rows: MONTHS.map((m, i) => [m, births[i]]) }}>
+        <BarChart height={200} ariaLabel="Birthdays per month" data={MONTHS.map((m, i) => ({ label: m, values: [births[i]] }))}
+          series={[{ key: 'n', label: 'Birthdays', color: C.accent }]} highlight={thisMonth} />
+      </ChartCard>
+    </div>
+  );
+};

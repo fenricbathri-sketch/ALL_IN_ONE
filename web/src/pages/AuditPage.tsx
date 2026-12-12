@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BarChart, C, ChartCard } from '../components/charts';
+import { useLiveVersion } from '../lib/useLiveVersion';
 import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { RefreshCw, ScrollText, Lock } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
@@ -111,8 +113,8 @@ export const AuditPage: React.FC = () => {
     return apiFetch<{ rows: AuditEvent[]; counts: Counts[]; unlocked: string[]; next: string | null }>(`/api/audit/events?${sp}`);
   }, [module, q, from, to, result]);
 
-  const load = useCallback(async () => {
-    setRows(null);
+  const load = useCallback(async (quiet?: boolean) => {
+    if (quiet !== true) setRows(null);
     setError('');
     try {
       const r = await query();
@@ -129,6 +131,26 @@ export const AuditPage: React.FC = () => {
     const t = window.setTimeout(load, 250);
     return () => window.clearTimeout(t);
   }, [load]);
+  // Live: a new audit line anywhere shows here without a skeleton flash
+  useLiveVersion(() => void load(true), ['audit']);
+
+  // ── charts (UI_REDESIGN_PROMPT.md section 6): entries per day and per person, from the entries loaded ──
+  const perDay = useMemo(() => {
+    const m = new Map<string, number>();
+    (rows || []).forEach((r) => {
+      const d = new Date(new Date(r.at).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+      m.set(d, (m.get(d) || 0) + 1);
+    });
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-30);
+  }, [rows]);
+  const perActor = useMemo(() => {
+    const m = new Map<string, number>();
+    (rows || []).forEach((r) => {
+      const who = r.actor_name ? (r.actor_role === 'coach' ? displayCoachName(r.actor_name) : r.actor_name) : 'System';
+      m.set(who, (m.get(who) || 0) + 1);
+    });
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  }, [rows]);
 
   const loadMore = async () => {
     if (!next) return;
@@ -157,8 +179,8 @@ export const AuditPage: React.FC = () => {
         description="Every change, by module: who, what, where, when (IST) and the result — refused changes with the reason. Append-only: nothing here can be edited; only the owner can clear it all with the Force delete PIN, and one line then records who cleared it and when. Views and refreshes are not recorded."
         actions={
           <>
-            <ForcePageButton page="audit" onDone={load} what="The whole audit history goes for good: every audit, attendance, fee, security and engine activity line, and the engine's recycle bin. One new line records who cleared it and when." />
-            <Button icon={<RefreshCw className="w-4 h-4" />} onClick={load}>Refresh</Button>
+            <ForcePageButton page="audit" onDone={() => load()} what="The whole audit history goes for good: every audit, attendance, fee, security and engine activity line, and the engine's recycle bin. One new line records who cleared it and when." />
+            <Button icon={<RefreshCw className="w-4 h-4" />} onClick={() => load()}>Refresh</Button>
           </>
         }
       />
@@ -185,8 +207,19 @@ export const AuditPage: React.FC = () => {
           <option value="refused">Refused</option>
         </Select>
       </FilterBar>
+      {!hiddenHere && rows && rows.length > 0 && (
+        <div className="grid lg:grid-cols-3 gap-4 mb-4">
+          <ChartCard className="lg:col-span-2" title="Entries per day" subtitle={`The ${rows.length} entries loaded, by day (IST)`} live={['audit']}
+            table={{ columns: ['Day', 'Entries'], rows: perDay }}>
+            <BarChart height={170} data={perDay.map(([d, n]) => ({ label: String(Number(d.slice(8))), hint: d, values: [n] }))} series={[{ key: 'n', label: 'Entries', color: C.accent }]} ariaLabel="Audit entries per day" />
+          </ChartCard>
+          <ChartCard title="Who made them" subtitle="Top 6 people in these entries" live={['audit']} table={{ columns: ['Person', 'Entries'], rows: perActor }}>
+            <BarChart horizontal endLabels data={perActor.map(([n, v]) => ({ label: n, values: [v] }))} series={[{ key: 'n', label: 'Entries', color: C.accent }]} ariaLabel="Audit entries per person" />
+          </ChartCard>
+        </div>
+      )}
       {hiddenHere && sel?.lock ? (
-        <LockedScreen page={sel.lock} inline onUnlocked={load} />
+        <LockedScreen page={sel.lock} inline onUnlocked={() => load()} />
       ) : (
         <>
           {!module && hiddenTotal > 0 && (

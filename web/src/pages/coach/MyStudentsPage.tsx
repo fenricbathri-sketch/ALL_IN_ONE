@@ -6,6 +6,8 @@ import type { Column } from '../../components/ui';
 import { attendanceApi, QuotaRow } from '../../features/attendance/api';
 import { MonthPicker, monthOf, todayISO } from '../../features/schedule/shared';
 import { StudentName } from '../../features/students/StudentPanel';
+import { BarChart, C, ChartCard, SegmentedBar, slot } from '../../components/charts';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 
 /** Coach: my students — level, quota remaining this month, last class. No contacts, fees or records. */
 export const MyStudentsPage: React.FC = () => {
@@ -13,8 +15,9 @@ export const MyStudentsPage: React.FC = () => {
   const [rows, setRows] = useState<QuotaRow[] | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    setRows(null);
+    if (tick === 0) setRows(null);
     attendanceApi
       .quota(month)
       .then((r) => setRows(r.rows))
@@ -22,7 +25,10 @@ export const MyStudentsPage: React.FC = () => {
         setError(e.message);
         setRows([]);
       });
-  }, [month]);
+  }, [month, tick]);
+  useEffect(() => setTick(0), [month]);
+  // Approvals and schedule changes move the quota: follow them without a skeleton flash
+  useLiveVersion(() => setTick((t) => t + 1), ['attendance', 'schedule']);
 
   const filtered = (rows || []).filter((r) => !q.trim() || r.full_name.toLowerCase().includes(q.trim().toLowerCase()));
   const columns: Column<QuotaRow>[] = [
@@ -57,6 +63,7 @@ export const MyStudentsPage: React.FC = () => {
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search students" />
       </FilterBar>
       {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
+      {rows && rows.length > 0 && <MyStudentCharts rows={rows} />}
       {rows === null ? (
         <Card>
           <Skeleton lines={6} />
@@ -65,5 +72,30 @@ export const MyStudentsPage: React.FC = () => {
         <Table columns={columns} rows={filtered} rowKey={(r) => r.student_id} initialSort={{ key: 'name', dir: 'asc' }} empty={<Card><EmptyState title="No students yet" message="Students assigned to you, or in your published classes, appear here." /></Card>} />
       )}
     </>
+  );
+};
+
+/** My students by level, and where their month's quota stands. */
+const MyStudentCharts: React.FC<{ rows: QuotaRow[] }> = ({ rows }) => {
+  const levels: number[] = Array.from(new Set<number>(rows.map((r) => r.level))).sort((a, b) => a - b);
+  const withQuota = rows.filter((r) => r.quota !== null);
+  const over = withQuota.filter((r) => r.over_quota).length;
+  const low = withQuota.filter((r) => !r.over_quota && (r.remaining ?? 0) <= 2).length;
+  return (
+    <div className="grid md:grid-cols-5 gap-4 mb-4">
+      <ChartCard className="md:col-span-3" title="Students by level" subtitle={`${rows.length} students`} live={['attendance', 'schedule']}
+        table={{ columns: ['Level', 'Students'], rows: levels.map((l) => [`Level ${l}`, rows.filter((r) => r.level === l).length]) }}>
+        <BarChart height={160} ariaLabel="My students by level" data={levels.map((l) => ({ label: `L${l}`, hint: `Level ${l}`, values: [rows.filter((r) => r.level === l).length] }))}
+          series={[{ key: 'n', label: 'Students', color: C.accent }]} />
+      </ChartCard>
+      <ChartCard className="md:col-span-2" title="Quota this month" subtitle={`${withQuota.length} with a quota`} live={['attendance']}
+        table={{ columns: ['Group', 'Students'], rows: [['Classes left', withQuota.length - low - over], ['2 or fewer left', low], ['Over quota', over]] }}>
+        <SegmentedBar tall ariaLabel="Quota status of my students" parts={[
+          { key: 'ok', label: 'Classes left', value: withQuota.length - low - over, color: slot(0) },
+          { key: 'low', label: '2 or fewer left', value: low, color: C.warning },
+          { key: 'over', label: 'Over quota', value: over, color: C.critical },
+        ]} />
+      </ChartCard>
+    </div>
   );
 };

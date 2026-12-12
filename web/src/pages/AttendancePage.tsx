@@ -1,7 +1,8 @@
 import { useAuth } from '../app/AuthContext';
 import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { useLiveVersion } from '../lib/useLiveVersion';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BarChart, C, ChartCard, KpiRow, Meter, MeterList, StatTile } from '../components/charts';
 import { Activity, RotateCcw, Save, Trophy } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../shared/names';
 import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, ProgressBar, SearchInput, Select, Skeleton, StatCard, Table, Textarea } from '../components/ui';
@@ -48,6 +49,35 @@ export const AttendancePage: React.FC = () => {
   });
   const totalQuota = all.reduce((s, r) => s + (r.quota || 0), 0);
   const totalDone = all.reduce((s, r) => s + r.completed, 0);
+  const lowCount = all.filter((r) => r.remaining !== null && r.remaining > 0 && r.remaining <= 2).length;
+  const zeroCount = all.filter((r) => r.remaining !== null && r.remaining <= 0).length;
+
+  // ── charts (UI_REDESIGN_PROMPT.md section 6): students by classes left, and quota used per coach ──
+  const buckets = useMemo(() => {
+    const b = [
+      { label: '0', hint: '0 left (renewal due)', test: (n: number) => n <= 0, filter: 'zero' as const },
+      { label: '1', hint: '1 class left', test: (n: number) => n === 1, filter: 'low' as const },
+      { label: '2', hint: '2 classes left', test: (n: number) => n === 2, filter: 'low' as const },
+      { label: '3', hint: '3 classes left', test: (n: number) => n === 3, filter: '' as const },
+      { label: '4', hint: '4 classes left', test: (n: number) => n === 4, filter: '' as const },
+      { label: '5–7', hint: '5 to 7 classes left', test: (n: number) => n >= 5 && n <= 7, filter: '' as const },
+      { label: '8+', hint: '8 or more classes left', test: (n: number) => n >= 8, filter: '' as const },
+    ];
+    return b.map((x) => ({ ...x, count: all.filter((r) => r.remaining !== null && x.test(r.remaining)).length }));
+  }, [all]);
+  const byCoach = useMemo(() => {
+    const m = new Map<string, { done: number; quota: number; students: number }>();
+    all.forEach((r) => {
+      if (r.quota === null) return;
+      const k = r.coach_name ? displayCoachName(r.coach_name) : 'No coach';
+      const v = m.get(k) || { done: 0, quota: 0, students: 0 };
+      v.done += r.completed;
+      v.quota += r.quota;
+      v.students += 1;
+      m.set(k, v);
+    });
+    return [...m.entries()].sort((a, b) => b[1].quota - a[1].quota).slice(0, 10);
+  }, [all]);
 
   const columns: Column<QuotaRow>[] = [
     { key: 'name', header: 'Student', sortValue: (r) => r.full_name, render: (r) => <span className="font-medium"><StudentName id={r.student_id}>{displayStudentName(r.full_name)}</StudentName>{r.student_code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{r.student_code}</span>}{r.status === 'past' && <Badge className="ml-2">past</Badge>}</span> },
@@ -86,12 +116,30 @@ export const AttendancePage: React.FC = () => {
         description="Monthly class quota per student. Only approved or directly recorded attendance counts; updates automatically."
         actions={<ForcePageButton page="attendance" onDone={load} what="Every attendance record, attendance request and monthly quota goes for good, for every month. The schedule stays; quotas come back from the schedule the next time a month is published." />}
       />
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <StatCard label="Students" value={all.length} />
-        <StatCard label="Classes done / quota" value={`${totalDone} / ${totalQuota}`} tone="primary" />
-        <StatCard label="≤ 2 classes left" value={all.filter((r) => r.remaining !== null && r.remaining > 0 && r.remaining <= 2).length} tone="warning" />
-        <StatCard label="At 0 (renewal due)" value={all.filter((r) => r.remaining !== null && r.remaining <= 0).length} tone="danger" />
-      </div>
+      <KpiRow className="mb-4 xl:grid-cols-4">
+        <StatTile label="Students" value={rows ? all.length : null} hint={`${all.filter((r) => r.quota === null).length} without a quota`} />
+        <StatTile label="Classes done of quota" value={rows ? totalDone : null} hint={<span className="flex items-center gap-2"><span className="flex-1"><Meter value={totalDone} max={totalQuota || 1} /></span><span className="font-mono">{totalQuota ? Math.round((100 * totalDone) / totalQuota) : 0}% of {totalQuota}</span></span>} />
+        <StatTile label="2 or fewer classes left" value={rows ? lowCount : null} tone={lowCount ? 'warning' : 'neutral'} />
+        <StatTile label="At 0 (renewal due)" value={rows ? zeroCount : null} tone={zeroCount ? 'critical' : 'neutral'} />
+      </KpiRow>
+      {rows !== null && all.length > 0 && (
+        <div className="grid lg:grid-cols-3 gap-4 mb-4">
+          <ChartCard className="lg:col-span-2" title="Students by classes left" subtitle="Click a bar to list those students" live={['attendance', 'schedule']}
+            table={{ columns: ['Classes left', 'Students'], rows: buckets.map((b) => [b.hint, b.count]) }}>
+            <BarChart
+              height={210}
+              data={buckets.map((b) => ({ label: b.label, hint: b.hint, values: [b.count] }))}
+              series={[{ key: 'n', label: 'Students', color: C.accent }]}
+              ariaLabel="Students by classes left this month"
+              onSelect={(i) => setFilter(buckets[i].filter)}
+            />
+          </ChartCard>
+          <ChartCard title="Quota used per coach" subtitle="Classes done of their students' quota" live={['attendance', 'schedule']}
+            table={{ columns: ['Coach', 'Done', 'Quota', 'Students'], rows: byCoach.map(([k, v]) => [k, v.done, v.quota, v.students]) }}>
+            <MeterList rows={byCoach.map(([k, v]) => ({ key: k, label: k, value: v.done, max: v.quota || 1, figure: `${v.done} / ${v.quota}` }))} />
+          </ChartCard>
+        </div>
+      )}
       <FilterBar>
         <MonthPicker value={month} onChange={setMonth} />
         <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search student, code or coach" />
@@ -141,6 +189,7 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
       .catch((e) => setMsg({ tone: 'danger', text: e.message }));
   }, [studentId]);
   useEffect(load, [load]);
+  useLiveVersion(load, ['attendance']);
   useEffect(() => setQuota(initialQuota === null ? '' : String(initialQuota)), [initialQuota]);
 
   const saveQuota = async () => {
@@ -199,9 +248,26 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
     </li>
   );
 
+  // Classes attended per month, the 12 months up to this one (reversed records do not count)
+  const months12 = Array.from({ length: 12 }, (_, i) => {
+    const [y, m] = month.split('-').map(Number);
+    const d = new Date(y, m - 1 - (11 - i), 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const perMonth = months12.map((m) => (records || []).filter((r) => r.month === m && r.status === 'active').length);
+  const monthShort = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-IN', { month: 'short' });
+
   return (
     <div className="space-y-4">
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      {records && records.length > 0 && (
+        <ChartCard title="Classes attended per month" subtitle={`12 months to ${monthShort(month)}; ${month} is highlighted`} live={['attendance']}
+          table={{ columns: ['Month', 'Classes'], rows: months12.map((m, i) => [m, perMonth[i]]) }}>
+          <BarChart height={160} ariaLabel="Classes attended per month" data={months12.map((m, i) => ({ label: monthShort(m), hint: m, values: [perMonth[i]] }))}
+            series={[{ key: 'n', label: 'Classes', color: C.accent }]} highlight={11}
+            reference={initialQuota ? { value: initialQuota, label: `Quota ${initialQuota}` } : undefined} />
+        </ChartCard>
+      )}
       <Card>
         <CardHeader title={`Quota for ${month}`} subtitle="Normally set by the schedule; a value set here overrides it for this month only." />
         <div className="flex gap-2 items-end">

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { BarChart, C, ChartCard, slot } from '../charts';
 import {
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Edit3, Plus, RefreshCw, Search, Trash2, X, History,
   Trophy,
@@ -623,6 +624,8 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
           </div>
         </div>
 
+        {reports.length > 0 && <WeekCharts reports={reports} days={days} />}
+
         <div id="week-days" className="space-y-2">{days.map(renderDay)}</div>
       </div>
 
@@ -688,3 +691,30 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
 };
 
 export default WeeklyReportsPage;
+
+/** The week at a glance (UI_REDESIGN_PROMPT.md section 6): classes logged per day by status, and the topics taught most. */
+const WeekCharts: React.FC<{ reports: ClassReport[]; days: string[] }> = ({ reports, days }) => {
+  const by = (d: string, st: ClassReport['class_status']) => reports.filter((r) => r.work_date === d && r.class_status === st).length;
+  const topicCount = new Map<string, number>();
+  reports.forEach((r) => (r.topics || []).forEach((t) => {
+    const name = 'name' in t && t.name ? t.name : '';
+    if (name && !(t as any).is_other) topicCount.set(name, (topicCount.get(name) || 0) + 1);
+  }));
+  const top = [...topicCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const short = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short' });
+  return (
+    <div className="grid md:grid-cols-5 gap-4">
+      <ChartCard className="md:col-span-3" title="Classes logged per day" subtitle="Completed, still scheduled and cancelled" live={['class_logs']}
+        table={{ columns: ['Day', 'Completed', 'Scheduled', 'Cancelled'], rows: days.map((d) => [d, by(d, 'completed'), by(d, 'scheduled'), by(d, 'cancelled')]) }}>
+        <BarChart stacked legend height={170} ariaLabel="Classes logged per day"
+          data={days.map((d) => ({ label: short(d), hint: d, values: [by(d, 'completed'), by(d, 'scheduled'), by(d, 'cancelled')] }))}
+          series={[{ key: 'c', label: 'Completed', color: slot(0) }, { key: 's', label: 'Scheduled', color: C.muted }, { key: 'x', label: 'Cancelled', color: C.critical }]} />
+      </ChartCard>
+      <ChartCard className="md:col-span-2" title="Topics taught most" subtitle="This week, top 6" live={['class_logs']}
+        table={{ columns: ['Topic', 'Classes'], rows: top }}>
+        <BarChart horizontal endLabels ariaLabel="Topics taught most this week" data={top.map(([n, v]) => ({ label: n.length > 28 ? `${n.slice(0, 27)}…` : n, hint: n, values: [v] }))}
+          series={[{ key: 'n', label: 'Classes', color: C.accent }]} />
+      </ChartCard>
+    </div>
+  );
+};

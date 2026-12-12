@@ -6,7 +6,7 @@
  * accounts only), not through a web function. Each screen says which counters it follows and reloads only when one of
  * them moved. No screen runs a timer of its own any more.
  *
- * Counters: schedule data (the engine's data version), academy configuration, accounts (role, coaching on / off,
+ * Counters (fees, records, students added for the live charts, 2026-12-12): schedule data (the engine's data version), academy configuration, accounts (role, coaching on / off,
  * approver switch, active / inactive, name — owner 2026-11-18), attendance (requests, records), class logs (Weekly
  * reports), coach attendance (Group K), curriculum, and audit (the newest audit entry: Recent changes).
  */
@@ -15,9 +15,9 @@ import { apiFetch } from './api';
 import { getSupabase } from './supabase';
 import { duringRefresh } from './sharedCache';
 
-export type LiveKind = 'schedule' | 'config' | 'accounts' | 'attendance' | 'class_logs' | 'coach_attendance' | 'curriculum' | 'audit';
+export type LiveKind = 'schedule' | 'config' | 'accounts' | 'attendance' | 'class_logs' | 'coach_attendance' | 'curriculum' | 'audit' | 'fees' | 'records' | 'students';
 type Versions = Partial<Record<LiveKind, number | null>>;
-const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'class_logs', 'coach_attendance', 'curriculum', 'audit'];
+const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'class_logs', 'coach_attendance', 'curriculum', 'audit', 'fees', 'records', 'students'];
 const POLL_MS = 30_000;
 /** Focus and visibilitychange arrive together: one check covers both. */
 const MIN_GAP_MS = 4_000;
@@ -31,6 +31,8 @@ let last: Versions | null = null;
 let timer: number | undefined;
 let inflight: Promise<void> | null = null;
 let lastPoll = 0;
+/** When the last check came back (the live dot on charts: "updated 12 s ago"). */
+export let lastCheckAt = 0;
 /** The database function is older than this app (migration not applied yet): use the web function meanwhile. */
 let viaApi = false;
 
@@ -53,8 +55,15 @@ async function check(): Promise<void> {
     const v = await readVersions();
     const prev = last;
     last = Object.fromEntries(KINDS.map((k) => [k, v[`${k}_version`] ?? null])) as Versions;
-    if (!prev) return;
+    if (!prev) {
+      lastCheckAt = Date.now();
+      window.dispatchEvent(new CustomEvent<LiveKind[]>('cm-live-check', { detail: [] }));
+      return;
+    }
+    // A counter the database does not have yet (migration not applied) reads null both times: never a change
     const changed = KINDS.filter((k) => prev[k] !== last![k]);
+    lastCheckAt = Date.now();
+    window.dispatchEvent(new CustomEvent<LiveKind[]>('cm-live-check', { detail: changed }));
     if (!changed.length) return;
     duringRefresh(() => {
       listeners.forEach((l) => {
@@ -84,6 +93,8 @@ function poll(force = false): Promise<void> {
   return inflight;
 }
 const onWake = () => void poll();
+/** api.ts after a successful write of this person: check at once (the change shows everywhere in this tab). */
+const onOwnWrite = () => void poll(true);
 
 /**
  * Idle back-off (Group H, H1b): a tab nobody is using checks less often — every 30 s while someone is using it, every
@@ -110,6 +121,7 @@ function start() {
   if (timer !== undefined) return;
   timer = window.setInterval(onTick, POLL_MS);
   window.addEventListener('focus', onWake);
+  window.addEventListener('cm-own-write', onOwnWrite);
   document.addEventListener('visibilitychange', onWake);
   ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, onActivity, { passive: true, capture: true }));
   lastActivity = Date.now();
@@ -122,6 +134,7 @@ function stop() {
   timer = undefined;
   last = null;
   window.removeEventListener('focus', onWake);
+  window.removeEventListener('cm-own-write', onOwnWrite);
   document.removeEventListener('visibilitychange', onWake);
   ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, onActivity, { capture: true } as EventListenerOptions));
 }

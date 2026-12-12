@@ -7,7 +7,8 @@ import React, { useEffect, useState } from 'react';
 import { attendanceApi, StatusSummary } from '../attendance/api';
 import { todayISO } from './shared';
 import { CalendarDays, Download, Plus, Share2 } from 'lucide-react';
-import { Badge, Button, Card, FilterBar, Input, Select, StatCard, Table } from '../../components/ui';
+import { Badge, Button, Card, FilterBar, Input, Select, Table } from '../../components/ui';
+import { ChartCard, MeterList, StatTile } from '../../components/charts';
 import type { Column } from '../../components/ui';
 import { engine, engineFiles } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
@@ -53,7 +54,7 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
   const [st, setSt] = useUrlState('status');
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [dispatch, setDispatch] = useState<{ coach: string; scheduleId: string } | null>(null);
-  useLiveVersion(reload);
+  useLiveVersion(reload, ['schedule', 'config', 'attendance']);
   return (
     <>
       <FilterBar>
@@ -121,10 +122,27 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
           return (
             <>
               <div className="grid grid-cols-3 gap-3 mb-3">
-                <StatCard label="Coaches" value={rows.length} />
-                <StatCard label="Hours" value={hours} />
-                <StatCard label="Average utilisation" value={util === null ? '—' : `${util}%`} hint="Information only — nothing is blocked" />
+                <StatTile label="Coaches" value={rows.length} />
+                <StatTile label="Hours" value={hours} />
+                <StatTile label="Average utilisation" value={util} suffix={util === null ? undefined : '%'} hint="Information only, nothing is blocked" tone={util !== null && util > 100 ? 'warning' : 'neutral'} />
               </div>
+              {rows.length > 0 && (
+                <ChartCard className="mb-3" title="Classes per coach vs target" subtitle="Bar fills to the coach's monthly maximum; amber is above target" live={['schedule']}
+                  table={{ columns: ['Coach', 'Classes', 'Target (max)', 'Status'], rows: [...rows].sort((a, b) => b.classes_scheduled - a.classes_scheduled).map((r) => [displayCoachName(r.coach_name), r.classes_scheduled, r.monthly_capacity_max || '—', status(r)]) }}>
+                  <MeterList rows={[...rows].sort((a, b) => b.classes_scheduled - a.classes_scheduled).map((r) => {
+                    const s = status(r);
+                    return {
+                      key: r.coach_name,
+                      label: displayCoachName(r.coach_name),
+                      value: r.classes_scheduled || 0,
+                      max: r.monthly_capacity_max || max,
+                      tone: s === 'Above target' ? 'warning' as const : s === 'Under-utilised' ? 'muted' as const : 'accent' as const,
+                      figure: <span className="tabular-nums">{r.classes_scheduled}{r.monthly_capacity_max ? <span className="text-fg-muted"> / {r.monthly_capacity_max}</span> : null}</span>,
+                      onClick: () => navigate(`/schedule/coaches?coach=${encodeURIComponent(r.coach_name)}&month=${month}`),
+                    };
+                  })} />
+                </ChartCard>
+              )}
               <Card className="p-0"><Table columns={columns} rows={rows} rowKey={(r) => r.coach_name} initialSort={{ key: 'classes', dir: 'desc' }} /></Card>
               <p className="text-xs text-fg-muted mt-2">Showing {rows.length} of {all.length} coaches.</p>
               {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={() => (setEditing(null), reload())} />}

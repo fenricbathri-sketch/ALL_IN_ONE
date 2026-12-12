@@ -19,6 +19,7 @@ import { FIDE_FORMATS, FIDE_LABELS, formatFideRating } from '../../../shared/fid
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentName } from '../../features/students/StudentPanel';
 import { batchTypeName } from '../../../shared/academyConfig';
+import { StudentInsights } from '../../features/students/StudentInsights';
 import { fetchLevelNames } from '../../lib/curriculum';
 import { RebuildMonthButton } from '../../features/schedule/RebuildMonthButton';
 import { engine } from '../../features/schedule/engineApi';
@@ -166,7 +167,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   useEffect(() => {
     load();
   }, [load]);
-  useLiveVersion(load, ['accounts']);
+  useLiveVersion(load, ['accounts', 'students', 'schedule']);
 
   const coachById = useMemo(() => new Map(coaches.map((c) => [c.user_id, c])), [coaches]);
   const coachName = (id: string | null) => (id ? coachById.get(id)?.full_name || 'Unknown coach' : '');
@@ -270,6 +271,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
         {toast && <div id="students-toast" className="rounded-lg bg-surface border border-success-200 px-4 py-2.5 text-xs text-success-800">{toast}</div>}
         {error && <div id="students-error" className="rounded-lg bg-danger-50 border border-danger-200 px-4 py-2.5 text-xs text-danger-700">{error}</div>}
+
+        <StudentInsights students={students} tab={tab} levelNames={levelNames} onLevel={setLevelFilter} onType={setTypeFilter} />
 
         <div className="bg-surface border border-neutral-200 rounded-lg p-3 flex flex-wrap gap-2 items-center">
           <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[240px]">

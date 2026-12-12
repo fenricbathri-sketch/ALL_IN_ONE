@@ -12,6 +12,13 @@ export class ApiError extends Error {
 /** The access token of the last API call: lets a signal sent while the tab closes go out at once (see apiSignal). */
 let lastToken: string | null = null;
 
+/**
+ * Writes that never move a live counter (a person's own note, page-lock heartbeats and unlocks, display choices,
+ * previews): no extra live check after them. Every other successful write asks for one at once (UI_REDESIGN_PROMPT.md
+ * section 3.3), so the other panels and charts of the open screen redraw without waiting for the 30 s check.
+ */
+const NO_LIVE_CHECK = /^\/api\/(notes\/|locks\/|security\/locks\/|account\/display|engine\/preferences\/infer)|\/preview(\?|$)/;
+
 /** Calls the server API with the signed-in user's access token (+ page-unlock cookies). */
 export async function apiFetch<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const supabase = getSupabase();
@@ -52,6 +59,10 @@ export async function apiFetch<T = any>(path: string, init: { method?: string; b
       throw new ApiError(res.status, 'The server took too long to answer.', 'timeout');
     }
     throw new ApiError(res.ok ? 400 : res.status, payload?.error || `Request failed (${res.status}).`, payload?.code, payload?.details);
+  }
+  // An own write: the one live check (useLiveVersion) runs at once and reloads every open view whose counter moved
+  if ((init.method || 'GET') !== 'GET' && !NO_LIVE_CHECK.test(path) && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('cm-own-write'));
   }
   return payload as T;
 }

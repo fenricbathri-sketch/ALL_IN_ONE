@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const CSS = fs.readFileSync(path.join(import.meta.dirname ?? __dirname, '..', 'src', 'styles', 'tokens.css'), 'utf8');
+const STYLES = path.join(import.meta.dirname ?? __dirname, '..', 'src', 'styles');
+const CSS = fs.readFileSync(path.join(STYLES, 'tokens.css'), 'utf8') + '\n' + fs.readFileSync(path.join(STYLES, 'skins.css'), 'utf8');
 
 /** The declarations of every rule whose selector matches exactly. */
 function block(selector: string): Record<string, string> {
@@ -25,12 +26,15 @@ function block(selector: string): Record<string, string> {
 }
 
 export const ACCENT_IDS = ['ink', 'board', 'walnut', 'clay', 'plum', 'slate'] as const;
+/** Looks other than Classic (skins.css) and the mode each one shows in (src/lib/theme.ts SKINS). */
+export const SKIN_MODES = { paper: 'light', arctic: 'light', contrast: 'light', midnight: 'dark', forest: 'dark' } as const;
 
-function vars(theme: 'light' | 'dark', accent: string): Record<string, string> {
+function vars(theme: 'light' | 'dark', accent: string, skin?: string): Record<string, string> {
   return {
     ...block(':root'),
     ...(accent === 'ink' ? {} : block(`:root[data-accent="${accent}"]`)),
     ...(theme === 'dark' ? block(':root[data-theme="dark"]') : {}),
+    ...(skin ? block(`:root[data-skin="${skin}"]`) : {}),
   };
 }
 
@@ -88,6 +92,14 @@ export function contrastFailures(min = 4.5): string[] {
       }
     }
   }
+  // Each look brings its own accent, so the academy accent does not matter there
+  for (const [skin, mode] of Object.entries(SKIN_MODES)) {
+    const v = vars(mode, 'ink', skin);
+    for (const [fg, bg, what] of PAIRS) {
+      const r = ratio(resolve(v, fg), resolve(v, bg));
+      if (r < min) fails.push(`look ${skin} (${mode}): ${what} (${fg} on ${bg}) = ${r.toFixed(2)}:1`);
+    }
+  }
   return fails;
 }
 
@@ -97,5 +109,5 @@ if (process.argv[1] && /check-contrast\.ts$/.test(process.argv[1])) {
     console.error(`Contrast below 4.5:1 (${fails.length}):\n  ${fails.join('\n  ')}`);
     process.exit(1);
   }
-  console.log(`Contrast: every pairing ≥ 4.5:1 in light and dark for ${ACCENT_IDS.length} accents.`);
+  console.log(`Contrast: every pairing ≥ 4.5:1 in light and dark for ${ACCENT_IDS.length} accents and ${Object.keys(SKIN_MODES).length} looks.`);
 }

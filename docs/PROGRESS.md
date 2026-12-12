@@ -2,6 +2,47 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Live charts on every page + six looks · 2026-12-12 · **built, not committed** (migration not applied to live)
+
+> Owner 2026-12-12: "every page with bar, graph, charts … especially Home … realtime … multiple UI options to switch,
+> not only dark and light". Plan: `UI_REDESIGN_PROMPT.md`. Checked page by page against its section 6.
+
+**What exists**
+- **Chart kit:** `web/src/components/charts/` (own SVG, tokens only, tween, hover and keyboard tooltip, table view).
+- **Six looks:** `web/src/styles/skins.css`, picked in the header palette button or the Display dialog.
+- **Chart gallery:** `/__gallery`, development builds only, invented numbers.
+- **Charts per page:** every page in section 6 has its main chart plus supporting charts. Each page follows the live check for its own data.
+
+**This pass (completion check)**
+- **Student profile, main chart:** classes attended per month, last 12 months, regular and make-up stacked. It is on the Overview tab for staff and on the academic profile for coaches and the side panel. It uses the same coach-safe timeline call as the existing "Performance timeline", so no new endpoint was needed.
+- **Student profile, kit charts:**
+  - The syllabus split is now the kit donut, the monthly quota a kit meter, and the tournament target a kit meter.
+  - The staff profile's header quota bar now follows the live check: attendance, students, records and schedule. Before, it did not update at all.
+- **FIDE card:** a reload no longer flashes back to a skeleton, and the card follows the profile's live reloads.
+- **Live counters:** staff contact edits now move the `accounts` counter, so Contacts → Coaches follows other people's edits. Before, no counter moved. This is a new migration, `20261231080000_staff_contacts_live.sql`, rather than an edit, because `migrate.ts` skips files it has already applied. The DB test now also proves that student-contact and staff-contact edits move their counters.
+- **Colours beside the academy accent:** six charts drew the academy accent beside another hue (Fees, Weekly reports, both Coach attendance charts, the Today status donut, My requests, My students). The palette validator showed that the warm accents collide there, for example Clay against Fees' pending orange in dark (ΔE 3.6). Those series now use the fixed categorical blue (`slot(0)`). The accent stays only where it sits beside neutrals.
+- **Messages:** a KPI row, built from the month's schedule the page already loads.
+- **Gallery:** a demo of the profile chart, with invented numbers.
+- **Tall segmented bar:** the share printed inside each segment now picks dark or light ink per fill and per look. Before, white text sat on yellow at about 1.7:1.
+- **Dark looks:** meter tracks use the quietest accent step, so the fill carries the figure.
+- **Fees:** the Pending tile has its 12-month trend line.
+
+**Checks**
+- **Palettes:** the dataviz validator passes in all six looks, each against its own surface. Light looks get a contrast WARN, which is covered by the Table view: a script checked all 47 chart cards and every one has it.
+- **Keyboard and table:** checked on the new chart. Tab focus opens the tooltip, and the Table toggle shows every month.
+- **Contrast:** `check:contrast` is green.
+- **Lint and build:** lint ✅, build ✅.
+- **Offline tests:** security 52/52, unit 175/175, database 340/340.
+- **Browser:** the gallery was checked in Playwright, Classic light at 1400 px and Midnight at 390 px (no sideways scroll). Signed-in pages were not opened, because local dev uses the live database (guardrail §8).
+
+**Waiting for the owner:** apply `20261231070000_live_counters_charts.sql` and `20261231080000_staff_contacts_live.sql` (`cd web && npm run db:migrate`). Until then, the Fees, Achievements, Students and Contacts charts update only on reload or after an own save, not after another person's change.
+
+**Left as is, on purpose**
+- **Messages:** messages are copied or shared outside the app, so nothing records them as sent. The chart is classes per coach, with a KPI row from the schedule.
+- **Action Center:** issues by group (3 parts) are a thin segmented bar with a legend, not a donut. It is the same part-of-whole form, and it fits above the filter buttons.
+- **Coach attendance:** the overview loads monthly totals per coach, with no dates. The coach detail already has a week-by-week stacked chart. A coach has 0–3 classes a day, so a daily line would be mostly zeros and spikes.
+- **Curriculum:** a "coverage" meter would need student progress per topic, which the Curriculum page doesn't load.
+
 ## Home dashboard — My notes + link icons · 2026-12-12 · **built and committed locally** (not pushed; migrations not applied to live)
 
 > Owner 2026-12-12: the "My notes" and "link icons" spec. FEATURE_MAP section M.
