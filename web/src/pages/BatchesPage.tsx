@@ -19,6 +19,7 @@ import { useAcademyConfig } from '../features/academy/api';
 import { useCoaches } from '../features/schedule/lookups';
 import { useUrlState } from '../lib/navigation';
 import { displayCoachName, displayStudentName } from '../../shared/names';
+import { CoachName } from '../features/coaches/CoachPanel';
 import { WEEKDAYS } from '../../shared/academyConfig';
 import { StudentName, StudentNames } from '../features/students/StudentPanel';
 
@@ -151,7 +152,7 @@ export const BatchesPage: React.FC = () => {
                           <div><div className="font-semibold">{b.batch_name}</div><div className="text-xs text-fg-muted font-mono">{b.batch_id}</div></div>
                           <Badge tone={TONE[st]}>{st}</Badge>
                         </div>
-                        <div className="text-xs text-fg-muted">{b.level} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? displayCoachName(b.fixed_trainer) : 'not fixed'}</div>
+                        <div className="text-xs text-fg-muted">{b.level} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? <CoachName name={b.fixed_trainer} /> : 'not fixed'}</div>
                         <div className="text-xs"><StudentNames people={((b.student_ids || []) as string[]).slice(0, 8).map((id) => ({ code: id, label: displayStudentName(String(nameOf.get(id) || id)) }))} />{(b.student_ids || []).length > 8 ? ' …' : ''}</div>
                         <div className="flex gap-1 pt-1">
                           <Button size="sm" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing(b)}>Edit</Button>

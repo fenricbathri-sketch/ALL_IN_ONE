@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { displayCoachName } from '../../../shared/names';
+import { CoachName } from '../../features/coaches/CoachPanel';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, ROLE_COMBOS } from '../../../shared/roles';
 import { LockedScreen } from '../ui';
 import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
@@ -323,7 +324,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
               return (
                 <tr key={p.id} data-coach-row={p.username} className="border-t border-neutral-100 hover:bg-neutral-50/60">
                   <td className="px-3 py-2 font-semibold text-neutral-900 whitespace-nowrap">
-                    {displayCoachName(p.full_name, (p as any).name_keep_exact)}
+                    <CoachName id={p.id}>{displayCoachName(p.full_name, (p as any).name_keep_exact)}</CoachName>
                     {p.id === profile.id && <span className="ml-1 text-xs text-primary-600">(you)</span>}
                     {badges(p)}
                   </td>
@@ -528,7 +529,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   {coaches.map((c) => (
                     <li key={c.id} className="p-2.5 rounded border border-neutral-200 bg-neutral-50/60 flex justify-between gap-2">
                       <span>
-                        <b>{displayCoachName(c.full_name)}</b> <span className="font-mono text-neutral-500">{c.username}</span>
+                        <b><CoachName id={c.id}>{displayCoachName(c.full_name)}</CoachName></b> <span className="font-mono text-neutral-500">{c.username}</span>
                         <span className="block text-xs text-neutral-500">{rolesLabel(c.role, coachingOn(c))}</span>
                         <span className="block text-neutral-600">{c.availability || 'No availability set'}</span>
                       </span>

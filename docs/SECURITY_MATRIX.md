@@ -67,10 +67,15 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/coach-attendance/coaches/:id` | — | — | ✓ | ✓ | Coach attendance: one coach's classes, numbers, weeks and class split for a month or a week |
 | `GET` | `/api/coach-attendance/coaches/:id/months` | — | — | ✓ | ✓ | Coach attendance: the months with records or published classes for one coach (month picker) |
 | `POST` | `/api/coach-attendance/records/:id/verify` | — | — | ✓ | ✓ | Coach attendance: an admin verifies or overrides one class (Present / Absent / Pending / Cancelled + note), audited |
+| `GET` | `/api/coach-priority` | — | — | 🔒 settings | 🔒 settings | Every active level with its coaches in priority order (rank, tier, effective order) |
 | `PUT` | `/api/coach-priority/:level` | — | — | 🔒 settings | 🔒 settings | Who may teach a level, in priority order (first = first choice) |
+| `POST` | `/api/coach-priority/:level/op` | — | — | 🔒 settings | 🔒 settings | One change to a level’s list: move (up / down / to a place), add, remove (classes untouched, flagged), tier |
+| `GET` | `/api/coaches/:id/classes` | — | — | ✓ | ✓ | A coach’s classes of the month by weekly slot, with batch, type, level, dates and students (names and IDs only) |
+| `POST` | `/api/coaches/:id/depart` | — | — | 🔒 settings | 🔒 settings | A coach left the academy: off every level list, coaching inactive, future classes kept and returned for review |
 | `PUT` | `/api/coaches/:id/max-in-a-row` | — | — | ✓ | ✓ | A coach's most classes in a row (empty = no limit; audited) |
 | `PUT` | `/api/coaches/:id/max-per-week` | — | — | ✓ | ✓ | H9 upgrade 9: a coach's most classes a week, Monday–Sunday (empty = no limit; audited) |
 | `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role); optional limits {max_in_a_row, max_per_week} are saved in the same transaction |
+| `PATCH` | `/api/coaches/:id/tier` | — | — | 🔒 settings | 🔒 settings | A coach’s default tier (PRIMARY, NORMAL, LAST_RESORT) for every level without an override |
 | `GET` | `/api/coaches/scheduling` | — | — | ✓ | ✓ | Coach scheduling rules (availability, limits, levels and priority) for every coach account |
 | `GET` | `/api/compensation-requests` | — | — | ✓ | ✓ | Compensation requests (Action Center · Compensation): month / status / student filters, what is left to give |
 | `POST` | `/api/compensation-requests` | — | — | ✓ | ✓ | Create a compensation request (1–10 classes, day-wise times, Sunday override) — nothing is booked |
@@ -172,6 +177,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (PUT) |
 | `GET` | `/api/schedule/months` | — | — | ✓ | ✓ | Month lifecycle: built / published (locked) per month |
 | `POST` | `/api/schedule/publish` | — | — | ✓ | ✓ | Publish a month: lock it (no rebuild; changes through exceptions) + class sessions + quotas |
+| `POST` | `/api/schedule/reschedule/join-options` | — | — | ✓ | ✓ | Reschedule into an existing class: the classes on a date the students (all, or the ones picked) can join, with the rule book's reasons (read-only) |
+| `POST` | `/api/schedule/reschedule/join-preview` | — | — | ✓ | ✓ | Reschedule into an existing class → a change set preview: the students join that class (kept exactly as it is); a class left empty is cancelled |
 | `POST` | `/api/schedule/reschedule/options` | — | — | ✓ | ✓ | Whole-class Reschedule: every coach's time on a date with the rule book's reasons, qualified coaches first (read-only) |
 | `POST` | `/api/schedule/reschedule/preview` | — | — | ✓ | ✓ | Whole-class Reschedule: the slot is checked again → a change set preview; a coach clash saves nothing and shows both classes |
 | `GET` | `/api/schedule/resync` | — | — | ✓ | ✓ | Re-sync state of every published month (Updating classes… / failed + why) |
@@ -212,6 +219,9 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/student-tickets/:id/plans` | — | — | ✓ | ✓ | The engine plans of a ticket (Same routine / Best fit / Finish soonest) |
 | `POST` | `/api/student-tickets/:id/preview` | — | — | ✓ | ✓ | Preview a chosen plan of a ticket as one change set (nothing changes until it is applied) |
 | `POST` | `/api/student-tickets/:id/undo` | — | — | ✓ | ✓ | Undo a ticket decision (its classes come back; the ticket is open again) |
+| `GET` | `/api/student-trash` | — | — | — | ✓ | Students → Deleted: students deleted with Delete (restorable), newest first |
+| `POST` | `/api/student-trash` | — | — | — | ✓ | Delete students so they can be restored: hidden everywhere, classes, seat and quotas kept; audited |
+| `POST` | `/api/student-trash/restore` | — | — | — | ✓ | Restore deleted students as they were (same status, seat, classes); a second Restore changes nothing |
 | `POST` | `/api/students` | — | — | ✓ | ✓ | Create a student (name, level, batch type, weekly availability required; Student ID given) |
 | `PATCH` | `/api/students/:id` | — | — | ✓ | ✓ | Edit a student (missing required details must be completed on edit) |
 | `GET` | `/api/students/:id/academic` | — | ✓ | ✓ | ✓ | Group I, I3a: the academic Student Profile for coaches and Admins (one database function, fixed columns: no contact, fee, note or evidence data); ?month=YYYY-MM&parts=header,syllabus,month,months,tournaments |

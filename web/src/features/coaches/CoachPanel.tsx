@@ -2,13 +2,14 @@
  * Part C5 — click a coach's name and the coach's profile opens as a right-side panel, like the student panel. Staff only
  * (Admin / Super Admin): the provider is mounted for staff, and every call behind it is a staff route on the server
  * (/api/coaches/scheduling, /api/coach-attendance), which refuses coaches. For a coach, <CoachName> is plain text.
- * The panel shows no contact data (phone, e-mail, address): only the name, status, levels with their place in each
- * level's priority list, the monthly number, and this month's attendance.
+ * The panel shows no contact data (phone, e-mail, address): status, role, tier, levels with place and tier, weekly
+ * working hours, this month's classes against the target, the classes with their batches and students (names open the
+ * student panel), and this month's attendance with its history (spec C5 items 1-3).
  *   <CoachName name|id>      the clickable name (engine key, display name or profile id)
  *   useCoachPanel().open()   from code
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, ExternalLink, Gauge } from 'lucide-react';
+import { CalendarCheck, Gauge, ListOrdered } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Alert, Badge, Card, Drawer, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/cx';
@@ -17,6 +18,11 @@ import { useCoaches, type CoachOption } from '../schedule/lookups';
 import { coachAtt, type CoachPeriod } from '../coachAttendance/api';
 import { apiFetch } from '../../lib/api';
 import { todayISO } from '../schedule/shared';
+import { useAcademyConfig } from '../academy/api';
+import { AvailabilitySummary } from '../../components/people/AvailabilityEditor';
+import { Availability, clock12, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
+import { StudentNames } from '../students/StudentPanel';
+import { STATUS_TEXT, STATUS_TONE } from '../coachAttendance/ClassRows';
 
 interface PanelCtx { enabled: boolean; open: (coach: string) => void }
 const Ctx = createContext<PanelCtx>({ enabled: false, open: () => undefined });
@@ -48,20 +54,37 @@ interface SchedulingRow {
   monthly_min?: number | null;
   monthly_max?: number | null;
   tournament_role?: string | null;
+  default_tier?: Tier | null;
+  departed_at?: string | null;
+  general_availability?: Availability | null;
+  daily_caps?: number[] | null;
 }
+type Tier = 'PRIMARY' | 'NORMAL' | 'LAST_RESORT';
+const TIER_LABEL: Record<Tier, string> = { PRIMARY: 'Primary', NORMAL: 'Normal', LAST_RESORT: 'Last resort' };
+const TYPE_LABEL: Record<string, string> = { G: 'Group', L: 'Squad', I: 'Individual' };
+interface ClassSlot {
+  weekday: string; start_time: string; batch: string | null; batch_type: string | null; level: number | null; level_name: string | null;
+  kind: string; dates: string[]; upcoming: number; students: { id: string; code: string | null; name: string }[];
+}
+interface ClassesAnswer { total: number; levels: { level: number; rank: number; tier_override: Tier | null; effective_tier: Tier }[]; slots: ClassSlot[] }
 
 const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, onClose }) => {
   const coaches = useCoaches();
+  const { config } = useAcademyConfig();
   const found = findCoach(coaches, coach);
   const month = todayISO().slice(0, 7);
   const [rules, setRules] = useState<SchedulingRow | null>(null);
   const [att, setAtt] = useState<CoachPeriod | null>(null);
+  const [classes, setClasses] = useState<ClassesAnswer | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     if (!found) return;
     let alive = true;
     apiFetch<{ coaches: SchedulingRow[] }>('/api/coaches/scheduling')
       .then((r) => alive && setRules(r.coaches.find((x) => x.profile_id === found.profile_id) || null))
+      .catch((e) => alive && setError(e.message));
+    apiFetch<ClassesAnswer>(`/api/coaches/${found.profile_id}/classes?month=${month}`)
+      .then((r) => alive && setClasses(r))
       .catch((e) => alive && setError(e.message));
     coachAtt.month(found.profile_id, month)
       .then((p) => alive && setAtt(p))
@@ -72,11 +95,18 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
   }, [found?.profile_id, month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = found ? displayCoachName(found.full_name, found.name_keep_exact) : displayCoachName(coach);
+  const levelName = (n: number | null, fallback?: string | null) =>
+    n === null ? fallback || '—' : config?.levels.find((l) => l.number === n)?.name || fallback || `Level ${n}`;
+  const tier = (rules?.default_tier || 'NORMAL') as Tier;
+  const load = classes?.total ?? null;
+  const min = rules?.monthly_min ?? null;
+  const max = rules?.monthly_max ?? null;
+  const history = att ? [...att.rows].sort((a, b) => (b.class_date + b.start_time).localeCompare(a.class_date + a.start_time)) : [];
   return (
     <Drawer
       open
       onClose={onClose}
-      size="md"
+      size="lg"
       title={name}
       description={found ? (
         <span className="inline-flex flex-wrap gap-3">
@@ -86,8 +116,8 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
           <Link to={`/coaches/work?month=${month}`} onClick={onClose} className="inline-flex items-center gap-1 text-primary-700 underline">
             <Gauge className="w-3 h-3" /> Coach work
           </Link>
-          <Link to="/coaches" onClick={onClose} className="inline-flex items-center gap-1 text-primary-700 underline">
-            Coaches <ExternalLink className="w-3 h-3" />
+          <Link to="/coaches/priority" onClick={onClose} className="inline-flex items-center gap-1 text-primary-700 underline">
+            <ListOrdered className="w-3 h-3" /> Coach priority
           </Link>
         </span>
       ) : undefined}
@@ -97,41 +127,101 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
       ) : !found ? (
         <Alert tone="info">{name} has no coach account in Clevermate (a name from an imported schedule).</Alert>
       ) : (
-        <div className="space-y-4 text-sm">
+        <div className="space-y-5 text-sm">
           {error && <Alert tone="danger">{error}</Alert>}
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={found.active ? 'success' : 'neutral'}>{found.active ? 'Active' : 'Inactive'}</Badge>
-            <span className="font-mono text-xs text-fg-muted">{found.engine_key}</span>
-            {rules?.tournament_role && rules.tournament_role !== 'regular_and_tournament' && (
-              <Badge>{rules.tournament_role.replace(/_/g, ' ')}</Badge>
-            )}
-          </div>
-          <section>
-            <h3 className="text-xs font-semibold text-fg-muted mb-1">Levels (place in each level's priority list)</h3>
-            {found.levels.length === 0 ? (
-              <p className="text-fg-muted">Not listed for any level.</p>
+
+          <section aria-label="Overview" className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {rules?.departed_at && !found.active
+                ? <Badge tone="neutral">Left {String(rules.departed_at).slice(0, 10)}</Badge>
+                : <Badge tone={found.active ? 'success' : 'neutral'}>{found.active ? 'Active' : 'Inactive'}</Badge>}
+              <Badge>{rules?.tournament_role === 'tournament_only' ? 'Tournaments only' : 'Teacher'}</Badge>
+              {rules && <Badge>{TIER_LABEL[tier]} tier</Badge>}
+              {rules?.tournament_role && !['regular_and_tournament', 'tournament_only'].includes(rules.tournament_role) && (
+                <Badge>Tournaments: {rules.tournament_role.replace(/_/g, ' ')}</Badge>
+              )}
+              <span className="font-mono text-xs text-fg-muted">{found.engine_key}</span>
+            </div>
+            <dl className="grid grid-cols-3 gap-2">
+              <Stat label="Classes this month" value={load ?? '…'} />
+              <Stat label="Monthly target" value={min === null && max === null ? '—' : `${min ?? 0}–${max ?? '∞'}`} />
+              <Stat label="Against target" value={load === null ? '…' : min !== null && load < min ? 'Under' : max !== null && load > max ? 'Over' : 'Within'} />
+            </dl>
+            <p className="text-xs text-fg-muted">The monthly target is a planning number, never a limit.</p>
+          </section>
+
+          <section aria-label="Levels">
+            <h3 className="text-xs font-semibold text-fg-muted mb-1">Levels (place in each level’s priority list)</h3>
+            {(classes?.levels || found.levels).length === 0 ? (
+              <p className="text-fg-muted">Not listed for any level: new students are never placed with this coach.</p>
             ) : (
               <ul className="flex flex-wrap gap-1.5">
-                {[...found.levels].sort((a, b) => a.level - b.level).map((l) => (
-                  <li key={l.level}><Badge>Level {l.level} · #{l.rank}</Badge></li>
+                {[...(classes?.levels || found.levels.map((l) => ({ ...l, tier_override: null, effective_tier: tier })))].sort((a, b) => a.level - b.level).map((l) => (
+                  <li key={l.level}>
+                    <Badge>{levelName(l.level)} · #{l.rank}{l.tier_override ? ` · ${TIER_LABEL[l.tier_override]}` : ''}</Badge>
+                  </li>
                 ))}
               </ul>
             )}
           </section>
-          <section>
-            <h3 className="text-xs font-semibold text-fg-muted mb-1">Monthly number</h3>
+
+          <section aria-label="Weekly working hours">
+            <h3 className="text-xs font-semibold text-fg-muted mb-1">Weekly working hours</h3>
             {rules ? (
-              <p>{rules.monthly_min ?? 0}–{rules.monthly_max ?? 'no maximum'} classes a month <span className="text-fg-muted">(a target, not a limit)</span></p>
+              <>
+                <AvailabilitySummary value={rules.general_availability && Object.values(rules.general_availability).some((w: [string, string][]) => w.length > 0) ? rules.general_availability : null} />
+                {rules.daily_caps && rules.daily_caps.length === 7 && (
+                  <p className="mt-1 text-xs text-fg-muted">Most classes a day: {WEEKDAYS_SHORT.map((d, i) => `${d} ${rules.daily_caps![i]}`).join(' · ')}</p>
+                )}
+              </>
             ) : <Skeleton lines={1} />}
           </section>
-          <section>
-            <h3 className="text-xs font-semibold text-fg-muted mb-1">This month's attendance</h3>
+
+          <section aria-label="Classes and students">
+            <h3 className="text-xs font-semibold text-fg-muted mb-1">Classes and students this month</h3>
+            {!classes ? <Skeleton lines={3} /> : classes.slots.length === 0 ? (
+              <p className="text-fg-muted">No published classes this month.</p>
+            ) : (
+              <ul className="divide-y divide-border rounded border border-border">
+                {classes.slots.map((c, i) => (
+                  <li key={i} className="px-3 py-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="font-medium text-fg">{c.weekday.slice(0, 3)} {clock12(c.start_time)} · {c.batch || (c.batch_type === 'I' ? 'Individual' : 'Class')}</span>
+                      <span className="text-xs text-fg-muted">
+                        {[TYPE_LABEL[c.batch_type || ''] || null, levelName(c.level, c.level_name), c.kind !== 'regular' ? c.kind : null].filter(Boolean).join(' · ')}
+                        {' · '}{c.dates.length} {c.dates.length === 1 ? 'date' : 'dates'}{c.upcoming ? `, ${c.upcoming} to come` : ''}
+                      </span>
+                    </div>
+                    <p className="text-xs mt-0.5">
+                      <StudentNames people={c.students.map((s) => ({ id: s.id, code: s.code, label: s.name }))} empty={<span className="text-fg-muted">No students</span>} />
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-label="Attendance">
+            <h3 className="text-xs font-semibold text-fg-muted mb-1">Attendance this month</h3>
             {att ? (
-              <dl className="grid grid-cols-3 gap-2">
-                <Stat label="Classes" value={att.summary.S_reg} />
-                <Stat label="Present" value={att.summary.P_reg} />
-                <Stat label="Attendance" value={att.summary.attendance_pct === null ? '—' : `${Math.round(att.summary.attendance_pct)}%`} />
-              </dl>
+              <>
+                <dl className="grid grid-cols-4 gap-2">
+                  <Stat label="Classes" value={att.summary.S_reg} />
+                  <Stat label="Present" value={att.summary.P_reg} />
+                  <Stat label="Absent" value={att.summary.A_reg} />
+                  <Stat label="Rate" value={att.summary.attendance_pct === null ? 'N/A' : `${Math.round(att.summary.attendance_pct)}%`} />
+                </dl>
+                {history.length > 0 && (
+                  <ul className="mt-2 max-h-56 overflow-y-auto divide-y divide-border rounded border border-border">
+                    {history.map((r) => (
+                      <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+                        <span>{r.class_date} · {clock12(String(r.start_time).slice(0, 5))} · {r.batch_or_student_snapshot?.title || r.batch_or_student_snapshot?.batch_label || r.class_type_snapshot || 'Class'}</span>
+                        <Badge tone={STATUS_TONE[r.status]}>{STATUS_TEXT[r.status]}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             ) : <p className="text-fg-muted">No attendance records this month.</p>}
           </section>
         </div>

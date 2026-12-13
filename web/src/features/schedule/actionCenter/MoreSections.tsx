@@ -12,6 +12,7 @@ import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx, toast } from
 import { engine, type DeletedClass } from '../engineApi';
 import { EngineView, useEngine } from '../useEngine';
 import { displayCoachName, displayStudentName } from '../../../../shared/names';
+import { CoachName } from '../../coaches/CoachPanel';
 import { batchLabel } from '../shared';
 import { useCoaches } from '../lookups';
 import { StudentName, StudentNames } from '../../students/StudentPanel';
@@ -78,7 +79,7 @@ const CoachFree: React.FC<{ month: string }> = ({ month }) => {
                     {rows.slice(0, 300).map((r, i) => (
                       <tr key={i} className="border-t border-border align-top">
                         <td className="py-1 pr-2 whitespace-nowrap">{r.day?.slice(0, 3)} {r.date}</td>
-                        <td className="pr-2 font-medium">{displayCoachName(r.coach_name)}</td>
+                        <td className="pr-2 font-medium"><CoachName name={r.coach_name} /></td>
                         <td className="pr-2">{r.assigned_classes_count}/{r.daily_limit}</td>
                         <td className="pr-2 text-fg-muted">{(r.available_slots || []).join(', ') || '—'}</td>
                         <td><Badge tone={r.has_conflict ? 'danger' : r.status === 'Full' ? 'neutral' : 'success'}>{r.status}</Badge></td>
@@ -144,7 +145,7 @@ const DeletedClasses: React.FC<{ month: string; onChanged: () => void }> = ({ mo
                   <li key={r.exception_id} className="py-3 flex flex-col gap-1">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <span>
-                        <span className="font-medium">{r.date} · {r.time_slot}</span> · {displayCoachName(r.coach_name)}
+                        <span className="font-medium">{r.date} · {r.time_slot}</span> · <CoachName name={r.coach_name} />
                         {r.student_level ? <> · <Badge>{r.student_level}</Badge></> : null}
                         {r.batch_type ? <> <Badge>{batchLabel(r.batch_type)}</Badge></> : null}
                         {r.batch_name ? <span className="text-fg-muted"> · {r.batch_name}</span> : null}
@@ -271,7 +272,7 @@ const Exceptions: React.FC<{ month: string; onChanged: () => void }> = ({ month,
               {rows.map((r) => (
                 <li key={r.id} className="py-2 flex flex-wrap justify-between gap-2">
                   <span>
-                    <span className="font-medium">{r.date} {String(r.start_time || '').split('-')[0]}</span> · {displayCoachName(r.coach_id)} · <Badge>{String(r.action_type).replace(/_/g, ' ')}</Badge>{' '}
+                    <span className="font-medium">{r.date} {String(r.start_time || '').split('-')[0]}</span> · <CoachName name={r.coach_id} /> · <Badge>{String(r.action_type).replace(/_/g, ' ')}</Badge>{' '}
                     <Badge tone="primary">{String(r.subtype).replace(/_/g, ' ')}</Badge>
                     <span className="block text-xs text-fg-muted">
                       {(r.affected_student_ids || []).length} student(s) · {r.reason || 'no reason'} · {r.created_by}, {r.created_at}
@@ -328,7 +329,7 @@ const Merge: React.FC<{ month: string }> = ({ month }) => {
           <ul className="divide-y divide-border text-sm">
             {rows.map((o, i) => (
               <li key={i} className={cx('py-2')}>
-                <div className="font-medium">{o.date} {String(o.time_slot).split('-')[0]} · {displayCoachName(o.coach_name)} · {o.student_level} {batchLabel(o.batch_type)}</div>
+                <div className="font-medium">{o.date} {String(o.time_slot).split('-')[0]} · <CoachName name={o.coach_name} /> · {o.student_level} {batchLabel(o.batch_type)}</div>
                 <div className="text-fg-muted">{o.suggestion}</div>
                 {o.potential_seats_saved ? <div className="text-xs text-fg-muted">Would free {o.potential_seats_saved} seat(s)</div> : null}
               </li>
@@ -505,7 +506,7 @@ const IssueRows: React.FC<{ issues: any[]; q: string; setQ: (v: string) => void;
             {g.list.slice(0, 200).map((i) => (
               <li key={i.id} className="rounded-md border border-border px-3 py-2 text-sm flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5"><Badge>{catLabel(i.category)}</Badge>{i.date && <span className="text-xs text-fg-muted">{i.date}</span>}{i.coach && <span className="text-xs text-fg-muted">· {displayCoachName(i.coach)}</span>}{i.student_name && <span className="text-xs text-fg-muted">· <StudentName code={i.student_id}>{i.student_name}</StudentName> {i.student_id ? `(${i.student_id})` : ''}</span>}</div>
+                  <div className="flex flex-wrap items-center gap-1.5"><Badge>{catLabel(i.category)}</Badge>{i.date && <span className="text-xs text-fg-muted">{i.date}</span>}{i.coach && <span className="text-xs text-fg-muted">· <CoachName name={i.coach} /></span>}{i.student_name && <span className="text-xs text-fg-muted">· <StudentName code={i.student_id}>{i.student_name}</StudentName> {i.student_id ? `(${i.student_id})` : ''}</span>}</div>
                   <div className="text-fg mt-0.5">{i.message}</div>
                 </div>
                 <Button size="sm" variant="ghost" loading={busy === i.id} onClick={() => onResolve(i.id)}>Resolve</Button>
