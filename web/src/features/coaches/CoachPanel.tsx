@@ -169,7 +169,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
             <h3 className="text-xs font-semibold text-fg-muted mb-1">Weekly working hours</h3>
             {rules ? (
               <>
-                <AvailabilitySummary value={rules.general_availability && Object.values(rules.general_availability).some((w: [string, string][]) => w.length > 0) ? rules.general_availability : null} />
+                <AvailabilitySummary className="text-sm" value={rules.general_availability && Object.values(rules.general_availability).some((w: [string, string][]) => w.length > 0) ? rules.general_availability : null} />
                 {rules.daily_caps && rules.daily_caps.length === 7 && (
                   <p className="mt-1 text-xs text-fg-muted">Most classes a day: {WEEKDAYS_SHORT.map((d, i) => `${d} ${rules.daily_caps![i]}`).join(' · ')}</p>
                 )}

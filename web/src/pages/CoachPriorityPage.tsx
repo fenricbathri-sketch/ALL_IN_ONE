@@ -49,7 +49,7 @@ const PriorityBody: React.FC = () => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState<LevelRow | null>(null);
-  const [flagged, setFlagged] = useState<{ level: number | null; who: string; items: Flagged[] } | null>(null);
+  const [flagged, setFlagged] = useState<{ level: number | null; levelName?: string; who: string; items: Flagged[] } | null>(null);
   const [departing, setDeparting] = useState(false);
 
   const load = useCallback(async () => {
@@ -107,7 +107,7 @@ const PriorityBody: React.FC = () => {
                     return (
                       <li key={c.profile_id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
                         <span className="w-6 text-right tabular-nums text-fg-muted">{c.rank}</span>
-                        <span className="flex-1 min-w-[8rem] font-medium text-fg">
+                        <span className="flex-1 min-w-0 sm:min-w-[8rem] font-medium text-fg break-words">
                           {name}
                           {!c.active && <Badge className="ml-1.5">inactive</Badge>}
                           {tiersReady && c.effective_rank !== c.rank && <span className="ml-1.5 text-xs text-fg-muted">(engine order {c.effective_rank})</span>}
@@ -115,7 +115,7 @@ const PriorityBody: React.FC = () => {
                         {tiersReady && (
                           <Select
                             aria-label={`Tier of ${name} for ${l.name}`}
-                            className="w-auto text-xs"
+                            className="order-last w-full sm:order-none sm:w-auto text-xs"
                             value={c.tier_override || ''}
                             disabled={busy}
                             onChange={(e) => void run(l.level, { op: 'tier', profile_id: c.profile_id, tier: e.target.value || null }, 'Tier saved.')}
@@ -132,7 +132,7 @@ const PriorityBody: React.FC = () => {
                           onClick={async () => {
                             if (!window.confirm(`Remove ${name} from ${l.name}? Their classes stay as they are; future ones are listed for review.`)) return;
                             const r = await run(l.level, { op: 'remove', profile_id: c.profile_id }, `${name} removed from ${l.name}.`);
-                            if (r && r.flagged.length) setFlagged({ level: l.level, who: name, items: r.flagged });
+                            if (r && r.flagged.length) setFlagged({ level: l.level, levelName: l.name || `Level ${l.level}`, who: name, items: r.flagged });
                           }}><X className="w-4 h-4" /></Button>
                       </li>
                     );
@@ -184,7 +184,7 @@ const PriorityBody: React.FC = () => {
           {flagged.level === null ? (
             <p className="text-sm text-fg-muted mb-2">No class was changed. These future classes are still with {flagged.who}, who has left. After the next engine run the Action Center lists them under Fix now with suggested coaches; move each one through the Daily Planner.</p>
           ) : (
-            <p className="text-sm text-fg-muted mb-2">Nothing was changed. These future Level {flagged.level} classes are still with {flagged.who}, who is no longer listed for the level. After the next engine run the Action Center lists them under Decisions with suggested listed coaches: keep them, add the coach back, or move each one.</p>
+            <p className="text-sm text-fg-muted mb-2">Nothing was changed. These future {flagged.levelName} classes are still with {flagged.who}, who is no longer listed for the level. After the next engine run the Action Center lists them under Decisions with suggested listed coaches: keep them, add the coach back, or move each one.</p>
           )}
           <ul className="text-sm space-y-1">
             {flagged.items.map((f) => <li key={f.session_id}>{f.date} {f.start_time} · {f.batch || 'class'}</li>)}
