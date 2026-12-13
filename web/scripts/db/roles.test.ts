@@ -280,8 +280,10 @@ test('every account change moves the accounts counter that open screens poll (li
   const keys = Object.keys((await t.service(`select public.live_version() j`))[0].j).sort();
   // coach_attendance_version: Group K (migration 20261231030000) — the Coach Profile reloads when a class is verified
   // fees / records / students: live charts (migration 20261231070000, UI_REDESIGN_PROMPT.md section 3)
+  // sessions: a re-published month (class sessions, rosters, quotas) reloads Today / My schedule (20261231100000, Part A4)
   assert.deepEqual(keys, ['accounts_version', 'attendance_version', 'audit_version', 'class_logs_version', 'coach_attendance_version',
-                          'config_version', 'curriculum_version', 'fees_version', 'records_version', 'schedule_version', 'students_version']);
+                          'config_version', 'curriculum_version', 'fees_version', 'records_version', 'schedule_version', 'sessions_version',
+                          'students_version']);
   await assert.rejects(t.as(x, `select * from public.live_counters`), /permission denied/);
 });
 
@@ -369,4 +371,14 @@ test('live charts: fees, achievements and students each move their own counter (
   before = await lv();
   await t.service(`update public.staff_contacts set email = email where false`);
   assert.ok((await lv()).accounts_version > before.accounts_version, 'staff contacts (Contacts → Coaches)');
+  // the queued re-sync re-publishes a month: screens reading sessions and quotas reload, the engine's caches stay
+  before = await lv();
+  await t.service(`select public.publish_class_sessions($1, '[]'::jsonb)`, [new Date().toISOString().slice(0, 7)]);
+  let now = await lv();
+  assert.ok(now.sessions_version > before.sessions_version, 'publish_class_sessions');
+  assert.equal(now.schedule_version, before.schedule_version, 'a publish does not move the engine data version');
+  before = now;
+  await t.service(`update public.monthly_quotas set quota = quota where false`);
+  now = await lv();
+  assert.ok(now.sessions_version > before.sessions_version, 'monthly quotas');
 });

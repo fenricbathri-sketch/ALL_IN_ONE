@@ -13,6 +13,8 @@ import { SchedulePage } from './pages/SchedulePage';
 import { MessagesPage } from './pages/MessagesPage';
 import { StudentProfileRoute } from './pages/CoachStudentPage';
 import { CoachAttendancePage } from './pages/CoachAttendancePage';
+import { CoachWorkPage, ScheduleWorkloadRedirect } from './pages/CoachWorkPage';
+import { CoachPriorityPage } from './pages/CoachPriorityPage';
 import { AgeSegregationPage } from './pages/AgeSegregationPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { FeesPage } from './pages/FeesPage';
@@ -109,6 +111,8 @@ const AppRoutes: React.FC = () => (
       {/* Staff only — these routes do not exist for coaches (the API refuses them too). */}
       <Route path="/approvals" element={<RequireApprover><ApprovalsPage /></RequireApprover>} />
       <Route path="/schedule" element={<RequireStaff><SchedulePage /></RequireStaff>} />
+      {/* Part C4: Coach workload moved to Coaches → Coach work */}
+      <Route path="/schedule/workload" element={<RequireStaff><ScheduleWorkloadRedirect /></RequireStaff>} />
       <Route path="/schedule/:tab" element={<RequireStaff><SchedulePage /></RequireStaff>} />
       <Route path="/messages" element={<RequireStaff><MessagesPage /></RequireStaff>} />
       {/* Coaches get the view-only list back (owner Q22): no contacts, fees or records */}
@@ -119,6 +123,8 @@ const AppRoutes: React.FC = () => (
       <Route path="/coaches" element={<RequireStaff><CoachesRoute /></RequireStaff>} />
       {/* Group K: Admin / Super Admin only (a coach sees their own classes in My schedule) */}
       <Route path="/coaches/attendance" element={<RequireStaff><CoachAttendancePage /></RequireStaff>} />
+      <Route path="/coaches/work" element={<RequireStaff><CoachWorkPage /></RequireStaff>} />
+      <Route path="/coaches/priority" element={<RequireStaff><CoachPriorityPage /></RequireStaff>} />
       <Route path="/batches" element={<RequireStaff><BatchesPage /></RequireStaff>} />
       <Route path="/attendance" element={<RequireStaff><AttendancePage /></RequireStaff>} />
       <Route path="/fees" element={<RequireStaff><FeesPage /></RequireStaff>} />

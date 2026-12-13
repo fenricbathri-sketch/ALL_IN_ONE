@@ -9,6 +9,7 @@ list keeps working across reads. This module only builds the list; filtering res
 import re
 from collections import Counter, defaultdict
 from datetime import date, datetime
+from app.engine.coach_ranking import class_position, is_listed
 from app.engine import clock
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -84,8 +85,8 @@ CATEGORY_GUIDANCE: Dict[str, Tuple[str, str]] = {
                   "Review the class and move students to a closer level when possible."),
     "BASIC1_MIXED": ("Basic 1 students share a class with another level.",
                      "Review the class and give Basic 1 its own class when possible."),
-    "COACH_NOT_QUALIFIED": ("The coach is not qualified for this level in the priority matrix.",
-                            "Review the class; reassign it to a qualified coach if needed."),
+    "COACH_NOT_QUALIFIED": ("The coach is not listed for this level in Coaches → Coach priority; existing classes are kept.",
+                            "Keep the class with this coach, add the coach back to the level, or move the class to a listed coach."),
     "ONE_OFF_CLASS": ("A one-off October class does not repeat in later months.",
                       "No action needed unless the class should repeat; then add it manually."),
     "COACH_OVER_MONTHLY_MAX": ("The coach is above the planning number set for the month (not a hard limit).",
@@ -470,7 +471,7 @@ def build_attention_issues(
                                       f"(first {first.get('date')} {first.get('time_slot')}). The classes are kept; arrange cover through the exception flow.",
                                       coach=coach, date_str=first.get("date")))
 
-        issues.extend(schedule_rule_issues(month, effective_classes or [], student_map, config, coach_monthly_max))
+        issues.extend(schedule_rule_issues(month, effective_classes or [], student_map, config, coach_monthly_max, coaches=coaches))
 
         for sid in sorted(one_offs):
             if sid not in student_map:
@@ -550,14 +551,15 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
         own = sorted(upcoming[coach], key=lambda c: (str(c.get("date", "")), _slot_minutes(c.get("time_slot"))))
         levels = {c.get("student_level") for c in own if c.get("student_level") in cfg.coach_priority}
         qualified = [n for n in sorted(active) if not is_non_teaching_staff(n)
-                     and all(n in {canonical_coach_name(x) for x in cfg.coach_priority.get(lvl, [])} for lvl in levels)]
+                     and all(is_listed(cfg, n, lvl) for lvl in levels)]
 
         def free_for(name: str) -> int:
             return sum(1 for c in own if not any(
                 (name, str(c.get("date", "")), m) in busy
                 for m in range(_slot_minutes(c.get("time_slot")) - 59, _slot_minutes(c.get("time_slot")) + 60)))
 
-        ranked = sorted(((free_for(n), n) for n in qualified), key=lambda x: (-x[0], x[1]))
+        # free on the most of these dates first, then the one coach ranking's place in the classes' highest level
+        ranked = sorted(((free_for(n), n) for n in qualified), key=lambda x: (-x[0], class_position(cfg, x[1], levels), x[1]))
         ranked = [(k, n) for k, n in ranked if k > 0][:3]
         hint = ", ".join(f"{n} (free for {k} of {len(own)})" for k, n in ranked) or "no qualified coach is free at those times"
         first = own[0]
@@ -572,7 +574,8 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
 
 
 def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map: Dict[str, Dict[str, Any]],
-                         config=None, coach_monthly_max: Optional[Dict[str, int]] = None) -> List[Dict[str, Any]]:
+                         config=None, coach_monthly_max: Optional[Dict[str, int]] = None,
+                         coaches: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """
     Rule breaks in a generated month's classes. Existing students keep their October weekday, time and coach,
     so a break October already had repeats here; nothing is changed, it is reported for the admin to fix.
@@ -583,6 +586,7 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
     cfg = config or active_config()
     label = month_label(month)
     found: Dict[Tuple[str, str, str, str], Dict[str, Any]] = {}
+    unlisted_slots: Dict[Tuple[str, str, str, str], List[Dict[str, Any]]] = defaultdict(list)
 
     def note(category: str, severity: str, cls: Dict[str, Any], text: str, student_id: Optional[str] = None):
         coach = canonical_coach_name(cls.get("coach_name", ""))
@@ -633,6 +637,17 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
         iso = sorted({student_map[s].get("student_level") for s in sids if s in student_map and is_isolated_level(student_map[s].get("student_level"), cfg)})
         if iso and len(nums) > 1:
             note("BASIC1_MIXED", "info", cls, f"the class mixes {iso[0]} with another level")
+        # Coaches → Coach priority: removing a coach from a level never moves a class (owner 2026-12-13); the classes
+        # the coach keeps are flagged here for review (Action Center: Decision, like LEVEL_GAP). Only levels that have a
+        # list; coordinators are reported elsewhere. The reference sample has 16 such weekly slots (existing data gaps).
+        if coach and coach != "UNASSIGNED" and not is_non_teaching_staff(coach):
+            unlisted = sorted({lvl for lvl in (student_map[s].get("student_level") for s in sids if s in student_map)
+                               if lvl and (cfg.coach_priority or {}).get(lvl) and not is_listed(cfg, coach, lvl)},
+                              key=lambda l: (level_number(l, cfg) or 0, l))
+            if unlisted:
+                note("COACH_NOT_QUALIFIED", "info", cls,
+                     f"{coach} is not listed for {', '.join(unlisted)} in Coaches → Coach priority; the class is kept with {coach}")
+                unlisted_slots[("COACH_NOT_QUALIFIED", weekday, str(cls.get("time_slot", "")).split("-")[0].strip(), coach)].append(cls)
         if getattr(cfg, "short_by_wording", False) and len(types) == 1 and types[0] in cfg.batch_types and types[0] != "I":
             b_cfg = cfg.batch_types[types[0]]
             if 0 < len(sids) < b_cfg.min_capacity:
@@ -662,6 +677,8 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
                 "Kept as generated; move classes to another qualified coach, or update the coach's monthly limit in the configuration (coach_schedule_limits).",
                 coach=coach
             ))
+    for key, own in unlisted_slots.items():
+        found[key]["text"] += _suggest_listed_coaches(cfg, classes, student_map, coaches, own)
     for (category, weekday, start, coach_key), e in sorted(found.items()):
         dates = sorted(e["dates"])
         days = ", ".join(d[8:].lstrip("0") for d in dates)
@@ -675,6 +692,37 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
             coach=e["coach"], date_str=dates[0]
         ))
     return issues
+
+
+def _suggest_listed_coaches(cfg, classes: List[Dict[str, Any]], student_map: Dict[str, Dict[str, Any]],
+                            coaches: Optional[List[Dict[str, Any]]], own: List[Dict[str, Any]]) -> str:
+    """Spec B2 §5 remove / §6 multi-date takeovers: the one coach ranking (VACANT_TAKEOVER, the class itself excluded)
+    on every date of the weekly slot; listed coaches free on all dates first. A suggestion only: the class is not changed."""
+    from app.engine.coach_ranking import RankRequest, VACANT_TAKEOVER, context_from_engine, rank_coaches_multi
+    try:
+        pool = [c for c in (coaches or []) if isinstance(c, dict) and c.get("coach_name")]
+        if not pool:   # no master list given: every coach named in the level lists or the classes
+            names = {canonical_coach_name(n) for lst in (cfg.coach_priority or {}).values() for n in lst}
+            names |= {canonical_coach_name(c.get("coach_name", "")) for c in classes}
+            pool = [{"coach_name": n} for n in sorted(names) if n and n != "UNASSIGNED"]
+        ctx = context_from_engine(cfg, classes, list(student_map.values()), pool)
+        reqs = []
+        for cls in sorted(own, key=lambda c: str(c.get("date", ""))):
+            levels = tuple(sorted({student_map[s].get("student_level") for s in cls.get("student_ids") or []
+                                   if s in student_map and student_map[s].get("student_level")}))
+            if not levels:
+                continue
+            reqs.append(RankRequest(levels=levels, date=date.fromisoformat(str(cls.get("date"))[:10]),
+                                    start_min=_slot_minutes(cls.get("time_slot")), kind=VACANT_TAKEOVER,
+                                    exclude_class_ids=(cls.get("class_id"),) if cls.get("class_id") else ()))
+        top = list(rank_coaches_multi(reqs, ctx).ranked)[:3] if reqs else []
+    except Exception as e:  # a suggestion must never break the Action Center
+        import logging
+        logging.getLogger(__name__).warning("coach suggestion for an unlisted coach failed: %s", e)
+        return ""
+    if not top:
+        return ". No listed coach is free at that time"
+    return ". Suggested listed coaches: " + ", ".join(f"{r.coach_id} (free for {len(r.free_dates)} of {len(reqs)})" for r in top)
 
 
 def count_issues(issues: List[Dict[str, Any]]) -> Dict[str, int]:

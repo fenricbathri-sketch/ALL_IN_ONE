@@ -19,7 +19,7 @@ interface RouteInfo {
 export const SCHEDULE_TAB_LIST = [
   ['day', 'Day Planner'], ['week', 'Week'], ['full', 'Full schedule'], ['students', 'Student schedule'], ['coaches', 'Coach schedule'],
   ['months', 'Month plans'], ['attention', 'Action Center'], ['waiting', 'Waiting lists'], ['changes', 'Changes'], ['capacity', 'Capacity'],
-  ['workload', 'Coach workload'], ['tournaments', 'Tournaments'], ['holidays', 'Holidays'],
+  ['tournaments', 'Tournaments'], ['holidays', 'Holidays'],
 ] as const;
 export const SETTINGS_TAB_LIST = [
   ['academy', 'Academy'], ['academy-config', 'Academy configuration'], ['users', 'Users'], ['holidays', 'Holidays'], ['validation', 'Validation'],
@@ -36,6 +36,8 @@ const ROUTES: RouteInfo[] = [
   { pattern: /^\/students\/?$/, title: 'Students', parent: '/today' },
   { pattern: /^\/age-groups\/?$/, title: 'Tournament Age Segregation', parent: '/today' },
   { pattern: /^\/coaches\/attendance\/?$/, title: 'Coach attendance', parent: '/coaches' },
+  { pattern: /^\/coaches\/work\/?$/, title: 'Coach work', parent: '/coaches' },
+  { pattern: /^\/coaches\/priority\/?$/, title: 'Coach priority', parent: '/coaches' },
   { pattern: /^\/schedule\/([^/]+)\/?$/, title: (m) => `Schedule · ${SCHEDULE_TABS[m[1]] || 'Schedule'}`, parent: '/today' },
   { pattern: /^\/schedule\/?$/, title: 'Schedule', parent: '/today' },
   { pattern: /^\/settings\/([^/]+)\/?$/, title: (m) => `Settings · ${SETTINGS_TABS[m[1]] || 'Settings'}`, parent: '/today' },

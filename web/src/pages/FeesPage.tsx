@@ -68,6 +68,8 @@ const FeesBody: React.FC = () => {
   const [focusMonth, setFocusMonth] = useState<number | 0>(now.getFullYear() === (Number(params.get('year')) || now.getFullYear()) ? now.getMonth() + 1 : 0);
   const [rows, setRows] = useState<GridRow[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
+  /** The whole year's numbers (the same as `summary` when the dashboard shows the whole year) — for the totals row. */
+  const [yearSummary, setYearSummary] = useState<Summary | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
   const [openCell, setOpenCell] = useState<{ row: GridRow; cell: MonthCell } | null>(null);
@@ -76,12 +78,14 @@ const FeesBody: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const [g, s] = await Promise.all([
+      const [g, s, y] = await Promise.all([
         apiFetch<{ rows: GridRow[] }>(`/api/fees/grid?year=${year}`),
         apiFetch<{ summary: Summary }>(`/api/fees/summary?year=${year}${focusMonth ? `&month=${focusMonth}` : ''}`),
+        focusMonth ? apiFetch<{ summary: Summary }>(`/api/fees/summary?year=${year}`) : Promise.resolve(null),
       ]);
       setRows(g.rows);
       setSummary(s.summary);
+      setYearSummary(y ? y.summary : s.summary);
     } catch (e) {
       if (!handleLockError(e)) setError((e as Error).message);
       setRows([]);
@@ -204,7 +208,30 @@ const FeesBody: React.FC = () => {
                 </tr>
               ))}
             </tbody>
+            {yearSummary && (
+              // Part C2: totals from the database (fees_summary), never added up in the browser
+              <tfoot className="bg-surface-muted text-fg font-semibold border-t-2 border-border">
+                <tr>
+                  <th scope="row" className="px-3 py-2 text-left sticky left-0 bg-surface-muted">Collected (all students)</th>
+                  <td className="px-2 py-2" aria-hidden="true" />
+                  {yearSummary.monthly.map((m) => (
+                    <td key={m.month} className={cx('px-1 py-2 text-center tabular-nums whitespace-nowrap', focusMonth === m.month && 'text-primary-700')}
+                        title={`${MONTHS[m.month - 1]} ${year}: collected ${inr(m.collected)}, pending ${inr(m.pending)}`}>
+                      {inr(m.collected)}
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            )}
           </table>
+        </div>
+      )}
+      {yearSummary && rows !== null && shown.length > 0 && (
+        <div className="flex flex-wrap justify-end gap-x-6 gap-y-1 mt-2 text-sm" aria-label="Fee totals">
+          {focusMonth ? (
+            <span>Monthly total ({MONTHS[focusMonth - 1]} {year}): <strong className="tabular-nums">{inr(yearSummary.monthly[focusMonth - 1]?.collected ?? 0)}</strong></span>
+          ) : null}
+          <span>Yearly total ({year}): <strong className="tabular-nums">{inr(yearSummary.collected)}</strong></span>
         </div>
       )}
       <div className="flex flex-wrap gap-3 mt-2 text-xs text-fg-muted">

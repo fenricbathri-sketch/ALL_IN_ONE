@@ -39,6 +39,8 @@ interface AdminDashboardProps {
   description?: string;
   /** Extra buttons next to Refresh (the Coaches page links to Coach attendance). */
   headerActions?: React.ReactNode;
+  /** Shown at the end of the Overview tab only (the Coaches page's Scheduling Rules box, Part C3). */
+  overviewExtra?: React.ReactNode;
 }
 
 const StatCard: React.FC<{ label: string; value: number | string; icon: React.ReactNode; tone?: string }> = ({ label, value, icon, tone = 'text-primary-600' }) => (
@@ -61,7 +63,7 @@ const StatusPill: React.FC<{ status: string }> = ({ status }) => (
   </span>
 );
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, settings, onSettingsChanged, onMyCoachProfileChanged, navbar = null, visibleTabs, initialTab, title = 'Admin Dashboard', description, headerActions }) => {
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, settings, onSettingsChanged, onMyCoachProfileChanged, navbar = null, visibleTabs, initialTab, title = 'Admin Dashboard', description, headerActions, overviewExtra }) => {
   const isSuper = profile.role === 'super_admin';
   const [tab, setTab] = useState<AdminTab>(initialTab || visibleTabs?.[0] || 'overview');
   const [people, setPeople] = useState<UserProfile[]>([]);
@@ -372,15 +374,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     </div>
   );
 
+  // Part C3: a compact card — one line with the five account types; the details open on demand
   const roleLegend = (
-    <details className="bg-surface border border-neutral-200 rounded-lg p-3 text-xs" open>
-      <summary className="cursor-pointer font-semibold text-neutral-700">What each account type can do</summary>
-      <ul className="mt-2 grid md:grid-cols-2 gap-x-6 gap-y-1.5">
-        {ROLE_COMBOS.map((c) => (
-          <li key={c}><b className="text-neutral-900">{COMBO_LABELS[c]}</b> — <span className="text-neutral-600">{COMBO_HINTS[c]}</span></li>
+    <details className="bg-surface border border-neutral-200 rounded-lg px-3 py-2 text-xs">
+      <summary className="cursor-pointer text-neutral-700">
+        <span className="font-semibold">Account types:</span>{' '}
+        {ROLE_COMBOS.map((c, i) => (
+          <span key={c} title={COMBO_HINTS[c]}>{i > 0 && <span className="text-neutral-400"> · </span>}{COMBO_LABELS[c]}</span>
         ))}
-      </ul>
-      <p className="mt-2 text-neutral-500">The Coaches list shows only Coach, Admin + Coach and Super Admin + Coach accounts. Admin and Super Admin accounts without "+ Coach" are in the Admins list. Only a Super Admin changes account types.</p>
+      </summary>
+      <dl className="mt-2 grid md:grid-cols-2 gap-x-6 gap-y-1">
+        {ROLE_COMBOS.map((c) => (
+          <div key={c} className="flex gap-1.5"><dt className="font-semibold text-neutral-900 shrink-0">{COMBO_LABELS[c]}:</dt><dd className="text-neutral-600">{COMBO_HINTS[c]}</dd></div>
+        ))}
+      </dl>
+      <p className="mt-1.5 text-neutral-500">Coaches list: accounts with "Coach". Admins list: Admin / Super Admin without "+ Coach". Only a Super Admin changes account types.</p>
     </details>
   );
 
@@ -530,6 +538,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 </ul>
               )}
             </div>
+            {overviewExtra}
           </>
         )}
 

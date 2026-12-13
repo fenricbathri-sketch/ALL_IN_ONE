@@ -64,8 +64,8 @@ class CoachModel(BaseModel):
             return False
         # Strict rule: with a config, only coaches listed for this level in config.py may teach it
         if config and hasattr(config, "coach_priority") and level.strip() in config.coach_priority:
-            p_list = [canonical_coach_name(p) for p in config.coach_priority[level.strip()]]
-            return self.canonical_name() in p_list
+            from app.engine.coach_ranking import is_listed  # H3: the same predicate as the one coach ranking
+            return is_listed(config, self.canonical_name(), level)
         normalized_handled = [l.strip().lower() for l in self.levels_handled]
         lvl_clean = level.strip().lower()
         if lvl_clean in normalized_handled:

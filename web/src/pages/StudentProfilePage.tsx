@@ -83,7 +83,7 @@ export const StudentProfilePage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   // Live: another person's attendance approval, record or student edit redraws the header quota and the charts
-  useLiveVersion(() => { if (!byCode && id) void load(); }, ['attendance', 'students', 'records', 'schedule'], !byCode && Boolean(id));
+  useLiveVersion(() => { if (!byCode && id) void load(); }, ['attendance', 'students', 'records', 'schedule', 'sessions'], !byCode && Boolean(id));
   const photo = useHeaderPhoto(byCode ? '' : id);
 
   if (byCode) return codeError ? <Alert tone="danger">{codeError}</Alert> : <Card><Skeleton lines={3} /></Card>;

@@ -70,7 +70,7 @@ const Inbox: React.FC = () => {
     load();
   }, [load]);
   // other approvers review too: the inbox follows the shared refresh check (it used to ask every 30 s)
-  useLiveVersion(load, ['attendance', 'schedule']);
+  useLiveVersion(load, ['attendance', 'schedule', 'sessions']);
 
   const matching = useMemo(() => (rows || []).filter((r) => r.matches_schedule), [rows]);
 

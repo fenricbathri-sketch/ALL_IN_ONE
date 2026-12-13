@@ -175,7 +175,7 @@ export const peopleRoutes: RouteDef[] = [
     summary: 'Who may teach a level, in priority order (first = first choice)',
     handler: async (ctx) => {
       const level = Number(ctx.params.level);
-      if (!Number.isInteger(level) || level < 1 || level > 10) throw new HttpError(400, 'Level must be 1–10.');
+      if (!Number.isInteger(level) || level < 1 || level > 32767) throw new HttpError(400, 'Unknown level.');  // the levels come from Settings (coach_priority_set checks them)
       const ids = Array.isArray(ctx.body?.profile_ids) ? ctx.body.profile_ids.map(String) : null;
       if (!ids || ids.some((x: string) => !UUID.test(x))) throw new HttpError(400, 'Send profile_ids: the coaches in order.');
       const r = await rpc<{ changed: boolean }>('coach_priority_set', { p_actor: ctx.actor.id, p_level: level, p_profile_ids: ids });

@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useEngine } from './useEngine';
-import { Alert, Badge, Button, Drawer, Field, Input, Select, cx } from '../../components/ui';
+import { Alert, Badge, Button, Drawer, Field, Input, Select, cx, toast } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import type { PersonOption } from '../people/api';
 import { engine, EngineClass } from './engineApi';
@@ -244,8 +244,15 @@ const CancelClass: React.FC<{ cls: EngineClass; onDone: (msg: string) => void }>
     try {
       const p = cancelProposal(cls);
       const checked = await checkChange(p);
-      await saveChange(p, checked, { subtype: 'manual', reason: 'Class cancelled from the schedule' }, 'Class cancelled from the schedule');
-      onDone('Class cancelled. Its students are listed in the Action Center as missing a class.');
+      const saved: any = await saveChange(p, checked, { subtype: 'manual', reason: 'Class cancelled from the schedule' }, 'Class cancelled from the schedule');
+      const id = saved?.exception_id as string | undefined;
+      // Undo is the same restore as Action Center → Deleted classes (checked again, safe to press twice)
+      if (id) {
+        toast.show('Class deleted.', { tone: 'success', onUndo: () => engine.restoreDeletedClass(id, cls.date.slice(0, 7))
+          .then(() => { toast.show('Class restored.', { tone: 'success' }); onDone('Class restored.'); })
+          .catch((e) => toast.show(e.message || 'Could not restore the class.', { tone: 'danger' })) });
+      }
+      onDone('Class cancelled. Its students are listed in the Action Center as missing a class. Restore it from Action Center → Deleted classes.');
     } catch (e: any) {
       setErr(e.message);
     } finally {

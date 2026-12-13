@@ -16,18 +16,22 @@ import { ClassEditor, EditorState } from './ClassEditor';
 import { RescheduleDialog } from './RescheduleDialog';
 import { ClassMarkers, isChanged, isCompensation, StudentC } from './ClassMarkers';
 import { ChangeDialog } from './ChangeDialog';
+import { MoveStudentDialog } from './MoveStudentDialog';
 import { addStudentProposal, moveProposal, Proposal, removeStudentProposal } from './changes';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useUrlState } from '../../lib/navigation';
 import { useAcademyConfig } from '../academy/api';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentName } from '../students/StudentPanel';
+import { CoachName } from '../coaches/CoachPanel';
 
 type Drag =
   | { kind: 'class'; cls: EngineClass }
   | { kind: 'student'; cls: EngineClass; id: string; name: string }
   | { kind: 'missing'; id: string; name: string };
 type Pending = { title: string; message: React.ReactNode; steps: Proposal[]; reason: string };
+/** A student dragged into another class: one change set (MASTER_ENGINEERING_PROMPT A1). */
+type Joining = { from: EngineClass; to: EngineClass; id: string; message: React.ReactNode };
 
 let dragging: Drag | null = null;
 
@@ -66,6 +70,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [rescheduling, setRescheduling] = useState<EngineClass | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [joining, setJoining] = useState<Joining | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [showMissing, setShowMissing] = useState(false);
   const [over, setOver] = useState<string | null>(null);
@@ -75,6 +80,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
   const done = (text: string) => {
     setEditing(null);
     setPending(null);
+    setJoining(null);
     setMsg({ tone: 'success', text });
     reload();
   };
@@ -93,10 +99,9 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
         steps: [moveProposal(d.cls, to)],
       });
     } else if (d.kind === 'student' && target.cls && target.cls.class_id !== d.cls.class_id) {
-      setPending({
-        title: 'Move student', reason: 'Student moved by drag and drop',
+      setJoining({
+        from: d.cls, to: target.cls, id: d.id,
         message: <>Move <strong>{displayStudentName(d.name)}</strong> from {displayCoachName(d.cls.coach_name)}'s {d.cls.time_slot} class to {displayCoachName(target.cls.coach_name)}'s {target.cls.time_slot} class?</>,
-        steps: [removeStudentProposal(d.cls, d.id), addStudentProposal(target.cls, [d.id])],
       });
     } else if (d.kind === 'missing' && target.cls) {
       setPending({
@@ -227,7 +232,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                             {...dropProps(`cls-${c.class_id}`, { cls: c })} className={cx('space-y-2', over === `cls-${c.class_id}` && 'ring-2 ring-focus')}>
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="font-semibold text-fg flex items-center gap-1"><GripVertical className="w-3.5 h-3.5 text-fg-subtle cursor-grab shrink-0" /> {displayCoachName(c.coach_name)}</div>
+                                <div className="font-semibold text-fg flex items-center gap-1"><GripVertical className="w-3.5 h-3.5 text-fg-subtle cursor-grab shrink-0" /> <CoachName name={c.coach_name} /></div>
                                 <div className="text-xs text-fg-muted truncate">{c.batch_name || '—'}</div>
                               </div>
                               <div className="flex flex-col items-end gap-1"><ClassChips c={c} /><ClassMarkers c={c} onReverted={reload} /></div>
@@ -277,7 +282,8 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
             )}
 
             {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={done} />}
-            {rescheduling && <RescheduleDialog cls={rescheduling} onClose={() => setRescheduling(null)} onDone={() => { setRescheduling(null); done('Class rescheduled. Undo is in Recent changes.'); }} />}
+            {rescheduling && <RescheduleDialog cls={rescheduling} onClose={() => setRescheduling(null)} onDone={() => { setRescheduling(null); done('Rescheduled. Use Undo on the message to take it back.'); }} />}
+            {joining && <MoveStudentDialog from={joining.from} to={joining.to} studentId={joining.id} message={joining.message} onClose={() => setJoining(null)} onDone={done} />}
             {pending && <ChangeDialog title={pending.title} message={pending.message} steps={pending.steps} reason={pending.reason} onClose={() => setPending(null)} onDone={done} />}
           </>
         );

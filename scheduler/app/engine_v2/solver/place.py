@@ -516,7 +516,7 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
                 ok_seat, release = seats.may_take(s.sid, s.level, cls)
                 if not ok_seat:
                     continue
-            key = (0 if comp == "exact" else 2, 0, 1 if other else 0, rank.get(cls.start_min, 9), cls.start_min, rules.priority_rank(coach, s.level), coach)
+            key = (0 if comp == "exact" else 2, 0, 1 if other else 0, rank.get(cls.start_min, 9), cls.start_min, rules.priority_rank(coach, s.level), 0, coach)
             if best_key is None or key < best_key:
                 best, best_key = ("join", cls, other, release), key
         for coach in candidates:
@@ -530,7 +530,8 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
                                               classes_this_month=state.coach_classes_in_month(coach, d[:7]), sunday_tournament=False)
                 if not ok or not rules.limits_ok(state, coach, d, t):
                     continue
-                key = (1, 1, 1 if other else 0, rank.get(t, 9), t, rules.priority_rank(coach, s.level), coach)
+                over = 1 if rules.over_monthly_max(coach, state.coach_classes_in_month(coach, d[:7])) else 0  # soft monthly maximum (K5)
+                key = (1, 1, 1 if other else 0, rank.get(t, 9), t, rules.priority_rank(coach, s.level), over, coach)
                 if best_key is None or key < best_key:
                     best, best_key = ("new", (coach, t), other, None), key
         if best is None:

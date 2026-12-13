@@ -200,7 +200,8 @@ def _build_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
         existing = unified.get(key, {})
         removed = mc.get("removed_levels", [])
         config_levels = existing.get("levels", []) if existing.get("qualification_source") == "config" else []
-        in_config = any(canon in [canonical_coach_name(n) for n in cfg.coach_priority.get(l, [])] for l in cfg.coach_priority)
+        from app.engine.coach_ranking import is_listed
+        in_config = any(is_listed(cfg, canon, l) for l in cfg.coach_priority)
         if in_config or existing.get("is_non_teaching"):
             levels = list(config_levels)
             source = "config"

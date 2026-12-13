@@ -46,7 +46,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
     if (new URLSearchParams(window.location.search).get('log') === '1') setOpen({ session: null });
   }, [load]);
   // Live: an approval, a schedule change or a new class shows without reloading the page
-  useLiveVersion(() => void load(), ['attendance', 'schedule']);
+  useLiveVersion(() => void load(), ['attendance', 'schedule', 'sessions']);
 
   const reqBySession = useMemo(() => {
     const m = new Map<string, AttendanceRequest>();

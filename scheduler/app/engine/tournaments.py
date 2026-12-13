@@ -114,12 +114,11 @@ def build_sunday_tournaments(students: List[Any], coaches: List[Any], m_dates: L
         if not players:
             continue
         free_at = {s.student_id: set(student_sunday_starts(s, config)) for s in players}
-        coach_order = []
-        for lvl in levels:
-            for n in config.coach_priority.get(lvl, []):
-                k = canonical_coach_name(n)
-                if k not in coach_order:
-                    coach_order.append(k)
+        # The one coach ranking (kind TOURNAMENT): tier, then best place across the levels; coach_free() below keeps
+        # the auto-tournament's own checks (teachers only, inside their hours, not excluded, not busy)
+        from app.engine.coach_ranking import coaches_for_levels, tournament_order
+        pool = sorted(active_coaches) if active_coaches is not None else coaches_for_levels(config, levels)
+        coach_order = tournament_order(config, levels, pool, "Sunday", primary_assigned_today=10 ** 6)
         # The start most players can attend (ties: the earliest), among starts some coach can run on most Sundays
         def score(m: int) -> Tuple[int, int, int]:
             runnable = sum(1 for d in sundays if any(coach_free(c, d.isoformat(), m) for c in coach_order))

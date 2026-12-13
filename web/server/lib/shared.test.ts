@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { displayCoachName, displayStudentName, studentLabel, titleCase } from '../../shared/names';
 import {
-  AcademyConfig, availabilityPresets, availabilityProblems, availabilitySummary, batchTypeName, clock12, normalizeAvailability, startTimes,
+  AcademyConfig, availabilityPresets, availabilityProblems, availabilitySummary, batchTypeName, clock12, endAfterStart, normalizeAvailability,
+  startTimes, windowBounds,
 } from '../../shared/academyConfig';
 
 const config: AcademyConfig = {
@@ -76,4 +77,15 @@ test('availability problems mirror the database rules', () => {
   assert.deepEqual(availabilityProblems(morning, normalizeAvailability({ '1': [['06:00', '08:00']] }), true), {});
   assert.equal(batchTypeName(config, 'L'), 'Squad');
   assert.equal(batchTypeName(null, 'G'), 'Group');
+});
+
+test('Part C1: choosing a From time sets To one hour later, clamped to closing time', () => {
+  const monday = windowBounds(config, 0);            // 17:00 … 21:00, hourly
+  assert.equal(endAfterStart(monday, '17:00'), '18:00');
+  assert.equal(endAfterStart(monday, '19:00'), '20:00');
+  assert.equal(endAfterStart(monday, '20:00'), '21:00');
+  assert.equal(endAfterStart(monday, '21:00'), '21:00', 'nothing later: stays (the editor shows the problem)');
+  assert.equal(endAfterStart(['17:00', '17:30', '18:00', '18:30'], '17:30'), '18:30');
+  assert.equal(endAfterStart(['17:00', '17:30', '18:00'], '17:30'), '18:00', 'clamped to the last option');
+  assert.equal(endAfterStart(monday, '17:00', 120), '19:00');
 });

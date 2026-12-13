@@ -32,7 +32,7 @@ from app.engine import clock
 from app.engine.compensation import holiday_plan, next_month, single_class_options, tournament_options, tournament_plan
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
 from app.engine.time_utils import normalize_start_time
-from app.storage.database import log_audit_event_db, read_only_request, revert_exception_record_db, save_exception_record_db
+from app.storage.database import log_audit_event_db, read_only_request, revert_exception_record_db, save_exception_record_db, save_exception_records_db
 
 router = APIRouter()
 
@@ -376,7 +376,9 @@ def _build(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[Dict[
         rec["class_id"] = cls.get("class_id")
         before_ids = list(cls.get("student_ids") or [])
         rec["before"] = {"class_id": cls.get("class_id"), "student_ids": before_ids, "date": cls.get("date"),
-                         "time_slot": cls.get("time_slot"), "coach_name": cls.get("coach_name")}
+                         "time_slot": cls.get("time_slot"), "coach_name": cls.get("coach_name"),
+                         # the whole class, so a deleted class can be listed and restored as it was (A2)
+                         **{k: cls.get(k) for k in ("student_level", "batch_type", "batch_name", "tournament") if cls.get(k)}}
         if kind == "add_student":
             rec["after"] = {"student_ids": before_ids + [s for s in sids if s not in before_ids]}
             if op.get("compensation_for"):
@@ -455,6 +457,49 @@ def _build_move(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[
     if cls.get("batch_name"):
         add["after"]["batch_name"] = cls["batch_name"]
     return [drop, add]
+
+
+def _build_move_student(op: Dict[str, Any], tag: Dict[str, Any], user: str, pending: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    move_student (MASTER_ENGINEERING_PROMPT A1): ONE student out of their class and INTO an existing class (a batch),
+    as one change set. The destination keeps its class id, type, coach, date, time and every student; the student is
+    appended once (never twice). The source keeps its other students, or — when the student was its only one — is
+    cancelled (a delete marked `moved_to_class`, so it is not listed with the Deleted classes). Nothing else is made: no
+    new class, no other class touched. Checked by apply-many's sequential rule checks and saved in one transaction.
+    op: {student_id, from_class_id, to_class_id, month (of the source), to_month (default month), reason}
+    """
+    sid = str(op.get("student_id") or "").strip()
+    month = str(op.get("month") or str(op.get("date") or "")[:7])
+    to_month = str(op.get("to_month") or month)
+    from_id, to_id = str(op.get("from_class_id") or ""), str(op.get("to_class_id") or "")
+    if not (sid and from_id and to_id):
+        raise HTTPException(status_code=400, detail="Moving a student needs the student, their class and the class to join.")
+    if from_id == to_id:
+        raise HTTPException(status_code=400, detail="The student is already in that class.")
+    prior_src = [p for p in pending if p["month"] == month]
+    src = _find_class(month, from_id, prior_src)
+    if not src:
+        raise HTTPException(status_code=409, detail=f"The class {from_id} is no longer in the {month} schedule.")
+    if sid not in (src.get("student_ids") or []):
+        raise HTTPException(status_code=409, detail=f"{_student(sid).get('student_name') or sid} is not in that class any more.")
+    dst = _find_class(to_month, to_id, [p for p in pending if p["month"] == to_month])
+    if not dst:
+        raise HTTPException(status_code=409, detail=f"The class {to_id} is no longer in the {to_month} schedule.")
+    if sid in (dst.get("student_ids") or []):
+        raise HTTPException(status_code=400, detail=f"Not saved. {_student(sid).get('student_name') or sid} is already in that class.")
+    common = {k: op[k] for k in ("reason", "subtype", "violated_rules", "label") if op.get(k)}
+    if len(src.get("student_ids") or []) == 1:
+        first = _build(dict(common, op="delete_class", class_id=from_id, month=month), tag, user, prior_src)
+        first["after"]["moved_to_class"] = to_id
+        first["affected_student_ids"] = [sid]
+    else:
+        first = _build(dict(common, op="remove_student", class_id=from_id, month=month, student_ids=[sid]), tag, user, prior_src)
+    first["after"]["moved_student"] = sid
+    prior_dst = [p for p in pending if p["month"] == to_month] + ([first] if first["month"] == to_month else [])
+    add = _build(dict(common, op="add_student", class_id=to_id, month=to_month, student_ids=[sid],
+                      **({"permanent": True} if op.get("permanent") else {})), tag, user, prior_dst)
+    add["after"]["moved_from_class"] = from_id
+    return [first, add]
 
 
 def _student_free(rec: Dict[str, Any], prior: List[Dict[str, Any]]) -> None:
@@ -596,8 +641,12 @@ def apply_many_api(req: ApplyManyRequest):
     for i, op in enumerate(req.ops if fast is None else []):
         prior = [p for p in pending if p["month"] == str(op.get("month") or op.get("date") or "")[:7]]
         try:
-            recs = _build_move(op, req.tag, req.user or "Admin", prior) if op.get("op") == "move_class" \
-                else [_build(op, req.tag, req.user or "Admin", prior)]
+            if op.get("op") == "move_class":
+                recs = _build_move(op, req.tag, req.user or "Admin", prior)
+            elif op.get("op") == "move_student":
+                recs = _build_move_student(op, req.tag, req.user or "Admin", pending)
+            else:
+                recs = [_build(op, req.tag, req.user or "Admin", prior)]
             for rec in recs:
                 prior = [p for p in pending if p["month"] == rec["month"]]
                 _student_free(rec, prior)
@@ -614,23 +663,50 @@ def apply_many_api(req: ApplyManyRequest):
                         **({"exception_ids": [r["id"] for r in recs]} if len(recs) > 1 else {})})
     if req.dry_run:
         return {"status": "ok", "dry_run": True, "results": results}
-    saved = []
-    try:
-        for rec in pending:
-            save_exception_record_db(rec)
-            saved.append(rec["id"])
-    except Exception as e:  # compensate: nothing half-saved
-        for x in saved:
-            revert_exception_record_db(x)
-        raise HTTPException(status_code=500, detail=f"Saving failed; nothing was kept ({e}).")
+    saved = [rec["id"] for rec in pending]
     months = sorted({r["month"] for r in pending})
-    log_audit_event_db(user=req.user or "Admin", action="APPLY_MANY", entity_type="EXCEPTION_RECORD",
-                       entity_id=str(req.tag.get("change_set_id") or saved[0])[:200], before={},
-                       after={"exceptions": saved, "kind": req.tag.get("kind")}, violated_rules=[],
-                       source_page="Clevermate", month=months[0])
+    try:  # MASTER_ENGINEERING_PROMPT A1: every record and the audit row in ONE transaction — nothing half-saved
+        save_exception_records_db(pending, audit=dict(
+            user=req.user or "Admin", action="APPLY_MANY", entity_type="EXCEPTION_RECORD",
+            entity_id=str(req.tag.get("change_set_id") or saved[0])[:200], before={},
+            after={"exceptions": saved, "kind": req.tag.get("kind")}, violated_rules=[],
+            source_page="Clevermate", month=months[0]))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Saving failed; nothing was kept ({e}).")
     for mo in months:
         m.ScheduleEventBus.emit_change(mo)
     return {"status": "success", "exception_ids": saved, "results": results, "months": months}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Deleted classes (MASTER_ENGINEERING_PROMPT A2 / A3): list + guarded restore
+# ─────────────────────────────────────────────────────────────────────────────
+
+class RestoreDeletedClassRequest(BaseModel):
+    month: str
+    drop_student_ids: List[str] = []     # restore without these students (they now have another class that day)
+    user: Optional[str] = "Admin"
+
+
+@router.get("/api/deleted-classes")
+@read_only_request
+def deleted_classes_api(month: str):
+    from app.engine.deleted_classes import list_deleted_classes
+    if not re.match(r"^\d{4}-\d{2}$", str(month or "")):
+        raise HTTPException(status_code=400, detail="Month must be YYYY-MM.")
+    return {"month": month, "classes": list_deleted_classes(month)}
+
+
+@router.post("/api/deleted-classes/{exception_id}/restore")
+def restore_deleted_class_api(exception_id: str, req: RestoreDeletedClassRequest):
+    from app.engine.deleted_classes import RestoreError, restore_deleted_class
+    if not re.match(r"^\d{4}-\d{2}$", str(req.month or "")):
+        raise HTTPException(status_code=400, detail="Month must be YYYY-MM.")
+    try:
+        return restore_deleted_class(exception_id, req.month, req.drop_student_ids, req.user or "Admin")
+    except RestoreError as e:
+        from fastapi.responses import JSONResponse    # the message stays a string (the web shows it); conflicts beside it
+        return JSONResponse(status_code=e.status, content={"detail": e.message, "conflicts": e.conflicts})
 
 
 class RevertManyRequest(BaseModel):
@@ -642,11 +718,13 @@ class RevertManyRequest(BaseModel):
 @router.post("/api/exceptions/revert-many")
 def revert_many_api(req: RevertManyRequest):
     m = _m()
-    reverted = [x for x in dict.fromkeys(req.exception_ids) if revert_exception_record_db(x)]
+    ids = list(dict.fromkeys(req.exception_ids))
     months = sorted(set(req.months))
-    log_audit_event_db(user=req.user or "Admin", action="REVERT_MANY", entity_type="EXCEPTION_RECORD",
-                       entity_id=",".join(reverted)[:200] or "-", before={"status": "active"}, after={"reverted": reverted},
-                       violated_rules=[], source_page="Clevermate", month=months[0] if months else "")
+    # One transaction: the reverts and their audit row. Idempotent — an id already reverted is reported, not touched.
+    reverted = save_exception_records_db([], revert_ids=ids, audit=dict(
+        user=req.user or "Admin", action="REVERT_MANY", entity_type="EXCEPTION_RECORD",
+        entity_id=",".join(ids)[:200] or "-", before={"status": "active"}, after={"requested": ids},
+        violated_rules=[], source_page="Clevermate", month=months[0] if months else ""))
     for mo in months:
         m.ScheduleEventBus.emit_change(mo)
-    return {"status": "success", "reverted": reverted}
+    return {"status": "success", "reverted": reverted, "already_reverted": [x for x in ids if x not in reverted]}

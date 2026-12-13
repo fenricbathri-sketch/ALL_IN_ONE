@@ -356,7 +356,9 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
                                 "moved_to": joined.coach_key, "capacity": cap})
                 continue
             target = None
-            for coach in active:
+            # the one coach ranking's list order for the student's level (then id)
+            from app.engine.coach_ranking import priority_position
+            for coach in sorted(active, key=lambda k: (priority_position(config, k, m.level), k)):
                 if coach == cls.coach_key or coach in busy[(cls.date, cls.time_slot)] or not is_coach_qualified(coach, m.level, config):
                     continue
                 ok, _ = check_coach_new_placement(coach, cls.day, cls.time_slot, per_day[(coach, cls.date)], 0, config,

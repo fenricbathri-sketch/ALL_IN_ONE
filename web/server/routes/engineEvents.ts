@@ -40,6 +40,12 @@ const monthOf = (v: unknown) => {
   return m;
 };
 const text = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+/** Engine student codes picked for a join (none = the whole class). */
+const studentIds = (v: unknown): string[] | null => {
+  if (v == null) return null;
+  if (!Array.isArray(v) || v.length > 30 || v.some((x) => !/^[A-Za-z0-9_.\-]{1,40}$/.test(String(x)))) throw new HttpError(400, 'Pick the students to move.');
+  return v.length ? [...new Set(v.map(String))] : null;
+};
 
 /** What the screen shows of a repair (the ops stay on the server; their labels are shown). */
 function view(p: any) {
@@ -208,6 +214,50 @@ export const engineEventRoutes: RouteDef[] = [
           reason: reason || null, unqualified, unqualified_reason: unqualified ? why : null },
         { ops: [op], students: c.students || 0 });
       return ok({ success: true, change_set_id: csId, title, students: c.students || 0, unqualified });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/schedule/reschedule/join-options',
+    auth: 'staff',
+    summary: 'Reschedule into an existing class: the classes on a date the students (all, or the ones picked) can join, with the rule book\'s reasons (read-only)',
+    handler: async (ctx) => {
+      const classId = String(ctx.body?.class_id || '');
+      if (!CLASS_ID.test(classId)) throw new HttpError(400, 'Choose a class.');
+      const body = { month: monthOf(ctx.body?.month), class_id: classId, class_date: ctx.body?.class_date ? day(ctx.body.class_date, 'The class date') : null,
+                     to_date: day(ctx.body?.to_date, 'The new date'), student_ids: studentIds(ctx.body?.student_ids) };
+      return ok({ success: true, ...(await enginePost<any>('/api/v2/reschedule/join', body, ctx.actor, 'look for classes to join', 20_000)) });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/schedule/reschedule/join-preview',
+    auth: 'staff',
+    summary: 'Reschedule into an existing class → a change set preview: the students join that class (kept exactly as it is); a class left empty is cancelled',
+    handler: async (ctx) => {
+      const classId = String(ctx.body?.class_id || '');
+      const toClassId = String(ctx.body?.to_class_id || '');
+      if (!CLASS_ID.test(classId) || !CLASS_ID.test(toClassId)) throw new HttpError(400, 'Choose the class and the class to join.');
+      const month = monthOf(ctx.body?.month);
+      const toDate = day(ctx.body?.to_date, 'The new date');
+      const classDate = ctx.body?.class_date ? day(ctx.body.class_date, 'The class date') : null;
+      const reason = text(ctx.body?.reason, 300);
+      // The ops come from the engine's own check, never from the browser
+      const j = await enginePost<any>('/api/v2/reschedule/join', { month, class_id: classId, class_date: classDate, to_date: toDate,
+                                                                    student_ids: studentIds(ctx.body?.student_ids) }, ctx.actor, 'check the class to join', 20_000);
+      const target = (j.classes || []).find((x: any) => x.class_id === toClassId);
+      if (!target) throw new HttpError(409, 'That class is not on that date any more, or the students are already in it. Nothing was changed.', 'busy');
+      if (!target.ok) throw new HttpError(409, `Not saved: ${(target.reasons || ['the students cannot join that class']).join(' ')} Nothing was changed.`, 'busy',
+                                          { reasons: target.reasons || [] });
+      const ops = (target.ops || []).map((o: any) => ({ ...o, reason: (reason || o.reason || 'Rescheduled into an existing class').slice(0, 500) }));
+      const c = j.class || {};
+      const n = (j.student_ids || []).length;
+      const title = `Reschedule: ${n} student${n === 1 ? '' : 's'} of ${c.batch_name || 'class'} ${c.date} ${c.time_slot} → join ${target.batch_name || 'class'} ${toDate} ${target.time_slot} (${target.coach})`.slice(0, 300);
+      const csId = await previewChangeSet(ctx.actor, 'class_reschedule', title, [month, toDate.slice(0, 7)],
+        { from: { date: c.date, time_slot: c.time_slot, coach: c.coach, class_id: classId }, to: { date: toDate, time_slot: target.time_slot, coach: target.coach, class_id: toClassId },
+          join: true, student_ids: j.student_ids || [], reason: reason || null, unqualified: false },
+        { ops, students: n });
+      return ok({ success: true, change_set_id: csId, title, students: n });
     },
   },
 ];

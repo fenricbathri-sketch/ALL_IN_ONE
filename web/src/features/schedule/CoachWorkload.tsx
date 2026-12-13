@@ -18,6 +18,7 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useUrlState } from '../../lib/navigation';
 import { displayCoachName } from '../../../shared/names';
 import { useNavigate } from 'react-router-dom';
+import { CoachName } from '../coaches/CoachPanel';
 
 interface CoachRow {
   coach_name: string;
@@ -75,7 +76,7 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
           const withMax = rows.filter((r) => r.monthly_capacity_max);
           const util = withMax.length ? Math.round((100 * withMax.reduce((n, r) => n + r.classes_scheduled / (r.monthly_capacity_max as number), 0)) / withMax.length) : null;
           const columns: Column<CoachRow>[] = [
-            { key: 'coach', header: 'Coach', render: (r) => <span className="font-medium">{displayCoachName(r.coach_name)}</span>, sortValue: (r) => r.coach_name },
+            { key: 'coach', header: 'Coach', render: (r) => <CoachName name={r.coach_name} className="font-medium" />, sortValue: (r) => r.coach_name },
             {
               key: 'classes', header: 'Classes', align: 'right', sortValue: (r) => r.classes_scheduled,
               render: (r) => (

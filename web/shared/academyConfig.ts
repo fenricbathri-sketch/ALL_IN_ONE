@@ -145,6 +145,17 @@ export function windowBounds(config: AcademyConfig, weekday: number, includeMorn
   return [...set].sort();
 }
 
+/**
+ * Part C1: the "To" time a window gets when its "From" changes — one hour later (or `minutes`), moved up to the next
+ * option the day offers and clamped to the day's last option (closing time). The person can still change it.
+ */
+export function endAfterStart(bounds: string[], from: string, minutes = 60): string {
+  const want = toMinutes(from) + minutes;
+  const later = bounds.filter((b) => b > from).sort();
+  if (!later.length) return from;
+  return later.find((b) => toMinutes(b) >= want) ?? later[later.length - 1];
+}
+
 export const emptyAvailability = (): Availability => Object.fromEntries(WEEKDAYS.map((_, i) => [String(i), []]));
 
 /** Always all seven days, windows sorted. */

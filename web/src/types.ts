@@ -215,4 +215,10 @@ export interface CoachDirectoryEntry {
   active: boolean;
 }
 
+/** Fallback only, before the levels have loaded; screens use levelList() with the levels from Settings (Part B1). */
 export const ACADEMY_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+/** The academy's levels (Settings → curriculum levels), in order; the fallback list until they have loaded. */
+export const levelList = (names: Record<number, string> | null | undefined): number[] => {
+  const keys = Object.keys(names || {}).map(Number).filter((n) => Number.isInteger(n)).sort((a, b) => a - b);
+  return keys.length ? keys : [...ACADEMY_LEVELS];
+};

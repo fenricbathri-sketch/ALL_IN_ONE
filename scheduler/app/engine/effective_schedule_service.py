@@ -298,6 +298,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     # Clevermate (Group D): classes a declared holiday cancelled (per student: owed, handled in Holiday compensation)
     holiday_cancelled: Dict[str, int] = defaultdict(int)
     cancelled_classes: List[Dict[str, Any]] = []
+    emptied_by_remove: set = set()
 
     def _merge_compensation(cls: Dict[str, Any], after: Dict[str, Any]):
         """'C' is per student: {student_id: {case_id, kind, missed_date, missed_time, missed_label}}."""
@@ -334,6 +335,19 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 return True
             return False
 
+        def _exact_keys(extra_key=None, own_keys=True):
+            """MASTER_ENGINEERING_PROMPT A1: the record's own class first (its class id, then its exact key) — the loose
+            matches above are only a fallback for records saved before class ids were kept."""
+            if before_cls_id:
+                ks = [k for k, c in effective_classes_map.items() if c.get("class_id") == before_cls_id]
+                if ks:
+                    return ks[:1]
+            # a move's own keys name its DESTINATION: never look the source up by them
+            for want in (extra_key,) + ((full_key, key) if own_keys else ()):
+                if want and want in effective_classes_map:
+                    return [want]
+            return []
+
         exc_meta = {
             "exception_id": exc["id"],
             "subtype": exc.get("subtype", "manual"),
@@ -347,7 +361,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
 
         if action == "delete":
             # Suppress this class occurrence on this date
-            del_keys = [k for k, c in list(effective_classes_map.items()) if _matches(k, c)]
+            del_keys = _exact_keys() or [k for k, c in list(effective_classes_map.items()) if _matches(k, c)]
             holiday = (exc.get("after") or {}).get("holiday")
             other_reason = (exc.get("after") or {}).get("cancel_reason")
             for dk in del_keys:
@@ -373,14 +387,13 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             b_coach = resolve_coach_canonical_name(exc.get("before", {}).get("coach_name", ""))
             old_key = f"{b_date}||{b_time}||{b_coach}" if b_date else None
 
-            match_k = None
-            for k, c in list(effective_classes_map.items()):
-                if old_key and k == old_key:
-                    match_k = k
-                    break
-                if _matches(k, c):
-                    match_k = k
-                    break
+            exact = _exact_keys(old_key, own_keys=False)
+            match_k = exact[0] if exact else None
+            if match_k is None:
+                for k, c in list(effective_classes_map.items()):
+                    if _matches(k, c):
+                        match_k = k
+                        break
 
             target_cls = effective_classes_map.pop(match_k) if match_k else None
 
@@ -429,6 +442,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
 
             t_st = (target_cls.get('time_slot') or '').split('-')[0].strip()
             new_key = f"{target_cls.get('date')}||{t_st}||{resolve_coach_canonical_name(target_cls.get('coach_name', ''))}"
+            if new_key in effective_classes_map and effective_classes_map[new_key] is not target_cls:
+                new_key = f"{new_key}||{target_cls.get('class_id') or exc['id']}"   # never replace another class (A1)
             effective_classes_map[new_key] = target_cls
 
         elif action == "add":
@@ -462,14 +477,19 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             if after_fields.get("batch_name"):
                 new_cls["batch_name"] = after_fields["batch_name"]
             _merge_compensation(new_cls, after_fields)
-            effective_classes_map[full_key] = new_cls
+            add_key = full_key if full_key not in effective_classes_map else f"{full_key}||{new_cls['class_id']}"
+            effective_classes_map[add_key] = new_cls      # never replace another class at that key (A1)
 
         elif action in ["add_student", "remove_student"]:
             target_cls = None
-            for k, c in effective_classes_map.items():
-                if _matches(k, c):
-                    target_cls = c
-                    break
+            exact = _exact_keys()
+            if exact:
+                target_cls = effective_classes_map[exact[0]]
+            else:
+                for k, c in effective_classes_map.items():
+                    if _matches(k, c):
+                        target_cls = c
+                        break
 
             if target_cls:
                 s_ids = list(target_cls.get("student_ids", []))
@@ -480,6 +500,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                         s_ids.remove(sid)
                 target_cls["student_ids"] = s_ids
                 target_cls["student_names"] = [student_name_map.get(sid, sid) for sid in s_ids]
+                if action == "remove_student" and not s_ids:
+                    emptied_by_remove.add(id(target_cls))
                 if action == "add_student":
                     _merge_compensation(target_cls, exc.get("after") or {})
                 elif target_cls.get("compensation_for"):
@@ -515,6 +537,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             if not kept:
                 vacated.add(id(c))
     effective_classes = [c for c in effective_classes if id(c) not in vacated]
+    # A class whose last student was taken out (remove_student, e.g. moved to another batch) is gone: its coach is free (A1)
+    effective_classes = [c for c in effective_classes if not (id(c) in emptied_by_remove and not c.get("student_ids"))]
     # ⓒ marks every class an exception record changed (one meaning on every page, badge and filter)
     for c in effective_classes:
         if c.get("exception_metadata"):
@@ -760,6 +784,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             coach_occ_count[cn] += 1
             coach_occ_slots.add((cn, c.get("date"), c.get("time_slot")))
 
+    rank_ctx = None  # built once, only when a class needs a replacement coach
     for c in effective_classes:
         c_coach = resolve_coach_canonical_name(c.get("coach_name", ""))
         if c_coach and c_coach.lower() not in active_coach_names and c_coach.lower() != "unassigned":
@@ -792,77 +817,27 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             c["pending_coach_reassignment"] = True
             c["deleted_coach_name"] = c_coach
 
-            # Rule 4: Smart replacement coach recommendation satisfying:
-            # 1. Batch Preference Time (no overlap conflict on date & time_slot)
-            # 2. Batch Level Teaching Criteria (qualified for level and batch type)
-            # 3. Coach Preference Time & Availability
-            # 4. Monthly Quota Capacity
-            scored_candidates = []
-            for cand_upper, cand_ref in unified_coaches_reg.items():
-                cand_name = cand_ref.get("coach_name") or cand_upper
-                cand_lower = cand_name.lower()
-                if active_coach_names and cand_lower not in active_coach_names:
-                    continue
-                if cand_ref.get("tournaments_only") or is_non_teaching_staff(cand_name) or cand_ref.get("is_active") is False:
-                    continue
-
-                # Criteria 2: Level qualified (Hard constraint, config.coach_priority)
-                if not all(is_coach_qualified(cand_name, l, cfg) for l in class_levels):
-                    continue
-
-                score = 40
-                reasons = [f"Qualified for {', '.join(class_levels)}"]
-
-                # Criteria 1: Preference Time & No Overlap Conflict
-                has_overlap = (cand_lower, c_date, c_slot) in coach_occ_slots
-                if not has_overlap:
-                    score += 30
-                    reasons.append("Slot free (no overlap)")
-                else:
-                    score -= 50
-
-                # Criteria 3 & 4: Monthly Quota Capacity
-                cur_classes = coach_occ_count[cand_lower]
-                m_max = cand_ref.get("monthly_max") or 100
-                rem_quota = max(0, m_max - cur_classes)
-                if rem_quota > 0:
-                    score += 20 + min(10, rem_quota // 2)
-                    reasons.append(f"{rem_quota} monthly quota free")
-
-                # Criteria 5: Authoritative Level Teaching Priority Matrix
-                cfg_prios = [canonical_coach_name(n) for n in cfg.coach_priority.get(lvl, [])]
-                level_prio = cfg_prios.index(canonical_coach_name(cand_name)) + 1 if canonical_coach_name(cand_name) in cfg_prios else 99
-
-                if level_prio == 1:
-                    score += 45
-                    reasons.append(f"Primary coach for {lvl}")
-                elif level_prio == 2:
-                    score += 35
-                    reasons.append(f"Priority 2 for {lvl}")
-                elif level_prio == 3:
-                    score += 25
-                    reasons.append(f"Priority 3 for {lvl}")
-                elif level_prio <= 10:
-                    p_bonus = max(5, 45 - (level_prio * 5))
-                    score += p_bonus
-                    reasons.append(f"Priority {level_prio} for {lvl}")
-
-                scored_candidates.append({
-                    "coach_name": cand_name,
-                    "score": score,
-                    "reasons": reasons,
-                    "has_conflict": has_overlap,
-                    "remaining_quota": rem_quota
-                })
-
-            scored_candidates.sort(key=lambda x: (-x["score"], x["coach_name"]))
-            suggs = [cand["coach_name"] for cand in scored_candidates if not cand["has_conflict"]][:3]
-            if not suggs:
-                suggs = [cand["coach_name"] for cand in scored_candidates][:3] if scored_candidates else ["Any qualified coach"]
-
-            top_rec = suggs[0] if suggs else "Unassigned"
-            top_cand = next((cand for cand in scored_candidates if cand["coach_name"] == top_rec), None)
-            rec_reason = f"Matches {c_day} {c_slot}, {', '.join(top_cand['reasons'])}" if top_cand else f"Qualified for {lvl}"
+            # Rule 4: the replacement coach comes from the one coach ranking (kind VACANT_TAKEOVER): active, listed for
+            # every level in the class, inside their hours, under their daily cap, free, not on leave — then continuity,
+            # tier, place in the class's highest level, monthly target, load. The class is not changed here.
+            from app.engine.coach_ranking import RankRequest, VACANT_TAKEOVER, context_from_engine, rank_coaches
+            try:
+                if rank_ctx is None:
+                    rank_ctx = context_from_engine(cfg, effective_classes, list(student_map.values()),
+                                                   [co for co in master_coaches if isinstance(co, dict) and co.get("coach_name")])
+                res = rank_coaches(RankRequest(levels=tuple(class_levels), date=date.fromisoformat(str(c_date)[:10]),
+                                               start_min=start_min, kind=VACANT_TAKEOVER,
+                                               exclude_class_ids=(c.get("class_id"),) if c.get("class_id") else ()), rank_ctx)
+                ranked = [r for r in res.ranked if r.coach_id.lower() in active_coach_names or not active_coach_names]
+                why_none = res.why_none
+            except Exception as e:  # a suggestion must never break the month's schedule
+                import logging
+                logging.getLogger(__name__).warning("replacement coach ranking failed: %s", e)
+                ranked, why_none = [], None
+            suggs = [r.coach_id for r in ranked][:3] or ["Any qualified coach"]
+            top = ranked[0] if ranked else None
+            top_rec = top.coach_id if top else "Unassigned"
+            rec_reason = f"Matches {c_day} {c_slot}, {top.reason}" if top else (why_none or f"No coach free for {lvl}")
 
             attention_records.append({
                 "class_id": c.get("class_id"),
@@ -893,7 +868,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 "pending_coach_reassignment": True,
                 "recommended_coach": top_rec,
                 "recommendation_reason": rec_reason,
-                "eligible_coaches": [cand["coach_name"] for cand in scored_candidates if not cand["has_conflict"]]
+                "eligible_coaches": [r.coach_id for r in ranked]
             })
 
     # Output 1: Coach WhatsApp Communication Schedule

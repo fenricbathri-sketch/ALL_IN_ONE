@@ -397,10 +397,9 @@ class _PlanContext:
         return True, ""
 
     def coach_rank(self, coach: str) -> int:
-        """0-based rank in config.coach_priority for the student's level (99 when not listed)."""
-        names = [canonical_coach_name(n) for n in self.cfg.coach_priority.get(self.level, [])]
-        canon = canonical_coach_name(coach)
-        return names.index(canon) if canon in names else 99
+        """Steps down the student's level list (the one coach ranking's K3); one past the last coach when not listed."""
+        from app.engine.coach_ranking import cost_steps
+        return cost_steps(self.cfg, coach, [self.level])
 
     def eligible_coaches(self) -> List[str]:
         """Qualified coaches: student's preferred coach first, then config priority order."""
@@ -408,8 +407,8 @@ class _PlanContext:
         pref = resolve_coach_canonical_name(self.student.get("preferred_coach") or "")
         if pref and self.coach_ok(pref)[0]:
             ordered.append(pref)
-        for n in self.cfg.coach_priority.get(self.level, []):
-            canon = resolve_coach_canonical_name(n)
+        from app.engine.coach_ranking import priority_order
+        for canon in (resolve_coach_canonical_name(n) for n in priority_order(self.cfg, self.level)):
             if canon not in ordered and self.coach_ok(canon)[0]:
                 ordered.append(canon)
         return ordered
@@ -987,7 +986,8 @@ def generate_smart_batch_opportunities(
 
         # Qualified coaches in config priority order (coordinators never)
         qual_coaches = []
-        for n in cfg.coach_priority.get(lvl, []):
+        from app.engine.coach_ranking import priority_order
+        for n in priority_order(cfg, lvl):
             canon = resolve_coach_canonical_name(n)
             ref = unified.get(canon.upper(), {})
             if canon in qual_coaches or is_non_teaching_staff(canon) or ref.get("is_active") is False:

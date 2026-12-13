@@ -90,7 +90,8 @@ def coach_qualified_levels(coach_name: str, config=None) -> List[str]:
     if not canon or is_non_teaching_staff(canon):
         return []
     levels = list(cfg.student_levels) + [l for l in cfg.coach_priority if l not in cfg.student_levels]
-    return [l for l in levels if canon in [canonical_coach_name(n) for n in cfg.coach_priority.get(l, [])]]
+    from app.engine.coach_ranking import is_listed
+    return [l for l in levels if is_listed(cfg, canon, l)]
 
 def is_coach_qualified(coach_name: str, level: str, config=None) -> bool:
     """Strict qualification: the coach must be listed for the level in config.coach_priority. Coordinators never."""
@@ -99,7 +100,8 @@ def is_coach_qualified(coach_name: str, level: str, config=None) -> bool:
     lvl = str(level or "").strip()
     if not canon or is_non_teaching_staff(canon) or lvl not in cfg.coach_priority:
         return False
-    return canon in [canonical_coach_name(n) for n in cfg.coach_priority[lvl]]
+    from app.engine.coach_ranking import is_listed  # H3: the one coach ranking's predicate
+    return is_listed(cfg, canon, lvl)
 
 def build_coach_reference(config=None) -> CaseInsensitiveDict:
     """

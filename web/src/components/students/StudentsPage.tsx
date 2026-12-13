@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { Search, UserPlus, RefreshCw, ExternalLink, Trash2 } from 'lucide-react';
-import { ACADEMY_LEVELS, CoachDirectoryEntry, Student, StudentStatus, UserProfile, isStaffRole } from '../../types';
+import { CoachDirectoryEntry, levelList, Student, StudentStatus, UserProfile, isStaffRole } from '../../types';
 import {
   chesscomGamesUrl,
   chesscomUrl,
@@ -29,6 +29,7 @@ import { AcademyName } from '../AcademyName';
 import { ForceDeleteDialog } from '../../features/forceDelete/ForceDeleteDialog';
 import { forceApi } from '../../features/forceDelete/api';
 import { refreshLiveVersion } from '../../lib/useLiveVersion';
+import { DeletedStudent, DeletedStudents, SoftDeleteDialog, trashApi } from '../../features/students/StudentTrash';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -108,7 +109,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   // Owner 2026-12-04: Super Admins tick students (or Select all) and delete them for good with the Force delete PIN
   const isSuper = profile.role === 'super_admin';
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [toDelete, setToDelete] = useState<Student[] | null>(null);
+  // Permanent delete (Force delete PIN): from the Deleted tab, or here while the soft-delete update is not applied yet
+  const [toDelete, setToDelete] = useState<Pick<Student, 'id' | 'full_name' | 'student_code'>[] | null>(null);
+  // Part A5 (owner 2026-12-13): Delete hides the student and can be undone; the Deleted tab restores them
+  const [toSoftDelete, setToSoftDelete] = useState<Student[] | null>(null);
+  const [trash, setTrash] = useState<{ ready: boolean; rows: DeletedStudent[] }>({ ready: true, rows: [] });
   const [students, setStudents] = useState<Student[]>([]);
   const [coaches, setCoaches] = useState<CoachDirectoryEntry[]>([]);
   // Level names come from the General Curriculum (e.g. Level 3 – Tactics Starter).
@@ -116,7 +121,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const [tab, setTab] = useState<StudentStatus>('current');
+  const [tab, setTab] = useState<StudentStatus | 'deleted'>('current');
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('all');
   const [coachFilter, setCoachFilter] = useState(isStaffRole(profile.role) ? 'all' : 'mine');
@@ -147,12 +152,16 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
     setLoading(true);
     setError('');
     try {
-      const [s, c, names, st, pastRows] = await Promise.all([
+      const [s, c, names, st, pastRows, bin] = await Promise.all([
         listStudents(), listCoachDirectory(), fetchLevelNames(),
         lifecycle.statuses().catch(() => [] as LifeStatus[]),
         canEdit ? lifecycle.past().catch(() => [] as PastStudent[]) : Promise.resolve([] as PastStudent[]),
+        isSuper ? trashApi.list().catch(() => ({ ready: true, rows: [] as DeletedStudent[] })) : Promise.resolve({ ready: true, rows: [] as DeletedStudent[] }),
       ]);
-      setStudents(s);
+      // A deleted student is on the Deleted tab only (staff still read the row; coaches never get it)
+      const gone = new Set(bin.rows.map((x) => x.id));
+      setStudents(s.filter((x) => !gone.has(x.id)));
+      setTrash(bin);
       setCoaches(c);
       setLevelNames(names);
       setStatuses(new Map(st.map((x) => [x.student_id, x])));
@@ -162,7 +171,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
     } finally {
       setLoading(false);
     }
-  }, [canEdit]);
+  }, [canEdit, isSuper]);
 
   useEffect(() => {
     load();
@@ -174,9 +183,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   const isCoach = Boolean(coachById.get(profile.id)?.active);
 
   const counts = useMemo(
-    () => ({ current: students.filter((s) => s.status === 'current').length, past: students.filter((s) => s.status === 'past').length }),
-    [students]
+    () => ({ current: students.filter((s) => s.status === 'current').length, past: students.filter((s) => s.status === 'past').length, deleted: trash.rows.length }),
+    [students, trash.rows.length]
   );
+  /** The trash icon: a delete that can be undone; the permanent one only while the database update is missing. */
+  const askDelete = (rows: Student[]) => (trash.ready ? setToSoftDelete(rows) : setToDelete(rows));
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -261,9 +272,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             )}
           </>
         }
-        tabs={(['current', 'past'] as StudentStatus[]).map((t) => (
+        tabs={((isSuper ? ['current', 'past', 'deleted'] : ['current', 'past']) as (StudentStatus | 'deleted')[]).map((t) => (
           <BandTab key={t} id={`students-tab-${t}`} active={tab === t} onClick={() => setTab(t)}>
-            {t === 'current' ? 'Current students' : 'Past students'} <span className="text-fg-muted tabular-nums">{counts[t]}</span>
+            {t === 'current' ? 'Current students' : t === 'past' ? 'Past students' : 'Deleted'} <span className="text-fg-muted tabular-nums">{counts[t]}</span>
           </BandTab>
         ))}
       />
@@ -272,6 +283,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         {toast && <div id="students-toast" className="rounded-lg bg-surface border border-success-200 px-4 py-2.5 text-xs text-success-800">{toast}</div>}
         {error && <div id="students-error" className="rounded-lg bg-danger-50 border border-danger-200 px-4 py-2.5 text-xs text-danger-700">{error}</div>}
 
+        {tab === 'deleted' ? (
+          <DeletedStudents rows={trash.rows} ready={trash.ready} loading={loading} onChanged={load} onDeleteForGood={(rows) => setToDelete(rows)} />
+        ) : (
+        <>
         <StudentInsights students={students} tab={tab} levelNames={levelNames} onLevel={setLevelFilter} onType={setTypeFilter} />
 
         <div className="bg-surface border border-neutral-200 rounded-lg p-3 flex flex-wrap gap-2 items-center">
@@ -291,7 +306,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           </div>
           <select id="students-level-filter" aria-label="Level" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} className={filterSel}>
             <option value="all">All levels</option>
-            {ACADEMY_LEVELS.map((l) => <option key={l} value={String(l)}>Level {l}{levelNames[l] ? ` · ${levelNames[l]}` : ''}</option>)}
+            {levelList(levelNames).map((l) => <option key={l} value={String(l)}>Level {l}{levelNames[l] ? ` · ${levelNames[l]}` : ''}</option>)}
           </select>
           <select id="students-type-filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={filterSel} aria-label="Batch type">
             <option value="all">All batch types</option>
@@ -321,8 +336,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             {pickedRows.length > 0 && (
               <>
                 <Button size="sm" variant="ghost" onClick={() => pickAll(false)}>Clear selection</Button>
-                <Button size="sm" variant="danger" id="students-delete-selected" icon={<Trash2 className="w-4 h-4" />} onClick={() => setToDelete(pickedRows)}>
-                  Delete {pickedRows.length} permanently…
+                <Button size="sm" variant="danger" id="students-delete-selected" icon={<Trash2 className="w-4 h-4" />} onClick={() => askDelete(pickedRows)}>
+                  Delete {pickedRows.length}{trash.ready ? '' : ' permanently'}…
                 </Button>
               </>
             )}
@@ -405,7 +420,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                         <div className="flex items-center justify-end gap-1">
                           {actions(s)}
                           {isSuper && (
-                            <button type="button" onClick={() => setToDelete([s])} title="Delete this student permanently" aria-label={`Delete ${s.full_name} permanently`} data-delete-student={s.id} className="p-1 rounded text-danger-600 hover:bg-danger-50">
+                            <button type="button" onClick={() => askDelete([s])} title={trash.ready ? 'Delete this student (can be restored)' : 'Delete this student permanently'} aria-label={`Delete ${s.full_name}`} data-delete-student={s.id} className="p-1 rounded text-danger-600 hover:bg-danger-50">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           )}
@@ -457,7 +472,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                 <div className="overflow-x-auto flex items-center justify-end gap-1">
                   {actions(s, true)}
                   {isSuper && (
-                    <button type="button" onClick={() => setToDelete([s])} aria-label={`Delete ${s.full_name} permanently`} className="p-1 rounded text-danger-600 hover:bg-danger-50">
+                    <button type="button" onClick={() => askDelete([s])} aria-label={`Delete ${s.full_name}`} className="p-1 rounded text-danger-600 hover:bg-danger-50">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
@@ -466,7 +481,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             ))
           )}
         </div>
+        </>
+        )}
       </div>
+
+      <SoftDeleteDialog
+        students={toSoftDelete}
+        onClose={() => setToSoftDelete(null)}
+        onDone={() => {
+          setToSoftDelete(null);
+          setPicked(new Set());
+          load();
+        }}
+      />
 
       <ForceDeleteDialog
         open={Boolean(toDelete)}

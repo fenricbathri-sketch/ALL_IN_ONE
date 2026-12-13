@@ -7,7 +7,7 @@ import React, { useMemo } from 'react';
 import { Copy, Plus, X } from 'lucide-react';
 import { Button, cx, Select } from '../ui';
 import {
-  AcademyConfig, Availability, availabilityPresets, availabilityProblems, clock12, dayHours, morningOn, normalizeAvailability,
+  AcademyConfig, Availability, availabilityPresets, availabilityProblems, clock12, dayHours, endAfterStart, morningOn, normalizeAvailability,
   WEEKDAYS, windowBounds,
 } from '../../../shared/academyConfig';
 
@@ -97,7 +97,7 @@ export const AvailabilityEditor: React.FC<{
                       className="w-32"
                       value={from}
                       disabled={disabled}
-                      onChange={(e) => set(d, wins.map((w, j) => (j === i ? [e.target.value, w[1]] : w)) as [string, string][])}
+                      onChange={(e) => set(d, wins.map((w, j) => (j === i ? [e.target.value, endAfterStart(bounds, e.target.value)] : w)) as [string, string][])}
                     >
                       {withValue(bounds, from).map((b) => <option key={b} value={b}>{clock12(b)}</option>)}
                     </Select>

@@ -462,6 +462,11 @@ def coach_daily_cap(coach_name: str, weekday: str, config: Any = None) -> Option
     day = limits.days.get(weekday)
     return day.daily_cap if day else 0
 
+def coach_over_monthly_max(coach_name: str, classes_this_month: int, config: Any = None) -> bool:
+    """True when the coach already has their monthly maximum (a soft target: such a coach comes after the others)."""
+    _, mx = coach_monthly_limits(coach_name, config)
+    return mx is not None and classes_this_month >= mx
+
 def coach_monthly_limits(coach_name: str, config: Any = None) -> Tuple[Optional[int], Optional[int]]:
     """(monthly_min, monthly_max) from the coach table; (None, None) means no limit or no entry."""
     from app.config import get_coach_schedule_limits
@@ -534,8 +539,8 @@ def check_coach_new_placement(
         cap = coach_daily_cap(coach_name, weekday, cfg) or 0
         if classes_that_day >= cap:
             return False, f"{coach_name} already has {classes_that_day} classes that day (max {cap} on {weekday})"
-        if limits.monthly_max is not None and classes_this_month >= limits.monthly_max:
-            return False, f"{coach_name} reached the monthly maximum of {limits.monthly_max} classes"
+        # The monthly maximum is a soft target (owner decision 2026-12-13): it orders coaches (coach_over_monthly_max),
+        # it never refuses a class
         return True, "Within the coach's window and caps"
 
     if derived_availability is not None:

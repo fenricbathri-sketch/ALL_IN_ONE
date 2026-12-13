@@ -1,11 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useLiveVersion } from '../../lib/useLiveVersion';
-import { ArrowDown, ArrowUp, Plus, Save, X } from 'lucide-react';
-import { PersonPicker } from '../../components/people/PersonPicker';
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Select, Spinner } from '../../components/ui';
-import { apiFetch } from '../../lib/api';
-import { displayCoachName } from '../../../shared/names';
-import { useAcademyConfig } from '../academy/api';
+import { Link } from 'react-router-dom';
+import { Save } from 'lucide-react';
+import { Alert, Button, Card, CardHeader, ConfirmDialog, Field, Input, Select } from '../../components/ui';
 import { EngineExplained } from './EngineExplained';
 import { EnginePolicySettings } from './EnginePolicySettings';
 import { LearningSuggestions } from './LearningSuggestions';
@@ -140,109 +136,14 @@ const Scalar: React.FC<{ id: string; value: Json; onChange: (v: Json) => void }>
   return <Input id={id} value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} />;
 };
 
-interface CoachRule {
-  profile_id: string;
-  full_name: string;
-  engine_key: string;
-  name_keep_exact: boolean;
-  active: boolean;
-  levels: { level: number; rank: number }[];
-}
 
 /**
- * Trainer qualification & priority matrix (M6.09) on Clevermate's coach accounts: for each level, the coaches who
- * may teach it, in the order the engine tries them. Saved in Clevermate (coach_level_priority, audited); the engine
- * reads it with the academy configuration.
+ * The trainer priority list moved to Coaches → Coach priority (MASTER_ENGINEERING_PROMPT Part B2 §5): one editor, with
+ * move / add / remove / tier, each audited. This card only points there.
  */
-const PriorityMatrix: React.FC = () => {
-  const { config } = useAcademyConfig();
-  const [coaches, setCoaches] = useState<CoachRule[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
-  const [adding, setAdding] = useState<Record<number, string>>({});
-  const load = () =>
-    apiFetch<{ coaches: CoachRule[] }>('/api/coaches/scheduling')
-      .then((r) => setCoaches(r.coaches))
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    load();
-  }, []);
-  useLiveVersion(() => void load(), ['accounts', 'schedule']);
-
-  const ranked = (level: number) =>
-    (coaches || [])
-      .map((c) => ({ c, rank: c.levels.find((l) => l.level === level)?.rank }))
-      .filter((x) => x.rank !== undefined)
-      .sort((a, b) => a.rank! - b.rank!)
-      .map((x) => x.c);
-  // Only accounts that coach now are shown; paused ones (past coaches, Admins / Super Admins without "+ Coach") are hidden
-  const order = (level: number) => ranked(level).filter((c) => c.active);
-  const save = async (level: number, ids: string[]) => {
-    setMsg(null);
-    try {
-      // keep the hidden (paused) coaches' saved place at the end, so switching coaching on again restores it
-      const paused = ranked(level).filter((c) => !c.active).map((c) => c.profile_id).filter((id) => !ids.includes(id));
-      await apiFetch(`/api/coach-priority/${level}`, { method: 'PUT', body: { profile_ids: [...ids, ...paused] } });
-      await load();
-    } catch (e: any) {
-      setMsg({ tone: 'danger', text: e.message });
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader title="Trainer priority matrix" subtitle="For each level, the coaches who may teach it, in the order the engine tries them. Changes are saved at once and audited." />
-      {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
-      {error && <Alert tone="danger">{error}</Alert>}
-      {!coaches || !config ? (
-        !error && <Spinner label="Loading coaches…" />
-      ) : coaches.length === 0 ? (
-        <EmptyState title="No coach accounts yet" message="Create coaches on the Coaches page; then choose here which levels each may teach." />
-      ) : (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {config.levels.map((lv) => {
-            const list = order(lv.number);
-            const ids = list.map((c) => c.profile_id);
-            return (
-              <div key={lv.number} className="border border-border rounded-md p-3">
-                <div className="font-semibold text-sm text-fg mb-2">
-                  Level {lv.number} <span className="text-fg-muted font-normal">· {lv.name}</span>
-                </div>
-                {list.length === 0 && <p className="text-xs text-warning-800 mb-1">No coach teaches this level yet.</p>}
-                <ol className="space-y-1">
-                  {list.map((c, i) => (
-                    <li key={c.profile_id} className="flex items-center gap-1 text-sm">
-                      <span className="w-5 text-fg-muted tabular-nums">{i + 1}</span>
-                      <span className="flex-1 text-fg">{displayCoachName(c.full_name, c.name_keep_exact)}</span>
-                      {i === 0 && <Badge tone="primary">Primary</Badge>}
-                      <Button size="icon" variant="ghost" aria-label="Move up" disabled={i === 0}
-                        onClick={() => save(lv.number, ids.map((x, j) => (j === i - 1 ? ids[i] : j === i ? ids[i - 1] : x)))}>
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button size="icon" variant="ghost" aria-label="Move down" disabled={i === list.length - 1}
-                        onClick={() => save(lv.number, ids.map((x, j) => (j === i + 1 ? ids[i] : j === i ? ids[i + 1] : x)))}>
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button size="icon" variant="ghost" aria-label={`Remove ${c.full_name}`} onClick={() => save(lv.number, ids.filter((x) => x !== c.profile_id))}>
-                        <X className="w-3.5 h-3.5" />
-                      </Button>
-                    </li>
-                  ))}
-                </ol>
-                <div className="flex gap-1 mt-2">
-                  <div className="flex-1">
-                    <PersonPicker kind="coach" value={adding[lv.number] || null} exclude={ids} placeholder="Add a coach…" aria-label={`Add coach to level ${lv.number}`}
-                      onChange={(id) => setAdding({ ...adding, [lv.number]: id || '' })} />
-                  </div>
-                  <Button size="icon" aria-label="Add" disabled={!adding[lv.number]} onClick={() => save(lv.number, [...ids, adding[lv.number]]).then(() => setAdding({ ...adding, [lv.number]: '' }))}>
-                    <Plus className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </Card>
-  );
-};
+const PriorityMatrix: React.FC = () => (
+  <Card>
+    <CardHeader title="Trainer priority" subtitle="Which coaches teach each level, and in what order, is now managed on the Coaches page." />
+    <Link to="/coaches/priority" className="text-sm text-primary-700 underline">Open Coaches → Coach priority</Link>
+  </Card>
+);

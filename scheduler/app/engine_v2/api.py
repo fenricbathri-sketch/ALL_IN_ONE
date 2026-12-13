@@ -275,6 +275,7 @@ class RescheduleRequest(BaseModel):
     days: int = 14                       # the overview of the next days (0 = none)
     to_start: Optional[str] = None       # check: the slot picked
     to_coach: Optional[str] = None
+    student_ids: Optional[List[str]] = None   # join: the students moving (default: the whole class)
 
 
 def _reschedule_error(e):
@@ -308,6 +309,22 @@ def reschedule_check_api(req: RescheduleRequest):
     _m().ensure_active_data(max_age_s=5.0)
     try:
         return check_choice(req.month, req.class_id, _date_ok(req.to_date, "The new date"), req.to_start, req.to_coach,
+                            class_date=_date_ok(req.class_date, "The class date"))
+    except RescheduleError as e:
+        _reschedule_error(e)
+
+
+@router.post("/api/v2/reschedule/join")
+@read_only_request
+def reschedule_join_api(req: RescheduleRequest):
+    """MASTER_ENGINEERING_PROMPT A1: the existing classes on to_date the students can join (each with its ops)."""
+    from app.engine_v2.reschedule import RescheduleError, join_options
+    _month_ok(req.month)
+    if not req.to_date:
+        raise HTTPException(status_code=400, detail="Pick a date.")
+    _m().ensure_active_data(max_age_s=5.0)
+    try:
+        return join_options(req.month, req.class_id, _date_ok(req.to_date, "The new date"), student_ids=req.student_ids,
                             class_date=_date_ok(req.class_date, "The class date"))
     except RescheduleError as e:
         _reschedule_error(e)

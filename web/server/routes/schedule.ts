@@ -173,6 +173,8 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   if (r.json !== undefined) {
     const body = Array.isArray(r.json) ? { success: r.status < 400, data: r.json } : { success: r.status < 400, ...r.json };
     if (r.status >= 400 && typeof r.json?.detail === 'string') (body as any).error = r.json.detail;
+    // A refused restore names the students or the clash that stopped it: the browser reads them from `details`.
+    if (r.status >= 400 && r.json?.conflicts && typeof r.json.conflicts === 'object' && !(body as any).details) (body as any).details = { conflicts: r.json.conflicts };
     return { status: r.status, body };
   }
   return { status: r.status, body: {}, raw: { contentType: r.contentType, data: r.bytes || new Uint8Array(), filename: r.filename } };

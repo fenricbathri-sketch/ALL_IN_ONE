@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { StudentPanelProvider } from '../features/students/StudentPanel';
+import { CoachPanelProvider } from '../features/coaches/CoachPanel';
 import { ArrowLeft, ChevronDown, KeyRound, Lock, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { COACH_NAV, COLLAPSIBLE_GROUPS, NavItem, STAFF_GROUPS, STAFF_NAV } from './nav';
@@ -186,7 +187,10 @@ export const AppShell: React.FC = () => {
       <main className={cx('px-4 sm:px-6 lg:px-8 py-6 max-w-[var(--cm-content-max)] mx-auto', !isStaff && 'pb-safe md:pb-6')}>
         <BackBar />
         <StudentPanelProvider>
-          <Outlet />
+          {/* Part C5: coach names open the coach panel for staff only (the routes behind it are staff-only too) */}
+          <CoachPanelProvider enabled={isStaff}>
+            <Outlet />
+          </CoachPanelProvider>
         </StudentPanelProvider>
       </main>
 

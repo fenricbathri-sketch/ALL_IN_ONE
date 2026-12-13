@@ -8,20 +8,21 @@ import { PersonPicker } from '../../../components/people/PersonPicker';
 import { AlertTriangle, Info } from 'lucide-react';
 import { RecentChangesFeed } from '../RecentChanges';
 import { useLiveVersion } from '../../../lib/useLiveVersion';
-import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx } from '../../../components/ui';
-import { engine } from '../engineApi';
+import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx, toast } from '../../../components/ui';
+import { engine, type DeletedClass } from '../engineApi';
 import { EngineView, useEngine } from '../useEngine';
 import { displayCoachName, displayStudentName } from '../../../../shared/names';
 import { batchLabel } from '../shared';
 import { useCoaches } from '../lookups';
 import { StudentName, StudentNames } from '../../students/StudentPanel';
 
-export type MoreId = 'issues' | 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge' | 'trainer';
+export type MoreId = 'issues' | 'deleted_classes' | 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge' | 'trainer';
 export const MORE_TITLES: Record<MoreId, string> = {
   issues: 'Issue list & recent changes',
+  deleted_classes: 'Deleted classes',
   trainer: 'New trainer assignment',
   coach_free: 'Coach free time',
-  deleted: 'Deleted & restored',
+  deleted: 'Deleted students, trainers & batches',
   exceptions: 'Approved exceptions',
   smart: 'Smart batch opportunities',
   merge: 'Merge small batches',
@@ -32,7 +33,8 @@ export const MoreSection: React.FC<{ id: MoreId; month: string; onChanged: () =>
     <h3 className="text-base font-semibold mb-3">{MORE_TITLES[id]}</h3>
     {id === 'issues' && <IssueList month={month} onChanged={onChanged} />}
     {id === 'coach_free' && <CoachFree month={month} />}
-    {id === 'deleted' && <Deleted onChanged={onChanged} />}
+    {id === 'deleted_classes' && <DeletedClasses month={month} onChanged={onChanged} />}
+    {id === 'deleted' && <Deleted month={month} onChanged={onChanged} />}
     {id === 'exceptions' && <Exceptions month={month} onChanged={onChanged} />}
     {id === 'smart' && <Smart month={month} />}
     {id === 'merge' && <Merge month={month} />}
@@ -93,22 +95,123 @@ const CoachFree: React.FC<{ month: string }> = ({ month }) => {
   );
 };
 
-const Deleted: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
-  const { state, reload } = useEngine(() => engine.deletedRecords(), []);
+/**
+ * Deleted classes (MASTER_ENGINEERING_PROMPT Part A): every class deleted this month, with what it was (date, time, coach,
+ * level, batch, students) and who deleted it. Restore puts the same class back; the engine checks the month as it is now
+ * and refuses when the coach is busy or away, or when a student now has another class that day — then "Restore without"
+ * leaves those students out. A second Restore of the same class is refused, so nothing is ever doubled.
+ */
+const DeletedClasses: React.FC<{ month: string; onChanged: () => void }> = ({ month, onChanged }) => {
+  const { state, reload } = useEngine(() => engine.deletedClasses(month), [month]);
+  useLiveVersion(reload);
+  const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
-  const restore = async (id: string) => {
+  const restore = async (row: DeletedClass, drop: string[] = []) => {
+    setBusy(row.exception_id);
+    setMsg(null);
     try {
-      await engine.restoreDeleted(id);
-      setMsg({ tone: 'success', text: 'Restored.' });
+      const r = await engine.restoreDeletedClass(row.exception_id, month, drop);
+      const without = drop.length ? ` without ${drop.length} student${drop.length === 1 ? '' : 's'}` : '';
+      const note = (r.notes || []).length ? ` ${r.notes.join(' ')}` : '';
+      toast.show(`Class restored${without}.${note}`, { tone: 'success' });
       reload();
       onChanged();
     } catch (e: any) {
-      setMsg({ tone: 'danger', text: e.message });
+      setMsg({ tone: 'danger', text: e.message || 'Could not restore the class.' });
+      reload();
+    } finally {
+      setBusy('');
     }
   };
   return (
     <>
-      <p className="text-sm text-fg-muted mb-3">Nothing is erased: removed students, trainers and batches stay here and can be restored. Their past classes are kept.</p>
+      <p className="text-sm text-fg-muted mb-3">
+        Classes deleted this month, with who was in them. Restore brings the same class back after checking the schedule as it is now.
+      </p>
+      {msg && <Alert tone={msg.tone} className="mb-2">{msg.text}</Alert>}
+      <EngineView state={state} reload={reload}>
+        {(d: { classes: DeletedClass[] }) => {
+          const rows = d.classes || [];
+          if (rows.length === 0) return <EmptyState title="No deleted classes this month" />;
+          return (
+            <ul className="divide-y divide-border text-sm">
+              {rows.map((r) => {
+                const c = r.conflicts || { class: [], students: {}, notes: [] };
+                const name = (sid: string) => displayStudentName(r.student_names[r.student_ids.indexOf(sid)] || sid);
+                const clashing = Object.keys(c.students || {});
+                const blocked = r.restorable === false || (c.class || []).length > 0;
+                return (
+                  <li key={r.exception_id} className="py-3 flex flex-col gap-1">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <span>
+                        <span className="font-medium">{r.date} · {r.time_slot}</span> · {displayCoachName(r.coach_name)}
+                        {r.student_level ? <> · <Badge>{r.student_level}</Badge></> : null}
+                        {r.batch_type ? <> <Badge>{batchLabel(r.batch_type)}</Badge></> : null}
+                        {r.batch_name ? <span className="text-fg-muted"> · {r.batch_name}</span> : null}
+                        <span className="block">
+                          <StudentNames people={r.student_ids.map((sid) => ({ id: sid, label: name(sid) }))} empty={<span className="text-fg-muted">No students</span>} />
+                        </span>
+                        <span className="block text-xs text-fg-muted">
+                          Deleted {r.deleted_at || ''}{r.deleted_by ? ` by ${r.deleted_by}` : ''}{r.reason ? ` · ${r.reason}` : ''}
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap gap-2">
+                        {clashing.length > 0 && !blocked && (
+                          <Button size="sm" variant="secondary" disabled={busy === r.exception_id} onClick={() => restore(r, clashing)}>
+                            Restore without {clashing.length === 1 ? name(clashing[0]) : `${clashing.length} students`}
+                          </Button>
+                        )}
+                        <Button size="sm" variant="primary" disabled={blocked || clashing.length > 0 || busy === r.exception_id}
+                          title={blocked ? 'This class cannot come back as it is: see the reason below.' : clashing.length ? 'Some students now have another class that day.' : undefined}
+                          onClick={() => restore(r)}>
+                          {busy === r.exception_id ? 'Restoring…' : 'Restore'}
+                        </Button>
+                      </span>
+                    </div>
+                    {(c.class || []).map((t, i) => <Alert key={`c${i}`} tone="danger">{t}</Alert>)}
+                    {clashing.map((sid) => (
+                      <p key={sid} className="text-xs text-warning-700 flex items-start gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />
+                        <span>{name(sid)}: {(c.students[sid] || []).join(' ')}</span>
+                      </p>
+                    ))}
+                    {(c.notes || []).map((t, i) => (
+                      <p key={`n${i}`} className="text-xs text-fg-muted flex items-start gap-1">
+                        <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden /><span>{t}</span>
+                      </p>
+                    ))}
+                  </li>
+                );
+              })}
+            </ul>
+          );
+        }}
+      </EngineView>
+    </>
+  );
+};
+
+const Deleted: React.FC<{ month: string; onChanged: () => void }> = ({ month, onChanged }) => {
+  const { state, reload } = useEngine(() => engine.deletedRecords(), []);
+  useLiveVersion(reload);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const restore = async (id: string) => {
+    setBusy(id);
+    try {
+      const r: any = await engine.restoreDeleted(id, month);
+      setMsg({ tone: 'success', text: r?.message || 'Restored.' });
+      onChanged();
+    } catch (e: any) {
+      setMsg({ tone: 'danger', text: e.message });
+    } finally {
+      setBusy('');
+      reload();
+    }
+  };
+  return (
+    <>
+      <p className="text-sm text-fg-muted mb-3">Removed students, trainers and batches stay listed here, newest first. Past classes are kept. Deleted classes have their own list.</p>
       {msg && <Alert tone={msg.tone} className="mb-2">{msg.text}</Alert>}
       <EngineView state={state} reload={reload}>
         {(d: any) => {
@@ -127,7 +230,9 @@ const Deleted: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
                       {r.affected_future_classes ? ` · ${r.affected_future_classes} upcoming classes affected` : ''}
                     </span>
                   </span>
-                  <Button size="sm" onClick={() => restore(r.record_id)}>Restore</Button>
+                  {r.deletion_scope === 'restored_active'
+                    ? <Badge tone="success">Restored</Badge>
+                    : <Button size="sm" disabled={busy === r.record_id} onClick={() => restore(r.record_id)}>{busy === r.record_id ? 'Restoring…' : 'Restore'}</Button>}
                 </li>
               ))}
             </ul>
@@ -140,6 +245,7 @@ const Deleted: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
 
 const Exceptions: React.FC<{ month: string; onChanged: () => void }> = ({ month, onChanged }) => {
   const { state, reload } = useEngine(() => engine.exceptions(month), [month]);
+  useLiveVersion(reload);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const revert = async (id: string) => {
     try {

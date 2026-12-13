@@ -23,6 +23,35 @@ const del = <T = any>(path: string) => apiFetch<T>(`${E}${path}`, { method: 'DEL
 /** A POST that only checks or previews (never writes): keeps the shared copies. */
 const check = <T = any>(path: string, body: unknown = {}) => apiFetch<T>(`${E}${path}`, { method: 'POST', body });
 
+/** What stands in the way of bringing a deleted class back (engine: app/engine/deleted_classes.py). */
+export interface RestoreConflicts {
+  /** Blocks the whole class (coach busy or away, day passed, academy closed). */
+  class: string[];
+  /** Student id → why that student cannot come back (another class that day, on a break…). */
+  students: Record<string, string[]>;
+  notes: string[];
+}
+
+export interface DeletedClass {
+  exception_id: string;
+  month: string;
+  class_id: string;
+  date: string;
+  time_slot: string;
+  coach_name: string;
+  student_ids: string[];
+  student_names: string[];
+  student_level?: string | null;
+  batch_type?: string | null;
+  batch_name?: string | null;
+  is_tournament: boolean;
+  deleted_at?: string | null;
+  deleted_by?: string | null;
+  reason: string;
+  conflicts?: RestoreConflicts;
+  restorable?: boolean;
+}
+
 export const isWaking = (err: unknown) => err instanceof ApiError && err.code === 'scheduler_waking';
 export const isNotConfigured = (err: unknown) => err instanceof ApiError && err.code === 'scheduler_not_configured';
 
@@ -151,12 +180,8 @@ export const engine = {
   changeLevel: (student_id: string, new_level: string, reason: string, month: string) => post('/master/student/change-level', { student_id, new_level, reason, month }),
   dataSummary: () => get('/data/summary'),
 
-  // ── Coach priority matrix ──
-  priorityMatrix: () => get('/master/coaches/priority-matrix'),
-  movePriority: (level: string, coach_name: string, direction: 'up' | 'down') => post('/master/coaches/priority/move', { level, coach_name, direction }),
-  setPriority: (level: string, coach_name: string, new_priority: number) => post('/master/coaches/priority', { level, coach_name, new_priority }),
-  removePriority: (level: string, coach_name: string) => del(`/master/coaches/priority${q({ level, coach_name })}`),
-  addPriority: (level: string, coach_name: string, new_priority: number | null = null) => post('/master/coaches/priority/add', { level, coach_name, new_priority }),
+  // Coach priority is edited in Clevermate (Coaches → Coach priority, /api/coach-priority); the engine's in-memory matrix
+  // endpoints refuse edits in the Clevermate profile (Phase 8)
 
   // ── Engine ──
   settings: () => get('/engine/settings'),
@@ -171,7 +196,14 @@ export const engine = {
 
   // ── Records / attention / activity ──
   deletedRecords: () => get('/deleted-records'),
-  restoreDeleted: (id: string) => post(`/deleted-records/${encodeURIComponent(id)}/restore`),
+  /** `month` only tells the server which published month to re-sync after the restore. */
+  restoreDeleted: (id: string, month?: string) => post(`/deleted-records/${encodeURIComponent(id)}/restore${q({ month })}`),
+  /** Action Center → Deleted classes: every deleted class of the month with its full snapshot and what blocks a restore. */
+  deletedClasses: (month: string) => get<{ month: string; classes: DeletedClass[] }>(`/deleted-classes${q({ month })}`),
+  /** Puts a deleted class back (safe to repeat: a second restore is refused, nothing doubles). `dropStudentIds` leave out
+   *  students who now have another class that day. */
+  restoreDeletedClass: (id: string, month: string, dropStudentIds: string[] = []) =>
+    post<{ restored: string; class: EngineClass; without: string[]; notes: string[] }>(`/deleted-classes/${encodeURIComponent(id)}/restore`, { month, drop_student_ids: dropStudentIds }),
   attentionIssues: (month: string) => get(`/attention/issues${q({ month })}`),
   resolveIssue: (id: string, month: string, resolved_by = 'Admin') => post(`/attention/issues/${encodeURIComponent(id)}/resolve`, { month, resolved_by }),
   activity: (month?: string | null, after_id = 0, limit = 50) => get(`/activity${q({ month, after_id, limit })}`),

@@ -157,6 +157,7 @@ class PlacementOption:
         self.pref_miss = pref_miss    # 1 when outside the student's stated time window for that day
         self.cls = cls
         self.is_exception = False
+        self.over_max = 0             # 1 = a new class for a coach already at their monthly maximum (soft: last choice)
 
 class NewStudentPlacer:
     """
@@ -234,7 +235,9 @@ class NewStudentPlacer:
                 if not ok:
                     self.reject_reasons[sid][reason] += 1
                     continue
-                options.append(PlacementOption("new", d_str, day, start_min, coach_key, 0, pref_miss(start_min)))
+                opt = PlacementOption("new", d_str, day, start_min, coach_key, 0, pref_miss(start_min))
+                opt.over_max = 1 if self.rules.over_monthly_max(coach_key, self.state.coach_classes_in_month(coach_key, d_str[:7])) else 0
+                options.append(opt)
         return options
 
     @staticmethod
@@ -293,9 +296,11 @@ class NewStudentPlacer:
                 repeats = -self._weeks_free(student, opt) if p_rank[0] == 1 or not pattern else 0
                 # The coach's preferred timing ranks right after "join an existing class" (filling classes stays
                 # first, as before); among new classes, inside the preferred timing wins. Reference-academy configs have none: 0
+                # The coach part follows the one coach ranking: preferred (continuity), place in the list (K3), then
+                # over the monthly maximum (K5, soft), then id
                 key = (opt.level_rank, p_rank, repeats, opt.pref_miss, 0 if opt.kind == "join" else 1,
                        self.rules.preferred_miss(opt.coach_key, opt.day, opt.start_min), adjacent,
-                       d_str, opt.start_min, self._coach_rank(opt.coach_key, student))
+                       d_str, opt.start_min, self._coach_rank(opt.coach_key, student)[:2], opt.over_max, opt.coach_key)
                 if best_key is None or key < best_key:
                     best, best_key = opt, key
         return best
@@ -376,6 +381,7 @@ class NewStudentPlacer:
             "placed": len(ops),
             "joins": sum(1 for k, _, _ in ops if k == "join"),
             "adjacent": sum(1 for _, _, opt in ops if opt.level_rank > 0),
+            "over_max": sum(1 for _, _, opt in ops if getattr(opt, "over_max", 0)),
             "exception_used": exception_used
         }
         return ops, stats
@@ -436,6 +442,7 @@ class NewStudentPlacer:
                 1 if stats["exception_used"] else 0,
                 -stats["joins"],
                 self.rules.priority_rank(primary, student.student_level),
+                stats["over_max"],
                 0 if self.rules.below_monthly_min(primary, self.state.coach_classes_in_month(primary, month)) else 1,
                 primary
             )

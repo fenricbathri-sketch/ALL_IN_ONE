@@ -29,7 +29,7 @@ export const MySchedulePage: React.FC = () => {
   }, [month, tick]);
   useEffect(() => setTick(0), [month]);
   // A re-published month shows here within one live check
-  useLiveVersion(() => setTick((t) => t + 1), ['schedule']);
+  useLiveVersion(() => setTick((t) => t + 1), ['schedule', 'sessions']);
 
   const byDay = useMemo(() => {
     const m = new Map<string, ClassSession[]>();

@@ -86,7 +86,8 @@ interface ClashCard {
   moving: { class_id: string; date: string; time_slot: string; coach: string; batch_name: string | null; students: number; to: { date: string; time_slot: string; coach: string } };
   other: { class_id: string; date: string; time_slot: string; coach: string; batch_name: string | null; students: number };
 }
-interface Way { keep: 'other' | 'moving'; coach: string | null; text: string; possible: boolean; reason: string | null }
+/** join (MASTER_ENGINEERING_PROMPT A1): the students join the coach's class, which stays exactly as it is. */
+interface Way { keep: 'other' | 'moving' | 'join'; coach: string | null; text: string; possible: boolean; reason: string | null }
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -127,7 +128,7 @@ export const ClashCards: React.FC<{ month: string; onChanged: () => void }> = ({
   return (
     <section aria-label="Coach clashes">
       <h3 className="text-sm font-semibold mb-0.5 flex items-center gap-2"><Swords className="w-4 h-4" /> Coach clashes <Badge>{cards.length}</Badge></h3>
-      <p className="text-xs text-fg-muted mb-2">A Reschedule was not saved because the coach already teaches then. Pick which class the coach keeps.</p>
+      <p className="text-xs text-fg-muted mb-2">A Reschedule was not saved because the coach already teaches then. Pick which class the coach keeps, or let the students join the class already there.</p>
       <ul className="space-y-2">
         {cards.map((c) => {
           const w = ways[c.id];

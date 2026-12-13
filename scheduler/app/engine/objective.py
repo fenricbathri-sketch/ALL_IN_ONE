@@ -78,7 +78,7 @@ class StudentView:
     preferred_days: Set[str] = field(default_factory=set)
     preferred_times: Set[str] = field(default_factory=set)            # normalised starts ('06:00 PM')
     ideal_weekly_slots: int = 1
-    coach_rank: Callable[[str], int] = lambda c: 0                    # 0-based priority (99 when unlisted)
+    coach_rank: Callable[[str], int] = lambda c: 0                    # steps down the list (coach_ranking.cost_steps)
     coach_over_monthly: Callable[[str], bool] = lambda c: False
 
 
@@ -138,7 +138,7 @@ def plan_facts(items: Iterable[Dict[str, Any]], sv: StudentView, weekly_slots: O
         if it.get("day") in sv.preferred_days or _start(it) in sv.preferred_times:
             f.preference_hits += 1
         rank = sv.coach_rank(coach)
-        f.priority_steps += min(rank, 12)
+        f.priority_steps += rank  # steps down the list, no cap (coach_ranking.cost_steps)
         if sv.coach_over_monthly(coach):
             f.over_load += 1
         last = max(last, str(it.get("date") or ""))
@@ -221,7 +221,7 @@ def batch_idea_score(students_served: int, coach: str, sv: StudentView, weights:
     w = weights or DEFAULT_WEIGHTS
     return round(students_served * w["classes_covered"] + w["new_class"]
                  + (0 if students_served > 1 else w["solo_new_class"])
-                 + min(sv.coach_rank(coach), 12) * w["coach_priority"], 2)
+                 + sv.coach_rank(coach) * w["coach_priority"], 2)
 
 
 def merge_idea_score(seats_freed: int, weights: Optional[Dict[str, float]] = None) -> float:

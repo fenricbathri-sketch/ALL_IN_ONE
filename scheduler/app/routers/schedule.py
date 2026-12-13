@@ -1097,29 +1097,21 @@ def apply_exception_api(req: ApplyExceptionRequest):
         src_time = before_dict.get("time_slot") or req.time_slot
         companion = dict(rec, id=f"EXC_{uuid.uuid4().hex[:8].upper()}", month=src_date[:7], date=src_date,
                          start_time=src_time, coach_id=src_coach, class_key=f"{src_date}||{src_time}||{src_coach}",
-                         action_type="delete", after={}, reason=(req.reason or "") + f" (moved to {req.date})")
+                         action_type="delete", after={"moved_to": str(req.date)}, reason=(req.reason or "") + f" (moved to {req.date})")
         rec.update({"month": str(req.date)[:7], "action_type": "add",
                     "affected_student_ids": list((req.after or {}).get("student_ids") or before_dict.get("student_ids") or req.affected_student_ids),
                     "before": {}, "reason": (req.reason or "") + f" (moved from {src_date})"})
 
     check_exception_against_rules(rec, req)
 
+    # MASTER_ENGINEERING_PROMPT A1/A2: the companion, the record and the audit row in ONE transaction
+    from app.storage.database import save_exception_records_db
+    save_exception_records_db([companion, rec] if companion else [rec], audit=dict(
+        user=req.created_by or "Admin", action=f"APPLY_EXCEPTION_{req.action_type.upper()}", entity_type="EXCEPTION_RECORD",
+        entity_id=exc_id, before=req.before, after=req.after, violated_rules=req.violated_rules,
+        source_page="Daily Schedule Planner", month=req.month))
     if companion:
-        save_exception_record_db(companion)
         ScheduleEventBus.emit_change(companion["month"], dates=[companion["date"]])
-    save_exception_record_db(rec)
-
-    log_audit_event_db(
-        user=req.created_by or "Admin",
-        action=f"APPLY_EXCEPTION_{req.action_type.upper()}",
-        entity_type="EXCEPTION_RECORD",
-        entity_id=exc_id,
-        before=req.before,
-        after=req.after,
-        violated_rules=req.violated_rules,
-        source_page="Daily Schedule Planner",
-        month=req.month
-    )
 
     ScheduleEventBus.emit_change(
         req.month,
@@ -1143,21 +1135,14 @@ def revert_exception_api(exception_id: str, month: Optional[str] = Query(default
     Reverts a single-occurrence ExceptionRecord (ⓒ) and restores baseline occurrence.
     """
     month = month or current_month()
-    ok = revert_exception_record_db(exception_id)
+    from app.storage.database import save_exception_records_db
+    # One transaction (revert + audit row); idempotent: a second revert changes nothing and is refused.
+    ok = save_exception_records_db([], revert_ids=[exception_id], audit=dict(
+        user="Admin", action="REVERT_EXCEPTION", entity_type="EXCEPTION_RECORD", entity_id=exception_id,
+        before={"status": "active"}, after={"status": "reverted"}, violated_rules=[],
+        source_page="Daily Schedule Planner", month=month))
     if not ok:
         raise HTTPException(status_code=404, detail="Exception not found or already reverted.")
-
-    log_audit_event_db(
-        user="Admin",
-        action="REVERT_EXCEPTION",
-        entity_type="EXCEPTION_RECORD",
-        entity_id=exception_id,
-        before={"status": "active"},
-        after={"status": "reverted"},
-        violated_rules=[],
-        source_page="Daily Schedule Planner",
-        month=month
-    )
 
     ScheduleEventBus.emit_change(month)
     updated_sched = get_effective_schedule(month)

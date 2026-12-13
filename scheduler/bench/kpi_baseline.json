@@ -1,6 +1,6 @@
 {
- "accepted_on": "2026-12-03",
- "reason": "First accepted benchmark (H9 upgrade 11): the engine as of 2026-12-03, upgrades 1-10",
+ "accepted_on": "2026-12-13",
+ "reason": "Owner 2026-12-13 (decision 2): monthly maximum is soft (K5, after continuity / tier / place); ranking unified in coach_ranking.py",
  "scenarios": {
   "v1": {
    "students": 100,
@@ -29,11 +29,11 @@
  },
  "numbers": {
   "v1": {
-   "classes_placed": 919,
+   "classes_placed": 958,
    "students_fully_placed": 63,
-   "students_with_0": 8,
-   "one_student_group_squad_classes": 268,
-   "classes_under_minimum": 473,
+   "students_with_0": 6,
+   "one_student_group_squad_classes": 274,
+   "classes_under_minimum": 476,
    "hard_rule_findings": 0,
    "classes_needed": 1200,
    "coach_days_over_in_a_row": 0,
@@ -41,11 +41,11 @@
    "deterministic": true
   },
   "v2": {
-   "classes_placed": 967,
-   "students_fully_placed": 69,
-   "students_with_0": 11,
-   "one_student_group_squad_classes": 156,
-   "classes_under_minimum": 348,
+   "classes_placed": 975,
+   "students_fully_placed": 56,
+   "students_with_0": 2,
+   "one_student_group_squad_classes": 129,
+   "classes_under_minimum": 316,
    "hard_rule_findings": 0,
    "classes_needed": 1200,
    "coach_days_over_in_a_row": 0,

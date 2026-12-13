@@ -30,7 +30,8 @@ export const CHURN_KINDS = new Set<string>(['golden_swap', 'reoptimise']);
 export const EVENT_KINDS = new Set<string>(['event_repair', 'class_reschedule']);
 
 export interface EngineOp {
-  op: 'add_class' | 'add_student' | 'remove_student' | 'delete_class' | 'move_class';
+  /** move_student (MASTER_ENGINEERING_PROMPT A1): one student out of their class INTO an existing class, kept as it is. */
+  op: 'add_class' | 'add_student' | 'remove_student' | 'delete_class' | 'move_class' | 'move_student';
   [k: string]: unknown;
 }
 

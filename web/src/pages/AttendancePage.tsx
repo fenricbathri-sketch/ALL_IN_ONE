@@ -35,7 +35,7 @@ export const AttendancePage: React.FC = () => {
     load();
   }, [load]);
   // approvals, direct entries and schedule changes move the quota: follow the shared refresh check (was every 30 s)
-  useLiveVersion(load, ['attendance', 'schedule']);
+  useLiveVersion(load, ['attendance', 'schedule', 'sessions']);
 
   const all = rows || [];
   const shown = all.filter((r) => {

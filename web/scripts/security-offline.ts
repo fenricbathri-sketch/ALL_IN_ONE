@@ -153,6 +153,13 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   // Force delete (owner 2026-12-04): Super Admin only on every route; the Force delete PIN itself is changed behind the Settings lock
   const force = all.filter((r) => r.path.startsWith('/api/force-delete/'));
   check(`Every Force delete route is Super Admin only (${force.length} routes)`, force.length >= 7 && force.every((r) => r.auth === 'super_admin'), force.filter((r) => r.auth !== 'super_admin').map((r) => `${r.method} ${r.path}`).join(', '));
+  // Student delete that can be undone (Part A5, owner 2026-12-13): Super Admin only, like the delete it replaced
+  const trash = all.filter((r) => r.path.startsWith('/api/student-trash'));
+  check(`Student delete / restore routes are Super Admin only (${trash.length} routes)`, trash.length === 3 && trash.every((r) => r.auth === 'super_admin'), trash.filter((r) => r.auth !== 'super_admin').map((r) => `${r.method} ${r.path}`).join(', '));
+  // Coach Priority Table (Part B2 §5, owner decision 6): staff only (a Coach is refused) and behind the Settings PIN (an
+  // Admin without the PIN is refused), like the editor it replaced
+  const prio = all.filter((r) => r.path.startsWith('/api/coach-priority') || r.path === '/api/coaches/:id/tier' || r.path === '/api/coaches/:id/depart');
+  check(`Coach priority routes are staff only and Settings-locked (${prio.length} routes)`, prio.length === 5 && prio.every((r) => r.auth === 'staff' && r.page === 'settings'), prio.filter((r) => r.auth !== 'staff' || r.page !== 'settings').map((r) => `${r.method} ${r.path}`).join(', '));
   check('Changing the Force delete PIN needs the Settings PIN when that lock is ON', force.some((r) => r.method === 'PUT' && r.path === '/api/force-delete/pin' && r.page === 'settings'));
   const emailed = all.filter((r) => /^\/api\/security\/(recover|recovery-email\/verify)$/.test(r.path));
   check('The e-mailed recovery links work while Settings is locked (a forgotten Settings PIN can be reset)', emailed.length === 2 && emailed.every((r) => !r.page && r.auth === 'super_admin'));

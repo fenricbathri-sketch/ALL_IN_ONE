@@ -51,10 +51,8 @@ def _inputs_digest(student: Dict[str, Any], all_classes: List[Dict[str, Any]], m
     level = str(student.get("student_level") or "").strip()
     btype = normalize_batch_type(student.get("batch_type"))
     levels = [level] + sorted(l for l in cfg.coach_priority if l != level and level_compatibility(level, l, cfg) == "adjacent")
-    coaches = set()
-    for lvl in levels:
-        for n in cfg.coach_priority.get(lvl, []):
-            coaches.add(resolve_coach_canonical_name(n))
+    from app.engine.coach_ranking import coaches_for_levels
+    coaches = {resolve_coach_canonical_name(n) for n in coaches_for_levels(cfg, levels)}
     for n in [student.get("preferred_coach")] + [e[1] for e in (student.get("recurring_slots") or {}).values()
                                                  if isinstance(e, (list, tuple)) and len(e) > 1 and e[1]]:
         if n:

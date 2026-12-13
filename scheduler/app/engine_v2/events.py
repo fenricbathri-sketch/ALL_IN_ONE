@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from app.engine.coach_ranking import class_position
 from app.config import batch_max_capacity, canonical_coach_name, normalize_batch_type
 from app.engine.time_utils import format_minutes_to_slot_time, parse_time_to_minutes
 
@@ -620,7 +621,7 @@ def substitutes(ctx: Ctx, rctx, c: Dict[str, Any], away: str, starts: Optional[i
         if any(v.kind == "hard" for v in check(rctx, p, only=COACH_RULES_FIRST)) or \
                 any(v.kind == "hard" for v in check(rctx, p, only=COACH_RULES_THEN)):
             continue
-        rank = min((rules.priority_rank(coach, lv) for lv in levels), default=999)
+        rank = class_position(ctx.config, coach, levels)  # K3: place in the class's highest level
         out.append({"coach": coach, "knows_students": known.get(coach, 0), "priority": rank})
     return sorted(out, key=lambda x: (-x["knows_students"], x["priority"], x["coach"]))
 

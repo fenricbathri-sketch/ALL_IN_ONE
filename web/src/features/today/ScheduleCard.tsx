@@ -1,13 +1,14 @@
 /**
- * Today → Schedule card (the earlier scheduler's Home, M1): this month and next at a glance from the build records — built / published,
- * classes, students with all their classes, classes still missing — with Build next month, the Action Center and the
- * coach messages. (Health score and the full list stay in the Action Center, which asks the engine.)
+ * Today → Schedule card (the earlier scheduler's Home, M1): this month and next at a glance — built / published, classes,
+ * students with all their classes, students still missing classes — with Build next month, the Action Center and the
+ * coach messages. The numbers are the month as it is now (the engine's month stats, the same shared read as Month
+ * health), so a delete, move or restore shows at once; the build record is only the fallback (Part A4, 2026-12-13).
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarCheck, Hammer, MessageSquare } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../../components/ui';
-import { MonthState, scheduling } from '../schedule/engineApi';
+import { engine, MonthState, scheduling } from '../schedule/engineApi';
 import { addMonths, monthLabel, monthOf, todayISO } from '../schedule/shared';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 
@@ -24,6 +25,18 @@ export const ScheduleCard: React.FC = () => {
   // A build, publish, Clear all or Force delete anywhere: the two months' lines follow (owner 2026-12-05: January's 200
   // students stayed on Today after Clear all until the page was opened again)
   useLiveVersion(load, ['schedule']);
+  // Live month stats for built months (one shared engine read per month; refreshed with the schedule counter)
+  const [live, setLive] = useState<Record<string, any>>({});
+  const builtKey = (rows || []).filter((r) => r.built_at || r.state === 'locked').map((r) => r.month).join(',');
+  const loadLive = useCallback(() => {
+    const months = builtKey ? builtKey.split(',') : [];
+    Promise.all(months.map((m) => engine.activeSchedule(m).then((x: any) => [m, x] as const).catch(() => [m, null] as const)))
+      .then((pairs) => setLive(Object.fromEntries(pairs.filter(([, x]) => x && typeof x.total_classes === 'number'))));
+  }, [builtKey]);
+  useEffect(() => {
+    loadLive();
+  }, [loadLive]);
+  useLiveVersion(loadLive, ['schedule']);
   const by = new Map<string, MonthState>((rows || []).map((r) => [r.month, r] as [string, MonthState]));
   const line = (m: string) => {
     const r = by.get(m);
@@ -34,7 +47,12 @@ export const ScheduleCard: React.FC = () => {
           <span className="font-medium">{monthLabel(m)}</span>
           <Badge tone={r?.state === 'locked' ? 'success' : r?.built_at ? 'warning' : 'neutral'}>{r?.state === 'locked' ? 'Published' : r?.built_at ? 'Built (draft)' : 'Not built'}</Badge>
         </div>
-        {s && !s.protected ? (
+        {live[m] ? (
+          <div className="text-xs text-fg-muted mt-0.5">
+            {live[m].total_classes} classes · {live[m].successfully_scheduled_students} of {live[m].total_students_considered} students have all their classes
+            {live[m].unscheduled_students_count ? ` · ${live[m].unscheduled_students_count} still missing classes` : ''}
+          </div>
+        ) : s && !s.protected ? (
           <div className="text-xs text-fg-muted mt-0.5">
             {s.classes} classes · {s.students_full} of {s.students} students have all their classes
             {s.classes_missing ? ` · ${s.classes_missing} classes still missing` : ''}

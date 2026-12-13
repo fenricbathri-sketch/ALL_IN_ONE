@@ -9,7 +9,6 @@ import { ActionCenter } from '../features/schedule/ActionCenter';
 import { WaitingLists } from '../features/schedule/WaitingLists';
 import { EngineChanges } from '../features/schedule/EngineChanges';
 import { CapacityPanel } from '../features/schedule/CapacityPanel';
-import { CoachWorkload } from '../features/schedule/CoachWorkload';
 import { FullSchedule } from '../features/schedule/FullSchedule';
 import { CoachSchedule, StudentSchedule } from '../features/schedule/PersonSchedule';
 import { monthOf, todayISO } from '../features/schedule/shared';
@@ -19,12 +18,12 @@ import { TournamentsPanel } from '../features/absences/TournamentsPanel';
 import { rememberedMonth } from '../lib/scheduleMonth';
 import { SCHEDULE_TAB_LIST } from '../lib/navigation';
 
-type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'waiting' | 'changes' | 'capacity' | 'workload' | 'tournaments' | 'holidays';
+type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'waiting' | 'changes' | 'capacity' | 'tournaments' | 'holidays';
 
 /**
  * Schedule (NAVIGATION.md #3): Day Planner · Week · Full schedule · Student / Coach schedule · Month Plans · Action Center ·
  * Waiting lists · Changes (the event log with repairs, H5) ·
- * Coach Workload · Tournaments · Holidays. One month for every tab (M0.02): the month bar on top, kept in the URL and
+ * Tournaments · Holidays (Coach workload moved to Coaches → Coach work, Part C4). One month for every tab (M0.02): the month bar on top, kept in the URL and
  * when switching tabs; the Day Planner and Week follow it with their date.
  */
 export const SchedulePage: React.FC = () => {
@@ -69,7 +68,6 @@ export const SchedulePage: React.FC = () => {
       {tab === 'waiting' && <WaitingLists month={month} />}
       {tab === 'changes' && <EngineChanges month={month} />}
       {tab === 'capacity' && <CapacityPanel month={month} />}
-      {tab === 'workload' && <CoachWorkload month={month} onMonth={setMonth} />}
       {tab === 'tournaments' && <TournamentsPanel month={month} onMonth={setMonth} />}
       {tab === 'holidays' && <HolidaysPanel />}
     </>

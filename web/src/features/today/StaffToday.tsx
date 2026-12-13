@@ -20,6 +20,7 @@ import { ScheduleCard } from './ScheduleCard';
 import { MonthHealthCards } from './MonthHealth';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { StudentName, StudentNames } from '../students/StudentPanel';
+import { CoachName } from '../coaches/CoachPanel';
 
 interface TodayData {
   today: string;
@@ -110,7 +111,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
   useLiveVersion(() => {
     load();
     loadCharts();
-  }, ['schedule', 'config', 'attendance']);
+  }, ['schedule', 'config', 'attendance', 'sessions']);
   useLiveVersion(() => setFeeBump((n) => n + 1), ['fees']);
   useLiveVersion(() => setRecBump((n) => n + 1), ['records', 'students']);
 
@@ -295,7 +296,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
                     {d.classes.map((c) => (
                       <li key={c.id} className="py-1.5 flex items-center gap-2 text-sm">
                         <span className="w-16 shrink-0 font-mono text-xs text-fg-muted">{clock(c.start_time)}</span>
-                        <span className="flex-1 min-w-0 truncate text-fg">{displayCoachName(c.coach_name)} · {c.batch_label}</span>
+                        <span className="flex-1 min-w-0 truncate text-fg"><CoachName name={c.coach_name} /> · {c.batch_label}</span>
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: (STATUS[c.status] || STATUS.upcoming).color }} title={(STATUS[c.status] || { label: c.status }).label} />
                       </li>
                     ))}
@@ -317,7 +318,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
               subtitle="Classes held so far, and still to come"
               live={['attendance', 'schedule']}
               table={{ columns: ['Coach', 'Held', 'To come'], rows: coachLoad.map((c) => [c.label, c.values[0], c.values[1]]) }}
-              action={<Link className="text-xs text-primary-700 hover:underline" to="/schedule/workload">Workload</Link>}
+              action={<Link className="text-xs text-primary-700 hover:underline" to="/coaches/work">Coach work</Link>}
             >
               {!days ? <Skeleton lines={5} /> : (
                 <BarChart

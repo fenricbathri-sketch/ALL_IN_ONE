@@ -113,7 +113,7 @@ export const actionCenterRoutes: RouteDef[] = [
     summary: 'Settle a clash the chosen way → a Reschedule change set (apply closes the card; Undo opens it again)',
     handler: async (ctx) => {
       const keep = String(ctx.body?.keep || '');
-      if (!['other', 'moving'].includes(keep)) throw new HttpError(400, 'Choose which class the coach keeps.');
+      if (!['other', 'moving', 'join'].includes(keep)) throw new HttpError(400, 'Choose which class the coach keeps.');
       const { card, engine } = await clashWays(ctx.actor, String(ctx.params.id || ''));
       const way = (engine.ways || []).find((w: any) => w.keep === keep);
       if (!way || !(way.ops || []).length) throw new HttpError(409, way?.text || 'That way out is not possible now.', 'not_possible');
@@ -122,7 +122,7 @@ export const actionCenterRoutes: RouteDef[] = [
       const title = `Coach clash settled: ${way.text}`.slice(0, 300);
       const csId = await previewChangeSet(ctx.actor, 'class_reschedule', title, months,
         { clash_id: card.id, resolution: { keep, coach: way.coach }, from: { date: mv.date, time_slot: mv.time_slot, coach: mv.coach, class_id: mv.class_id },
-          to: { date: mv.to?.date, time_slot: mv.to?.time_slot, coach: keep === 'moving' ? mv.to?.coach : way.coach }, reason: card.reason || null, unqualified: false },
+          to: { date: mv.to?.date, time_slot: mv.to?.time_slot, coach: keep === 'other' ? way.coach : mv.to?.coach }, reason: card.reason || null, unqualified: false },
         { ops: way.ops });
       return ok({ success: true, change_set_id: csId, title, changes: way.ops.map((o: any) => o.label) });
     },

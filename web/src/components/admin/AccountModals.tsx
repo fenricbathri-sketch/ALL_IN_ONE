@@ -7,6 +7,9 @@ import { saveCoachProfile } from '../../lib/coaches';
 import { useAcademyName } from '../../lib/branding';
 import { MIN_PASSWORD_LENGTH } from '../../../shared/accounts';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, creatableCombos, RoleCombo, ROLE_COMBOS, splitCombo } from '../../../shared/roles';
+import { useAcademyConfig } from '../../features/academy/api';
+import { resetCoachCache, useCoaches } from '../../features/schedule/lookups';
+import { toast } from '../ui';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -100,6 +103,15 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<{ username: string; password: string } | null>(null);
+  // Part B1: the levels this coach may teach, from Settings (never a fixed list). Saving adds the coach LAST in each
+  // new level's priority list (NORMAL tier) and removes them from levels taken off — one audited change each.
+  const coachOptions = useCoaches();
+  const startLevels = editing ? (coachOptions.find((c) => c.profile_id === editing.id)?.levels || []).map((l) => l.level) : [];
+  const [levels, setLevels] = useState<number[]>([]);
+  useEffect(() => {
+    if (isOpen) setLevels(startLevels);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, editing?.id, coachOptions.length]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -141,13 +153,14 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
         if (form.role !== editing.role) patch.role = form.role;
         if (form.account_status !== editing.account_status) patch.account_status = form.account_status;
         await apiFetch(`/api/admin/users/${editing.id}`, { method: 'PATCH', body: patch });
+        if (editCoach) await saveLevels(editing.id, startLevels, levels);
         onSaved();
         onClose();
       } else {
         // One of the five account types (Group G); the server and the database check who may create it
         const coach = splitCombo(form.combo).isCoach;
         const { is_coach, role, combo, specialization, experience, ...account } = form;
-        const res = await apiFetch<{ temporary_password?: string }>('/api/admin/users', {
+        const res = await apiFetch<{ temporary_password?: string; user?: { id: string } }>('/api/admin/users', {
           method: 'POST',
           body: {
             ...account,
@@ -156,6 +169,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
             ...(coach ? { specialization, experience } : {}),
           },
         });
+        if (coach && res.user?.id && levels.length) await saveLevels(res.user.id, [], levels);
         onSaved();
         setCreated({ username: form.username.trim(), password: res.temporary_password || form.password });
       }
@@ -278,6 +292,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
               )}
             </div>
           )}
+          {((!editing && splitCombo(form.combo).isCoach) || (editing && editCoach)) && (
+            <EligibleLevels value={levels} onChange={setLevels} />
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
             <button id="user-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
@@ -288,6 +305,52 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
         </form>
       )}
     </ModalShell>
+  );
+};
+
+/** Part B1: add the coach (last, NORMAL) to new levels and take them off removed ones; one audited change per level. */
+async function saveLevels(profileId: string, before: number[], after: number[]) {
+  const add = after.filter((l) => !before.includes(l)).sort((a, b) => a - b);
+  const remove = before.filter((l) => !after.includes(l)).sort((a, b) => a - b);
+  const failed: string[] = [];
+  let flagged = 0;
+  for (const [op, list] of [['add', add], ['remove', remove]] as const) {
+    for (const level of list) {
+      try {
+        const r = await apiFetch<{ flagged?: unknown[] }>(`/api/coach-priority/${level}/op`, { method: 'POST', body: { op, profile_id: profileId } });
+        flagged += r.flagged?.length || 0;
+      } catch (e) {
+        failed.push(`Level ${level}: ${(e as Error).message}`);
+      }
+    }
+  }
+  resetCoachCache();
+  if (flagged) toast.show(`${flagged} future class(es) of the removed level(s) stay with this coach and are listed in the Action Center.`, { tone: 'warning' });
+  if (failed.length) toast.show(`The account was saved, but some levels were not: ${failed.join('; ')}`, { tone: 'danger', timeout: 15_000 });
+}
+
+/** The levels a coach may teach: the active levels of Settings → Academy configuration (never a fixed 1–10 list). */
+const EligibleLevels: React.FC<{ value: number[]; onChange: (v: number[]) => void }> = ({ value, onChange }) => {
+  const { config, error } = useAcademyConfig();
+  const active = (config?.levels || []).filter((l) => l.active).sort((a, b) => a.sort_order - b.sort_order || a.number - b.number);
+  return (
+    <fieldset className="space-y-2 p-3 rounded-md border border-neutral-200">
+      <legend className="px-1 font-semibold text-neutral-700">Eligible levels</legend>
+      {error ? <p className="text-danger-700">{error}</p> : !config ? <p className="text-neutral-500">Loading levels…</p> : active.length === 0 ? (
+        <p className="text-neutral-500">No active levels. Turn levels on in Settings → Academy configuration.</p>
+      ) : (
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {active.map((l) => (
+            <label key={l.number} className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" checked={value.includes(l.number)}
+                onChange={(e) => onChange(e.target.checked ? [...value, l.number] : value.filter((x) => x !== l.number))} />
+              {l.name}
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-neutral-500">A new level puts the coach last in that level's priority list (Coaches → Coach priority). Taking a level off never moves a class.</p>
+    </fieldset>
   );
 };
 

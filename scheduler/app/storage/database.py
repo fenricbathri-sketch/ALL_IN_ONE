@@ -1609,44 +1609,97 @@ def _hydrate_baseline_row(row) -> Dict[str, Any]:
 # EXCEPTION RECORDS (ⓒ OVERLAY - PART D)
 # ==============================================================================
 
+def _insert_exception_record(cursor, rec: Dict[str, Any]) -> None:
+    cursor.execute("""
+        INSERT OR REPLACE INTO exception_records (
+            id, month, date, start_time, coach_id, class_key, action_type,
+            affected_student_ids_json, before_json, after_json, subtype,
+            violated_rules_json, reason, created_by, created_at, status, version
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        rec["id"],
+        rec["month"],
+        rec["date"],
+        rec["start_time"],
+        rec["coach_id"],
+        rec["class_key"],
+        rec["action_type"],
+        json.dumps(rec.get("affected_student_ids", [])),
+        json.dumps(rec.get("before", {})),
+        json.dumps(rec.get("after", {})),
+        rec.get("subtype", "manual"),
+        json.dumps(rec.get("violated_rules", [])),
+        rec.get("reason", ""),
+        rec.get("created_by", "Admin"),
+        rec.get("created_at", ""),
+        rec.get("status", "active"),
+        rec.get("version", 1)
+    ))
+
+
+def _insert_audit_row(cursor, audit: Dict[str, Any]) -> None:
+    import uuid
+    cursor.execute("""
+        INSERT INTO audit_logs (
+            id, timestamp, user, action, entity_type, entity_id,
+            before_json, after_json, violated_rules_json, source_page, month
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        f"AUD_{uuid.uuid4().hex[:8].upper()}",
+        datetime.now().strftime("%Y-%m-%d %I:%M:%S %p"),
+        audit.get("user") or "Admin",
+        audit["action"],
+        audit.get("entity_type") or "EXCEPTION_RECORD",
+        str(audit.get("entity_id") or "-")[:200],
+        json.dumps(audit.get("before") or {}),
+        json.dumps(audit.get("after") or {}),
+        json.dumps(audit.get("violated_rules") or []),
+        audit.get("source_page") or "Clevermate",
+        audit.get("month") or "",
+    ))
+
+
 def save_exception_record_db(rec: Dict[str, Any], db_path: Optional[str] = None):
     """Inserts or updates a single-occurrence manual ExceptionRecord (ⓒ)."""
+    save_exception_records_db([rec], db_path=db_path)
+
+
+class AlreadyReverted(Exception):
+    """A record a change set must revert was already reverted (a second Restore / Undo): nothing is saved."""
+
+
+def save_exception_records_db(recs: List[Dict[str, Any]], audit: Optional[Dict[str, Any]] = None,
+                              revert_ids: Optional[List[str]] = None, db_path: Optional[str] = None,
+                              require_all_reverted: bool = False) -> List[str]:
+    """
+    MASTER_ENGINEERING_PROMPT A1/A3: one change set in ONE transaction — every record, the records it reverts and its
+    audit row (CLAUDE.md rule 6) commit together or not at all. `revert_ids` are set to 'reverted' only when still
+    active; returns the ids actually reverted. `audit` = log_audit_event_db's fields (user, action, entity_type,
+    entity_id, before, after, violated_rules, source_page, month).
+    """
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
     cursor = conn.cursor()
+    reverted: List[str] = []
     try:
-        cursor.execute("""
-            INSERT OR REPLACE INTO exception_records (
-                id, month, date, start_time, coach_id, class_key, action_type,
-                affected_student_ids_json, before_json, after_json, subtype,
-                violated_rules_json, reason, created_by, created_at, status, version
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            rec["id"],
-            rec["month"],
-            rec["date"],
-            rec["start_time"],
-            rec["coach_id"],
-            rec["class_key"],
-            rec["action_type"],
-            json.dumps(rec.get("affected_student_ids", [])),
-            json.dumps(rec.get("before", {})),
-            json.dumps(rec.get("after", {})),
-            rec.get("subtype", "manual"),
-            json.dumps(rec.get("violated_rules", [])),
-            rec.get("reason", ""),
-            rec.get("created_by", "Admin"),
-            rec.get("created_at", ""),
-            rec.get("status", "active"),
-            rec.get("version", 1)
-        ))
+        for x in dict.fromkeys(revert_ids or []):
+            cursor.execute("UPDATE exception_records SET status = 'reverted' WHERE id = ? AND status <> 'reverted'", (x,))
+            if cursor.rowcount and cursor.rowcount > 0:
+                reverted.append(x)
+            elif require_all_reverted:
+                raise AlreadyReverted(x)
+        for rec in recs:
+            _insert_exception_record(cursor, rec)
+        if audit and (recs or reverted):  # nothing changed → no audit row
+            _insert_audit_row(cursor, audit)
         conn.commit()
     except Exception:
         conn.rollback()
         raise
     finally:
         conn.close()
+    return reverted
 
 def get_exception_records_db(month: str, status: Optional[str] = "active", db_path: Optional[str] = None) -> List[Dict[str, Any]]:
     """Retrieves ExceptionRecords for a month."""
@@ -1686,12 +1739,12 @@ def get_exception_records_db(month: str, status: Optional[str] = "active", db_pa
     return results
 
 def revert_exception_record_db(exception_id: str, db_path: Optional[str] = None) -> bool:
-    """Marks an exception record as reverted."""
+    """Marks an exception record as reverted. Idempotent: False when it is unknown or already reverted."""
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
     cursor = conn.cursor()
-    cursor.execute("UPDATE exception_records SET status = 'reverted' WHERE id = ?", (exception_id,))
+    cursor.execute("UPDATE exception_records SET status = 'reverted' WHERE id = ? AND status <> 'reverted'", (exception_id,))
     affected = cursor.rowcount
     conn.commit()
     conn.close()
@@ -2258,6 +2311,26 @@ def update_deleted_record_scope_db(record_id: str, new_scope: str, db_path: Opti
     cursor.execute("UPDATE deleted_records SET deletion_scope = ? WHERE record_id = ?", (new_scope, record_id))
     conn.commit()
     conn.close()
+
+def claim_deleted_record_restore_db(record_id: str, db_path: Optional[str] = None) -> Optional[str]:
+    """Marks a deleted record as restored only if it is not already (one atomic UPDATE). Returns the scope it had,
+    or None when another Restore got there first: a second press of Restore never restores twice."""
+    target_path = db_path or get_db_path()
+    init_db(target_path)
+    conn = get_connection(target_path)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT deletion_scope FROM deleted_records WHERE record_id = ?", (record_id,))
+        row = cursor.fetchone()
+        if not row or row["deletion_scope"] == "restored_active":
+            return None
+        cursor.execute("UPDATE deleted_records SET deletion_scope = 'restored_active' WHERE record_id = ? AND deletion_scope = ?",
+                       (record_id, row["deletion_scope"]))
+        conn.commit()
+        return row["deletion_scope"] if cursor.rowcount == 1 else None
+    finally:
+        conn.close()
+
 
 def permanently_delete_record_db(record_id: str, db_path: Optional[str] = None):
     target_path = db_path or get_db_path()

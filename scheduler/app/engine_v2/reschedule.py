@@ -19,6 +19,7 @@ import time
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
+from app.engine.coach_ranking import class_position
 from app.config import canonical_coach_name, is_non_teaching_staff
 from app.engine.time_utils import format_minutes_to_slot_time, get_slot_rules, parse_time_to_minutes
 
@@ -140,7 +141,7 @@ class _Grid:
         if not qualified:
             reasons.append(next(v.text for v in hard if v.rule_id == "COACH_QUALIFIED"))
         clash = self.clash(start, coach) if any(v.rule_id == "COACH_NO_OVERLAP" for v in hard) else None
-        rank = min((self.rules.priority_rank(coach, lv) for lv in self.levels), default=999)
+        rank = class_position(self.board.config, coach, self.levels)  # K3: place in the class's highest level
         return {"coach": coach, "qualified": qualified, "current": current, "free": not hard and not current,
                 "needs_reason": not blocking and not qualified and not current, "reasons": reasons,
                 "notes": [v.text for v in found if v.kind != "hard"], "clash": clash,
@@ -256,6 +257,69 @@ def check_choice(month: str, class_id: str, to_date: str, to_start: str, to_coac
     return {"class": _ref(cls), "to_date": str(to_date)[:10], "time_slot": format_minutes_to_slot_time(t), "cell": cell}
 
 
+# ── Join an existing class (MASTER_ENGINEERING_PROMPT A1) ──────────────────────
+
+def move_student_ops(cls: Dict[str, Any], target: Dict[str, Any], student_ids: List[str], reason: str = "") -> List[Dict[str, Any]]:
+    """One move_student op per student: each joins `target` (kept exactly as it is); the source keeps the others or,
+    when the last one leaves, is cancelled. Applied in order by apply-many as one change set."""
+    return [{"op": "move_student", "student_id": sid, "from_class_id": cls["class_id"], "to_class_id": target["class_id"],
+             "month": str(cls["date"])[:7], "to_month": str(target["date"])[:7], "subtype": "reschedule",
+             "reason": (reason or "Rescheduled into an existing class")[:500],
+             "label": f"{sid}: {cls.get('time_slot')} {str(cls['date'])[:10]} → {target.get('time_slot')} {str(target['date'])[:10]} "
+                      f"({canonical_coach_name(target.get('coach_name'))})"}
+            for sid in student_ids]
+
+
+def join_options(month: str, class_id: str, to_date: str, student_ids: Optional[List[str]] = None, today: Optional[date] = None,
+                 class_date: Optional[str] = None, only_class_id: Optional[str] = None) -> Dict[str, Any]:
+    """
+    The existing classes on `to_date` the moving students (all of the class by default) can JOIN, each checked with the
+    rule book as it would be with them added — and with them already taken out of their own class, so "one class a day"
+    and seats are judged on the month as the move leaves it. Read-only. Each joinable class carries its ops.
+    """
+    from app.engine import clock
+    from app.engine_v2.rules import check, context_for_month, placement_for_class
+    today = today or clock.today()
+    to_date = str(to_date)[:10]
+    src_board = _board(month, today)
+    cls = find_class(src_board, class_id, class_date)
+    if cls is None:
+        raise RescheduleError(404, "That class is no longer in the schedule; refresh.")
+    if str(cls.get("date")) < today.isoformat():
+        raise RescheduleError(409, "That class has already happened; it can't be moved.")
+    roster = list(cls.get("student_ids") or [])
+    moving = [str(x) for x in (student_ids or roster)]
+    if not moving or any(x not in roster for x in moving):
+        raise RescheduleError(400, "Pick students who are in this class.")
+    board = src_board if to_date[:7] == str(month)[:7] else _board(to_date[:7], today)
+    src_date = str(cls.get("date"))[:10]
+    classes = [dict(c, student_ids=[x for x in (c.get("student_ids") or []) if x not in moving])
+               if (c.get("class_id") == cls.get("class_id") and str(c.get("date"))[:10] == src_date) else c
+               for c in board.eff.get("scheduled_classes", [])]
+    ctx = context_for_month(board.config, classes, board.students.values(), board.coaches, today=today, protected_months=(),
+                            quotas=board.quotas, mode="manual")
+    src_start = parse_time_to_minutes(cls.get("time_slot") or "") or 0
+    out = []
+    for c in classes:
+        if str(c.get("date"))[:10] != to_date or (c.get("class_id") == cls.get("class_id") and str(c.get("date"))[:10] == src_date):
+            continue
+        if only_class_id and c.get("class_id") != only_class_id:
+            continue
+        if c.get("tournament") or c.get("is_tournament") or not c.get("student_ids"):
+            continue
+        if any(x in (c.get("student_ids") or []) for x in moving):
+            continue
+        found = [v for v in check(ctx, placement_for_class(c, board.students, moving)) if v.kind == "hard" and v.rule_id not in SKIP]
+        cap = board.cap(c) if hasattr(board, "cap") else None
+        row = dict(_ref(c), seats_free=(max(0, cap - len(c.get("student_ids") or [])) if cap is not None else None),
+                   ok=not found, reasons=list(dict.fromkeys(v.text for v in found)))
+        if row["ok"]:
+            row["ops"] = move_student_ops(cls, c, moving)
+        out.append(row)
+    out.sort(key=lambda r: (0 if r["ok"] else 1, abs((parse_time_to_minutes(r["time_slot"] or "") or 0) - src_start), r["time_slot"] or "", r["coach"]))
+    return {"class": _ref(cls), "to_date": to_date, "student_ids": moving, "classes": out}
+
+
 # ── A coach clash (H6 part 2): the Admin picks which class the coach keeps ─────
 
 def clash_options(month: str, class_id: str, to_date: str, to_start: str, to_coach: str, today: Optional[date] = None,
@@ -288,6 +352,13 @@ def clash_options(month: str, class_id: str, to_date: str, to_start: str, to_coa
                          "to_start": slot, "to_coach": c_to, "subtype": "reschedule", "reason": "Reschedule (coach clash resolved)",
                          "label": f"{cls.get('time_slot')} {str(cls['date'])[:10]} → {slot} {to_date} with {c_to}"}
     ways = []
+    # 0. MASTER_ENGINEERING_PROMPT A1: the students JOIN the class the coach already teaches then (that class stays exactly
+    #    as it is — same id, coach, time, students — and gains them; the moved class is cancelled once empty)
+    joined = join_options(month, class_id, to_date, today=today, class_date=class_date, only_class_id=other["class_id"])["classes"]
+    if joined and joined[0]["ok"]:
+        ways.append({"keep": "join", "coach": coach, "ops": joined[0]["ops"],
+                     "text": f"The students join {coach}'s {other['time_slot']} class ({other['students']} students now); "
+                             f"that class stays as it is and the moved class is cancelled."})
     # 1. the coach keeps the other class: another coach for the moved class
     blocked = g.day_blockers()
     free = [] if blocked else [c for c in _order([g.cell(t, x) for x in g.coaches() if x != coach]) if c["free"] and c["qualified"]]

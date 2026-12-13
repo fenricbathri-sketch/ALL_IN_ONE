@@ -24,6 +24,7 @@ import { absences, ClassStatus } from '../absences/api';
 import { lifecycle as studentLifecycle, niceDate, type PausedClass } from '../students/lifecycle';
 import { splitTimetables, timetableRows } from './timetables';
 import { StudentName } from '../students/StudentPanel';
+import { CoachName } from '../coaches/CoachPanel';
 
 /**
  * Fix round 1 (4.1): the banner of a student on break — "On break from … — classes paused" and their paused schedule
@@ -232,7 +233,7 @@ const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onRe
             <tr key={c.class_id} className="border-t border-border">
               <td className="py-1.5 pr-3 whitespace-nowrap">{c.day?.slice(0, 3)} {c.date.slice(5)}</td>
               <td className="pr-3 whitespace-nowrap">{c.time_slot}</td>
-              {coachCol ? <td className="pr-3 font-medium">{displayCoachName(c.coach_name)}</td> : <td className="pr-3 tabular-nums">{c.student_ids.length}</td>}
+              {coachCol ? <td className="pr-3 font-medium"><CoachName name={c.coach_name} /></td> : <td className="pr-3 tabular-nums">{c.student_ids.length}</td>}
               <td className="pr-3">{c.batch_name || c.student_level} · {batchLabel(c.batch_type)}</td>
               <td className="space-x-1">
                 <ClassMarkers c={c} onReverted={onReverted} />

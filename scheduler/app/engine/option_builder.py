@@ -23,6 +23,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from app.engine.coach_ranking import priority_order
 from app.config import batch_max_capacity, level_compatibility, level_number, normalize_batch_type
 from app.config import is_isolated_level
 from app.engine import objective
@@ -652,7 +653,7 @@ def explain_and_levers(ctx: _PlanContext, needed: int, best_covered: int, units:
         saved_level = ctx.level
         try:
             for other in neighbours:
-                for n in ctx.cfg.coach_priority.get(other, []):
+                for n in priority_order(ctx.cfg, other):  # the one coach ranking's list order
                     coach = resolve_coach_canonical_name(n)
                     if coach in eligible or coach in tried:
                         continue

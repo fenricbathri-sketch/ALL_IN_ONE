@@ -114,7 +114,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
             continue
         for lvl, rank in (c.get("qualified_levels_priority") or {}).items():
             if lvl in priority:
-                priority[lvl].append((int(rank or 999), key))
+                priority[lvl].append(((0, int(rank)) if rank else (1, 0), key))  # unranked entries go last, by id
         for a in c.get("aliases") or []:
             if str(a).strip():
                 aliases[str(a).strip().upper()] = key

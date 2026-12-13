@@ -291,9 +291,7 @@ def assert_new_placement_rules(result, new_students, cfg, existing_ids, derived=
             assert window, f"{c.class_id}: outside {coach}'s {c.day} window"
             cap_day = coach_daily_cap(coach, c.day, cfg)
             assert len(per_coach_day[(coach, c.date)]) <= cap_day, f"{coach} over the {c.day} cap on {c.date}"
-            _, m_max = coach_monthly_limits(coach, cfg)
-            if m_max is not None:
-                assert per_coach_month[coach] <= m_max, f"{coach} over the monthly max {m_max}"
+            # The monthly maximum is soft (owner decision 2026-12-13): it orders coaches, it is not checked here
         for other in per_coach_day[(coach, c.date)]:
             if other.class_id != c.class_id:
                 o_start = start_min(other.time_slot)
@@ -774,7 +772,9 @@ def test_coach_monthly_max(fresh_db, cfg):
     install_absolute([], [])
     new = [student(f"AR{i:02d}", "Intermediate 1", "I", required=1) for i in range(25)]
     res = run_month(new, coaches("ARLO"), 2026, 11, cfg)
-    assert len(res.scheduled_classes) == 20  # ARLO monthly max
+    # The monthly maximum is a soft target (owner decision 2026-12-13): with no other coach for the level, ARLO takes
+    # every class; the maximum only puts ARLO after coaches still under theirs (test_rank_coaches K5)
+    assert len(res.scheduled_classes) == 25
     assert_new_placement_rules(res, new, cfg, set())
 
 

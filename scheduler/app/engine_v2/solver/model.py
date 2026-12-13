@@ -565,7 +565,9 @@ def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlaceme
     from app.engine.rule_engine import resolve_coach_canonical_name
     if preferred and sess.coach != resolve_coach_canonical_name(preferred):
         parts["not_preferred_coach"] = costs.get("not_wished_coach", 15)
-    parts["coach_rank"] = costs["coach_rank_step"] * min(10, max(0, rules.priority_rank(sess.coach, s.level)))
+    from app.engine.coach_ranking import UNLISTED, cost_steps
+    pos = rules.priority_rank(sess.coach, s.level)  # memoized coach_ranking.priority_position
+    parts["coach_rank"] = costs["coach_rank_step"] * (pos if pos != UNLISTED else cost_steps(rules.config, sess.coach, [s.level]))  # index × step, no cap
     if rules.preferred_miss(sess.coach, sess.weekday, sess.start):
         parts["outside_coach_preferred"] = costs["coach_preferred_miss"]
     return sum(parts.values()), parts

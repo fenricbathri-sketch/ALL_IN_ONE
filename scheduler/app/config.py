@@ -366,47 +366,14 @@ def tournament_coach_order(
     primary_assigned_today: int = 0
 ) -> List[str]:
     """
-    Ordered candidates to run a tournament for the given levels:
-    HOPE first (Sunday, while she has run fewer than the max tournaments that day), then any level coordinator when the
-    tournament includes one of her levels, then every active coach qualified for all the levels (config
-    priority order), with ARLO last and DEAN never. Coordinators are staff, not coach records, so
-    they are offered whether or not they appear in active_coaches.
+    Ordered candidates to run a tournament for the given levels — the one coach ranking (kind TOURNAMENT,
+    app/engine/coach_ranking.tournament_order): the primary coordinator (Sunday, under their maximum) and the coordinators
+    of the tournament's levels first, then active teachers by tier (last resort last) and their best place across the
+    levels; coaches excluded from tournaments never. Coordinators are staff, not coach records, so they are offered
+    whether or not they appear in active_coaches.
     """
-    cfg = config or active_config()
-    rules = cfg.tournament_rules
-    active = [canonical_coach_name(c) for c in active_coaches]
-    lvls = sorted(set(str(l).strip() for l in levels if l))
-    excluded = {canonical_coach_name(c) for c in rules.excluded_coaches}
-    order = []
-
-    primary = canonical_coach_name(rules.primary_coordinator)
-    if primary and day_name == "Sunday" and primary_assigned_today < rules.primary_coordinator_max_per_sunday:
-        order.append(primary)
-    for coordinator, coord_levels in rules.level_coordinators.items():
-        c = canonical_coach_name(coordinator)
-        if c not in order and any(l in coord_levels for l in lvls):
-            order.append(c)
-
-    def rank(coach: str) -> int:
-        total = 0
-        for l in lvls:
-            names = [canonical_coach_name(n) for n in cfg.coach_priority.get(l, [])]
-            if coach not in names:
-                return -1
-            total += names.index(coach)
-        return total
-
-    lowest = [canonical_coach_name(c) for c in rules.lowest_priority_coaches]
-    fallback = []
-    for c in active:
-        if c in order or c in excluded or is_non_teaching_staff(c) or not lvls:
-            continue
-        r = rank(c)
-        if r >= 0:
-            fallback.append((c in lowest, r, c))
-    fallback.sort()
-    order.extend(c for _, _, c in fallback)
-    return order
+    from app.engine.coach_ranking import tournament_order
+    return tournament_order(config or active_config(), levels, active_coaches, day_name, primary_assigned_today)
 
 class ConstraintRule(BaseModel):
     rule_id: str

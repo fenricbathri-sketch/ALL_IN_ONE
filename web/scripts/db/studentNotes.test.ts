@@ -63,6 +63,7 @@ test('no other column was taken away: only notes is refused', async () => {
   const cols = await t.service<any>(
     `select a.attname as name, has_column_privilege('authenticated', 'public.students', a.attname, 'select') as can
      from pg_attribute a where a.attrelid = 'public.students'::regclass and a.attnum > 0 and not a.attisdropped`);
-  assert.deepEqual(cols.filter((c) => !c.can).map((c) => c.name), ['notes'],
+  // notes (Admin notes) and the soft-delete bookkeeping (20261231090000) are private
+  assert.deepEqual(cols.filter((c) => !c.can).map((c) => c.name).sort(), ['deleted_at', 'deleted_by', 'deleted_snapshot', 'notes'],
     'a new students column needs its own "grant select (column) on public.students to authenticated" unless it is private');
 });

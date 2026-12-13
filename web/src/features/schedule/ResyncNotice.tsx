@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Alert, Button, Spinner } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
-import { useLiveVersion } from '../../lib/useLiveVersion';
+import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
 import { monthLabel } from './shared';
 
 export interface ResyncMonth {
@@ -73,11 +73,16 @@ export function useResync(enabled = true) {
     if (!enabled) return;
     let stopped = false;
     let timer = 0;
+    let wasBusy = false;
     const tick = async () => {
       window.clearTimeout(timer);
       const list = await load();
       if (stopped) return;
       const busy = (list || []).some((m) => m.pending);
+      // The re-publish just finished: every screen checks the counters now (the sessions counter moved) instead of
+      // waiting for the next 30 s check (Part A4)
+      if (wasBusy && !busy && list) refreshLiveVersion();
+      wasBusy = busy;
       if (busy && list) void drive(list);
       if (busy) timer = window.setTimeout(tick, document.visibilityState === 'visible' ? 5_000 : 30_000);
     };

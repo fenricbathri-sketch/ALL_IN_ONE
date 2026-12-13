@@ -68,14 +68,26 @@ class NewPlacementCoachRules:
         return 1
 
     def priority_rank(self, coach_key: str, level: str) -> int:
-        names = [canonical_coach_name(n) for n in self.config.coach_priority.get(str(level).strip(), [])]
-        key = canonical_coach_name(coach_key)
-        return names.index(key) if key in names else 999
+        """The coach's place in the level's list (the one coach ranking's K3; UNLISTED when not listed)."""
+        from app.engine.coach_ranking import priority_position
+        return priority_position(self.config, coach_key, level)
 
     def qualified_coaches(self, level: str) -> List[str]:
         """Active coaches qualified for the level, in config priority order (then name)."""
         keys = [k for k in self.coach_map if self.is_qualified(k, level)]
         return sorted(keys, key=lambda k: (self.priority_rank(k, level), k))
+
+    def over_monthly_max(self, coach_key: str, classes_this_month: int) -> bool:
+        """At or over the monthly maximum (a soft target): such a coach is used only when no one else can take the class."""
+        key = canonical_coach_name(coach_key)
+        _, table_max = coach_monthly_limits(key, self.config)
+        if table_max is not None:
+            return classes_this_month >= table_max
+        coach = self.coach_map.get(key)
+        if coach is None or key in self.derived_coaches or get_coach_schedule_limits(key, self.config) is not None:
+            return False
+        mx = getattr(coach, "monthly_capacity_max", None)
+        return mx is not None and classes_this_month >= mx
 
     def below_monthly_min(self, coach_key: str, classes_this_month: int) -> bool:
         key = canonical_coach_name(coach_key)
@@ -126,8 +138,7 @@ class NewPlacementCoachRules:
             daily_max = min(daily_max, pref_daily_max)
         if classes_that_day >= daily_max:
             return False, f"{key} already has {classes_that_day} classes that day (max {daily_max} on {day_name})"
-        if classes_this_month >= coach.monthly_capacity_max:
-            return False, f"{key} reached the monthly maximum of {coach.monthly_capacity_max} classes"
+        # monthly maximum: soft (over_monthly_max orders coaches; it never refuses)
         return True, "Within the coach's master-data limits"
 
 class CoachSelector:
@@ -160,20 +171,14 @@ class CoachSelector:
         if not capable_coaches:
             return None, f"No coach qualified to teach level '{student_level}'"
 
-        # Get priority order for this level (case-insensitive)
-        priority_list = [p.strip().lower() for p in self.config.coach_priority.get(level_clean, [])]
-        
-        def is_substitute_coach(coach: CoachModel) -> bool:
-            comments_lower = f"{(coach.special_comments or '')} {(coach.temporary_exceptions or '')}".lower()
-            return ("substitute" in comments_lower or "makeup" in comments_lower or "special classes only" in comments_lower)
+        # The one coach ranking's order: place in the level's list (K3), then under the monthly minimum (K4), then id.
+        # Free-text notes ("substitute", "makeup") are never parsed (spec B2: tiers replace special lists).
+        from app.engine.coach_ranking import priority_position
 
-        def get_priority_rank(coach: CoachModel) -> Tuple[int, int, int]:
-            name_lower = coach.coach_name.strip().lower()
-            sub_flag = 1 if is_substitute_coach(coach) else 0
+        def get_priority_rank(coach: CoachModel) -> Tuple[int, int, str]:
             curr_m = monthly_coach_assignments.get(coach.coach_name.strip(), 0)
             target_flag = 0 if curr_m < coach.monthly_capacity_min else 1
-            rank = priority_list.index(name_lower) if name_lower in priority_list else 999
-            return (sub_flag, target_flag, rank)
+            return (priority_position(self.config, coach.coach_name, level_clean), target_flag, coach.canonical_name())
 
         ordered_coaches = sorted(capable_coaches, key=get_priority_rank)
 
@@ -239,7 +244,7 @@ class CoachSelector:
 
 
             # Candidate meets all hard rules!
-            valid_candidates.append((coach, matches_window, is_substitute_coach(coach)))
+            valid_candidates.append((coach, matches_window, False))  # no "substitute" free-text tier (spec B2)
 
         if not valid_candidates:
             primary_reason = failure_reasons[0] if failure_reasons else "No available coach met all constraints"

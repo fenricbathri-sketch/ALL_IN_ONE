@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { batchTypeName } from '../../../shared/academyConfig';
+import { levelList } from '../../types';
 import { BarChart, C, ChartCard, Donut, LineChart, slot } from '../../components/charts';
 
 interface S {
@@ -24,7 +25,7 @@ export const StudentInsights: React.FC<{
 }> = ({ students, tab, levelNames, onLevel, onType }) => {
   const list = useMemo(() => students.filter((s) => s.status === tab), [students, tab]);
   const levels = useMemo(
-    () => Array.from({ length: 10 }, (_, i) => i + 1).map((l) => ({ label: `L${l}`, hint: `Level ${l}${levelNames?.[l] ? ` · ${levelNames[l]}` : ''}`, values: [list.filter((s) => s.level === l).length] })),
+    () => levelList(levelNames).map((l) => ({ label: `L${l}`, hint: `Level ${l}${levelNames?.[l] ? ` · ${levelNames[l]}` : ''}`, values: [list.filter((s) => s.level === l).length] })),
     [list, levelNames]
   );
   const types = useMemo(() => {

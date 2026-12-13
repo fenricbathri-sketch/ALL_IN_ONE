@@ -673,6 +673,8 @@ def batch_members_api(batch_id: str, req: BatchMembersRequest):
                        after={"student_ids": ids, "added": added, "removed": sorted(drop)}, violated_rules=[],
                        source_page="Clevermate", month=clock.today().strftime("%Y-%m"))
     sync_active_schedule_master_data_soon()  # Clevermate (Fix round 1, 1.1): after the answer
+    # Part A4: caches keyed on the change counter (v2 Action Center) follow a seat change at once
+    ScheduleEventBus.emit_change(clock.today().strftime("%Y-%m"), student_ids=sorted(set(added) | set(drop)))
     return {"status": "success", "batch_id": batch_id, "batch_name": b.get("batch_name"), "student_ids": ids, "capacity_max": cap}
 
 
@@ -847,6 +849,14 @@ def save_master_coach(req: MasterCoachRequest):
     return {"status": "success", "coach": c_dict}
 
 
+def _matrix_edits_refused() -> None:
+    """Clevermate keeps the coach priority lists in its database (Coaches → Coach priority, audited); the configuration is
+    rebuilt from there on every request, so an edit here would be lost. Refused with the place to go (Phase 8)."""
+    from app.clevermate_config import clevermate_profile_active
+    if clevermate_profile_active():
+        raise HTTPException(status_code=410, detail="Coach priority is edited in Clevermate: Coaches → Coach priority.")
+
+
 @router.get("/api/master/coaches/priority-matrix")
 def get_coach_priority_matrix_api():
     """
@@ -867,6 +877,7 @@ def move_coach_priority_api(req: CoachPriorityMoveRequest):
     Swaps with adjacent coach, preserves 1..N sequence without gaps or duplicates,
     persists immediately in SQLite, and emits real-time event.
     """
+    _matrix_edits_refused()
     ensure_active_data()
     try:
         updated, new_prios = move_coach_level_priority(
@@ -891,6 +902,7 @@ def move_coach_priority_api(req: CoachPriorityMoveRequest):
 
 @router.post("/api/master/coaches/priority")
 def update_coach_priority_api(req: CoachPriorityRequest):
+    _matrix_edits_refused()
     ensure_active_data()
     try:
         updated = reorder_coach_level_priorities(
@@ -915,6 +927,7 @@ def update_coach_priority_api(req: CoachPriorityRequest):
 
 @router.delete("/api/master/coaches/priority")
 def delete_coach_priority_api(level: str, coach_name: str):
+    _matrix_edits_refused()
     ensure_active_data()
     updated = remove_coach_from_level_priority(
         _m.ACTIVE_DATA["coaches"],
@@ -934,6 +947,7 @@ def delete_coach_priority_api(level: str, coach_name: str):
 
 @router.post("/api/master/coaches/priority/add")
 def add_coach_priority_api(req: CoachPriorityAddRequest):
+    _matrix_edits_refused()
     ensure_active_data()
     try:
         updated = add_coach_to_level_priority(
@@ -1061,11 +1075,24 @@ def get_coach_availability_api(
     }
 
 
+def _deleted_at_key(value: Any) -> str:
+    """deleted_at is saved as "YYYY-MM-DD hh:mm AM" (or ISO): an ISO string sorts by time, the 12-hour text does not."""
+    from datetime import datetime as _dt
+    text = str(value or "")
+    for fmt in ("%Y-%m-%d %I:%M %p", "%Y-%m-%d %I:%M:%S %p"):
+        try:
+            return _dt.strptime(text, fmt).isoformat()
+        except ValueError:
+            pass
+    return text
+
+
 @router.get("/api/deleted-records")
 def get_deleted_records_api():
     """Returns all deleted and archived records with their audit trails and scopes."""
     from app.storage.database import get_deleted_records_db
     records = get_deleted_records_db()
+    records.sort(key=lambda r: _deleted_at_key(r.get("deleted_at")), reverse=True)    # newest first, by real time
     return {
         "status": "success",
         "total": len(records),
@@ -1092,30 +1119,41 @@ def update_deleted_record_scope_api(record_id: str, new_scope: str = Body(..., e
 @router.post("/api/deleted-records/{record_id}/restore")
 def restore_deleted_record_api(record_id: str):
     """Restores an archived or removed coach, batch, or class back into active academy operations."""
-    from app.storage.database import get_deleted_records_db, save_single_coach_db, update_deleted_record_scope_db
+    from app.storage.database import claim_deleted_record_restore_db, get_deleted_records_db, update_deleted_record_scope_db
     records = get_deleted_records_db()
     target = next((r for r in records if r["record_id"] == record_id), None)
     if not target:
         raise HTTPException(status_code=404, detail="Deleted record not found")
-        
+    if target.get("record_type") not in ("coach", "student", "batch"):
+        raise HTTPException(status_code=400, detail=f"{target.get('record_name')} cannot be restored from this list.")
+    if target.get("record_type") == "coach" and not (target.get("data") or {}).get("coach_name"):
+        # Never invent a coach's levels and limits: without the saved copy there is nothing true to bring back
+        raise HTTPException(status_code=400, detail=f"{target.get('record_name')} has no saved copy to restore. Add the coach again in Coaches.")
+    # Claimed first, in one UPDATE: a second Restore (double click, two tabs) is refused instead of restoring twice
+    was = claim_deleted_record_restore_db(record_id)
+    if was is None:
+        raise HTTPException(status_code=409, detail=f"{target.get('record_name')} was already restored.")
+    try:
+        return _restore_deleted_record(record_id, target)
+    except Exception:
+        update_deleted_record_scope_db(record_id, was)    # nothing came back: the record stays restorable
+        raise
+
+
+def _restore_deleted_record(record_id: str, target: Dict[str, Any]) -> Dict[str, Any]:
+    from app.storage.database import save_single_coach_db
     r_type = target.get("record_type")
     r_data = target.get("data") or {}
     r_name = target.get("record_name")
     
     if r_type == "coach":
-        coach_dict = r_data if r_data.get("coach_name") else {
-            "coach_name": r_name,
-            "levels": ["Beginner 1", "Beginner 2"],
-            "max_classes_per_day": 4,
-            "monthly_capacity_max": 80
-        }
+        coach_dict = r_data
         save_single_coach_db(coach_dict)
         ensure_active_data()
         _m.ACTIVE_DATA["coaches"] = [c for c in _m.ACTIVE_DATA["coaches"] if resolve_coach_canonical_name(c.get("coach_name", "")).lower() != r_name.lower()]
         _m.ACTIVE_DATA["coaches"].append(coach_dict)
         sync_active_schedule_master_data()
         ScheduleEventBus.emit_change(current_month(), coach_ids=[r_name])
-        update_deleted_record_scope_db(record_id, "restored_active")
         return {"status": "success", "message": f"Coach {r_name} restored to active coaching roster.", "coach": coach_dict}
     elif r_type == "student":
         # Restore from the deleted_records snapshot: the student comes back active (no archive status)
@@ -1144,7 +1182,6 @@ def restore_deleted_record_api(record_id: str):
                     })
                     b["student_count"] = len(b["students"])
                 save_single_batch_db(b)
-        update_deleted_record_scope_db(record_id, "restored_active")
         sync_active_schedule_master_data()
         ScheduleEventBus.emit_change(current_month(), student_ids=[s_id])
         return {"status": "success", "message": f"Student {r_name} restored to active students.", "student": student_dict}
@@ -1155,13 +1192,9 @@ def restore_deleted_record_api(record_id: str):
             batch_dict.pop("status", None)
             save_single_batch_db(batch_dict)
             _m.ACTIVE_DATA["batches"] = [b for b in _m.ACTIVE_DATA.get("batches", []) if b.get("batch_id") != batch_dict.get("batch_id")] + [batch_dict]
-        update_deleted_record_scope_db(record_id, "restored_active")
         ScheduleEventBus.emit_change(current_month())
         return {"status": "success", "message": f"Batch {r_name} restored to active batches."}
-    else:
-        update_deleted_record_scope_db(record_id, "restored_active")
-        ScheduleEventBus.emit_change(current_month())
-        return {"status": "success", "message": f"Record {r_name} restored."}
+    raise HTTPException(status_code=400, detail=f"{r_name} cannot be restored from this list.")
 
 
 @router.delete("/api/deleted-records/{record_id}/permanent")

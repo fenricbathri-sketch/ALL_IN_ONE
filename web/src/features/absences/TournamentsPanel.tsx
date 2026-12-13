@@ -13,6 +13,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, Spinner, StrictCo
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { monthLabel } from '../schedule/shared';
+import { useAcademyConfig } from '../academy/api';
 import { TournamentInput, TournamentPlan, changeSets, clock12, shortDate, tournaments } from './api';
 import { StudentNames, StudentProfileButton } from '../students/StudentPanel';
 
@@ -133,6 +134,9 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
   const [start, setStart] = useState(kind === 'grand' ? grand?.starts || '19:00' : '18:00');
   const [end, setEnd] = useState(kind === 'grand' ? grand?.ends || '20:30' : '19:00');
   const [levels, setLevels] = useState<number[]>([]);
+  // the academy's active levels (Settings), never a fixed 1–10 list
+  const { config: academy } = useAcademyConfig();
+  const activeLevels = (academy?.levels || []).filter((l) => l.active).map((l) => l.number).sort((x, y) => x - y);
   const [types, setTypes] = useState<string[]>(['I', 'S', 'G']);
   const [coaches, setCoaches] = useState<(string | null)[]>(kind === 'grand' ? groups.map(() => null) : [null]);
   const [plan, setPlan] = useState<TournamentPlan | null>(null);
@@ -191,7 +195,7 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
       {kind === 'manual' ? (
         <fieldset>
           <legend className="text-xs font-medium mb-1">Levels (may mix — your decision)</legend>
-          <div className="flex flex-wrap gap-1.5">{Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+          <div className="flex flex-wrap gap-1.5">{activeLevels.map((n) => (
             <Button key={n} size="sm" variant={levels.includes(n) ? 'primary' : 'secondary'} onClick={() => (setLevels(levels.includes(n) ? levels.filter((x) => x !== n) : [...levels, n].sort((a, b) => a - b)), setPlan(null))}>Level {n}</Button>
           ))}</div>
         </fieldset>
