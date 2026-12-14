@@ -1,0 +1,11 @@
+{
+  "students": 200,
+  "coaches": 10,
+  "seed": 5,
+  "build": {
+    "build_2026-11_s": 25.7,
+    "build_2026-12_s": 6.8
+  },
+  "seconds": 36.6,
+  "peak_rss_mb": 96.7
+}

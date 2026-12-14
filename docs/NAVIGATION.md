@@ -11,7 +11,7 @@ Principle: **order by how often the job is done, not by data type.** Daily work 
 | 3 | | **Schedule** | Day Planner (Reschedule a whole class) · Week · Month Plans · Action Center `badge` (new default: This week · Needs you · Fix now · Waiting lists · For your info; "All plans (advanced)" = the detailed view) · Waiting lists · Changes (event log + repairs) · Capacity (gaps, demand vs supply, what-if, hiring; Admins) (Coach workload moved to Coaches → Coach work, 2026-12-13) | daily |
 | 4 | | **Messages** | WhatsApp coach schedule · Daily class report · copy/share | daily |
 | 5 | **People** | **Students** | Current · Past · row actions Convert · Change preference time · Break · Student left (features/06) · → Student Profile (360°) | daily |
-| 6 | | **Coaches** | List · availability · scheduler rules (Overview tab) · accounts (create, reset, activate; eligible levels from Settings) · Coach attendance · Coach work (`/coaches/work`, was Schedule → Coach workload) · Coach priority (`/coaches/priority`, Settings PIN) · coach names open the coach panel (staff) | weekly |
+| 6 | | **Coaches** | List · availability · scheduler rules (Overview tab) · accounts (create, reset, activate; eligible levels from Settings) · Coach attendance · Coach work (`/coaches/work`, was Schedule → Coach workload) · Coach priority (`/coaches/priority`, Settings PIN) · Break handover (`/coaches/handover`: a coach's break or 1–2 day leave, classes handed to other coaches, Undo) · coach names open the coach panel (staff) | weekly |
 | 7 | **Teaching** | **Class reports** | Weekly class reports, last-class search | weekly |
 | 8 | | **Curriculum** | Level view · Entire view | weekly |
 | 9 | | **Attendance & quota** | Quota dashboard per student · history · month view | weekly |

@@ -1,0 +1,83 @@
+{
+  "months": [
+    "2026-11",
+    "2026-12"
+  ],
+  "effective_schedules_s": 0.31,
+  "all_plans_s": 8.19,
+  "plans": {
+    "2026-11": 84,
+    "2026-12": 78
+  },
+  "cpu_s": 8.22,
+  "rss_before_mb": 84.8,
+  "rss_after_mb": 96.9,
+  "db_round_trips": 0,
+  "db_kb_read": 1001.2,
+  "caches": {
+    "row_cache": {
+      "stats": {
+        "hits": 210,
+        "fetched": 213,
+        "manifests": 10,
+        "written_through": 0,
+        "evicted": 0,
+        "rows": 213,
+        "kb": 1131
+      }
+    },
+    "plan_cache": {
+      "entries": 324,
+      "stats": {
+        "reused": 0,
+        "computed": 162
+      },
+      "bytes": 110681
+    },
+    "effective_schedule_service._EFFECTIVE_CACHE": {
+      "entries": 2,
+      "bytes": 1088331
+    },
+    "effective_schedule_service._DRY_RUN_CACHE": {
+      "entries": 0,
+      "bytes": 5
+    },
+    "effective_schedule_service._JSON_CACHE": {
+      "entries": 0,
+      "bytes": 5
+    },
+    "time_utils._PARSE_CACHE": {
+      "entries": 10,
+      "bytes": 156
+    },
+    "rule_engine._PARSE_CACHE": {
+      "entries": 17,
+      "bytes": 233
+    },
+    "rule_engine._RESOLVE_CACHE": {
+      "entries": 11,
+      "bytes": 232
+    },
+    "clevermate_config._CACHE": {
+      "bytes": 19504
+    },
+    "coach_availability_service._DERIVED_CACHE": {
+      "bytes": 36
+    },
+    "coach_availability_service._UNIFIED_CACHE": {
+      "bytes": 3824
+    },
+    "engine_v2.action_center._GLOBAL": {
+      "entries": 0,
+      "bytes": 5
+    },
+    "engine_v2.vacancies._BOARD_CACHE": {
+      "entries": 0,
+      "bytes": 5
+    },
+    "heavy_modules_loaded": [
+      "numpy",
+      "openpyxl"
+    ]
+  }
+}

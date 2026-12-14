@@ -6,7 +6,8 @@
  * by the engine first; the Move dialog (Edit) stays for keyboards and phones.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, CalendarX2, GripVertical, Pencil, Plus, UserMinus, UserPlus, Users } from 'lucide-react';
+import { CalendarClock, CalendarX2, GripVertical, Pencil, Plane, Plus, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Select, cx } from '../../components/ui';
 import { engine, EffectiveSchedule, EngineClass } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
@@ -24,6 +25,7 @@ import { useAcademyConfig } from '../academy/api';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentName } from '../students/StudentPanel';
 import { CoachName } from '../coaches/CoachPanel';
+import { useCoaches } from './lookups';
 
 type Drag =
   | { kind: 'class'; cls: EngineClass }
@@ -69,6 +71,9 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
   const [cOnly, setCOnly] = useUrlState('c');
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [rescheduling, setRescheduling] = useState<EngineClass | null>(null);
+  // BREAK_HANDOVER Mode B: "Cover" opens a short leave for this class's coach on this day (Coaches → Break handover)
+  const coachList = useCoaches();
+  const coachIdOf = (name: string) => coachList.find((x) => x.engine_key && x.engine_key.toUpperCase() === String(name || '').toUpperCase())?.profile_id;
   const [pending, setPending] = useState<Pending | null>(null);
   const [joining, setJoining] = useState<Joining | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
@@ -269,6 +274,13 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                               <Button size="sm" icon={<UserPlus className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'add_student', cls: c })}>Student</Button>
                               {!c.is_tournament && c.date >= todayISO() && c.student_ids.length > 0 && (
                                 <Button size="sm" icon={<CalendarClock className="w-3.5 h-3.5" />} onClick={() => setRescheduling(c)}>Reschedule</Button>
+                              )}
+                              {c.date >= todayISO() && coachIdOf(c.coach_name) && (
+                                <Link to={`/coaches/handover?mode=short&coach=${coachIdOf(c.coach_name)}&from=${c.date}&to=${c.date}`}
+                                  title="The coach is away: give this day's classes to other coaches (the routine stays)"
+                                  className="inline-flex items-center gap-1.5 h-[var(--cm-control-h-sm)] px-3 rounded-md border border-border bg-surface text-fg text-xs font-medium hover:bg-surface-muted">
+                                  <Plane className="w-3.5 h-3.5" /> Cover
+                                </Link>
                               )}
                             </div>
                           </Card>

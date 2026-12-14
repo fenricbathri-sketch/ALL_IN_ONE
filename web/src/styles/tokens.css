@@ -186,6 +186,19 @@
   --cm-seq-4: var(--cm-primary-500);
   --cm-seq-5: var(--cm-primary-700);
 
+  /* ── Percentage scale (BREAK_HANDOVER_BUILD_PROMPT Part 2; src/lib/percentScale.ts) — one meaning everywhere:
+     compatibility checker, coach attendance, workload. 7 fixed bands, never tied to the academy accent:
+     over > 100 sky blue · full 96–100 light green · strong 90–95 dark green · good 71–89 blue · mid 50–70 sandal ·
+     low 21–49 orange · critical 0–20 red. fill = bars / donut / badge; ink = text on the page; on = text on the fill. ── */
+  --cm-scale-over: #38bdf8;     --cm-scale-over-ink: #0369a1;     --cm-scale-over-on: #082f49;
+  --cm-scale-full: #4ade80;     --cm-scale-full-ink: #15803d;     --cm-scale-full-on: #052e16;
+  --cm-scale-strong: #166534;   --cm-scale-strong-ink: #14532d;   --cm-scale-strong-on: #ffffff;
+  --cm-scale-good: #2563eb;     --cm-scale-good-ink: #1d4ed8;     --cm-scale-good-on: #ffffff;
+  --cm-scale-mid: #e9c46a;      --cm-scale-mid-ink: #8a5a00;      --cm-scale-mid-on: #3b2a05;
+  --cm-scale-low: #f97316;      --cm-scale-low-ink: #c2410c;      --cm-scale-low-on: #431407;
+  --cm-scale-critical: #dc2626; --cm-scale-critical-ink: #b91c1c; --cm-scale-critical-on: #ffffff;
+  --cm-scale-track: var(--cm-neutral-200);
+
   color-scheme: light;
 }
 
@@ -313,6 +326,15 @@
   --cm-chart-accent-soft: var(--cm-primary-50);
   --cm-chart-area-opacity: 0.18;
   --cm-seq-0: var(--cm-neutral-100);
+  /* percentage scale, stepped for the dark band (same meaning, readable on the dark surface) */
+  --cm-scale-over: #38bdf8;     --cm-scale-over-ink: #7dd3fc;     --cm-scale-over-on: #082f49;
+  --cm-scale-full: #4ade80;     --cm-scale-full-ink: #86efac;     --cm-scale-full-on: #052e16;
+  --cm-scale-strong: #15803d;   --cm-scale-strong-ink: #22c55e;   --cm-scale-strong-on: #ffffff;
+  --cm-scale-good: #3b82f6;     --cm-scale-good-ink: #60a5fa;     --cm-scale-good-on: #ffffff;
+  --cm-scale-mid: #e9c46a;      --cm-scale-mid-ink: #f1d48a;      --cm-scale-mid-on: #3b2a05;
+  --cm-scale-low: #f97316;      --cm-scale-low-ink: #fb923c;      --cm-scale-low-on: #431407;
+  --cm-scale-critical: #ef4444; --cm-scale-critical-ink: #f87171; --cm-scale-critical-on: #ffffff;
+  --cm-scale-track: var(--cm-neutral-300);
   color-scheme: dark;
 }
 

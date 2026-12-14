@@ -10,31 +10,51 @@ import { COMBO_HINTS, COMBO_LABELS, comboOf, creatableCombos, RoleCombo, ROLE_CO
 import { useAcademyConfig } from '../../features/academy/api';
 import { resetCoachCache, useCoaches } from '../../features/schedule/lookups';
 import { toast } from '../ui';
+import { levelCode, levelTitle } from '../../../shared/levels';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
 
+/**
+ * The account dialogs' frame (BREAK_HANDOVER_BUILD_PROMPT Part 1.2): always inside the viewport — at most 85% of its
+ * height, a fixed header, the body scrolls on its own, and <ModalActions> keeps the buttons visible at the bottom.
+ */
 export const ModalShell: React.FC<{ title: string; icon?: React.ReactNode; onClose: () => void; children: React.ReactNode; wide?: boolean }> = ({
   title,
   icon,
   onClose,
   children,
   wide,
-}) => (
-  <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-overlay p-4 overflow-y-auto">
-    <div className={`w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900 my-8`}>
-      <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-        <div className="flex items-center gap-2">
-          {icon}
-          <h3 className="text-base font-semibold">{title}</h3>
+}) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-overlay" onClick={onClose} />
+      <div className={`relative w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-[85vh] flex flex-col rounded-t-xl sm:rounded-xl bg-surface border border-border shadow-lg text-fg`}>
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3 border-b border-border">
+          <div className="flex items-center gap-2 min-w-0">
+            {icon}
+            <h3 className="text-base font-semibold truncate">{title}</h3>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="p-1.5 text-fg-muted hover:text-fg rounded hover:bg-surface-muted cursor-pointer">
+            <X className="w-5 h-5" />
+          </button>
         </div>
-        <button onClick={onClose} className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded hover:bg-neutral-100 cursor-pointer">
-          <X className="w-5 h-5" />
-        </button>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
       </div>
-      {children}
     </div>
-  </div>
+  );
+};
+
+/** The action row of a ModalShell form: sticks to the bottom of the scrolling body, so Save / Cancel never leave view. */
+export const ModalActions: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
+  <div className={`sticky -bottom-4 -mx-5 -mb-4 mt-4 px-5 py-3 bg-surface border-t border-border flex flex-wrap justify-end gap-2 ${className}`}>{children}</div>
 );
 
 /** Shows a credential once with a copy button. */
@@ -191,9 +211,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
       {created ? (
         <>
           <CredentialNotice username={created.username} password={created.password} />
-          <div className="mt-4 flex justify-end">
+          <ModalActions>
             <button onClick={onClose} className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-xs font-medium">Done</button>
-          </div>
+          </ModalActions>
         </>
       ) : (
         <form onSubmit={submit} className="mt-4 space-y-3 text-xs">
@@ -295,13 +315,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
           {((!editing && splitCombo(form.combo).isCoach) || (editing && editCoach)) && (
             <EligibleLevels value={levels} onChange={setLevels} />
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <ModalActions>
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
             <button id="user-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
               <Save className="w-3.5 h-3.5" />
               {busy ? 'Saving…' : editing ? 'Save changes' : 'Create account'}
             </button>
-          </div>
+          </ModalActions>
         </form>
       )}
     </ModalShell>
@@ -339,12 +359,12 @@ const EligibleLevels: React.FC<{ value: number[]; onChange: (v: number[]) => voi
       {error ? <p className="text-danger-700">{error}</p> : !config ? <p className="text-neutral-500">Loading levels…</p> : active.length === 0 ? (
         <p className="text-neutral-500">No active levels. Turn levels on in Settings → Academy configuration.</p>
       ) : (
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+        <div className="grid grid-cols-5 gap-x-3 gap-y-1.5">
           {active.map((l) => (
-            <label key={l.number} className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input type="checkbox" checked={value.includes(l.number)}
+            <label key={l.number} title={levelTitle(l.number, l.name)} className="inline-flex items-center gap-1.5 cursor-pointer font-mono font-semibold">
+              <input type="checkbox" checked={value.includes(l.number)} aria-label={levelTitle(l.number, l.name)}
                 onChange={(e) => onChange(e.target.checked ? [...value, l.number] : value.filter((x) => x !== l.number))} />
-              {l.name}
+              {levelCode(l.number)}
             </label>
           ))}
         </div>
@@ -433,13 +453,13 @@ export const CoachProfileModal: React.FC<{
           </select>
           <p className="mt-1 text-xs text-neutral-500">This only affects coaching. Login access is controlled by the account status.</p>
         </div>
-        <div className="flex justify-end gap-2 pt-2">
+        <ModalActions>
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
           <button id="coach-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
             <Save className="w-3.5 h-3.5" />
             {busy ? 'Saving…' : adding ? 'Add Coach role' : 'Save coach profile'}
           </button>
-        </div>
+        </ModalActions>
       </form>
     </ModalShell>
   );
@@ -481,9 +501,9 @@ export const ResetPasswordModal: React.FC<{ user: UserProfile | null; onClose: (
       {done ? (
         <>
           <CredentialNotice username={user.username} password={done} />
-          <div className="mt-4 flex justify-end">
+          <ModalActions>
             <button onClick={onClose} className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-xs font-medium">Done</button>
-          </div>
+          </ModalActions>
         </>
       ) : (
         <form onSubmit={submit} className="mt-4 space-y-3 text-xs">
@@ -500,12 +520,12 @@ export const ResetPasswordModal: React.FC<{ user: UserProfile | null; onClose: (
             placeholder="Leave empty to generate one"
             className={`${input} font-mono`}
           />
-          <div className="flex justify-end gap-2">
+          <ModalActions>
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
             <button id="reset-password-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-warning-600 hover:bg-warning-700 disabled:opacity-50 text-on-warning font-semibold">
               {busy ? 'Resetting…' : 'Reset password'}
             </button>
-          </div>
+          </ModalActions>
         </form>
       )}
     </ModalShell>
@@ -597,7 +617,7 @@ export const RoleChangeModal: React.FC<{
           </div>
         )}
         {error && <div id="role-change-error" className="rounded bg-danger-50 border border-danger-200 px-3 py-2 text-xs text-danger-700">{error}</div>}
-        <div className="flex justify-end gap-2">
+        <ModalActions>
           <button type="button" onClick={onClose} className="px-3 py-2 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold">Cancel</button>
           <button
             type="button"
@@ -608,7 +628,7 @@ export const RoleChangeModal: React.FC<{
           >
             {saving ? 'Saving…' : 'Confirm role change'}
           </button>
-        </div>
+        </ModalActions>
       </div>
     </ModalShell>
   );

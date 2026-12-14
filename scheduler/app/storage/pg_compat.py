@@ -16,13 +16,20 @@ What it translates
   CREATE TABLE / CREATE INDEX / PRAGMA -> no-op (the schema is owned by web/supabase/migrations)
 Rows behave like sqlite3.Row (index, name, keys(), dict(row)). Connections are pooled; close() returns
 the connection to the pool after rolling back anything uncommitted (same as sqlite3).
+
+Idle connections are closed after SCHEDULER_DB_IDLE_CLOSE_SECONDS (default 120; 0 keeps them open forever, the
+old behaviour). An open connection to the Supabase pooler exchanges packets about once a minute, and a host that
+sleeps idle services (Railway Serverless) counts that as activity, so a pool that never lets go keeps the engine
+awake 24 hours a day (docs/perf/BASELINE_2026-12-14.md, A4). The first query after a quiet spell reconnects.
 """
 from __future__ import annotations
 
 import datetime as _dt
+import os
 import queue
 import re
 import threading
+import time
 from typing import Any, Iterable, List, Optional, Sequence
 
 PRIMARY_KEYS = {
@@ -425,12 +432,43 @@ class CompatConnection:
         return False
 
 
+IDLE_CLOSE_DEFAULT = 120.0
+_monotonic = time.monotonic  # tests replace this clock
+
+
+def idle_close_seconds() -> float:
+    """SCHEDULER_DB_IDLE_CLOSE_SECONDS: how long a pooled connection may sit unused before it is closed (0 = never)."""
+    raw = os.environ.get("SCHEDULER_DB_IDLE_CLOSE_SECONDS", "").strip()
+    if not raw:
+        return IDLE_CLOSE_DEFAULT
+    try:
+        value = float(raw)
+    except ValueError:
+        return IDLE_CLOSE_DEFAULT
+    return value if value > 0 else 0.0
+
+
+def _close_quietly(raw) -> None:
+    try:
+        raw.close()
+    except Exception:
+        pass
+
+
 class _Pool:
-    def __init__(self, url: str, size: int = 5):
+    """
+    LIFO pool of autocommit connections. The queue holds (connection, time it was put back). A connection unused for
+    `idle_close` seconds is closed: by a one-shot timer started when a connection is put back (so a quiet engine ends
+    up with no connection at all and nothing running), and by acquire() as a second line if the timer is late.
+    """
+
+    def __init__(self, url: str, size: int = 5, idle_close: Optional[float] = None):
         self.url = url
         self.size = size
         self._q: "queue.LifoQueue" = queue.LifoQueue(maxsize=size)
         self._lock = threading.Lock()
+        self.idle_close = idle_close_seconds() if idle_close is None else max(0.0, float(idle_close))
+        self._timer: Optional[threading.Timer] = None  # guarded by _lock
 
     def _new(self):
         import psycopg
@@ -457,11 +495,15 @@ class _Pool:
     def acquire(self):
         while True:
             try:
-                raw = self._q.get_nowait()
+                raw, released_at = self._q.get_nowait()
             except queue.Empty:
                 return self._new()
-            if not raw.closed:
-                return raw
+            if raw.closed:
+                continue
+            if self.idle_close and _monotonic() - released_at >= self.idle_close:
+                _close_quietly(raw)  # stale: the timer has not closed it yet
+                continue
+            return raw
 
     def release(self, raw):
         try:
@@ -471,7 +513,7 @@ class _Pool:
                 raw.rollback()  # anything not committed is discarded, exactly like sqlite3.close()
                 _count()
                 raw.autocommit = True
-            self._q.put_nowait(raw)
+            self._q.put_nowait((raw, _monotonic()))
         except queue.Full:
             raw.close()
         except Exception:
@@ -479,6 +521,50 @@ class _Pool:
                 raw.close()
             except Exception:
                 pass
+        else:
+            self._schedule_idle_close(self.idle_close)
+
+    def _schedule_idle_close(self, delay: float) -> None:
+        if not self.idle_close:
+            return
+        with self._lock:
+            if self._timer is not None:
+                return  # one timer at a time; it re-arms itself for whatever is still pooled
+            timer = threading.Timer(max(0.05, delay), self._close_idle)
+            timer.daemon = True
+            timer.name = "db-idle-close"
+            self._timer = timer
+        timer.start()
+
+    def _close_idle(self) -> None:
+        """Close every pooled connection unused for idle_close seconds; re-arm for the rest. Runs on the timer thread."""
+        with self._lock:
+            self._timer = None
+        now = _monotonic()
+        keep = []
+        while True:
+            try:
+                item = self._q.get_nowait()
+            except queue.Empty:
+                break
+            raw, released_at = item
+            if raw.closed:
+                continue
+            if now - released_at >= self.idle_close:
+                _close_quietly(raw)
+            else:
+                keep.append(item)
+        keep.sort(key=lambda it: it[1])  # oldest first, so the most recently used ends up on top (LIFO)
+        for item in keep:
+            try:
+                self._q.put_nowait(item)
+            except queue.Full:  # requests put connections back meanwhile; the pool stays at its size
+                _close_quietly(item[0])
+        if keep:
+            self._schedule_idle_close(self.idle_close - (now - keep[0][1]))
+
+    def idle_count(self) -> int:
+        return self._q.qsize()
 
 
 _POOLS: dict = {}

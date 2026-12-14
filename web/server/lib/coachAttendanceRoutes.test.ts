@@ -41,6 +41,8 @@ beforeEach(() => {
   ];
   Object.assign(coachAttDeps, {
     today: () => '2030-03-22',
+    baselines: async () => new Map([[COACH, 20]]),
+    covers: async () => [],
     sync: async (a: string, m: string, c: string | null) => {
       calls.sync.push([a, m, c]);
       return { ok: true, frozen: m < '2030-03' };

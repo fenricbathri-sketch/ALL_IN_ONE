@@ -4,7 +4,7 @@
  * class here recalculates both at once.
  */
 import React, { useEffect, useState } from 'react';
-import { Badge, Drawer, Tabs } from '../../components/ui';
+import { Badge, Drawer, Tabs, PercentBadge } from '../../components/ui';
 import { DrawerTab, drawerFilter, formatPct, summarize } from '../../../shared/coachAttendance';
 import { ClassRows } from './ClassRows';
 import type { CoachAttRow } from './api';
@@ -37,7 +37,7 @@ export const BreakdownDrawer: React.FC<{
     <Drawer open={open} onClose={onClose} size="lg" title={coachName} description={periodLabel}>
       <div className="space-y-2 mb-3" data-testid="drawer-summary">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="success" className="text-sm">{formatPct(s.attendance_pct)} Present</Badge>
+          <PercentBadge pct={s.attendance_pct} className="text-sm">{formatPct(s.attendance_pct)} Present</PercentBadge>
           <Badge tone={s.A_reg ? 'danger' : 'neutral'} className="text-sm">{formatPct(s.absence_pct)} Absent / Leave</Badge>
           {s.leave_days > 0 && <span className="text-xs text-fg-muted">{s.leave_days} leave day{s.leave_days === 1 ? '' : 's'}</span>}
         </div>

@@ -129,6 +129,15 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/force-delete/pin` | — | — | — | ✓ | Super Admin: is the Force delete PIN set, and am I the owner (never the PIN) |
 | `PUT` | `/api/force-delete/pin` | — | — | — | 🔒 settings | Owner only: set or change the Force delete PIN (4–8 digits, not the deletion PIN); audited without the PIN |
 | `POST` | `/api/force-delete/students` | — | — | — | ✓ | Super Admin + Force delete PIN + DELETE: delete one or many students and everything linked, from every page and month |
+| `POST` | `/api/handover/:id/undo` | — | — | ✓ | ✓ | Break handover: Undo one handover (the classes go back to the coach; refused once one took place or has attendance) |
+| `POST` | `/api/handover/assign` | — | — | ✓ | ✓ | Break handover: hand classes to cover coaches — checked again by the engine, one audited change set; never moves the routine |
+| `GET` | `/api/handover/breaks` | — | — | ✓ | ✓ | Break handover: every coach break (active first) with how many of its classes are handed over |
+| `POST` | `/api/handover/breaks` | — | — | ✓ | ✓ | Break handover (Mode A): record a coach's break, first to last day (audited; also a "Coach away" event) |
+| `POST` | `/api/handover/breaks/:id/cancel` | — | — | ✓ | ✓ | Break handover: end a break record (reason required; classes already handed over keep their own Undo) |
+| `POST` | `/api/handover/evaluate` | — | — | ✓ | ✓ | Break handover: test one coach against the classes — takeable, clashing (with which class), not eligible, warnings |
+| `GET` | `/api/handover/history` | — | — | ✓ | ✓ | Break handover: the handovers of one coach (or one break), grouped by change set, with Undo state |
+| `POST` | `/api/handover/pool` | — | — | ✓ | ✓ | Break handover: the coach's classes in the window (Unassigned) and the ones already handed over (Assigned) |
+| `POST` | `/api/handover/suggest` | — | — | ✓ | ✓ | Break handover: for each remaining class, the coaches who are level-eligible and clash-free (soft warnings shown), or none |
 | `GET` | `/api/health` | ✓ | ✓ | ✓ | ✓ | Health check |
 | `GET` | `/api/holidays` | — | — | ✓ | ✓ | Declared holidays and coach leave, with their make-up progress |
 | `POST` | `/api/holidays/:id/compensate/preview` | — | — | ✓ | ✓ | Preview the suggested make-up of every open case of a holiday (one change set, one Undo) |

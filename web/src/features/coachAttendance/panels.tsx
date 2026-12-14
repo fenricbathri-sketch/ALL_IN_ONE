@@ -3,6 +3,7 @@ import React from 'react';
 import { CalendarCheck, CalendarDays, CircleSlash, Clock, ListChecks, UserCheck, UserX } from 'lucide-react';
 import { Card, CardHeader, Column, EmptyState, ProgressBar, StatCard, Table, cx } from '../../components/ui';
 import { BarChart, C, ChartCard, slot } from '../../components/charts';
+import { percentColor } from '../../../shared/percentScale';
 import {
   CoachAttendanceSummary, DistributionBucket, WeekSummary, formatPct, heldCount, monthLabelOf, rangeLabelOf,
 } from '../../../shared/coachAttendance';
@@ -17,7 +18,8 @@ export const PctButton: React.FC<{ summary: CoachAttendanceSummary; onClick: () 
     aria-label={`Attendance ${formatPct(summary.attendance_pct)}. View breakdown`}
     className="group inline-flex flex-col items-start rounded-md cursor-pointer text-left"
   >
-    <span className={cx('font-semibold tabular-nums text-fg underline decoration-dotted decoration-2 underline-offset-4 group-hover:text-primary-700', large ? 'text-3xl' : 'text-2xl')}>
+    <span className={cx('font-semibold tabular-nums underline decoration-dotted decoration-2 underline-offset-4 group-hover:opacity-80', large ? 'text-3xl' : 'text-2xl')}
+      style={{ color: percentColor(summary.attendance_pct).ink }}>
       {formatPct(summary.attendance_pct)}
     </span>
     <span className="mt-0.5 text-xs text-primary-700 group-hover:underline">View breakdown</span>
@@ -81,7 +83,7 @@ export const PerformancePanel: React.FC<{
     { key: 'absent', header: 'Absent', align: 'right', render: (w) => w.summary.A_reg },
     { key: 'pending', header: 'Pending', align: 'right', render: (w) => w.summary.U_reg },
     { key: 'extra', header: 'Extra', align: 'right', render: (w) => (w.summary.E_total ? `+${w.summary.E_total}` : '—') },
-    { key: 'pct', header: 'Attendance', align: 'right', render: (w) => formatPct(w.summary.attendance_pct) },
+    { key: 'pct', header: 'Attendance', align: 'right', render: (w) => <span className="font-semibold tabular-nums" style={{ color: percentColor(w.summary.attendance_pct).ink }}>{formatPct(w.summary.attendance_pct)}</span> },
   ];
   const held = heldCount(s);
   return (

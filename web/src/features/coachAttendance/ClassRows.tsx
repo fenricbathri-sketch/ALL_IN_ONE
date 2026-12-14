@@ -15,6 +15,12 @@ import { coachAtt, CoachAttRow } from './api';
 export const STATUS_TONE: Record<CoachAttStatus, BadgeTone> = { PRESENT: 'success', ABSENT: 'danger', PENDING: 'warning', CANCELLED: 'neutral' };
 export const STATUS_TEXT: Record<CoachAttStatus, string> = { PRESENT: 'Present', ABSENT: 'Absent / Leave', PENDING: 'Pending', CANCELLED: 'Cancelled' };
 
+/** BREAK_HANDOVER Part 6.1: a class handed over because of the coach's own break / leave reads "Absent (Break)" / "Absent (Leave)". */
+export const statusText = (r: Pick<CoachAttRow, 'status' | 'student_attendance_summary'>) => {
+  const leave = r.status === 'ABSENT' ? r.student_attendance_summary?.leave : null;
+  return leave === 'break' ? 'Absent (Break)' : leave === 'short_leave' ? 'Absent (Leave)' : STATUS_TEXT[r.status];
+};
+
 export const timeRange = (r: Pick<CoachAttRow, 'start_time' | 'end_time'>) =>
   r.end_time ? `${clock(r.start_time)} – ${clock(r.end_time)}` : clock(r.start_time);
 
@@ -79,7 +85,7 @@ const Row: React.FC<{ r: CoachAttRow; today: string; open: boolean; onToggle: ()
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Badge tone={STATUS_TONE[r.status]}>{STATUS_TEXT[r.status]}</Badge>
+          <Badge tone={STATUS_TONE[r.status]} title={r.status === 'ABSENT' && hint?.cover_coach ? `Handed over to ${hint.cover_coach}` : undefined}>{statusText(r)}</Badge>
           <Button size="sm" aria-expanded={open} onClick={onToggle}>{open ? 'Close' : r.status_source === 'ADMIN_VERIFIED' ? 'Change' : 'Verify'}</Button>
         </div>
       </div>

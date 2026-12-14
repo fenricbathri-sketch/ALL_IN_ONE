@@ -16,7 +16,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import {
-  academyToday, classDistribution, CoachAttendanceRow, COACH_ATT_STATUSES, isMonth, isYmd, monthRange, monthsBetween,
+  academyToday, attendanceMetrics, classDistribution, CoachAttendanceRow, COACH_ATT_STATUSES, coverKey, isMonth, isYmd, monthRange, monthsBetween,
   summarize, weekBreakdown,
 } from '../../shared/coachAttendance';
 
@@ -27,6 +27,18 @@ const PAGE = 1000;
 const COLUMNS = 'id, coach_id, schedule_session_id, session_key, class_date, month, start_time, end_time, coach_name_snapshot, '
   + 'class_type_snapshot, class_type_code, level_snapshot, level_number, batch_or_student_snapshot, is_tournament, class_origin, '
   + 'status, status_source, student_attendance_summary, notes, verified_by, verified_at';
+
+export interface CoverRow {
+  session_key: string;
+  class_date: string;
+  time_slot: string | null;
+  batch_type: string | null;
+  level_number: number | null;
+  leave_type: 'break' | 'short_leave';
+  cover_coach_id: string | null;
+  original_coach_id: string | null;
+  original_coach_key: string;
+}
 
 export interface VerifiedRow extends CoachAttendanceRow {
   verified_by_name: string | null;
@@ -54,6 +66,21 @@ export const coachAttDeps = {
       out.push(...((data || []) as unknown as CoachAttendanceRow[]));
       if (!data || data.length < PAGE) return out;
     }
+  },
+  /** BREAK_HANDOVER Part 6.2: each coach's 1st-of-month baseline (coach_month_baselines). Missing table → none. */
+  async baselines(month: string): Promise<Map<string, number>> {
+    const { data, error } = await getAdmin().from('coach_month_baselines').select('coach_id, baseline_classes').eq('month', month);
+    if (error) return new Map();
+    return new Map((data || []).map((b: any) => [b.coach_id as string, Number(b.baseline_classes)]));
+  },
+  /** Live handovers in [from, to] (one coach as cover, or all): which EXTRA classes are cover classes, and for whom. */
+  async covers(from: string, to: string, coachId: string | null): Promise<CoverRow[]> {
+    let q = getAdmin().from('class_handovers').select('session_key, class_date, time_slot, batch_type, level_number, leave_type, cover_coach_id, original_coach_id, original_coach_key')
+      .eq('status', 'active').gte('class_date', from).lte('class_date', to);
+    if (coachId) q = q.eq('cover_coach_id', coachId);
+    const { data, error } = await q.order('class_date').limit(2000);
+    if (error) return [];
+    return (data || []) as CoverRow[];
   },
   /** Display names of accounts (coaches, verifying admins). */
   async names(ids: string[]): Promise<Map<string, string>> {
@@ -113,9 +140,12 @@ export const coachAttendanceRoutes: RouteDef[] = [
         if (!r.coach_id) continue;
         byCoach.set(r.coach_id, [...(byCoach.get(r.coach_id) || []), r]);
       }
-      const names = await coachAttDeps.names([...byCoach.keys()]);
+      const [names, baselines, covers] = await Promise.all([coachAttDeps.names([...byCoach.keys()]), coachAttDeps.baselines(month),
+        coachAttDeps.covers(from, to, null)]);
+      const coverKeys = (id: string) => new Set(covers.filter((c) => c.cover_coach_id === id).map((c) => coverKey(c.session_key, c.class_date)));
       const coaches = [...byCoach.entries()]
-        .map(([id, list]) => ({ coach_id: id, name: names.get(id) || list[list.length - 1].coach_name_snapshot, summary: summarize(list) }))
+        .map(([id, list]) => ({ coach_id: id, name: names.get(id) || list[list.length - 1].coach_name_snapshot, summary: summarize(list),
+                                metrics: attendanceMetrics(list, baselines.get(id) ?? null, coverKeys(id)) }))
         .sort((a, b) => a.name.localeCompare(b.name));
       return ok({ success: true, month, from, to, frozen, today: coachAttDeps.today(), coaches });
     },
@@ -131,7 +161,11 @@ export const coachAttendanceRoutes: RouteDef[] = [
       const p = period(ctx);
       const frozen = await syncMonths(ctx.actor.id, monthsBetween(p.from, p.to), coachId);
       const rows = await withVerifierNames(await coachAttDeps.loadRows(p.from, p.to, coachId));
-      const names = await coachAttDeps.names([coachId]);
+      const covers = await coachAttDeps.covers(p.from, p.to, coachId);
+      const names = await coachAttDeps.names([coachId, ...covers.map((c) => c.original_coach_id || '')]);
+      // the 1st-of-month baseline only means something for a whole month
+      const baseline = p.month ? (await coachAttDeps.baselines(p.month)).get(coachId) ?? null : null;
+      const keys = new Set(covers.map((c) => coverKey(c.session_key, c.class_date)));
       return ok({
         success: true,
         coach: { id: coachId, name: names.get(coachId) || rows[rows.length - 1]?.coach_name_snapshot || '' },
@@ -140,6 +174,13 @@ export const coachAttendanceRoutes: RouteDef[] = [
         frozen,
         rows,
         summary: summarize(rows),
+        metrics: attendanceMetrics(rows, baseline, keys),
+        // +N Additional / Cover classes: the cover ones with the coach they covered for (BREAK_HANDOVER Part 6.2)
+        covers: covers.map((c) => {
+          const r = rows.find((x) => coverKey(x.session_key, x.class_date) === coverKey(c.session_key, c.class_date));
+          return { date: c.class_date, time_slot: c.time_slot, batch_type: c.batch_type, level_number: c.level_number, leave_type: c.leave_type,
+                   covered_for: (c.original_coach_id && names.get(c.original_coach_id)) || c.original_coach_key, status: r?.status || 'PENDING' };
+        }),
         weeks: p.month ? weekBreakdown(rows, p.month) : null,
         distribution: classDistribution(rows),
       });

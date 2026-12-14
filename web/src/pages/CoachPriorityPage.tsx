@@ -15,6 +15,7 @@ import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch } from '../lib/api';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { displayCoachName } from '../../shared/names';
+import { levelTitle } from '../../shared/levels';
 import { resetCoachCache, useCoaches } from '../features/schedule/lookups';
 import { toast } from '../components/ui';
 
@@ -95,7 +96,7 @@ const PriorityBody: React.FC = () => {
           {levels.map((l) => (
             <Card key={l.level} className="p-0 overflow-hidden">
               <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border bg-surface-muted">
-                <h2 className="text-sm font-semibold text-fg">{l.name || `Level ${l.level}`}</h2>
+                <h2 className="text-sm font-semibold text-fg">{levelTitle(l.level, l.name)}</h2>
                 <Button size="sm" variant="secondary" icon={<Plus className="w-3.5 h-3.5" />} disabled={busy} onClick={() => setAdding(l)}>Add coach</Button>
               </div>
               {l.coaches.length === 0 ? (
@@ -131,8 +132,8 @@ const PriorityBody: React.FC = () => {
                         <Button size="icon" variant="ghost" aria-label={`Remove ${name} from ${l.name}`} disabled={busy}
                           onClick={async () => {
                             if (!window.confirm(`Remove ${name} from ${l.name}? Their classes stay as they are; future ones are listed for review.`)) return;
-                            const r = await run(l.level, { op: 'remove', profile_id: c.profile_id }, `${name} removed from ${l.name}.`);
-                            if (r && r.flagged.length) setFlagged({ level: l.level, levelName: l.name || `Level ${l.level}`, who: name, items: r.flagged });
+                            const r = await run(l.level, { op: 'remove', profile_id: c.profile_id }, `${name} removed from ${levelTitle(l.level, l.name)}.`);
+                            if (r && r.flagged.length) setFlagged({ level: l.level, levelName: levelTitle(l.level, l.name), who: name, items: r.flagged });
                           }}><X className="w-4 h-4" /></Button>
                       </li>
                     );
@@ -229,7 +230,7 @@ const AddCoach: React.FC<{ level: LevelRow; busy: boolean; onClose: () => void; 
   const [pick, setPick] = useState('');
   const [place, setPlace] = useState('');
   return (
-    <Modal open onClose={onClose} title={`Add a coach to ${level.name}`}
+    <Modal open onClose={onClose} title={`Add a coach to ${levelTitle(level.level, level.name)}`}
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={!pick || busy} onClick={() => onAdd(pick, place ? Number(place) : null)}>Add</Button></>}>
       {options.length === 0 ? (
         <p className="text-sm text-fg-muted">Every active coach is already listed for this level.</p>

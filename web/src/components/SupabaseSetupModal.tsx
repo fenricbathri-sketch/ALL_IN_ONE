@@ -40,7 +40,7 @@ export const SupabaseSetupModal: React.FC<DatabaseStatusModalProps> = ({ isOpen,
 
   return (
     <div id="supabase-setup-modal-backdrop" className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
-      <div id="supabase-setup-container" className="w-full max-w-md rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900">
+      <div id="supabase-setup-container" className="w-full max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900">
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-md bg-success-50 text-success-700 border border-success-200">

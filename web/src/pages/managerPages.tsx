@@ -6,7 +6,7 @@
 import { CoachRules } from '../features/coaches/CoachRules';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Gauge, ListOrdered } from 'lucide-react';
+import { CalendarCheck, Gauge, ListOrdered, Plane } from 'lucide-react';
 import { useAuth, useProfile } from '../app/AuthContext';
 import { Workspace } from '../components/Workspace';
 import { StudentsPage } from '../components/students/StudentsPage';
@@ -87,6 +87,9 @@ export const CoachesRoute: React.FC = () => {
           </Link>
           <Link to="/coaches/priority" id="coach-priority-link" className="px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-muted text-fg text-xs font-semibold inline-flex items-center gap-1.5">
             <ListOrdered className="w-3.5 h-3.5" /> Coach priority
+          </Link>
+          <Link to="/coaches/handover" id="break-handover-link" className="px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-muted text-fg text-xs font-semibold inline-flex items-center gap-1.5">
+            <Plane className="w-3.5 h-3.5" /> Break handover
           </Link>
           </>
         }

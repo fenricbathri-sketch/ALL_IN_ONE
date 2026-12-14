@@ -124,7 +124,7 @@ export const DeletePinModal: React.FC<DeletePinModalProps> = ({
     >
       <div
         id="delete-pin-modal-container"
-        className="w-full max-w-sm rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900"
+        className="w-full max-w-sm max-h-[85vh] overflow-y-auto overscroll-contain rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900"
       >
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2">

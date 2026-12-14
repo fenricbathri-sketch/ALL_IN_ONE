@@ -200,6 +200,7 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['*', /^\/api\/compensation-requests(\/|$)/],   // Compensation Management (Group J): Admins only (09 CQ5)
     ['*', /^\/api\/vacant-batches(\/|$)/],          // Vacant Batch Management (Group J): Admins only (09 CQ5)
     ['*', /^\/api\/coach-attendance(\/|$)/],        // Coach Attendance & Performance (Group K): Admins only (10 CQ2)
+    ['*', /^\/api\/handover(\/|$)/],                // Coach break handover (BREAK_HANDOVER Parts 3–5): Admins only — class lists carry student names
     ['*', /^\/api\/sessions$/],
     ['*', /^\/api\/students\/[^/]+\//],
     ['*', /^\/api\/attendance\/requests\/[^/]+\/review$/],

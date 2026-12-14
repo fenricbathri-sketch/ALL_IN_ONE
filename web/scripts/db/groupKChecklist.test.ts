@@ -99,6 +99,13 @@ before(async () => {
                  order by class_date, start_time, id`, [from, to, c]),
     names: async (ids: string[]) =>
       new Map((await t.service(`select id, full_name from public.profiles where id = any($1::uuid[])`, [ids])).map((p: any) => [p.id, p.full_name])),
+    // BREAK_HANDOVER Part 6.2: the baseline and the cover classes, from the same tables the Supabase client reads
+    baselines: async (m: string) =>
+      new Map((await t.service(`select coach_id, baseline_classes from public.coach_month_baselines where month = $1`, [m])).map((b: any) => [b.coach_id, Number(b.baseline_classes)])),
+    covers: (from: string, to: string, c: string | null) =>
+      t.service(`select session_key, class_date::text, time_slot, batch_type, level_number, leave_type, cover_coach_id, original_coach_id, original_coach_key
+                 from public.class_handovers where status = 'active' and class_date between $1 and $2 and ($3::uuid is null or cover_coach_id = $3::uuid)
+                 order by class_date`, [from, to, c]),
   } as any);
   Object.assign(ageDeps, { today: () => today, roster: (actor: string) => t.service(`select * from public.tournament_age_roster($1)`, [actor]) });
 

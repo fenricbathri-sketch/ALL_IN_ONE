@@ -14,6 +14,7 @@ coaches (web/server/routes/enginePrefs.ts).
   POST /api/v2/action-center/fix      one fix by reference: its classes as ops + the before / after (H6; nothing applied)
   POST /api/v2/vacant-batches/board   Group J: every Group / Squad batch with an open seat + its targeted students (nothing applied)
   POST /api/v2/vacant-batches/plan    Group J: one student into one vacant batch as apply-many ops (suggested / manual override)
+  POST /api/v2/handover/pool|evaluate|suggest   coach break handover: classes, one coach tested, suggestions (read-only)
 """
 from typing import Any, Dict, List, Optional
 
@@ -612,3 +613,54 @@ def vacant_plan_api(req: VacantPlanRequest):
         return fill_plan(req.month, req.batch_key, req.student_id, req.mode, req.dates, req.allow_level_apart, req.acknowledge_times)
     except FillError as e:
         raise HTTPException(status_code=409, detail=str(e))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Coach break handover (BREAK_HANDOVER_BUILD_PROMPT Parts 3–5) — read-only; the web applies move_class ops
+#   POST /api/v2/handover/pool       the coach's classes in a window (today onwards)
+#   POST /api/v2/handover/evaluate   one coach tested against those classes: takeable / clashing / not eligible, warnings
+#   POST /api/v2/handover/suggest    per class: level-eligible, clash-free other coaches
+# ─────────────────────────────────────────────────────────────────────────────
+
+class HandoverRequest(BaseModel):
+    coach: Optional[str] = None
+    from_date: Optional[str] = None
+    to_date: Optional[str] = None
+    classes: List[Dict[str, Any]] = []     # [{class_id, date}]
+    exclude: List[str] = []                # coaches never suggested (the coach on break)
+
+
+def _handover(fn):
+    from app.engine_v2.handover import HandoverError
+    try:
+        return fn()
+    except HandoverError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+
+
+@router.post("/api/v2/handover/pool")
+@read_only_request
+def handover_pool_api(req: HandoverRequest):
+    from app.engine_v2.handover import pool
+    if not (req.coach and req.from_date and req.to_date):
+        raise HTTPException(status_code=400, detail="Choose the coach and the first and last day.")
+    _m().ensure_active_data(max_age_s=5.0)
+    return _handover(lambda: pool(req.coach, _date_ok(req.from_date, "The first day"), _date_ok(req.to_date, "The last day")))
+
+
+@router.post("/api/v2/handover/evaluate")
+@read_only_request
+def handover_evaluate_api(req: HandoverRequest):
+    from app.engine_v2.handover import evaluate
+    if not req.coach:
+        raise HTTPException(status_code=400, detail="Choose the coach to test.")
+    _m().ensure_active_data(max_age_s=5.0)
+    return _handover(lambda: evaluate(req.classes, req.coach))
+
+
+@router.post("/api/v2/handover/suggest")
+@read_only_request
+def handover_suggest_api(req: HandoverRequest):
+    from app.engine_v2.handover import suggest
+    _m().ensure_active_data(max_age_s=5.0)
+    return _handover(lambda: suggest(req.classes, exclude=req.exclude))

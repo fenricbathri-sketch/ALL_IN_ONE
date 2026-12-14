@@ -57,7 +57,7 @@ export const HistorySearchModal: React.FC<HistorySearchModalProps> = ({
     >
       <div
         id="history-search-container"
-        className="w-full max-w-2xl rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900 max-h-[90vh] flex flex-col"
+        className="w-full max-w-2xl rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900 max-h-[85vh] flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -120,7 +120,7 @@ export const HistorySearchModal: React.FC<HistorySearchModalProps> = ({
         </div>
 
         {/* Results List */}
-        <div className="mt-4 overflow-y-auto flex-1 pr-1 space-y-4">
+        <div className="mt-4 overflow-y-auto overscroll-contain flex-1 min-h-0 pr-1 space-y-4">
           {groupedByDate.length === 0 ? (
             <div className="py-12 text-center text-neutral-400">
               <p className="text-sm">No batches match your search criteria.</p>

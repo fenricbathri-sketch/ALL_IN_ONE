@@ -278,14 +278,14 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   return (
     <div
       id="batch-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-overlay p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-overlay p-0 sm:p-4"
     >
       <div
         id="batch-modal-container"
-        className="w-full max-w-lg rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg transition-colors text-neutral-900 my-4"
+        className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-t-xl sm:rounded-lg bg-surface border border-neutral-200 px-5 sm:px-6 pt-5 sm:pt-6 shadow-lg transition-colors text-neutral-900"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+        <div className="shrink-0 flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2.5">
             <div>
               <h3 className="text-base sm:text-lg font-semibold text-neutral-900">
@@ -311,7 +311,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pt-4 space-y-4">
           {(instructor || allowDateChange) && (
             <div className="grid grid-cols-2 gap-3">
               {instructor && (
@@ -507,7 +507,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           )}
 
           {/* Action Buttons */}
-          <div className="pt-2 flex items-center justify-end gap-2.5">
+          <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 py-3 bg-surface border-t border-neutral-100 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}

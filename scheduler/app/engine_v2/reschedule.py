@@ -53,24 +53,31 @@ def _ref(c: Dict[str, Any]) -> Dict[str, Any]:
             "student_ids": list(c.get("student_ids") or []), "students": len(c.get("student_ids") or [])}
 
 
+def month_parts(month: str, today: date):
+    """(board, rule context in manual mode, new-placement coach rules) for one month — what a _Grid reads."""
+    from app.engine_v2.rules import context_for_month
+    from app.engine.coach_selector import NewPlacementCoachRules
+    from app.models.coach import CoachModel
+    board = _board(month, today)
+    ctx = context_for_month(board.config, board.eff.get("scheduled_classes", []), board.students.values(),
+                            board.coaches, today=today, protected_months=(), quotas=board.quotas, mode="manual")
+    models = []
+    for c in board.coaches:
+        try:
+            models.append(CoachModel(**c))
+        except Exception:
+            continue
+    return board, ctx, NewPlacementCoachRules(models, board.config, {})
+
+
 class _Grid:
     """The rule book for one target date: the class as it would be at (start, coach)."""
 
-    def __init__(self, cls: Dict[str, Any], to_date: str, today: date):
-        from app.engine_v2.rules import context_for_month
-        from app.engine.coach_selector import NewPlacementCoachRules
-        from app.models.coach import CoachModel
+    def __init__(self, cls: Dict[str, Any], to_date: str, today: date, shared: Optional[tuple] = None):
+        """shared = month_parts(month, today): one board / rule context / coach rules reused for many classes of the
+        same month (the break handover checks 20+ classes at once); without it each grid builds its own."""
         self.cls, self.to_date, self.today = cls, to_date, today
-        self.board = _board(to_date[:7], today)
-        self.ctx = context_for_month(self.board.config, self.board.eff.get("scheduled_classes", []), self.board.students.values(),
-                                     self.board.coaches, today=today, protected_months=(), quotas=self.board.quotas, mode="manual")
-        models = []
-        for c in self.board.coaches:
-            try:
-                models.append(CoachModel(**c))
-            except Exception:
-                continue
-        self.rules = NewPlacementCoachRules(models, self.board.config, {})
+        self.board, self.ctx, self.rules = shared if shared is not None else month_parts(to_date[:7], today)
         self.sids = list(cls.get("student_ids") or [])
         self.same_month = str(cls.get("date"))[:7] == to_date[:7]
         self.levels = sorted({str((self.board.students.get(s) or {}).get("student_level") or cls.get("student_level") or "") for s in self.sids} - {""})

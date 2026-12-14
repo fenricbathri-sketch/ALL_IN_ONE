@@ -109,8 +109,8 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 overflow-y-auto">
-      <div className="w-full max-w-md rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
+      <div className="w-full max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900">
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2">
             <div className="p-1.5 rounded bg-danger-50 text-danger-600 border border-danger-200">

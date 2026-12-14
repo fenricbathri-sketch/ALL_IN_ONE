@@ -24,6 +24,7 @@ import { coachAtt, CoachAttRow, CoachOverview, CoachPeriod } from '../features/c
 import { ClassRows } from '../features/coachAttendance/ClassRows';
 import { BreakdownDrawer } from '../features/coachAttendance/BreakdownDrawer';
 import { KpiCards, PerformancePanel } from '../features/coachAttendance/panels';
+import { MetricsInline, MetricsPanel, TotalInline } from '../features/coachAttendance/Metrics';
 import { BarChart, C, ChartCard, KpiRow, StatTile, slot } from '../components/charts';
 
 type Mode = 'weekly' | 'monthly';
@@ -130,10 +131,12 @@ const ErrorBox: React.FC<{ message: string; retry: () => void }> = ({ message, r
 
 const AllCoaches: React.FC<{ month: string; onMonth: (m: string) => void; onPick: (id: string) => void }> = ({ month, onMonth, onPick }) => {
   const { data, error, reload } = useLoad<CoachOverview>(month, () => coachAtt.overview(month));
-  useLiveVersion(reload, ['coach_attendance', 'schedule', 'attendance']);
+  useLiveVersion(reload, ['coach_attendance', 'schedule', 'sessions', 'attendance']);
   const columns: Column<CoachOverview['coaches'][number]>[] = [
     { key: 'name', header: 'Coach', sortValue: (c) => c.name, render: (c) => <button type="button" className="font-medium text-primary-700 hover:underline cursor-pointer" onClick={() => onPick(c.coach_id)}>{displayCoachName(c.name)}</button> },
-    { key: 'pct', header: 'Attendance', align: 'right', sortValue: (c) => c.summary.attendance_pct, render: (c) => formatPct(c.summary.attendance_pct) },
+    // BREAK_HANDOVER Part 6.2: absolute (own classes only, scale colour) + additional, and the total against the baseline
+    { key: 'pct', header: 'Attendance', align: 'right', sortValue: (c) => c.summary.attendance_pct, render: (c) => (c.metrics ? <MetricsInline metrics={c.metrics} /> : formatPct(c.summary.attendance_pct)) },
+    { key: 'total', header: 'Total', align: 'right', sortValue: (c) => c.metrics?.total_pct ?? -1, render: (c) => <TotalInline metrics={c.metrics} /> },
     { key: 'reg', header: 'Scheduled (regular)', align: 'right', sortValue: (c) => c.summary.S_reg, render: (c) => c.summary.S_reg },
     { key: 'done', header: 'Conducted', align: 'right', sortValue: (c) => c.summary.total_conducted, render: (c) => c.summary.total_conducted },
     { key: 'extra', header: 'Extra', align: 'right', sortValue: (c) => c.summary.E_total, render: (c) => (c.summary.E_total ? `+${c.summary.E_total}` : '—') },
@@ -180,7 +183,7 @@ const CoachView: React.FC<{
     weekData.reload();
     months.reload();
   };
-  useLiveVersion(reloadAll, ['coach_attendance', 'schedule', 'attendance']);
+  useLiveVersion(reloadAll, ['coach_attendance', 'schedule', 'sessions', 'attendance']);
 
   const [profile, setProfile] = useState<CoachProfile | null>(null);
   useEffect(() => {
@@ -270,6 +273,12 @@ const CoachView: React.FC<{
       {!period || !m ? (!error && <Card><Skeleton lines={8} /></Card>) : (
         <>
           {period.frozen && <Alert tone="info">A past month's records are kept as they were. Verifying a class still works.</Alert>}
+          {m.metrics && (
+            <section aria-label={`Attendance numbers · ${monthLabelOf(month)}`} className="space-y-1.5">
+              {mode === 'weekly' && <h3 className="text-xs font-semibold text-fg-muted">{monthLabelOf(month)}</h3>}
+              <MetricsPanel metrics={m.metrics} covers={m.covers} />
+            </section>
+          )}
           <KpiCards
             summary={period.summary}
             week={weekCard}

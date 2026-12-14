@@ -58,11 +58,11 @@ export const Modal: React.FC<OverlayProps> = ({ open, onClose, title, descriptio
       <div
         ref={ref}
         tabIndex={-1}
-        className={cx('relative w-full bg-surface border border-border shadow-lg rounded-t-xl sm:rounded-xl max-h-[92vh] flex flex-col outline-none', width)}
+        className={cx('relative w-full bg-surface border border-border shadow-lg rounded-t-xl sm:rounded-xl max-h-[85vh] flex flex-col outline-none', width)}
       >
         <OverlayHeader title={title} description={description} onClose={onClose} />
-        <div className="px-5 py-4 overflow-y-auto">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-border flex justify-end gap-2">{footer}</div>}
+        <div className="flex-1 min-h-0 px-5 py-4 overflow-y-auto overscroll-contain">{children}</div>
+        {footer && <div className="shrink-0 px-5 py-3 border-t border-border flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>
     </div>
   );
@@ -78,15 +78,15 @@ export const Drawer: React.FC<OverlayProps> = ({ open, onClose, title, descripti
       <div className="absolute inset-0 bg-overlay" onClick={onClose} />
       <div ref={ref} tabIndex={-1} className={cx('relative w-full h-full bg-surface border-l border-border shadow-lg flex flex-col outline-none', width)}>
         <OverlayHeader title={title} description={description} onClose={onClose} />
-        <div className="flex-1 px-5 py-4 overflow-y-auto">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-border flex justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
+        <div className="flex-1 min-h-0 px-5 py-4 overflow-y-auto overscroll-contain">{children}</div>
+        {footer && <div className="shrink-0 px-5 py-3 border-t border-border flex flex-wrap justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
     </div>
   );
 };
 
 const OverlayHeader: React.FC<{ title: React.ReactNode; description?: React.ReactNode; onClose: () => void }> = ({ title, description, onClose }) => (
-  <div className="px-5 py-4 border-b border-border flex items-start justify-between gap-3">
+  <div className="shrink-0 px-5 py-4 border-b border-border flex items-start justify-between gap-3">
     <div className="min-w-0">
       <h2 className="text-base font-semibold text-fg">{title}</h2>
       {description && <p className="text-xs text-fg-muted mt-0.5">{description}</p>}

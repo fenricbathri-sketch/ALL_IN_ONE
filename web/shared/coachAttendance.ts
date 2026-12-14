@@ -40,7 +40,9 @@ export interface CoachAttendanceRow {
   class_origin: ClassOrigin;
   status: CoachAttStatus;
   status_source: CoachAttSource;
-  student_attendance_summary: { present?: number; expected?: number; label?: string | null; hint?: string | null; cancel_reason?: string | null } | null;
+  student_attendance_summary: { present?: number; expected?: number; label?: string | null; hint?: string | null; cancel_reason?: string | null;
+    /** set on the class of a coach on break / leave whose class was handed over (BREAK_HANDOVER Part 6.1) */
+    leave?: 'break' | 'short_leave' | null; cover_coach?: string | null; cover_coach_id?: string | null } | null;
   notes: string | null;
   verified_by: string | null;
   verified_at: string | null;
@@ -187,6 +189,55 @@ export function summarize(rows: Pick<CoachAttendanceRow, 'class_date' | 'class_o
     total_conducted: P_reg + E_conducted,
     leave_days: leave.size,
     classes: rows.length,
+  };
+}
+
+/**
+ * BREAK_HANDOVER_BUILD_PROMPT Part 6.2 — three numbers per coach, kept apart:
+ *   absolute  Absolute Attendance: ONLY the coach's own regular classes (attendance_pct above). Cover / extra classes never
+ *             enter it; a class handed over because of their own break / leave is an absence ("Absent (Break)").
+ *   additional  +N Additional / Cover classes taken (EXTRA, PRESENT); cover = the ones handed to them from another coach.
+ *   total     (own taken + additional taken) / the month's baseline (their regular classes when the month was first
+ *             published), × 100 — may pass 100 % (sky blue). No baseline → null.
+ */
+export interface AttendanceMetrics {
+  absolute_pct: number | null;
+  own_taken: number;
+  own_scheduled: number;
+  additional_taken: number;
+  additional_planned: number;
+  cover_taken: number;
+  cover_planned: number;
+  baseline: number | null;
+  total_taken: number;
+  total_pct: number | null;
+  break_absent: number;
+  leave_absent: number;
+}
+
+type MetricRow = Pick<CoachAttendanceRow, 'class_date' | 'class_origin' | 'status' | 'session_key' | 'student_attendance_summary'>;
+
+export const coverKey = (sessionKey: string | null | undefined, classDate: string) => `${sessionKey || ''}|${String(classDate).slice(0, 10)}`;
+
+export function attendanceMetrics(rows: MetricRow[], baseline: number | null | undefined, coverKeys: Set<string> = new Set()): AttendanceMetrics {
+  const s = summarize(rows);
+  let cover_taken = 0, cover_planned = 0, break_absent = 0, leave_absent = 0;
+  for (const r of rows) {
+    const leave = r.student_attendance_summary?.leave;
+    if (r.class_origin === 'REGULAR' && r.status === 'ABSENT' && leave === 'break') break_absent++;
+    if (r.class_origin === 'REGULAR' && r.status === 'ABSENT' && leave === 'short_leave') leave_absent++;
+    if (r.class_origin === 'EXTRA' && r.status !== 'CANCELLED' && coverKeys.has(coverKey(r.session_key, r.class_date))) {
+      cover_planned++;
+      if (r.status === 'PRESENT') cover_taken++;
+    }
+  }
+  const base = baseline && baseline > 0 ? baseline : null;
+  const total_taken = s.P_reg + s.E_conducted;
+  return {
+    absolute_pct: s.attendance_pct, own_taken: s.P_reg, own_scheduled: s.S_reg,
+    additional_taken: s.E_conducted, additional_planned: s.E_total, cover_taken, cover_planned,
+    baseline: base, total_taken, total_pct: base === null ? null : pct1(total_taken, base),
+    break_absent, leave_absent,
   };
 }
 

@@ -1,7 +1,7 @@
 /** Coach attendance (Group K): the calls behind Coaches → Coach attendance. Admin / Super Admin only (the server refuses others). */
 import { apiFetch } from '../../lib/api';
 import type {
-  CoachAttendanceRow, CoachAttendanceSummary, CoachAttStatus, DistributionBucket, WeekSummary,
+  AttendanceMetrics, CoachAttendanceRow, CoachAttendanceSummary, CoachAttStatus, DistributionBucket, WeekSummary,
 } from '../../../shared/coachAttendance';
 
 export interface CoachAttRow extends CoachAttendanceRow {
@@ -16,15 +16,29 @@ export interface CoachPeriod {
   frozen: boolean;
   rows: CoachAttRow[];
   summary: CoachAttendanceSummary;
+  /** Absolute / Additional / Total (BREAK_HANDOVER Part 6.2); the baseline only in month mode */
+  metrics?: AttendanceMetrics;
+  covers?: CoverClass[];
   weeks: WeekSummary[] | null;
   distribution: { byType: DistributionBucket[]; byLevel: DistributionBucket[] };
+}
+
+/** A class this coach took over from a coach on break / short leave. */
+export interface CoverClass {
+  date: string;
+  time_slot: string | null;
+  batch_type: string | null;
+  level_number: number | null;
+  leave_type: 'break' | 'short_leave';
+  covered_for: string;
+  status: CoachAttStatus;
 }
 
 export interface CoachOverview {
   month: string;
   today: string;
   frozen: boolean;
-  coaches: { coach_id: string; name: string; summary: CoachAttendanceSummary }[];
+  coaches: { coach_id: string; name: string; summary: CoachAttendanceSummary; metrics?: AttendanceMetrics }[];
 }
 
 const base = '/api/coach-attendance';

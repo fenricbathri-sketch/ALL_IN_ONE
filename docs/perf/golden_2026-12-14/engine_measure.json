@@ -1,0 +1,470 @@
+{
+  "now": "2026-11-23T09:00",
+  "months": [
+    "2026-11",
+    "2026-12"
+  ],
+  "runs": 20,
+  "steps": [
+    {
+      "step": "python started",
+      "rss_mb": 27.3
+    },
+    {
+      "step": "import app.main",
+      "rss_mb": 81.9,
+      "ms": 3160
+    },
+    {
+      "step": "startup_event (warm-up off)",
+      "rss_mb": 85.0,
+      "ms": 98
+    },
+    {
+      "step": "after all endpoints",
+      "rss_mb": 239.8
+    },
+    {
+      "step": "after gc.collect()",
+      "rss_mb": 236.6
+    }
+  ],
+  "endpoints": [
+    {
+      "label": "effective_schedule_2026-11",
+      "method": "GET",
+      "url": "/api/effective-schedule",
+      "status": 200,
+      "cold_ms": 748.2,
+      "warm_p50_ms": 465.2,
+      "warm_p95_ms": 545.2,
+      "raw_kb": 2499.3,
+      "gzip6_kb": 94.5,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 592.4,
+      "sha256": "eff88da556b1b60c",
+      "rss_after_mb": 108.7
+    },
+    {
+      "label": "latest_active_2026-11",
+      "method": "GET",
+      "url": "/api/schedule/latest/active",
+      "status": 200,
+      "cold_ms": 114.5,
+      "warm_p50_ms": 75.9,
+      "warm_p95_ms": 82.5,
+      "raw_kb": 0.4,
+      "gzip6_kb": 0.3,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 559.2,
+      "sha256": "76327c7fe8448194",
+      "rss_after_mb": 101.3
+    },
+    {
+      "label": "attention_issues_2026-11",
+      "method": "GET",
+      "url": "/api/attention/issues",
+      "status": 200,
+      "cold_ms": 348.5,
+      "warm_p50_ms": 274.3,
+      "warm_p95_ms": 330.7,
+      "raw_kb": 191.0,
+      "gzip6_kb": 8.1,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 365.3,
+      "sha256": "668c0565fb4c3ca0",
+      "rss_after_mb": 105.6
+    },
+    {
+      "label": "action_center_compute0_2026-11",
+      "method": "GET",
+      "url": "/api/action-center",
+      "status": 200,
+      "cold_ms": 514.9,
+      "warm_p50_ms": 384.4,
+      "warm_p95_ms": 430.3,
+      "raw_kb": 177.3,
+      "gzip6_kb": 9.2,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.1,
+      "sha256": "7a71be02b371e787",
+      "rss_after_mb": 107.4
+    },
+    {
+      "label": "action_center_2026-11",
+      "method": "GET",
+      "url": "/api/action-center",
+      "status": 200,
+      "cold_ms": 448.4,
+      "warm_p50_ms": 384.3,
+      "warm_p95_ms": 534.7,
+      "raw_kb": 177.3,
+      "gzip6_kb": 9.2,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "7a71be02b371e787",
+      "rss_after_mb": 109.8
+    },
+    {
+      "label": "v2_action_center_2026-11",
+      "method": "GET",
+      "url": "/api/v2/action-center",
+      "status": 200,
+      "cold_ms": 642.5,
+      "warm_p50_ms": 426.7,
+      "warm_p95_ms": 516.9,
+      "raw_kb": 202.6,
+      "gzip6_kb": 10.1,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "335b90aee163140c",
+      "rss_after_mb": 135.9
+    },
+    {
+      "label": "v2_capacity_2026-11",
+      "method": "GET",
+      "url": "/api/v2/capacity",
+      "status": 200,
+      "cold_ms": 710.4,
+      "warm_p50_ms": 719.1,
+      "warm_p95_ms": 947.7,
+      "raw_kb": 39.9,
+      "gzip6_kb": 2.2,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "fefeb7fcc207a9f7",
+      "rss_after_mb": 163.1
+    },
+    {
+      "label": "effective_schedule_2026-12",
+      "method": "GET",
+      "url": "/api/effective-schedule",
+      "status": 200,
+      "cold_ms": 594.4,
+      "warm_p50_ms": 437.7,
+      "warm_p95_ms": 687.6,
+      "raw_kb": 1802.0,
+      "gzip6_kb": 70.0,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 408.8,
+      "sha256": "dd3f80a357454725",
+      "rss_after_mb": 178.9
+    },
+    {
+      "label": "latest_active_2026-12",
+      "method": "GET",
+      "url": "/api/schedule/latest/active",
+      "status": 200,
+      "cold_ms": 83.2,
+      "warm_p50_ms": 81.4,
+      "warm_p95_ms": 111.5,
+      "raw_kb": 0.4,
+      "gzip6_kb": 0.2,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.1,
+      "sha256": "a68833ecdc446fb8",
+      "rss_after_mb": 173.4
+    },
+    {
+      "label": "attention_issues_2026-12",
+      "method": "GET",
+      "url": "/api/attention/issues",
+      "status": 200,
+      "cold_ms": 267.9,
+      "warm_p50_ms": 275.9,
+      "warm_p95_ms": 332.7,
+      "raw_kb": 245.2,
+      "gzip6_kb": 10.2,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "8d9f1869ec064178",
+      "rss_after_mb": 174.1
+    },
+    {
+      "label": "action_center_compute0_2026-12",
+      "method": "GET",
+      "url": "/api/action-center",
+      "status": 200,
+      "cold_ms": 453.9,
+      "warm_p50_ms": 413.5,
+      "warm_p95_ms": 508.3,
+      "raw_kb": 175.4,
+      "gzip6_kb": 9.6,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.1,
+      "sha256": "d203bf3bacb710c0",
+      "rss_after_mb": 174.3
+    },
+    {
+      "label": "action_center_2026-12",
+      "method": "GET",
+      "url": "/api/action-center",
+      "status": 200,
+      "cold_ms": 407.1,
+      "warm_p50_ms": 406.2,
+      "warm_p95_ms": 462.5,
+      "raw_kb": 175.4,
+      "gzip6_kb": 9.6,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "d203bf3bacb710c0",
+      "rss_after_mb": 174.3
+    },
+    {
+      "label": "v2_action_center_2026-12",
+      "method": "GET",
+      "url": "/api/v2/action-center",
+      "status": 200,
+      "cold_ms": 745.5,
+      "warm_p50_ms": 419.7,
+      "warm_p95_ms": 547.4,
+      "raw_kb": 200.7,
+      "gzip6_kb": 10.4,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "d439f7910dda47fa",
+      "rss_after_mb": 174.5
+    },
+    {
+      "label": "v2_capacity_2026-12",
+      "method": "GET",
+      "url": "/api/v2/capacity",
+      "status": 200,
+      "cold_ms": 907.8,
+      "warm_p50_ms": 844.3,
+      "warm_p95_ms": 1101.1,
+      "raw_kb": 53.6,
+      "gzip6_kb": 2.8,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "03641bd99358b566",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "master_students",
+      "method": "GET",
+      "url": "/api/master/students",
+      "status": 200,
+      "cold_ms": 43.9,
+      "warm_p50_ms": 49.3,
+      "warm_p95_ms": 59.2,
+      "raw_kb": 95.3,
+      "gzip6_kb": 3.1,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "16c092444d3e525b",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "master_batches",
+      "method": "GET",
+      "url": "/api/master/batches",
+      "status": 200,
+      "cold_ms": 21.3,
+      "warm_p50_ms": 18.7,
+      "warm_p95_ms": 19.8,
+      "raw_kb": 0.0,
+      "gzip6_kb": 0.0,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "36e2637f05c7bd4b",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "master_coaches",
+      "method": "GET",
+      "url": "/api/master/coaches",
+      "status": 200,
+      "cold_ms": 21.6,
+      "warm_p50_ms": 25.6,
+      "warm_p95_ms": 30.1,
+      "raw_kb": 5.9,
+      "gzip6_kb": 0.7,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "55293493a91d0339",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "master_stats",
+      "method": "GET",
+      "url": "/api/master/stats",
+      "status": 200,
+      "cold_ms": 30.4,
+      "warm_p50_ms": 22.3,
+      "warm_p95_ms": 28.8,
+      "raw_kb": 0.1,
+      "gzip6_kb": 0.1,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.1,
+      "sha256": "11db8a9e4c1d458d",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "engine_settings",
+      "method": "GET",
+      "url": "/api/engine/settings",
+      "status": 200,
+      "cold_ms": 23.6,
+      "warm_p50_ms": 20.3,
+      "warm_p95_ms": 23.5,
+      "raw_kb": 23.4,
+      "gzip6_kb": 4.1,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "eb9c47b57ac4b17c",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "config",
+      "method": "GET",
+      "url": "/api/config",
+      "status": 200,
+      "cold_ms": 19.1,
+      "warm_p50_ms": 20.5,
+      "warm_p95_ms": 25.4,
+      "raw_kb": 21.5,
+      "gzip6_kb": 3.5,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "1bfcbd109fd16779",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "v2_vacant_board",
+      "method": "POST",
+      "url": "/api/v2/vacant-batches/board",
+      "status": 200,
+      "cold_ms": 193.0,
+      "warm_p50_ms": 66.2,
+      "warm_p95_ms": 80.0,
+      "raw_kb": 146.5,
+      "gzip6_kb": 8.1,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "2a470e42e066f338",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "v2_waiting_board",
+      "method": "POST",
+      "url": "/api/v2/waiting/board",
+      "status": 200,
+      "cold_ms": 20.0,
+      "warm_p50_ms": 16.7,
+      "warm_p95_ms": 20.0,
+      "raw_kb": 0.1,
+      "gzip6_kb": 0.1,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "7b530a842ed534d0",
+      "rss_after_mb": 182.4
+    },
+    {
+      "label": "v2_reoptimise_board",
+      "method": "POST",
+      "url": "/api/v2/reoptimise/board",
+      "status": 200,
+      "cold_ms": 458.3,
+      "warm_p50_ms": 737.5,
+      "warm_p95_ms": 821.2,
+      "raw_kb": 8.8,
+      "gzip6_kb": 1.1,
+      "brotli5_kb": null,
+      "db_round_trips": "0",
+      "db_kb_read": 0.0,
+      "sha256": "b1aabe447f0215aa",
+      "rss_after_mb": 239.7
+    }
+  ],
+  "caches": {
+    "row_cache": {
+      "stats": {
+        "hits": 831,
+        "fetched": 216,
+        "manifests": 22,
+        "written_through": 0,
+        "evicted": 0,
+        "rows": 216,
+        "kb": 2046
+      }
+    },
+    "plan_cache": {
+      "entries": 0,
+      "stats": {
+        "reused": 0,
+        "computed": 0
+      },
+      "bytes": 5
+    },
+    "effective_schedule_service._EFFECTIVE_CACHE": {
+      "entries": 2,
+      "bytes": 1088344
+    },
+    "effective_schedule_service._DRY_RUN_CACHE": {
+      "entries": 0,
+      "bytes": 5
+    },
+    "effective_schedule_service._JSON_CACHE": {
+      "entries": 0,
+      "bytes": 5
+    },
+    "time_utils._PARSE_CACHE": {
+      "entries": 10,
+      "bytes": 156
+    },
+    "rule_engine._PARSE_CACHE": {
+      "entries": 17,
+      "bytes": 233
+    },
+    "rule_engine._RESOLVE_CACHE": {
+      "entries": 11,
+      "bytes": 232
+    },
+    "clevermate_config._CACHE": {
+      "bytes": 19504
+    },
+    "coach_availability_service._DERIVED_CACHE": {
+      "bytes": 36
+    },
+    "coach_availability_service._UNIFIED_CACHE": {
+      "bytes": 3824
+    },
+    "engine_v2.action_center._GLOBAL": {
+      "entries": 2,
+      "bytes": 2038
+    },
+    "engine_v2.vacancies._BOARD_CACHE": {
+      "entries": 1,
+      "bytes": 165191
+    },
+    "heavy_modules_loaded": [
+      "numpy",
+      "openpyxl",
+      "ortools",
+      "pandas"
+    ]
+  }
+}

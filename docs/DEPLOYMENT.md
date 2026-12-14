@@ -33,6 +33,9 @@ The two old sites keep running untouched until go-live. Never point anything at 
 - New Web Service from this repo, **root directory `scheduler`**, Docker (`scheduler/Dockerfile`), or use `scheduler/render.yaml`.
 - Env: `SCHEDULER_DB_URL`, `SCHEDULER_DB_ROLE=scheduler_engine`, `SCHEDULER_TOKEN` (≥ 20 chars, same value as the web app),
   optional `ACADEMY_NAME`. No disk is needed.
+- Optional `SCHEDULER_DB_IDLE_CLOSE_SECONDS` (default `120`): database connections unused this long are closed, so a
+  host that sleeps idle services (Railway Serverless) can put the engine to sleep. `0` keeps them open forever (the
+  behaviour before 2026-12-14). The first query after a quiet spell reconnects (~0.1 s).
 - **Same region as the database (2026-11-23).** Every engine request reads Postgres many times; a distant database
   multiplies that wait. Render has no Mumbai region, so put **both** in Singapore: Supabase region *Southeast Asia
   (Singapore)* = ap-southeast-1, Render region *Singapore* (`render.yaml` sets it). The region of a Render service is

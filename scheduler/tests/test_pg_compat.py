@@ -56,3 +56,152 @@ def test_rows_behave_like_sqlite_rows():
     assert r[0] == 1 and r["a"] == 1 and r["student_name"] == "X"
     assert dict(zip(r.keys(), r)) == {"a": 1, "Student_Name": "X"}
     assert dict(r) == {"a": 1, "Student_Name": "X"} if hasattr(r, "keys") else True
+
+
+# --- Idle connections are closed so a sleeping host can sleep (docs/perf/BASELINE_2026-12-14.md, A4) ---------------
+
+import time
+
+from app.storage import pg_compat
+
+
+class _FakeRaw:
+    """Stands in for a psycopg connection: the pool only uses closed / autocommit / close() / rollback()."""
+
+    def __init__(self):
+        self.closed = False
+        self.autocommit = True
+
+    def close(self):
+        self.closed = True
+
+    def rollback(self):
+        pass
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def _pool(monkeypatch, idle_close, *, real_timer=False):
+    made = []
+
+    def new(self):
+        raw = _FakeRaw()
+        made.append(raw)
+        return raw
+
+    monkeypatch.setattr(pg_compat._Pool, "_new", new)
+    pool = pg_compat._Pool("postgresql://not-used", idle_close=idle_close)
+    delays = []
+    if not real_timer:
+        clock = _Clock()
+        monkeypatch.setattr(pg_compat, "_monotonic", clock)
+        monkeypatch.setattr(pool, "_schedule_idle_close", lambda delay: delays.append(delay) if pool.idle_close else None)
+        return pool, made, clock, delays
+    return pool, made, None, delays
+
+
+def test_idle_close_setting(monkeypatch):
+    monkeypatch.delenv("SCHEDULER_DB_IDLE_CLOSE_SECONDS", raising=False)
+    assert pg_compat.idle_close_seconds() == 120.0
+    for raw, want in (("30", 30.0), ("0", 0.0), ("-5", 0.0), ("not a number", 120.0), ("  ", 120.0)):
+        monkeypatch.setenv("SCHEDULER_DB_IDLE_CLOSE_SECONDS", raw)
+        assert pg_compat.idle_close_seconds() == want
+
+
+def test_a_fresh_connection_is_reused(monkeypatch):
+    pool, made, clock, delays = _pool(monkeypatch, 120)
+    a = pool.acquire()
+    pool.release(a)
+    clock.now += 119
+    assert pool.acquire() is a
+    assert len(made) == 1 and not a.closed
+    assert delays == [120]  # putting a connection back arms the idle timer
+
+
+def test_the_timer_closes_idle_connections_and_empties_the_pool(monkeypatch):
+    pool, made, clock, delays = _pool(monkeypatch, 120)
+    a, b = pool.acquire(), pool.acquire()
+    pool.release(a)
+    pool.release(b)
+    clock.now += 120
+    delays.clear()
+    pool._close_idle()
+    assert a.closed and b.closed
+    assert pool.idle_count() == 0
+    assert delays == []  # nothing left, so nothing keeps running
+
+
+def test_the_timer_keeps_recently_used_connections_and_re_arms(monkeypatch):
+    pool, made, clock, delays = _pool(monkeypatch, 120)
+    a, b = pool.acquire(), pool.acquire()
+    pool.release(a)          # put back at t
+    clock.now += 100
+    pool.release(b)          # put back at t + 100
+    clock.now += 20          # t + 120: a is idle 120 s, b only 20 s
+    delays.clear()
+    pool._close_idle()
+    assert a.closed and not b.closed
+    assert pool.idle_count() == 1
+    assert delays == [100]   # b expires 100 s from now
+    assert pool.acquire() is b
+
+
+def test_acquire_never_hands_out_a_stale_connection(monkeypatch):
+    pool, made, clock, _ = _pool(monkeypatch, 120)
+    a = pool.acquire()
+    pool.release(a)
+    clock.now += 121         # the timer has not run (late, or the thread was busy)
+    c = pool.acquire()
+    assert c is not a and a.closed
+    assert len(made) == 2
+
+
+def test_lifo_order_survives_the_timer(monkeypatch):
+    pool, made, clock, _ = _pool(monkeypatch, 120)
+    a, b, c = pool.acquire(), pool.acquire(), pool.acquire()
+    for raw in (a, b, c):
+        pool.release(raw)
+        clock.now += 1
+    pool._close_idle()       # nothing is old enough to close
+    assert pool.acquire() is c  # the most recently used still comes out first
+    assert pool.acquire() is b
+
+
+def test_zero_keeps_connections_open_forever(monkeypatch):
+    pool, made, clock, delays = _pool(monkeypatch, 0)
+    a = pool.acquire()
+    pool.release(a)
+    clock.now += 10 ** 6
+    assert pool.acquire() is a and not a.closed
+    assert delays == []
+
+
+def test_a_full_pool_still_closes_the_extra_connection(monkeypatch):
+    pool, made, clock, _ = _pool(monkeypatch, 120)
+    raws = [pool.acquire() for _ in range(pool.size + 1)]
+    for raw in raws:
+        pool.release(raw)
+    assert raws[-1].closed
+    assert pool.idle_count() == pool.size
+
+
+def test_the_real_timer_closes_idle_connections(monkeypatch):
+    pool, made, _, _ = _pool(monkeypatch, 0.2, real_timer=True)
+    a, b = pool.acquire(), pool.acquire()
+    pool.release(a)
+    pool.release(b)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not (a.closed and b.closed):
+        time.sleep(0.02)
+    assert a.closed and b.closed
+    assert pool.idle_count() == 0
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline and pool._timer is not None:
+        time.sleep(0.02)
+    assert pool._timer is None  # no thread left behind

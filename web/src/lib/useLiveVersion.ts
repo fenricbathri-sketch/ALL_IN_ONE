@@ -162,3 +162,15 @@ export function useLiveVersion(onChange: () => void, kinds: LiveKind[] = ['sched
 
 /** After an own write: check right away (others' screens pick it up within 30 s). */
 export const refreshLiveVersion = () => void poll(true);
+
+/**
+ * After a write whose published copies are re-built in the background (queueResync: a coach hand-over, its Undo), the
+ * class sessions and coach attendance counters move a few seconds AFTER the answer. A few follow-up checks (2, 5, 10,
+ * 20 s) let every open view of this tab follow without waiting for the 30 s check (BREAK_HANDOVER Part 7). A new call
+ * restarts the series; a check that finds nothing changed costs one small request.
+ */
+let settleTimers: number[] = [];
+export function settleLiveVersion(delays: number[] = [2_000, 5_000, 10_000, 20_000]): void {
+  settleTimers.forEach((t) => window.clearTimeout(t));
+  settleTimers = delays.map((d) => window.setTimeout(() => void poll(true), d));
+}

@@ -1,6 +1,17 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Coach break handover + percentage colours · 2026-12-14 · **built, not committed** (migration 20261231120000 not applied to live)
+
+> Owner prompt: `BREAK_HANDOVER_BUILD_PROMPT.md` Parts 1–7. Spec: `docs/features/12_break_handover.md`.
+
+- **Part 1:** account charts on Coaches → Overview only; every modal fits the screen (max 85 % height, header and buttons fixed, body scrolls); eligible levels as `L1`…`L10`, Coach priority as `L1 - Name` (`shared/levels.ts`).
+- **Part 2:** one percentage scale (`shared/percentScale.ts`, tokens `--cm-scale-*` light + dark): >100 sky blue, 96–100 light green, 90–95 dark green, 71–89 blue, 50–70 sandal, 21–49 orange, 0–20 red. Used by the tester, the match donut and every coach attendance %.
+- **Parts 3–5:** Coaches → Break handover: Mode A break / Mode B short leave, pool, compatibility tester (progress bar → donut, compare several coaches), Select all & assign / Assign selected, override reason, Copy schedule request (date, day, time, batch type only), Remaining classes with suggestions, history with Undo. Engine `engine_v2/handover.py` + `/api/v2/handover/*`; server `routes/handover.ts`; one audited change set per hand-over.
+- **Part 6:** Absent (Break) / Absent (Leave) from the sync; Absolute / +Additional / Total attendance on Coach attendance and Coach work.
+- **Part 7:** every dependent page follows the right live counters; extra checks after a hand-over.
+- **Checks:** scheduler 604 passed (incl. `test_handover.py` 5); unit 209 passed (incl. `handoverRoutes.test.ts` 8, `percentScale.test.ts` 4); offline security 54 passed (Coach refused on all 232 admin routes, `/api/handover` in the staff-only list); DB `handover.test.ts` 7 passed; `tsc` clean; browser check against a stand-in backend (tester, assign with reason, Undo, suggestions, copy text, metrics, mobile).
+
 
 ## Live charts on every page + six looks · 2026-12-12 · **built, not committed** (migration not applied to live)
 

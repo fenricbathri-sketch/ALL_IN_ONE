@@ -419,7 +419,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     </div>
   );
 
-  // Charts (UI_REDESIGN_PROMPT.md section 6): classes logged per coach this month, roles, current vs past coaches
+  // Charts (UI_REDESIGN_PROMPT.md section 6): classes logged per coach this month, roles, current vs past coaches.
+  // Shown ONLY on the Overview tab (owner 2026-12-14, BREAK_HANDOVER_BUILD_PROMPT Part 1.1): not on the Coaches tab nor
+  // on Settings → Users, which reuse this component.
   const accountCharts = (
     <div className="grid lg:grid-cols-3 gap-4">
       {(() => {
@@ -553,7 +555,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 </button>
               ))}
             </div>
-            {accountCharts}
             {coachView === 'past' && <p className="text-xs text-neutral-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
             {roleLegend}
             {renderSearchBar('Create Coach', () => openCreate('coach'), false)}

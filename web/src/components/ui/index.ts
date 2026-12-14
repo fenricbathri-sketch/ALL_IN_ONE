@@ -14,3 +14,5 @@ export { cx } from './cx';
 export { StrictConfirm } from './StrictConfirm';
 export { toast, ToastHost } from './Toast';
 export type { ToastTone, ToastOptions } from './Toast';
+export { ProgressLoader, PercentBadge, PercentFigure, MatchDonut, useProgress } from './Percent';
+export type { DonutPart } from './Percent';

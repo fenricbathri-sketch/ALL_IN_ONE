@@ -9,20 +9,22 @@
  *   useCoachPanel().open()   from code
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, Gauge, ListOrdered } from 'lucide-react';
+import { CalendarCheck, Gauge, ListOrdered, Plane } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Alert, Badge, Card, Drawer, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/cx';
 import { displayCoachName } from '../../../shared/names';
+import { levelCode, levelTitle } from '../../../shared/levels';
 import { useCoaches, type CoachOption } from '../schedule/lookups';
 import { coachAtt, type CoachPeriod } from '../coachAttendance/api';
 import { apiFetch } from '../../lib/api';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { todayISO } from '../schedule/shared';
 import { useAcademyConfig } from '../academy/api';
 import { AvailabilitySummary } from '../../components/people/AvailabilityEditor';
 import { Availability, clock12, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
 import { StudentNames } from '../students/StudentPanel';
-import { STATUS_TEXT, STATUS_TONE } from '../coachAttendance/ClassRows';
+import { statusText, STATUS_TONE } from '../coachAttendance/ClassRows';
 
 interface PanelCtx { enabled: boolean; open: (coach: string) => void }
 const Ctx = createContext<PanelCtx>({ enabled: false, open: () => undefined });
@@ -77,6 +79,9 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
   const [att, setAtt] = useState<CoachPeriod | null>(null);
   const [classes, setClasses] = useState<ClassesAnswer | null>(null);
   const [error, setError] = useState('');
+  // a hand-over, a moved class or a verified attendance elsewhere: the open profile follows (BREAK_HANDOVER Part 7)
+  const [tick, setTick] = useState(0);
+  useLiveVersion(() => setTick((t) => t + 1), ['schedule', 'sessions', 'coach_attendance', 'config']);
   useEffect(() => {
     if (!found) return;
     let alive = true;
@@ -92,7 +97,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
     return () => {
       alive = false;
     };
-  }, [found?.profile_id, month]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [found?.profile_id, month, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = found ? displayCoachName(found.full_name, found.name_keep_exact) : displayCoachName(coach);
   const levelName = (n: number | null, fallback?: string | null) =>
@@ -118,6 +123,9 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
           </Link>
           <Link to="/coaches/priority" onClick={onClose} className="inline-flex items-center gap-1 text-primary-700 underline">
             <ListOrdered className="w-3 h-3" /> Coach priority
+          </Link>
+          <Link to={`/coaches/handover?mode=short&coach=${found.profile_id}`} onClick={onClose} className="inline-flex items-center gap-1 text-primary-700 underline">
+            <Plane className="w-3 h-3" /> Hand over classes
           </Link>
         </span>
       ) : undefined}
@@ -158,7 +166,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
               <ul className="flex flex-wrap gap-1.5">
                 {[...(classes?.levels || found.levels.map((l) => ({ ...l, tier_override: null, effective_tier: tier })))].sort((a, b) => a.level - b.level).map((l) => (
                   <li key={l.level}>
-                    <Badge>{levelName(l.level)} · #{l.rank}{l.tier_override ? ` · ${TIER_LABEL[l.tier_override]}` : ''}</Badge>
+                    <Badge title={levelTitle(l.level, levelName(l.level))}><span className="font-mono">{levelCode(l.level)}</span> · #{l.rank}{l.tier_override ? ` · ${TIER_LABEL[l.tier_override]}` : ''}</Badge>
                   </li>
                 ))}
               </ul>
@@ -216,7 +224,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
                     {history.map((r) => (
                       <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
                         <span>{r.class_date} · {clock12(String(r.start_time).slice(0, 5))} · {r.batch_or_student_snapshot?.title || r.batch_or_student_snapshot?.batch_label || r.class_type_snapshot || 'Class'}</span>
-                        <Badge tone={STATUS_TONE[r.status]}>{STATUS_TEXT[r.status]}</Badge>
+                        <Badge tone={STATUS_TONE[r.status]}>{statusText(r)}</Badge>
                       </li>
                     ))}
                   </ul>

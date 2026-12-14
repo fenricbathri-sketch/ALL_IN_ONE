@@ -15,6 +15,7 @@ import { StudentProfileRoute } from './pages/CoachStudentPage';
 import { CoachAttendancePage } from './pages/CoachAttendancePage';
 import { CoachWorkPage, ScheduleWorkloadRedirect } from './pages/CoachWorkPage';
 import { CoachPriorityPage } from './pages/CoachPriorityPage';
+import { BreakHandoverPage } from './pages/BreakHandoverPage';
 import { AgeSegregationPage } from './pages/AgeSegregationPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { FeesPage } from './pages/FeesPage';
@@ -125,6 +126,7 @@ const AppRoutes: React.FC = () => (
       <Route path="/coaches/attendance" element={<RequireStaff><CoachAttendancePage /></RequireStaff>} />
       <Route path="/coaches/work" element={<RequireStaff><CoachWorkPage /></RequireStaff>} />
       <Route path="/coaches/priority" element={<RequireStaff><CoachPriorityPage /></RequireStaff>} />
+      <Route path="/coaches/handover" element={<RequireStaff><BreakHandoverPage /></RequireStaff>} />
       <Route path="/batches" element={<RequireStaff><BatchesPage /></RequireStaff>} />
       <Route path="/attendance" element={<RequireStaff><AttendancePage /></RequireStaff>} />
       <Route path="/fees" element={<RequireStaff><FeesPage /></RequireStaff>} />

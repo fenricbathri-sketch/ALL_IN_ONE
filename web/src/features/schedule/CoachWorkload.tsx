@@ -19,6 +19,8 @@ import { useUrlState } from '../../lib/navigation';
 import { displayCoachName } from '../../../shared/names';
 import { useNavigate } from 'react-router-dom';
 import { CoachName } from '../coaches/CoachPanel';
+import { useCoaches } from './lookups';
+import { MetricsInline, TotalInline, useMonthMetrics } from '../coachAttendance/Metrics';
 
 interface CoachRow {
   coach_name: string;
@@ -55,7 +57,16 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
   const [st, setSt] = useUrlState('status');
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [dispatch, setDispatch] = useState<{ coach: string; scheduleId: string } | null>(null);
-  useLiveVersion(reload, ['schedule', 'config', 'attendance']);
+  // a hand-over / Undo moves classes between coaches: the numbers follow at once (BREAK_HANDOVER Part 7)
+  useLiveVersion(reload, ['schedule', 'config', 'attendance', 'sessions', 'coach_attendance']);
+  // Part 6.2: Absolute / +Additional / Total attendance per coach (engine name → Clevermate coach)
+  const metrics = useMonthMetrics(month);
+  const coachList = useCoaches();
+  const idOf = (name: string) => coachList.find((c) => c.engine_key && c.engine_key.toUpperCase() === name.toUpperCase())?.profile_id;
+  const metricOf = (name: string) => {
+    const id = idOf(name);
+    return id ? metrics?.get(id) : undefined;
+  };
   return (
     <>
       <FilterBar>
@@ -97,6 +108,11 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
                 );
               },
             },
+            {
+              key: 'att', header: 'Attendance', align: 'right', sortValue: (r) => metricOf(r.coach_name)?.absolute_pct ?? -1,
+              render: (r) => (metrics === null ? <span className="text-fg-subtle">…</span> : <MetricsInline metrics={metricOf(r.coach_name)} breakdownHref={idOf(r.coach_name) ? `/coaches/attendance?coach=${idOf(r.coach_name)}&month=${month}&mode=monthly` : undefined} />),
+            },
+            { key: 'total', header: 'Total', align: 'right', sortValue: (r) => metricOf(r.coach_name)?.total_pct ?? -1, render: (r) => <TotalInline metrics={metricOf(r.coach_name)} /> },
             { key: 'hours', header: 'Hours', align: 'right', sortValue: (r) => r.total_hours, render: (r) => <span className="tabular-nums">{r.total_hours}</span> },
             { key: 'students', header: 'Student seats', align: 'right', sortValue: (r) => r.unique_students, render: (r) => <span className="tabular-nums">{r.unique_students}</span> },
             { key: 'target', header: 'Target (max)', align: 'right', hideOnMobile: true, render: (r) => <span className="tabular-nums">{r.monthly_capacity_max || '—'}</span> },
