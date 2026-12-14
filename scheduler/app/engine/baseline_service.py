@@ -4,9 +4,9 @@ import calendar
 from datetime import datetime, date, time
 from typing import Dict, Any, List, Tuple, Optional, Set
 from collections import Counter, defaultdict
-import openpyxl
-from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
-from openpyxl.utils import get_column_letter
+# openpyxl (and the numpy it brings) loads on first Excel use, not at start-up (optimisation pass 2026-12-14)
+from app.lazy import LazyModule
+openpyxl = LazyModule("openpyxl")
 
 from app.config import WEEKDAY_NAMES, is_non_teaching_staff, level_number, normalize_batch_type, batch_max_capacity
 from app.engine.rule_engine import (
@@ -36,6 +36,8 @@ def generate_monthly_excel_template(year: int, month: int, coach_names: Optional
     Adapts columns to exactly the number of days in the chosen month (28, 29, 30, or 31).
     Highlights Sundays, adds day name headers, date headers, and metadata columns.
     """
+    from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
     wb = openpyxl.Workbook()
     ws = wb.active
     month_name = calendar.month_name[month]

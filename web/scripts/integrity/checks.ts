@@ -296,6 +296,13 @@ export const CHECKS: Check[] = [
           where n.nspname = 'public' and p.prosecdef
             and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')`,
   },
+  {
+    id: 'definer_trigger_callable', area: 'Security', severity: 'violation',
+    title: 'A SECURITY DEFINER trigger function is exposed to browser roles (revoke EXECUTE from public, anon, authenticated)',
+    sql: `select p.proname as row from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'public' and p.prosecdef and p.prorettype = 'trigger'::regtype
+            and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`,
+  },
 ];
 
 export type Query = (sql: string) => Promise<{ row: string }[]>;

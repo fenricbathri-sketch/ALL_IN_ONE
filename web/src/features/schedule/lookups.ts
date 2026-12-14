@@ -16,6 +16,9 @@ export interface CoachOption {
 
 let cache: CoachOption[] | null = null;
 
+/** The first load is shared by every list that opens at the same time (optimisation pass 2026-12-14). */
+let firstLoad: Promise<CoachOption[]> | null = null;
+
 export function useCoaches() {
   const [coaches, setCoaches] = useState<CoachOption[]>(cache || []);
   const fetchCoaches = () =>
@@ -27,17 +30,34 @@ export function useCoaches() {
       .catch(() => undefined);
   useEffect(() => {
     if (cache) return;
-    void fetchCoaches();
+    if (!firstLoad) {
+      const p = apiFetch<{ coaches: CoachOption[] }>('/api/coaches/scheduling').then((r) => r.coaches);
+      firstLoad = p;
+      p.then((list) => {
+        if (firstLoad === p) cache = list;
+      })
+        .catch(() => undefined)
+        .finally(() => {
+          if (firstLoad === p) firstLoad = null;
+        });
+    }
+    let alive = true;
+    firstLoad.then((list) => alive && setCoaches(list)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
   }, []);
   // an account changed (coaching on / off, role, name): the coach lists follow at once
   useLiveVersion(() => {
     cache = null;
+    firstLoad = null; // a load started before the change must not fill the cache
     void fetchCoaches();
   }, ['accounts']);
   return coaches;
 }
 export const resetCoachCache = () => {
   cache = null;
+  firstLoad = null;
 };
 
 /** "Level 3" → 3 */

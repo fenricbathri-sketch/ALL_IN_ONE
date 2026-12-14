@@ -49,10 +49,13 @@ def get_attention_report_by_month_api(month: str):
 
 
 @router.get("/api/attention/issues")
-def get_attention_issues_api(month: Optional[str] = Query(default=None)):
+def get_attention_issues_api(month: Optional[str] = Query(default=None), count_only: bool = Query(default=False)):
     month_str = _validate_issue_month(month)
     resolved = set(get_resolved_attention_issue_ids_db(month_str))
     issues = [i for i in compute_attention_issues(month_str) if i["id"] not in resolved]
+    if count_only:
+        # The sidebar badge needs the number only (optimisation pass 2026-12-14): the same issues, without the list
+        return {"month": month_str, "total": len(issues), "counts": count_issues(issues)}
     return {"month": month_str, "issues": issues, "counts": count_issues(issues)}
 
 

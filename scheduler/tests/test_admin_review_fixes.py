@@ -422,6 +422,17 @@ def test_an_existing_student_without_a_monthly_count_is_asked_for_one(api):
     assert any(i["category"] == "QUOTA_NOT_GIVEN" and i.get("student_id") == "NQ1" for i in issues)
 
 
+def test_count_only_gives_the_same_number_without_the_list(api):
+    """The sidebar badge (optimisation pass 2026-12-14): count_only answers the same total and counts, no list."""
+    install_absolute([student("NQ2", "Beginner 1", required=0)], [])
+    full = api.get("/api/attention/issues?month=2026-11").json()
+    short = api.get("/api/attention/issues?month=2026-11&count_only=1").json()
+    assert "issues" not in short
+    assert short["total"] == len(full["issues"]) > 0
+    assert short["counts"] == full["counts"]
+    assert short["month"] == full["month"] == "2026-11"
+
+
 # ── Coach rows show the levels the engine uses ─────────────────────────────────────────────────
 
 def test_coach_rows_show_matrix_levels_and_mark_coordinators(api):

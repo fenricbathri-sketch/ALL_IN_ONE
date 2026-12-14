@@ -6,31 +6,40 @@ import { AppShell } from './app/AppShell';
 import { NotFoundPage, RequireApprover, RequireCoachRole, RequireStaff, RequireSuperAdmin } from './app/guards';
 import { isSupabaseConfigured } from './lib/supabase';
 import { LoginScreen, ChangePasswordScreen, MessageScreen } from './components/LoginScreen';
-import { ClassReportsRoute, CoachesRoute, CurriculumRoute, StudentsRoute, WorkspaceRoute } from './pages/managerPages';
-import { TodayPage } from './pages/TodayPage';
-import { ApprovalsPage } from './pages/ApprovalsPage';
-import { SchedulePage } from './pages/SchedulePage';
-import { MessagesPage } from './pages/MessagesPage';
-import { StudentProfileRoute } from './pages/CoachStudentPage';
-import { CoachAttendancePage } from './pages/CoachAttendancePage';
-import { CoachWorkPage, ScheduleWorkloadRedirect } from './pages/CoachWorkPage';
-import { CoachPriorityPage } from './pages/CoachPriorityPage';
-import { BreakHandoverPage } from './pages/BreakHandoverPage';
-import { AgeSegregationPage } from './pages/AgeSegregationPage';
-import { AttendancePage } from './pages/AttendancePage';
-import { FeesPage } from './pages/FeesPage';
-import { AchievementsPage } from './pages/AchievementsPage';
-import { ContactsPage } from './pages/ContactsPage';
-import { AuditPage } from './pages/AuditPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { MyStudentsPage } from './pages/coach/MyStudentsPage';
-import { MorePage } from './pages/coach/MorePage';
-import { MyRequestsPage } from './pages/coach/MyRequestsPage';
-import { MySchedulePage } from './pages/coach/MySchedulePage';
-import { ProfilePage } from './pages/coach/ProfilePage';
-import { OwnerPinResetPage, PinResetPage, VerifyEmailPage } from './pages/PinResetPage';
-import { MonthEndPage } from './pages/MonthEndPage';
-import { BatchesPage } from './pages/BatchesPage';
+import { lazyPage } from './app/lazyPage';
+/** Every page loads on first open (optimisation pass 2026-12-14): sign-in no longer downloads the whole app. */
+const ClassReportsRoute = lazyPage(() => import('./pages/managerPages'), 'ClassReportsRoute');
+const CoachesRoute = lazyPage(() => import('./pages/managerPages'), 'CoachesRoute');
+const CurriculumRoute = lazyPage(() => import('./pages/managerPages'), 'CurriculumRoute');
+const StudentsRoute = lazyPage(() => import('./pages/managerPages'), 'StudentsRoute');
+const WorkspaceRoute = lazyPage(() => import('./pages/managerPages'), 'WorkspaceRoute');
+const TodayPage = lazyPage(() => import('./pages/TodayPage'), 'TodayPage');
+const ApprovalsPage = lazyPage(() => import('./pages/ApprovalsPage'), 'ApprovalsPage');
+const SchedulePage = lazyPage(() => import('./pages/SchedulePage'), 'SchedulePage');
+const MessagesPage = lazyPage(() => import('./pages/MessagesPage'), 'MessagesPage');
+const StudentProfileRoute = lazyPage(() => import('./pages/CoachStudentPage'), 'StudentProfileRoute');
+const CoachAttendancePage = lazyPage(() => import('./pages/CoachAttendancePage'), 'CoachAttendancePage');
+const CoachWorkPage = lazyPage(() => import('./pages/CoachWorkPage'), 'CoachWorkPage');
+const ScheduleWorkloadRedirect = lazyPage(() => import('./pages/CoachWorkPage'), 'ScheduleWorkloadRedirect');
+const CoachPriorityPage = lazyPage(() => import('./pages/CoachPriorityPage'), 'CoachPriorityPage');
+const BreakHandoverPage = lazyPage(() => import('./pages/BreakHandoverPage'), 'BreakHandoverPage');
+const AgeSegregationPage = lazyPage(() => import('./pages/AgeSegregationPage'), 'AgeSegregationPage');
+const AttendancePage = lazyPage(() => import('./pages/AttendancePage'), 'AttendancePage');
+const FeesPage = lazyPage(() => import('./pages/FeesPage'), 'FeesPage');
+const AchievementsPage = lazyPage(() => import('./pages/AchievementsPage'), 'AchievementsPage');
+const ContactsPage = lazyPage(() => import('./pages/ContactsPage'), 'ContactsPage');
+const AuditPage = lazyPage(() => import('./pages/AuditPage'), 'AuditPage');
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
+const MyStudentsPage = lazyPage(() => import('./pages/coach/MyStudentsPage'), 'MyStudentsPage');
+const MorePage = lazyPage(() => import('./pages/coach/MorePage'), 'MorePage');
+const MyRequestsPage = lazyPage(() => import('./pages/coach/MyRequestsPage'), 'MyRequestsPage');
+const MySchedulePage = lazyPage(() => import('./pages/coach/MySchedulePage'), 'MySchedulePage');
+const ProfilePage = lazyPage(() => import('./pages/coach/ProfilePage'), 'ProfilePage');
+const OwnerPinResetPage = lazyPage(() => import('./pages/PinResetPage'), 'OwnerPinResetPage');
+const PinResetPage = lazyPage(() => import('./pages/PinResetPage'), 'PinResetPage');
+const VerifyEmailPage = lazyPage(() => import('./pages/PinResetPage'), 'VerifyEmailPage');
+const MonthEndPage = lazyPage(() => import('./pages/MonthEndPage'), 'MonthEndPage');
+const BatchesPage = lazyPage(() => import('./pages/BatchesPage'), 'BatchesPage');
 /** Development only: the chart kit with demo numbers (never in a production build: import.meta.env.DEV is false there). */
 const ChartGallery = import.meta.env.DEV ? React.lazy(() => import('./dev/ChartGallery').then((m) => ({ default: m.ChartGallery }))) : null;
 
@@ -79,7 +88,17 @@ const AuthGate: React.FC = () => {
       />
     );
   }
-  return <AppRoutes />;
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen bg-bg flex items-center justify-center">
+          <Loader2 className="w-6 h-6 text-primary animate-spin" />
+        </div>
+      }
+    >
+      <AppRoutes />
+    </React.Suspense>
+  );
 };
 
 const PasswordRoute: React.FC = () => {

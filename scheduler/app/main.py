@@ -1951,4 +1951,6 @@ async def serve_spa_fallback(full_path: str):
 
 # Gzip for large answers (Group H, H1). Added last so it is the outermost layer: every other middleware (e.g. the
 # recent-changes feed, which reads answers) sees the plain answer.
-app.add_middleware(GZipMiddleware, minimum_size=2048)
+# Level 6 instead of the default 9 (optimisation pass 2026-12-14): the 2.5 MB month schedule packs in 37 ms instead of
+# 69 ms for 5 % more bytes on the free private link to the web server.
+app.add_middleware(GZipMiddleware, minimum_size=2048, compresslevel=6)

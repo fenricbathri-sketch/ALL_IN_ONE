@@ -1,7 +1,16 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
-## Coach break handover + percentage colours · 2026-12-14 · **built, not committed** (migration 20261231120000 not applied to live)
+## Optimisation pass · 2026-12-14 · **built, not committed** (migration 20261231140000 not applied to live)
+
+> Owner prompt: `OPTIMIZATION_PROMPT.md`. Baseline `docs/perf/BASELINE_2026-12-14.md`, results `docs/perf/OPTIMIZATION_REPORT_2026-12-14.md`.
+
+- **Live already:** engine idle database connections close after 120 s; Railway Serverless ON; both services sleep (14:10 UTC).
+- **Built:** pre-compressed static files with a year's cache for `/assets/*`; pages load on first open (main script 1.66 MB raw → 172 KB brotli); badge count-only from the engine; engine gzip level 6; openpyxl / numpy off the engine's start-up (−18 MB); shared requests for academy settings and coaches; migration 20261231140000 (19 security rules in the `(select auth.uid())` form, 17 foreign-key indexes, one duplicate index dropped); `npm run cost:estimate`; DEPLOYMENT.md §6 checklist.
+- **Checks:** lint ✅; offline security 54, unit 218, DB 363 (incl. `perfRls.test.ts` 4, `staticFiles.test.ts` 6, `navCounts.test.ts` 1, `costEstimate.test.ts` 2); scheduler 615 passed / 1 skipped (KPI gate inside); engine goldens 26 / 26 byte-identical against the last commit on the same academy; old and new builds side by side in a browser: same pages work.
+- **Waiting for the owner:** commit + push; `npm run db:migrate`; the sign-in pre-wake decision; `MALLOC_ARENA_MAX` and the $0.75 alert on Railway.
+
+## Coach break handover + percentage colours · 2026-12-14 · **committed 6950d7d** (migration 20261231120000 applied to live 2026-12-14)
 
 > Owner prompt: `BREAK_HANDOVER_BUILD_PROMPT.md` Parts 1–7. Spec: `docs/features/12_break_handover.md`.
 

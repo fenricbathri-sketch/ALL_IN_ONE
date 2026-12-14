@@ -23,12 +23,23 @@ export interface ConfigVersion {
 let cached: AcademyConfig | null = null;
 const listeners = new Set<(c: AcademyConfig) => void>();
 
+/** Screens that open together share one request (optimisation pass 2026-12-14: two forms on one page fetched twice). */
+let inflight: Promise<AcademyConfig> | null = null;
+
 export async function loadAcademyConfig(force = false): Promise<AcademyConfig> {
   if (cached && !force) return cached;
-  const r = await apiFetch<{ config: AcademyConfig }>('/api/academy-config');
-  cached = r.config;
-  listeners.forEach((l) => l(r.config));
-  return r.config;
+  if (inflight && !force) return inflight;
+  const p = apiFetch<{ config: AcademyConfig }>('/api/academy-config').then((r) => {
+    cached = r.config;
+    listeners.forEach((l) => l(r.config));
+    return r.config;
+  });
+  inflight = p;
+  try {
+    return await p;
+  } finally {
+    if (inflight === p) inflight = null;
+  }
 }
 
 /** The academy configuration for forms (hours → presets, batch type names, levels). Staff pages only. */

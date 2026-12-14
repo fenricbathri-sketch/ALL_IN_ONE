@@ -13,8 +13,11 @@ import { ExternalLink, IdCard } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Alert, Card, Drawer, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/cx';
-import { AcademicProfileView } from './AcademicProfileView';
+import { lazyPage } from '../../app/lazyPage';
 import { resolveStudentId } from './studentRef';
+
+/** The profile (with its charts) loads the first time a panel opens, not with the app (optimisation pass 2026-12-14). */
+const AcademicProfileView = lazyPage(() => import('./AcademicProfileView'), 'AcademicProfileView');
 
 interface PanelCtx { open: (student: string) => void; close: () => void }
 const Ctx = createContext<PanelCtx | null>(null);
@@ -57,7 +60,7 @@ const PanelDrawer: React.FC<{ student: string; onClose: () => void }> = ({ stude
         </Link>
       ) : undefined}
     >
-      {error ? <Alert tone="danger">{error}</Alert> : id ? <AcademicProfileView studentId={id} compact /> : <Card><Skeleton lines={5} /></Card>}
+      {error ? <Alert tone="danger">{error}</Alert> : id ? <React.Suspense fallback={<Card><Skeleton lines={5} /></Card>}><AcademicProfileView studentId={id} compact /></React.Suspense> : <Card><Skeleton lines={5} /></Card>}
     </Drawer>
   );
 };

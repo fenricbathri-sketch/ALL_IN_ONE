@@ -2,7 +2,9 @@ from app.config import active_config
 import os
 from app.data_paths import data_file
 import json
-import openpyxl
+# openpyxl (and the numpy it brings) loads on first Excel use, not at start-up (optimisation pass 2026-12-14)
+from app.lazy import LazyModule
+openpyxl = LazyModule("openpyxl")
 import datetime
 import calendar
 import uuid

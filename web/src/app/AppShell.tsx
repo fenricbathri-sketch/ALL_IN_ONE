@@ -19,6 +19,7 @@ import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigat
 import { apiFetch } from '../lib/api';
 import { useAcademyLogo, useAcademyName } from '../lib/branding';
 import { AcademyMark } from '../components/BoardMark';
+import { PageLoading } from './lazyPage';
 
 /** Bottom-bar label: "My workspace" → "Workspace". */
 const shortLabel = (label: string) => {
@@ -189,7 +190,10 @@ export const AppShell: React.FC = () => {
         <StudentPanelProvider>
           {/* Part C5: coach names open the coach panel for staff only (the routes behind it are staff-only too) */}
           <CoachPanelProvider enabled={isStaff}>
-            <Outlet />
+            {/* pages load on first open (lazyPage): only the page area waits, the menu and header stay */}
+            <React.Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </React.Suspense>
           </CoachPanelProvider>
         </StudentPanelProvider>
       </main>

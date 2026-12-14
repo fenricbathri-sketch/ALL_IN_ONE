@@ -20,15 +20,23 @@ async function scheduleVersion(): Promise<number | null> {
   }
 }
 
+/** The number of open issues in the engine's answer: `total` (count_only) or the length of the list. */
+export function attentionTotal(json: any): number {
+  if (typeof json?.total === 'number') return json.total;
+  const list = Array.isArray(json) ? json : json?.issues;
+  return Array.isArray(list) ? list.length : 0;
+}
+
 async function attentionCount(month: string): Promise<number | undefined> {
   if (!schedulerConfigured()) return undefined;
   const v = await scheduleVersion();
   const hit = attentionCache.get(month);
   if (hit && hit.v === v && Date.now() - hit.at < 5 * 60_000) return hit.n;
   try {
-    const r = await schedulerFetch('/api/attention/issues', { query: `month=${month}`, timeoutMs: 8000 });
-    const list = Array.isArray(r.json) ? r.json : r.json?.issues || [];
-    const n = Array.isArray(list) ? list.length : 0;
+    // count_only (optimisation pass 2026-12-14): the number without the list (191 KB at 200 students). An engine
+    // without count_only ignores it and sends the list, which is still counted, so either deploys first.
+    const r = await schedulerFetch('/api/attention/issues', { query: `month=${month}&count_only=1`, timeoutMs: 8000 });
+    const n = attentionTotal(r.json);
     attentionCache.set(month, { at: Date.now(), n, v });
     return n;
   } catch {
@@ -44,11 +52,14 @@ export const navRoutes: RouteDef[] = [
     summary: 'Sidebar badges: pending approvals (approvers only), schedule attention',
     handler: async (ctx) => {
       // Group G: the Approvals badge is for attendance approvers only
-      const count = ctx.actor.canApprove
-        ? (await getAdmin().from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')).count
-        : 0;
-      const month = istMonth();
-      return ok({ counts: { approvals: count || 0, attention: await attentionCount(month) }, can_approve: ctx.actor.canApprove });
+      // The two counts are independent: asked at the same time (optimisation pass 2026-12-14; they were one after the other)
+      const [count, attention] = await Promise.all([
+        ctx.actor.canApprove
+          ? getAdmin().from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').then((r) => r.count)
+          : Promise.resolve(0),
+        attentionCount(istMonth()),
+      ]);
+      return ok({ counts: { approvals: count || 0, attention }, can_approve: ctx.actor.canApprove });
     },
   },
 ];

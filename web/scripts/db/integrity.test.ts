@@ -121,8 +121,16 @@ test('I16: a coach set inactive leaves the engine coach list and bumps the engin
 });
 
 test('the security invariants hold on a fresh database', async () => {
-  for (const id of ['rls_off', 'audit_not_append_only', 'audit_write_grants', 'locked_data_grants', 'definer_without_search_path']) {
+  for (const id of ['rls_off', 'audit_not_append_only', 'audit_write_grants', 'locked_data_grants', 'definer_without_search_path', 'definer_trigger_callable']) {
     const r = await found(id);
     assert.equal(r.count, 0, `${id}: ${r.samples.join('; ')}`);
+  }
+  // The guard catches a SECURITY DEFINER trigger function left callable by a browser role (migration 20261231130000).
+  await t.db.query(`grant execute on function public.coach_clear_departed() to anon`); // as the owner (service_role cannot grant)
+  try {
+    const r = await found('definer_trigger_callable');
+    assert.deepEqual(r.samples, ['coach_clear_departed']);
+  } finally {
+    await t.db.query(`revoke execute on function public.coach_clear_departed() from anon`);
   }
 });

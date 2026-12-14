@@ -6,6 +6,7 @@ import { securityHeaders } from './server/security';
 import { inProcessKicker, setResyncKicker } from './server/core/resync';
 import { gzipJson } from './server/core/compress';
 import { getBranding } from './server/core/branding';
+import { missingAsset, precompressedStatic, staticCacheHeaders } from './server/lib/staticFiles';
 import fs from 'fs';
 
 const readText = (file: string): string | null => {
@@ -137,7 +138,11 @@ async function startServer() {
     };
     app.get('/', sendIndex);
     app.get('/index.html', sendIndex);
-    app.use(express.static(distPath, { index: false, dotfiles: 'deny' }));
+    // Compressed copies written at build time; a year's cache for hashed /assets/ files (optimisation pass 2026-12-14)
+    app.use(precompressedStatic(distPath));
+    app.use(express.static(distPath, { index: false, dotfiles: 'deny', setHeaders: (res, file) => staticCacheHeaders(res, file, distPath) }));
+    // A missing script or style sheet is a 404, never the app page (a stale tab asking for an old build's file)
+    app.use('/assets', missingAsset);
     // SPA fallback: only for non-API routes
     app.get(/^(?!\/api).*$/, sendIndex);
   }

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && tsx scripts/write-headers.ts && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=server-dist/server.cjs",
+    "build": "vite build && tsx scripts/write-headers.ts && tsx scripts/precompress.ts && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=server-dist/server.cjs",
     "start": "cross-env NODE_ENV=production node server-dist/server.cjs",
     "preview": "vite preview",
     "clean": "node -e \"for (const d of ['dist','server-dist']) require('fs').rmSync(d,{recursive:true,force:true})\"",
@@ -22,6 +22,7 @@
     "migrate:legacy": "tsx ../scripts/migrate-legacy/import.ts",
     "db:test-server": "tsx scripts/db/serve.ts",
     "test:db": "tsx --test --test-concurrency=3 scripts/db/*.test.ts",
+    "cost:estimate": "tsx scripts/cost-estimate.ts",
     "check:integrity": "tsx scripts/integrity-check.ts",
     "repair:engine-sync": "tsx scripts/repair-engine-sync.ts",
     "test:lifecycle-timing": "tsx scripts/lifecycle-timing.ts",

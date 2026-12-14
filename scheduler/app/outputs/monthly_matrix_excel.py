@@ -5,9 +5,9 @@ import calendar
 from datetime import datetime, date
 from typing import List, Dict, Any, Tuple, Optional
 from collections import defaultdict
-import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-from openpyxl.utils import get_column_letter
+# openpyxl (and the numpy it brings) loads on first Excel use, not at start-up (optimisation pass 2026-12-14)
+from app.lazy import LazyModule
+openpyxl = LazyModule("openpyxl")
 
 from app.models.schedule import ScheduleResult, ScheduledClass
 from app.models.student import StudentModel
@@ -30,6 +30,8 @@ def generate_monthly_matrix_excel(
     - Automatically validates the schedule state before finalizing.
     - If validation fails, marks output as DRAFT / VALIDATION FAILED and lists errors.
     """
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
     config = config if config is not None else active_config()
     # 1. Server-side integrity validation
     schedule_dict = result.model_dump()
