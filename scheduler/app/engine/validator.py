@@ -269,7 +269,7 @@ def collect_schedule_findings(
                 add("overlap", (c_key, c_date, a, b), msg, [i, j])
 
     # 11. Coach working windows and daily caps from the coach table (spec §5). Coaches without a table
-    # entry (GRIER, MABEL, SAGE: hours taken from the absolute schedule) are not checked here.
+    # entry (GRIER, MABEL, SAGE: hours taken from the uploaded schedule) are not checked here.
     from app.engine.time_utils import coach_window_allows, coach_daily_cap
     for idx, cls in enumerate(classes):
         c_key = canonical_coach_name(cls.get("coach_name"))
@@ -473,7 +473,7 @@ def execute_transactional_mutation(
     recomputes outputs, and returns the valid mutated state.
     Raises HTTPException(status_code=400, detail=...) if the mutation introduces or worsens a hard constraint
     violation (a new or edited class breaking a rule), ensuring no partial or invalid state is ever saved.
-    Problems already present before the edit (e.g. historical ones kept from the absolute schedule) are
+    Problems already present before the edit (e.g. historical ones kept from the uploaded schedule) are
     reported by the validator but do not block an unrelated edit.
     """
     before = {f["key"]: f["value"] for f in collect_schedule_findings(original_schedule, students, coaches, config)}

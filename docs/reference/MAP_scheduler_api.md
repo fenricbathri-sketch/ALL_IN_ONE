@@ -53,7 +53,6 @@ So in every table below, "auth" means service token (or loopback in dev). **R/O*
 | GET | /api/data/summary, /api/master/data, /batches, /stats, /students, /coaches | 83-132 | Reads |
 | POST | /api/master/batches | 141 | Upsert batch (standard name may be rewritten); moves students and checks room (`main.py:825/847`) |
 | DELETE | /api/master/batches/{batch_id:path} | 220 | Delete batch |
-| POST | /api/master/batches/import-dataset | 294 | Monthly batch dataset (`ingestion/batch_dataset_parser.py`) |
 | POST | /api/master/students | 326 | Upsert student |
 | DELETE | /api/master/students/{id} | 430 | Delete student and strip them from the schedule (`save_schedule_db`) |
 | POST | /api/master/students/{id}/break, …/break/{bid}/resume, /cancel, /extend | 535/560/578/597 | Break lifecycle |
@@ -80,7 +79,7 @@ So in every table below, "auth" means service token (or loopback in dev). **R/O*
 | Method | Path | Line | What |
 |---|---|---|---|
 | POST | /api/schedule/run, /api/schedule/generate | 17-18 | Month build (`run_scheduler`). Refused for a Finalized month (`finalized_schedule_guard`, `main.py:702`). Saves an engine-run baseline (`main.py:1336`) |
-| GET | /api/schedule/latest/active | 139 | Effective schedule for a month. Writes only on the Legacy Scheduler-legacy October path (:152-163) |
+| GET | /api/schedule/latest/active | 139 | Effective schedule for a month. Never writes. |
 | GET | /api/schedule/exceptions | 215 | Exception records |
 | GET | /api/schedule/{id} | 223 | Schedule |
 | GET | /api/schedule/{id}/output2 | 229 | Admin matrix (`outputs/admin_schedule.py`) |
@@ -135,7 +134,7 @@ GET `rules` 34 · POST `rules/check` 54 R/O · POST `prefs/infer` 89 R/O · GET 
   - `row_cache.py` keeps changed rows only: md5 manifest first, then only the changed rows are downloaded. LRU, `SCHEDULER_ROW_CACHE_MB` default 64, write-through, off with `SCHEDULER_ROW_CACHE=0`.
   - Skip identical writes (`SCHEDULER_SKIP_SAME_WRITES`, :1207).
 - Pruning: `prune_storage_db` (:1158). Old draft runs and superseded baselines (only the 2 newest are kept) are pruned automatically on save (`SCHEDULER_PRUNE_OLD`). CLI: `python -m app.storage.prune [--apply]`.
-- Seeds: `seed_october/september/november_and_december_baseline_if_missing` (:1867/1966/2158). They do nothing under the Clevermate profile (:1876).
+- Seeds: none (the October / September / November loaders were deleted 2026-12-15).
 - Write lock: the process-wide `_WRITE_LOCK` (section 1). There are no DB row locks. Correctness under concurrent admins relies on that lock and is proven by `tests/test_concurrency.py`.
 
 ## 5. Outputs (`app/outputs/`)
@@ -205,13 +204,13 @@ Setup: `conftest.py` pops `SCHEDULER_DB_URL` and sets `MK_BACKGROUND_PLANS=0`. P
 
 ## 9. Oddities and bugs
 1. **`startup_event` is never registered** (`main.py:743`, no decorator; only `bench/*` call it). On a real start, saved `ENGINE_SETTINGS` are not restored from the DB, the priority-matrix repair does not run and **keep-awake never starts**. Only `_warm_start` runs. `ensure_active_data` probably still loads lazily on first use. Check whether this is intended.
-2. **Hard-coded month defaults `"2026-10"`** in 14 query params (`routers/schedule.py:140,216,224,230,303,937,1115`, `messages.py:16`, `attention.py:16`, `month_plans.py:16,34,164,198`, `master.py:1030`). A caller that omits `month` silently gets October 2026.
+2. (Fixed) Hard-coded month defaults: a request without a month now means the current month.
 3. Path `schedule_id` is ignored by several outputs. For example, `output1` (`messages.py:16`) reads only `month`.
 4. **Audit is not in the same transaction as the change.** `log_audit_event_db` opens its own connection and commits (`database.py:1704-1741`), separately from `save_schedule_db`. This breaks CLAUDE rule 6.
 5. Many mutating routes write no audit row: the master student/coach/batch upserts and deletes, breaks, leave, the priority matrix, `/api/config`, `/api/engine/settings`, deleted-records restore/permanent, `month-status`, `manual-edit`, class create/delete, and AC accept/snooze/resolve. They are only in `activity_log` (the feed), which is not append-only by design.
 6. `permanently_delete_record_db` (`database.py:2262`) hard-deletes `deleted_records` rows, and `clear_all_master_data_db` (:1406) deletes them too. That is fine for the recycle bin, but these are delete paths with no PIN in the engine; the web layer must gate them.
 7. Branding leak: the old academy-named rating column in the monthly Excel export (`outputs/monthly_matrix_excel.py:27,102`). Several comments and aliases in `config.py:54-61` still name the legacy academy's people (BRYNMOR, HOPE), which is a rule 1/8 concern.
-8. A GET still writes in the Legacy Scheduler-legacy profile (`routers/schedule.py:152-163`, October build on first view). This is harmless under Clevermate config but is dead weight.
+8. (Fixed 2026-12-15) A read never builds or stores a month; the October build on first view is gone.
 9. The SPA catch-all and `/assets` mount point at `../../frontend/dist`, a legacy Legacy Scheduler frontend path. This is dead code in Clevermate.
 10. `install_security` still warns about `APP_PASSWORD` (`security.py:264-268`) even though the password login was removed (docstring :6-7). The warning is misleading.
 11. `client_ip` trusts `cf-connecting-ip` and the right-most `x-forwarded-for` unconditionally (`security.py:68-76`). A spoofed header can dodge the per-IP limiter if the engine is reachable directly.

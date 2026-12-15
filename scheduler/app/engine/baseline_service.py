@@ -10,7 +10,7 @@ openpyxl = LazyModule("openpyxl")
 
 from app.config import WEEKDAY_NAMES, fallback_level, is_non_teaching_staff, level_number, normalize_batch_type, batch_max_capacity
 from app.engine.rule_engine import (
-    LEVEL_MAP, absolute_month, get_active_config, get_coach_reference,
+    LEVEL_MAP, get_active_config, get_coach_reference,
     resolve_coach_canonical_name, classify_tournament,
     parse_time_to_minutes, format_minutes_to_time, check_intervals_overlap,
     check_operating_hours, is_morning_class, check_tournament_eligibility,
@@ -175,7 +175,7 @@ def parse_baseline_excel_file(
     master_coaches: Optional[List[Dict[str, Any]]] = None
 ) -> Dict[str, Any]:
     """
-    Parses and validates an Absolute Schedule Excel baseline (Part E3 & E4).
+    Parses and validates an Uploaded Schedule Excel baseline (Part E3 & E4).
     Dynamically detects date columns. Validates month length and contents.
     Returns:
     {
@@ -339,7 +339,7 @@ def parse_baseline_excel_file(
                 "students_data": [], "classes_data": [], "baseline_exceptions": [],
                 "validation_report": {
                     "blocking": [f"This file's date columns are for {found}, not {month_name} {target_year}. "
-                                 f"Choose {found} on the Absolute Schedule page, or use the {month_name} template."],
+                                 f"Choose {found} on the Uploaded Schedule page, or use the {month_name} template."],
                     "baseline_exceptions": [], "info": []
                 }
             }
@@ -403,7 +403,7 @@ def parse_baseline_excel_file(
             continue
 
         id_val = ws.cell(r, col_map["id"]).value
-        stud_id = str(id_val).strip() if id_val else f"MKS{r:05d}"
+        stud_id = str(id_val).strip() if id_val else f"ROW{r:05d}"
 
         if stud_id in seen_ids:
             blocking_errors.append(f"Duplicate student ID detected: '{stud_id}' (Row {r}: {name_str}). Student IDs must be strictly unique.")
@@ -567,10 +567,8 @@ def parse_baseline_excel_file(
         }
     }
 
-# RECURRENCE_GENERATOR marks a future-month baseline generated from the Absolute schedule's recurring patterns
-# (spec §2), ENGINE_RUN_GENERATOR one saved by a monthly engine run. Future-month baselines without either were
-# auto-seeded from the old data and are reported as stale.
-from app.engine.reference_scheduler import RECURRENCE_GENERATOR, is_current_generated_baseline  # noqa: E402
+# RECURRENCE_GENERATOR marks a future-month baseline generated from recurring weekly patterns (spec §2)
+from app.engine.reference_scheduler import RECURRENCE_GENERATOR  # noqa: E402
 
 def _class_weekday(cls: Dict[str, Any]) -> str:
     day_name = cls.get("day", "")
@@ -622,83 +620,6 @@ def _issue(month_str: str, category: str, key: str, severity: str, text: str, **
     rec.update({k: v for k, v in extra.items() if v})
     return rec
 
-def is_stale_seeded_baseline(baseline: Optional[Dict[str, Any]]) -> bool:
-    """
-    True for a future-month baseline that was auto-generated from the old (pre-Absolute-schedule) data:
-    engine-generated or system-seeded, and not produced by a current generator (recurring patterns, engine run).
-    """
-    first = absolute_month()
-    if not first or not baseline or str(baseline.get("month", "")) <= first:
-        return False  # only the reference academy ever had baselines seeded from old data
-    if is_current_generated_baseline(baseline):
-        return False
-    uploaded_by = str(baseline.get("uploaded_by") or "")
-    file_name = str(baseline.get("file_name") or "")
-    return (
-        uploaded_by.startswith("Engine Draft") or uploaded_by.startswith("System Baseline Seed")
-        or file_name.startswith("Generated_Draft_from_")
-    )
-
-def describe_baseline_protection(baseline: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """Protection status of a month's baseline, for the UI and the Attention issue list."""
-    if not baseline:
-        return None
-    month = baseline.get("month", "")
-    is_absolute = bool(month) and month == absolute_month() and baseline.get("status") == "Active"
-    stale = is_stale_seeded_baseline(baseline)
-    if is_absolute:
-        message = "Absolute schedule: replayed exactly and protected (never regenerated, reshuffled or reassigned)."
-    elif stale:
-        message = (
-            f"{month} baseline (v{baseline.get('version')}) was auto-generated from the old "
-            f"{baseline.get('student_count', 0)}-student October data, not from the Absolute schedule. "
-            f"Regenerate it from the Absolute schedule?"
-        )
-    else:
-        message = ""
-    return {
-        "month": month,
-        "version": baseline.get("version"),
-        "status": baseline.get("status"),
-        "is_absolute_schedule": is_absolute,
-        "is_protected": is_absolute,
-        "is_stale_seed": stale,
-        "message": message
-    }
-
-def find_stale_seeded_baselines(db_path: Optional[str] = None) -> List[Dict[str, Any]]:
-    """
-    Active future-month baselines auto-seeded from the old data, as Attention issues
-    (category STALE_SEEDED_BASELINE, severity 'action'). Read-only; nothing is deleted.
-    """
-    from app.storage.database import get_connection, init_db, get_db_path
-    if not absolute_month():
-        return []
-    target_path = db_path or get_db_path()
-    init_db(target_path)
-    conn = get_connection(target_path)
-    try:
-        months = [r[0] for r in conn.execute(
-            "SELECT DISTINCT month FROM absolute_baselines WHERE status = 'Active' AND month > ? ORDER BY month",
-            (absolute_month(),)
-        ).fetchall()]
-    finally:
-        conn.close()
-
-    issues = []
-    for month in months:
-        base = get_active_baseline_db(month, target_path)
-        info = describe_baseline_protection(base)
-        if info and info["is_stale_seed"]:
-            issues.append({
-                "id": f"STALE_SEED_{month}_v{info['version']}",
-                "category": "STALE_SEEDED_BASELINE",
-                "severity": "action",
-                "text": info["message"],
-                "month": month
-            })
-    return issues
-
 def generate_next_month_draft(
     source_month: str,
     target_year: int,
@@ -707,8 +628,7 @@ def generate_next_month_draft(
 ) -> Dict[str, Any]:
     """
     Builds next month's draft baseline from the recurring patterns of the active baseline (spec §2, Part E7).
-    - Recurrence comes from the source month's active baseline; when that is missing or was auto-seeded from
-      the old data, the Absolute schedule (October 2026) is used instead.
+    - Recurrence comes from the source month's active baseline.
     - Every student keeps their established pattern: one class on every date of the target month whose weekday
       recurs, at that weekday's (time, coach). Students are grouped into classes by (date, time, coach).
     - Dynamic monthly quota = the number of such dates (never a fixed number), for every student.
@@ -717,15 +637,6 @@ def generate_next_month_draft(
     No optimisation or reassignment. The draft is saved with status Draft (activation is a separate step).
     """
     source_base = get_active_baseline_db(source_month)
-    note_source = None
-    if not source_base or is_stale_seeded_baseline(source_base):
-        absolute_base = get_active_baseline_db(absolute_month()) if absolute_month() else None
-        if absolute_base:
-            note_source = (
-                f"Source {source_month} baseline {'was auto-seeded from old data' if source_base else 'not found'}; "
-                f"recurring patterns taken from the Absolute schedule ({absolute_month()} v{absolute_base.get('version')})."
-            )
-            source_base = absolute_base
     if not source_base:
         raise ValueError(f"No active baseline found for source month '{source_month}'.")
 
@@ -871,7 +782,7 @@ def generate_next_month_draft(
 
     for coach, n in sorted(coordinator_dates.items()):
         issues.append(_issue(target_month_str, "COORDINATOR_CLASS_PRESERVED", coach, "info",
-                             f"{coach} is a coordinator; {n} committed recurring class(es) from the Absolute schedule are preserved in {target_month_str}.",
+                             f"{coach} is a coordinator; {n} committed recurring class(es) from the Uploaded schedule are preserved in {target_month_str}.",
                              coach=coach))
 
     # Recurring patterns can stack more students into one class than its capacity: kept as-is, reported
@@ -894,8 +805,6 @@ def generate_next_month_draft(
         f"(a weekday recurs with 2+ classes; dynamic quota = recurring dates in {target_month_str}).",
         f"{len(scheduled)} of {len(draft_students)} students scheduled; {len(draft_classes)} classes."
     ]
-    if note_source:
-        info.insert(0, note_source)
 
     # Next free version for the month, so activating this draft never touches another row with the same version
     existing_versions = [b.get("version") or 0 for b in list_baselines_for_month_db(target_month_str)]

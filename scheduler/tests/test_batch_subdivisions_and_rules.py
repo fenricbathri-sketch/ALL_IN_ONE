@@ -6,8 +6,10 @@ from app.constants.batch_naming import (
     parse_batch_subdivision_name, allocate_students_to_subdivisions,
     normalize_batch_name_to_subdivision
 )
-from app.engine.reference_scheduler import generate_reference_schedule, get_reference_engine
+from app.engine.reference_scheduler import generate_reference_schedule
 from app.storage.database import load_master_batches_db, load_master_data_db
+from tests.sample_academy import install_sample
+from tests.test_absolute_v3_rules import fresh_db  # noqa: F401
 
 def test_level_codes_and_batch_types():
     # Basic 1 & 2
@@ -85,9 +87,8 @@ def test_strict_capacities():
     assert SUBDIVISION_CAPACITIES["L"]["max"] == 3
     assert SUBDIVISION_CAPACITIES["I"]["max"] == 1
 
-def test_master_batches_in_db():
-    from app.storage.database import seed_october_baseline_if_missing
-    seed_october_baseline_if_missing()
+def test_master_batches_in_db(fresh_db):  # noqa: F811
+    install_sample()
     batches = load_master_batches_db()
     assert len(batches) >= 30
     for b in batches:
@@ -101,7 +102,8 @@ def test_master_batches_in_db():
         elif b["batch_type"] == "I":
             assert b["capacity_max"] == 1
 
-def test_future_month_dynamic_generation_rule_2():
+def test_future_month_dynamic_generation_rule_2(fresh_db):  # noqa: F811
+    install_sample()
     # Rule 2: Dynamically map learned patterns onto November 2026 calendar
     s_date = datetime.date(2026, 11, 1)
     e_date = datetime.date(2026, 11, 30)

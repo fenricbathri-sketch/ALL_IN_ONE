@@ -1,17 +1,16 @@
 """
-Clevermate — Absolute-Schedule Protected Scheduler Engine
+Monthly schedule engine
 ============================================================
-The admin's absolute schedule (the ACTIVE October 2026 baseline in the DB, synced from
-Oct26_Master_Absolute_Schedule.tsv) is the source of truth. The legacy reference_oct_schedule.json is only
-a fallback when the DB has no such baseline.
+The weekly patterns come from the latest published (locked) month; no month is fixed in the code. With nothing published
+yet, every student is placed as new.
 
 1. PROTECTED MONTHS (exact replay):
-   October 2026, and any month whose ACTIVE baseline the admin uploaded / finalized, are replayed exactly:
+   A published month (or one whose schedule was uploaded) is replayed exactly:
    same classes, dates, times, coaches, labels and rosters. Historical rule violations are kept (they are
    reported on the Attention page, never "fixed").
 
 2. GENERATED MONTHS — existing students (recurring pattern):
-   A weekday recurs for a student when they had a class on it at least twice in October; its (time, coach)
+   A weekday recurs for a student when they had a class on it at least twice in that month; its (time, coach)
    is the most common pair. The student gets a class on every matching date (dynamic quota = number of those
    dates). Inactive / unavailable coaches are kept and flagged, never reassigned. Students with no recurring
    weekday or an unresolved level / batch type are not scheduled (Attention).
@@ -41,8 +40,6 @@ from app.config import (
 from app.engine.time_utils import generate_date_range, check_student_start_slot
 from app.constants.levels import OFFICIAL_LEVELS
 from app.engine.reference_scheduler import (
-    get_reference_engine,
-    ReferenceScheduleEngine,
     generate_reference_schedule,
     load_absolute_source,
     get_protected_month_source,
@@ -52,9 +49,6 @@ from app.engine.reference_scheduler import (
     recurring_dates,
     month_key,
     slot_id_part,
-    is_engine_or_seeded_baseline,
-    is_current_generated_baseline,
-    ABSOLUTE_SCHEDULE_MONTH,
     MIN_RECURRING_OCCURRENCES
 )
 from app.engine.accountability import AccountabilityTracker
@@ -77,7 +71,7 @@ def validate_schedule_integrity(
     3. Date range: all classes fall within start_date to end_date.
 
     NOTE: Coach caps and the §3 placement rules are checked for NEW placements only
-    (validate_new_placements); the protected absolute schedule is kept as-is.
+    (validate_new_placements); the protected uploaded schedule is kept as-is.
     """
     config = config if config is not None else active_config()
     violations = []
@@ -172,8 +166,8 @@ def classify_students(
 ) -> Dict[str, str]:
     """
     student_id -> 'recurring' (has a recurring pattern), 'reschedule' (pattern, but the admin asked to
-    reschedule), 'no_pattern' / 'unresolved' (in the absolute schedule but nothing recurs, or level / batch type
-    unknown: Attention, not scheduled) or 'new' (not in the absolute schedule: placed with the §3 rules).
+    reschedule), 'no_pattern' / 'unresolved' (in the uploaded schedule but nothing recurs, or level / batch type
+    unknown: Attention, not scheduled) or 'new' (not in the uploaded schedule: placed with the §3 rules).
     """
     info_map = absolute_source.get("students", {})
     baseline_ids = set(info_map.keys())
@@ -195,7 +189,7 @@ def classify_students(
         elif sid in patterns:
             kinds[sid] = "reschedule" if sid in reschedule else "recurring"
         elif info.get("level_unresolved") or info.get("batch_type_unresolved"):
-            # Was unresolved in the absolute schedule, now fixed by the admin, and nothing recurs: place by the rules
+            # Was unresolved in the uploaded schedule, now fixed by the admin, and nothing recurs: place by the rules
             kinds[sid] = "new"
         else:
             kinds[sid] = "no_pattern"
@@ -203,11 +197,11 @@ def classify_students(
 
 def pattern_source_text(source: Optional[Dict[str, Any]] = None, config: Optional[SystemConfig] = None) -> str:
     """
-    What the weekly patterns come from, in words: the reference academy's absolute schedule, otherwise the published
+    What the weekly patterns come from, in words: the built-in test academy's uploaded schedule, otherwise the published
     month the engine really read ("the published November 2026 schedule").
     """
     if is_reference_academy(config):
-        return "the absolute schedule"
+        return "the uploaded schedule"
     month = str((source or {}).get("month") or "")
     return f"the published {_month_words(month)} schedule" if month else "the published schedule"
 
@@ -578,7 +572,7 @@ def _run_engine(
     # 4. Accountability (Output 3): every student is scheduled or has a reason
     tracker = AccountabilityTracker(students)
     reference_academy = is_reference_academy(config)
-    dated_source = f"the {ABSOLUTE_SCHEDULE_MONTH} absolute schedule" if reference_academy else pattern_source_text(source, config)
+    dated_source = pattern_source_text(source, config)
     for s_cls in scheduled_classes:
         for sid in s_cls.student_ids:
             tracker.record_class_scheduled(sid)
@@ -677,9 +671,9 @@ def run_scheduler(
 ) -> ScheduleResult:
     """
     Main entry point for Clevermate scheduler. engine 'v1' (default) or 'v2' (Group H: the solver places new students).
-    - Protected months (October 2026 absolute schedule, admin-finalized baselines): exact replay.
-    - Other months: existing students follow their recurring October pattern (dynamic quota).
-    - Students not in the absolute schedule are NEW and placed with the §3 rules around those classes;
+    - Protected months (published or uploaded): exact replay.
+    - Other months: existing students follow their recurring weekly pattern.
+    - Students without a pattern are NEW and placed with the §3 rules around those classes;
       reschedule_student_ids lists existing students the admin explicitly asked to reschedule (generated
       months only).
     - With no students, protected months replay every class and other months are empty.
@@ -729,7 +723,7 @@ def collect_engine_issues(
 ) -> List[Dict[str, Any]]:
     """
     Plain-text issues for the Attention page about how the engine treats each student / coach in the period:
-    students not scheduled (no classes, nothing recurring, level / batch unknown), one-off October weekdays that
+    students not scheduled (no classes, nothing recurring, level / batch unknown), one-off weekdays that
     do not recur (info), recurring classes whose coach is inactive or a coordinator, new students with no
     monthly count, and new students eligible for a Sunday (or Friday) tournament.
     Each issue: {id, category, severity ('action' | 'info'), text, student_id, coach, date}. Ids are stable.
@@ -744,9 +738,7 @@ def collect_engine_issues(
     generated = [(m, d) for m, d in _month_segments(target_dates) if get_protected_month_source(m, source) is None]
     issues: List[Dict[str, Any]] = []
     source_text = pattern_source_text(source, config)
-    reference_academy = is_reference_academy(config)
-    october_source = "the October absolute schedule" if reference_academy else source_text
-    source_month = "October" if reference_academy else _month_words(str(source.get("month") or ""))
+    source_month = _month_words(str(source.get("month") or ""))
 
     def add(issue_id, category, severity, text, student_id=None, coach=None, date=None):
         issues.append({"id": issue_id, "category": category, "severity": severity, "text": text,
@@ -777,7 +769,7 @@ def collect_engine_issues(
                     f"{s.student_name} ({sid}): only one-off classes in {source_month} ({days}); nothing recurs, not scheduled.", sid)
             else:
                 add(f"ENG_NO_CLASSES_{sid}", "NO_CLASSES", "action",
-                    f"{s.student_name} ({sid}): no classes in {october_source}; not scheduled.", sid)
+                    f"{s.student_name} ({sid}): no classes in {source_text}; not scheduled.", sid)
         elif kind == "recurring" and sid in one_offs:
             for day, v in sorted(one_offs[sid].items()):
                 add(f"ENG_ONE_OFF_{sid}_{day}", "ONE_OFF_WEEKDAY", "info",
@@ -798,16 +790,7 @@ def collect_engine_issues(
     active = {c.canonical_name() for c in coaches}
     rec_ids = [sid for sid, k in kinds.items() if k == "recurring"]
     for month, m_dates in generated:
-        try:
-            from app.storage.database import get_active_baseline_db
-            base = get_active_baseline_db(month)
-        except Exception:
-            base = None
-        if base and is_engine_or_seeded_baseline(base) and not is_current_generated_baseline(base):
-            add(f"ENG_STALE_BASELINE_{month}_{base.get('version')}", "STALE_SEEDED_BASELINE", "action",
-                f"The active {month} baseline ({base.get('file_name', '')}, {base.get('student_count', 0)} students) was generated "
-                f"automatically from old data, not from {source_text}. Regenerate it from {source_text}?", date=f"{month}-01")
-        # Classes the absolute schedule filled beyond capacity: who moved coach, who could not be placed
+        # Classes the uploaded schedule filled beyond capacity: who moved coach, who could not be placed
         from app.engine.dynamic_scheduler import derive_all_coach_availability
         names = {x.student_id: x.student_name for x in students}
         projected = project_recurring_classes(patterns, rec_ids, m_dates, {x.student_id: x for x in students},
@@ -866,7 +849,7 @@ def date_col(day_index: int) -> Tuple[int, int]:
 
 def generate_assignments(students, target_year, target_month):
     """
-    Generates target month assignments from each absolute-schedule student's recurring weekday pattern.
+    Generates target month assignments from each uploaded-schedule student's recurring weekday pattern.
     """
     source = load_absolute_source(f"{target_year:04d}-{target_month:02d}")
     patterns, _ = derive_recurring_patterns(source.get("classes", []), source.get("routine_overrides"))

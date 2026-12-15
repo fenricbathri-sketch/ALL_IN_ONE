@@ -24,7 +24,5 @@ export are counted in the report as "not imported by design" and never read furt
 People are created fresh: the Super Admin with `npm run bootstrap`, coaches on the Coaches page, and test data with
 `npm run seed:demo` (removable with `npm run seed:demo -- --remove`).
 
-`anonymize_scheduler_fixtures.py` regenerates the anonymised scheduler test fixtures from a copy of the legacy data.
-
 Test locally against a throw-away database: `npm run db:test-server -- 55434` then add
 `--db postgresql://postgres@127.0.0.1:55434/postgres`.

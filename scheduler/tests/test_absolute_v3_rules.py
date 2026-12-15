@@ -1,11 +1,11 @@
 """
 Edge-case suite for the admin's engine spec (absolute schedule v3 rules).
 
-Every test runs against its own empty SQLite file (CHESS_DB_PATH is pointed at tmp_path), so the absolute
-October baseline each test installs never touches the shared test DB or the live database.
+Every test runs against its own empty SQLite file (CHESS_DB_PATH is pointed at tmp_path), so the uploaded
+baseline each test installs never touches the shared test DB or the live database.
 Two kinds of fixture are used:
 - small hand-built absolute schedules (a few classes) for the placement rules;
-- the admin's real absolute schedule, parsed from backend/data/Oct26_Master_Absolute_Schedule.tsv.
+- a made-up academy of 120 students with a full month (tests/sample_academy.py).
 """
 import copy
 import csv
@@ -34,8 +34,7 @@ from app.storage.database import (
     save_single_coach_db, save_single_student_db
 )
 
-from app.data_paths import data_file
-TSV_PATH = data_file("Oct26_Master_Absolute_Schedule.tsv")
+from tests.sample_academy import sample_schedule
 TEACHING_COACHES = ["BRYN", "ABBY", "PAXTON", "VINCE", "DEAN", "ARLO", "GRIER", "MABEL", "SAGE"]
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 PREF_FIELDS = {"Monday": "mon_pref", "Tuesday": "tue_pref", "Wednesday": "wed_pref", "Thursday": "thu_pref",
@@ -149,65 +148,17 @@ def start_min(time_slot):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# The admin's absolute schedule (TSV)
-# ─────────────────────────────────────────────────────────────────────────────
-
-def _norm_time(text):
-    m = re.match(r"^(\d{1,2}):(\d{2})\s*(AM|PM)$", text.strip().upper())
-    return f"{int(m.group(1)):02d}:{m.group(2)} {m.group(3)}" if m else None
-
-
-def parse_absolute_tsv():
-    """(students, classes, entries) from the TSV; entries = {(date, time, coach, student_id)}."""
-    with open(TSV_PATH, encoding="utf-8") as f:
-        rows = list(csv.reader(f, delimiter="\t"))
-    header, body = rows[0], rows[1:]
-    n_days = (len(header) - 6) // 2
-    students, entries = [], set()
-    class_map = defaultdict(list)
-    for r in body:
-        r = r + [""] * (len(header) - len(r))
-        if not r[0].strip():
-            continue
-        sid = r[1].strip()
-        name = re.sub(r"\s+Individual$", "", re.sub(r"\s+", " ", r[0]).strip(), flags=re.I)
-        batch_raw = r[4].strip()
-        b_type = batch_raw[:1].upper() if batch_raw[:1].upper() in ("G", "L", "I") else None
-        level = None
-        if batch_raw.upper() not in ("", "NA"):
-            level, unresolved, _ = normalize_batch_to_level(batch_raw, sid)
-            level = None if unresolved else level
-        try:
-            planned = int(float(r[5].strip()))
-        except ValueError:
-            planned = 0
-        rec = {"student_id": sid, "student_name": name, "student_level": level or "Unassigned",
-               "batch_type": b_type or "G", "batch": batch_raw or "G", "required_classes": planned,
-               "level_unresolved": level is None, "batch_type_unresolved": b_type is None}
-        students.append(rec)
-        for d in range(n_days):
-            t, c = r[6 + 2 * d].strip(), r[7 + 2 * d].strip()
-            if not t and not c:
-                continue
-            time_slot = _norm_time(t)
-            coach = canonical_coach_name({"DEMI": "DEAN"}.get(c.upper(), c.upper()))
-            d_str = datetime.date(2026, 10, d + 1).isoformat()
-            assert time_slot and coach, f"incomplete TSV cell for {sid} on {d_str}"
-            class_map[(d_str, time_slot, coach)].append(sid)
-            entries.add((d_str, time_slot, coach, sid))
-    by_id = {s["student_id"]: s for s in students}
-    classes = [klass(d_str, t, c, [by_id[x] for x in sids]) for (d_str, t, c), sids in sorted(class_map.items())]
-    return students, classes, entries
-
+# A full month of a made-up academy
+# ──────────────────────────────────────────────────────────────────
 
 @pytest.fixture(scope="module")
-def absolute_tsv():
-    return parse_absolute_tsv()
+def sample_month():
+    return sample_schedule(2026, 10)
 
 
 @pytest.fixture
-def tsv_db(fresh_db, absolute_tsv):
-    students, classes, entries = absolute_tsv
+def sample_db(fresh_db, sample_month):
+    students, classes, entries = sample_month
     install_absolute(copy.deepcopy(students), copy.deepcopy(classes))
     return copy.deepcopy(students), copy.deepcopy(classes), entries
 
@@ -303,18 +254,11 @@ def assert_new_placement_rules(result, new_students, cfg, existing_ids, derived=
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 1. October = exact replay of the absolute schedule
+# 1. An uploaded month = exact replay
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_tsv_fixture_matches_the_synced_baseline(absolute_tsv):
-    students, classes, entries = absolute_tsv
-    assert len(students) == 133
-    assert len(classes) == 408
-    assert len({s["student_id"] for s in students}) == 133
-
-
-def test_october_replay_identical_to_tsv_baseline(tsv_db, cfg):
-    students, classes, entries = tsv_db
+def test_uploaded_month_is_replayed_exactly(sample_db, cfg):
+    students, classes, entries = sample_db
     res = run_month(students, coaches(), 2026, 10, cfg)
     assert res.status == "Finalized"
     got = {(c.date, c.time_slot, canonical_coach_name(c.coach_name), sid) for c in res.scheduled_classes for sid in c.student_ids}
@@ -328,11 +272,11 @@ def test_october_replay_identical_to_tsv_baseline(tsv_db, cfg):
         assert (c.student_level, c.batch_type) == (base["student_level"], base["batch_type"])
 
 
-def test_october_replay_keeps_historical_violations(fresh_db, cfg):
+def test_uploaded_month_keeps_historical_violations(fresh_db, cfg):
     """HOPE classes, mixed batch types, over-capacity and a late Saturday class are replayed, not fixed."""
     g = [student(f"G{i}", "Beginner 1") for i in range(10)]
     i1 = student("I1", "Basic 2", "I")
-    late = student("MKS00165 & MKS00164", "Beginner 2", "L")
+    late = student("PAIR1 & PAIR2", "Beginner 2", "L")
     other = student("X9", "Beginner 2", "L")
     classes = (weekly("Monday", "07:00 PM", "HOPE", g[:3]) + weekly("Tuesday", "06:00 PM", "BRYN", g + [i1])
                + weekly("Saturday", "09:00 PM", "BRYN", [late]) + weekly("Saturday", "09:00 PM", "PAXTON", [other]))
@@ -344,7 +288,7 @@ def test_october_replay_keeps_historical_violations(fresh_db, cfg):
     assert any(c.coach_name == "HOPE" for c in res.scheduled_classes)
 
 
-def test_october_with_new_student_never_changes_protected_classes(fresh_db, cfg):
+def test_uploaded_month_with_new_student_never_changes_protected_classes(fresh_db, cfg):
     base = [student("E1", "Beginner 1"), student("E2", "Beginner 1")]
     classes = weekly("Tuesday", "07:00 PM", "BRYN", base)
     install_absolute(base, classes)
@@ -360,8 +304,8 @@ def test_october_with_new_student_never_changes_protected_classes(fresh_db, cfg)
 # ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("year, month", [(2026, 11), (2026, 12)])
-def test_future_month_follows_recurring_pattern_for_every_existing_student(tsv_db, cfg, year, month):
-    students, classes, entries = tsv_db
+def test_future_month_follows_recurring_pattern_for_every_existing_student(sample_db, cfg, year, month):
+    students, classes, entries = sample_db
     res = run_month(students, coaches(), year, month, cfg)
     assert res.status == "Draft"
     patterns = expected_pattern(entries)
@@ -389,8 +333,8 @@ def test_future_month_follows_recurring_pattern_for_every_existing_student(tsv_d
     assert max(keys.values()) == 1
 
 
-def test_engine_patterns_match_independent_rule(absolute_tsv):
-    _, classes, entries = absolute_tsv
+def test_engine_patterns_match_independent_rule(sample_month):
+    _, classes, entries = sample_month
     patterns, one_offs = derive_recurring_patterns(classes)
     expected = expected_pattern(entries)
     assert {sid: {d: (v["time_slot"], v["coach_name"]) for d, v in days.items()} for sid, days in patterns.items()} == expected
@@ -714,9 +658,11 @@ def test_slot_permission_grants(cfg, grant, day, start, allowed):
 
 
 def test_saturday_9pm_only_for_the_approved_record(cfg):
-    approved = StudentModel(**student("MKS00165 & MKS00164", "Beginner 2", "L"))
-    reversed_ids = StudentModel(**student("MKS00164 & MKS00165", "Beginner 2", "L"))
-    one_of_them = StudentModel(**student("MKS00165", "Beginner 2", "L"))
+    from app.config import ApprovedSlotException
+    cfg.approved_slot_exceptions = [ApprovedSlotException(student_id="PAIR1 & PAIR2", weekday="Saturday", start="09:00 PM")]
+    approved = StudentModel(**student("PAIR1 & PAIR2", "Beginner 2", "L"))
+    reversed_ids = StudentModel(**student("PAIR2 & PAIR1", "Beginner 2", "L"))
+    one_of_them = StudentModel(**student("PAIR1", "Beginner 2", "L"))
     assert check_student_start_slot(approved, "Saturday", "09:00 PM", cfg)[0]
     assert check_student_start_slot(reversed_ids, "Saturday", "09:00 PM", cfg)[0]
     assert not check_student_start_slot(one_of_them, "Saturday", "09:00 PM", cfg)[0]
@@ -814,9 +760,9 @@ def _synthetic_new_students():
     return out
 
 
-def test_new_students_on_real_schedule_obey_every_rule(tsv_db, cfg):
+def test_new_students_on_real_schedule_obey_every_rule(sample_db, cfg):
     from app.engine.dynamic_scheduler import derive_all_coach_availability
-    students, classes, _ = tsv_db
+    students, classes, _ = sample_db
     new = _synthetic_new_students()
     base = run_existing_schedule(models(students), coaches(), datetime.date(2026, 11, 1), datetime.date(2026, 11, 30), cfg)
     res = run_month(students + new, coaches(), 2026, 11, cfg)
@@ -837,8 +783,8 @@ def test_new_students_on_real_schedule_obey_every_rule(tsv_db, cfg):
     assert sum(len(classes_of(res, s["student_id"])) for s in new) > 0
 
 
-def test_determinism_same_input_same_output(tsv_db, cfg):
-    students, _, _ = tsv_db
+def test_determinism_same_input_same_output(sample_db, cfg):
+    students, _, _ = sample_db
     new = _synthetic_new_students()
     a = run_month(students + new, coaches(), 2026, 12, cfg, schedule_id="SCH_DET").model_dump()
     b = run_month(students + new, coaches(), 2026, 12, cfg, schedule_id="SCH_DET").model_dump()
@@ -957,16 +903,6 @@ def test_attention_issues_list_no_class_students_and_clear_when_fixed(api):
     assert "AT2" in nov and "Bala" in nov["AT2"]["message"] and "AT1" not in nov
 
 
-def test_attention_reports_stale_seeded_future_baseline(api):
-    a = student("ST1", "Beginner 1")
-    install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
-    save_baseline_db({"month": "2026-11", "version": 1, "status": "Active", "file_name": "Generated_Draft_from_2026-10.xlsx",
-                      "uploaded_by": "Engine Draft (System Baseline Seed)", "classes_data": [], "students_data": [],
-                      "created_at": "2026-10-19 22:43:12"})
-    stale = _issue_ids(api, "2026-11", "STALE_BASELINE")
-    assert len(stale) == 1 and "Regenerate" in stale[0]["message"]
-
-
 def test_finalized_schedule_never_overwritten(api):
     a = student("FN1", "Beginner 1")
     install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
@@ -994,7 +930,7 @@ def test_finalized_schedule_never_overwritten(api):
     assert get_schedule_db("SCHED_FINAL_TEST")["scheduled_classes"] == fin["scheduled_classes"]
 
 
-def test_october_run_via_api_is_exact_replay(api):
+def test_uploaded_month_run_via_api_is_exact_replay(api):
     a = student("OC1", "Beginner 1")
     b = student("OC2", "Basic 2", "I")
     classes = weekly("Tuesday", "07:00 PM", "BRYN", [a]) + weekly("Saturday", "06:00 AM", "PAXTON", [b])

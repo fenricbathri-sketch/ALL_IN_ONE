@@ -7,9 +7,6 @@ import pytest
 # No background plan computation in tests (it would run threads against the test databases)
 os.environ.setdefault("MK_BACKGROUND_PLANS", "0")
 
-# Anonymised academy data (real schedule shape, pseudonymous names) for the replay tests.
-# Never point this at real academy files.
-os.environ.setdefault("SCHEDULER_DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "academy_sample"))
 # Tests run on SQLite temp files. They NEVER use SCHEDULER_DB_URL (that may be a real database).
 # Postgres mode: set SCHEDULER_TEST_PG_URL to a THROW-AWAY Postgres with the Clevermate migrations
 # (web: `npx tsx scripts/db/serve.ts`); every scheduler table is emptied before each test.

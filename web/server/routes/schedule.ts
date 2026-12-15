@@ -88,7 +88,7 @@ const CLEVERMATE_OWNED: { re: RegExp; methods: string[]; where: string }[] = [
 function batchSeatsChanged(method: string, rest: string, body: any): string | null {
   if (method === 'POST' && rest === 'master/batches') return String(body?.batch_id || '') || '*';
   if (method === 'DELETE' && /^master\/batches\/.+/.test(rest)) return decodeURIComponent(rest.slice('master/batches/'.length));
-  if (method === 'POST' && (rest === 'master/batches/import-dataset' || /^deleted-records\/[^/]+\/restore$/.test(rest))) return '*';
+  if (method === 'POST' && /^deleted-records\/[^/]+\/restore$/.test(rest)) return '*';
   return null;
 }
 

@@ -9,49 +9,20 @@ from app.config import DEFAULT_CONFIG, SystemConfig
 from app.engine.dynamic_scheduler import run_dynamic_scheduler
 from app.engine.scheduler import run_scheduler, validate_schedule_integrity
 from app.engine.validator import validate_schedule_state
-from app.ingestion.excel_parser import parse_excel_file
 from app.outputs.monthly_matrix_excel import generate_monthly_matrix_excel
+from tests.sample_academy import install_sample, sample_coaches, sample_schedule
+from tests.test_absolute_v3_rules import fresh_db  # noqa: F401
 
-BASE_TEST_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-from app.data_paths import data_file
-cand_paths = [
-    data_file("Oct26_Schedule_Final.xlsx"),
-    os.path.join(BASE_TEST_DIR, "sample_data", "Oct'26 Schedule_FRESH-1.xlsx"),
-    os.path.join(BASE_TEST_DIR, "sample_data", "Oct26_Schedule_Final.xlsx"),
-    os.path.join(BASE_TEST_DIR, "backend", "data", "Oct26_Schedule_Final.xlsx")
-]
-REFERENCE_EXCEL_PATH = next((p for p in cand_paths if os.path.exists(p)), cand_paths[1])
 
 @pytest.fixture
-def reference_data():
-    from app.engine.reference_scheduler import get_reference_engine
-    eng = get_reference_engine()
-    if not eng.is_loaded:
-        eng.load_reference()
-    if eng.student_models and len(eng.student_models) >= 100:
-        return eng.student_models, eng.coach_models
-
-    students, coaches = [], []
-    if os.path.exists(REFERENCE_EXCEL_PATH):
-        try:
-            with open(REFERENCE_EXCEL_PATH, "rb") as f:
-                students, coaches, _ = parse_excel_file(f.read(), DEFAULT_CONFIG)
-        except Exception:
-            pass
-    if len(students) < 50:
-        from app.storage.database import load_master_data_db
-        d = load_master_data_db()
-        if d.get("students"):
-            students = [StudentModel.model_validate(s) for s in d["students"]]
-            coaches = [CoachModel.model_validate(c) for c in d["coaches"]]
-    if len(students) < 50:
-        pytest.skip("private academy reference data (data/reference_oct_schedule.json) is not present")
-    return students, coaches
+def reference_data(fresh_db):  # noqa: F811
+    install_sample()
+    return [StudentModel(**s) for s in sample_schedule()[0]], [CoachModel(**c) for c in sample_coaches()]
 
 # -----------------------------------------------------------------------------
-# Test 1: September / Reference Excel Behavioral Simulation & October 2026
+# Test 1: a full uploaded month
 # -----------------------------------------------------------------------------
-def test_1_reference_data_october_generation(reference_data):
+def test_1_uploaded_month_generation(reference_data):
     students, coaches = reference_data
     assert len(students) >= 100, f"Expected 100+ students, got {len(students)}"
     assert len(coaches) >= 7, f"Expected 7+ coaches, got {len(coaches)}"
@@ -82,10 +53,7 @@ def test_1_reference_data_october_generation(reference_data):
         config=DEFAULT_CONFIG
     )
     assert len(excel_bytes) > 5000, "Generated Excel byte stream is unexpectedly small"
-    # October is kept as history (decided by the user), so its known coach-qualification gaps
-    # are reported by the export but do not fail this test. Every other rule must still pass.
-    new_violations = [v for v in export_violations if "Coach Qualification Violation" not in v]
-    assert not new_violations, f"Excel validation failed: {new_violations[:3]}"
+    assert not export_violations, f"Excel validation failed: {export_violations[:3]}"
 
 # -----------------------------------------------------------------------------
 # Test 2: November 2026 (30 Days) - Future Month without code changes

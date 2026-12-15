@@ -6,7 +6,7 @@ Calculates date-specific remaining available 1-hour slots:
 Available slots = Valid preferred time slots - Occupied time slots - Unavailable periods - Ineligible slots.
 Fully synchronized with SQLite database, Master Data coaches, effective schedule, and academy operating hours.
 Windows, daily caps and monthly caps come from config.coach_schedule_limits (§5). Coaches without an entry
-(GRIER, MABEL, SAGE) use the weekday start times and daily maximums they taught in the Absolute schedule.
+(GRIER, MABEL, SAGE) use the weekday start times and daily maximums they taught in the Uploaded schedule.
 """
 
 from app.engine.clock import current_month
@@ -16,7 +16,7 @@ from collections import defaultdict
 
 from app.config import canonical_coach_name, is_non_teaching_staff, WEEKDAY_NAMES
 from app.engine.rule_engine import (
-    absolute_month, get_active_config, get_coach_reference, resolve_coach_canonical_name,
+    uploaded_month, get_active_config, get_coach_reference, resolve_coach_canonical_name,
     parse_time_to_minutes, format_minutes_to_time,
     check_intervals_overlap, get_operating_window
 )
@@ -65,18 +65,18 @@ def get_academy_operating_windows(day_name: str) -> List[Tuple[int, int]]:
     return [(earliest, latest)] if latest > earliest else []
 
 
-# Derived availability is recomputed only when the Absolute schedule baseline changes
+# Derived availability is recomputed only when the Uploaded schedule baseline changes
 _DERIVED_CACHE: Dict[str, Any] = {"key": None, "by_coach": {}}
 
 
 def _absolute_baseline() -> Optional[Dict[str, Any]]:
-    """The reference academy's Absolute schedule baseline; None for an academy with its own configuration."""
-    month = absolute_month()
+    """The built-in test academy's uploaded schedule; None for an academy with its own configuration."""
+    month = uploaded_month()
     return get_active_baseline_db(month) if month else None
 
 
 def get_absolute_schedule_classes() -> List[Dict[str, Any]]:
-    """Classes of the active Absolute schedule (October 2026) baseline; empty when none exists."""
+    """Classes of the uploaded schedule; empty when there is none."""
     base = _absolute_baseline()
     return list(base.get("classes_data", [])) if base else []
 
@@ -84,8 +84,8 @@ def get_absolute_schedule_classes() -> List[Dict[str, Any]]:
 def get_derived_coach_availability(coach_name: str, absolute_baseline: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     Availability of a coach with no config limits entry, from the weekday start times they taught in the
-    Absolute schedule: {weekday: {"starts": [...], "daily_cap": int}}. Empty when they taught nothing.
-    absolute_baseline: the active Absolute schedule baseline when the caller already loaded it.
+    Uploaded schedule: {weekday: {"starts": [...], "daily_cap": int}}. Empty when they taught nothing.
+    absolute_baseline: the active Uploaded schedule baseline when the caller already loaded it.
     """
     base = absolute_baseline if absolute_baseline is not None else _absolute_baseline()
     # Row ids restart in every database file, so the key also names the database and the baseline's contents
@@ -161,7 +161,7 @@ def _build_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
     configured preferences, availability, qualified levels, and workload limits.
     Qualified levels come from config.coach_priority (strict); only a coach the config does not list at all
     falls back to the levels on their master record. Windows and caps come from config.coach_schedule_limits,
-    or from the Absolute schedule for GRIER, MABEL and SAGE.
+    or from the Uploaded schedule for GRIER, MABEL and SAGE.
     """
     cfg = get_active_config()
     reference = get_coach_reference(cfg)
@@ -223,7 +223,7 @@ def _build_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
         prio_map = mc.get("qualified_levels_priority") or existing.get("qualified_levels_priority", {})
 
         if existing.get("has_schedule_limits") or existing.get("derived_from_absolute_schedule"):
-            # Config table / Absolute schedule are authoritative for these coaches
+            # Config table / Uploaded schedule are authoritative for these coaches
             m_max = existing.get("monthly_max")
             m_min = existing.get("monthly_min", 0)
             avail = existing.get("availability", {})

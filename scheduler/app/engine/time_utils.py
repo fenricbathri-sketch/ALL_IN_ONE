@@ -361,11 +361,11 @@ def ends_within_operating_hours(weekday: str, start: str, config: Any = None) ->
     return start_min + cfg.class_duration_minutes <= latest
 
 def _record_ids(student_id: Optional[str]) -> frozenset:
-    """'MKS00165 & MKS00164' and 'MKS00164 & MKS00165' are the same shared record."""
+    """'A1 & A2' and 'A2 & A1' are the same shared record."""
     return frozenset(p.strip().upper() for p in re.split(r'[&,/]', str(student_id or "")) if p.strip())
 
 def is_approved_slot_exception(student_id: Optional[str], weekday: str, start: str, config: Any = None) -> bool:
-    """True only for the approved record's own exception slot (the approved Saturday 9:00 PM class)."""
+    """True only for the approved record's own exception slot."""
     ids = _record_ids(student_id)
     target = parse_time_to_minutes(start or "")
     if not ids or target is None:
@@ -439,7 +439,7 @@ def allowed_start_slots(student: Any, weekday: str, config: Any = None) -> List[
 def coach_window_allows(coach_name: str, weekday: str, start: str, config: Any = None) -> Optional[bool]:
     """
     True if the whole class hour lies inside one of the coach's working windows that weekday (and the day
-    cap is not 0). None when the coach has no table entry: derive availability from the absolute schedule.
+    cap is not 0). None when the coach has no table entry: derive availability from the uploaded schedule.
     """
     from app.config import get_coach_schedule_limits
     cfg = _cfg(config)
@@ -477,7 +477,7 @@ def coach_monthly_limits(coach_name: str, config: Any = None) -> Tuple[Optional[
 
 def derive_coach_availability_from_classes(classes: List[dict], coach_name: str) -> dict:
     """
-    Availability of a coach with no table entry (GRIER, MABEL, SAGE), from the absolute schedule's
+    Availability of a coach with no table entry (GRIER, MABEL, SAGE), from the uploaded schedule's
     classes (dicts with 'date' ISO or 'day', 'time_slot' or 'time', 'coach_name' or 'coach').
     Returns {weekday: {"starts": ['08:00 PM', ...], "daily_cap": most classes taught on one date of that weekday}}.
     No monthly limit applies to these coaches.
@@ -547,12 +547,12 @@ def check_coach_new_placement(
         day = derived_availability.get(weekday)
         norm = normalize_start_time(start)
         if not day or norm not in day.get("starts", []):
-            return False, f"{coach_name} did not teach at {weekday} {start} in the absolute schedule"
+            return False, f"{coach_name} did not teach at {weekday} {start} in the uploaded schedule"
         if classes_that_day >= day.get("daily_cap", 0):
             return False, f"{coach_name} already has {classes_that_day} classes that day (max {day.get('daily_cap', 0)} on {weekday})"
-        return True, "Matches the coach's absolute-schedule availability"
+        return True, "Matches the coach's uploaded-schedule availability"
 
     derived = [canonical_coach_name(c) for c in cfg.absolute_schedule_derived_coaches]
     if canonical_coach_name(coach_name) in derived:
-        return False, f"{coach_name}'s availability must be derived from the absolute schedule first"
+        return False, f"{coach_name}'s availability must be derived from the uploaded schedule first"
     return True, "No configured window or cap for this coach"

@@ -200,7 +200,7 @@ def onboard_new_coaches(coaches: Optional[List[Dict[str, Any]]] = None) -> List[
     """
     A newly created coach whom config.coach_priority does not list for any level is added to the levels on
     their master record (official levels only), last in each level; the existing order is left as it is.
-    Coaches governed by the qualification matrix, Absolute-schedule coaches (GRIER, MABEL, SAGE) and
+    Coaches governed by the qualification matrix, Uploaded-schedule coaches (GRIER, MABEL, SAGE) and
     coordinators are never added this way. Returns the coaches added.
     """
     from app.storage.database import load_master_data_db

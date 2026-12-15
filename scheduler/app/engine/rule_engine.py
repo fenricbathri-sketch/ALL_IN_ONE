@@ -14,16 +14,25 @@ from app.engine.time_utils import (
     parse_window_list, normalize_start_time, format_minutes_to_slot_time
 )
 
-# Reference academy only: the month whose active baseline is the Absolute schedule (protected, source of every recurring
-# pattern). Engine code asks absolute_month(), because no other academy has such a month.
-ABSOLUTE_SCHEDULE_MONTH = "2026-10"
-
-def absolute_month(config=None) -> str:
+def uploaded_month(config=None, month: str = "") -> str:
     """
-    The reference academy's protected month; "" for an academy with its own configuration, where every month is ordinary
-    and only a published month is locked. "" sorts before every month and no month equals it.
+    Built-in test academy only: the month whose schedule was uploaded (its classes are replayed exactly and give the weekly
+    patterns). The latest one up to `month` when given, else the latest of all; "" when nothing was uploaded.
+    Always "" for an academy with its own configuration: there every month is ordinary and only a published month is locked.
+    No month is ever fixed in the code. "" sorts before every month and no month equals it.
     """
-    return ABSOLUTE_SCHEDULE_MONTH if is_reference_academy(config or get_active_config()) else ""
+    if not is_reference_academy(config or get_active_config()):
+        return ""
+    from app.engine.reference_scheduler import is_engine_or_seeded_baseline
+    from app.storage.database import get_active_baseline_db, list_active_baselines_db
+    uploaded = []
+    for row in reversed(list_active_baselines_db()):
+        base = get_active_baseline_db(row["month"])
+        if base and base.get("classes_data") and not is_engine_or_seeded_baseline(base):
+            if not month or row["month"] <= month:
+                return row["month"]
+            uploaded.append(row["month"])
+    return uploaded[0] if uploaded else ""
 
 def get_active_config():
     """
@@ -117,7 +126,7 @@ def build_coach_reference(config=None) -> CaseInsensitiveDict:
     Coach reference built from config: qualified levels (coach_priority membership), weekday windows,
     daily caps and monthly caps (coach_schedule_limits), coordinator role and tournament role.
     Coaches without a limits entry (GRIER, MABEL, SAGE, new coaches) have empty availability
-    and daily limits here; their availability is derived from the Absolute schedule
+    and daily limits here; their availability is derived from the Uploaded schedule
     (coach_availability_service.get_derived_coach_availability).
     """
     cfg = config or get_active_config()
@@ -469,7 +478,7 @@ def classify_tournament(
     return False, ""
 
 def is_established_slot(student: Dict[str, Any], day_name: str, start: str) -> bool:
-    """True if this weekday/start is the student's own recurring slot in the Absolute schedule (kept as-is)."""
+    """True if this weekday/start is the student's own recurring slot in the Uploaded schedule (kept as-is)."""
     rec = (student or {}).get("recurring_slots") or {}
     entry = rec.get(day_name)
     if not entry:
@@ -558,7 +567,7 @@ def validate_all_rules_for_occurrence(
                 })
         else:
             # Slot permission gate (§4): permission-only, discontinued or unlisted starts need an explicit grant.
-            # A student's own recurring slot in the Absolute schedule is their established pattern and is kept.
+            # A student's own recurring slot in the Uploaded schedule is their established pattern and is kept.
             for sid in student_ids:
                 s_obj = student_master_map.get(sid, {})
                 if not s_obj or is_established_slot(s_obj, day_name, start_str):

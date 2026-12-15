@@ -32,7 +32,7 @@ Rule checks on edits: rule_engine.validate_all_rules_for_occurrence (per class, 
   validator.execute_transactional_mutation (whole-state, before/after findings)
 ```
 
-Two "profiles" coexist everywhere: **Legacy Scheduler** (legacy; absolute October-2026 schedule, `pattern_source="absolute_month"`)
+Two "profiles" coexist everywhere: **Legacy Scheduler** (tests only, config profile `reference`; patterns from the uploaded month, `pattern_source="latest_uploaded"`)
 and **Clevermate** (`config.profile == "clevermate"`, `pattern_source="latest_locked"`, fixed quota, engine-built
 tournaments, closures). Many branches test `getattr(cfg, "profile", "") == "clevermate"`.
 
@@ -98,7 +98,7 @@ lets callers test unsaved closures (holiday_plan).
   taught + daily cap; derived-but-missing → refused; else no limit.
 
 ### engine/rule_engine.py (914) — rule checks for one class, coach reference
-- `ABSOLUTE_SCHEDULE_MONTH="2026-10"` (`:17`, duplicated in reference_scheduler `:310`).
+- `uploaded_month()`: the test academy's uploaded month, read from its database; `""` for Clevermate. No month is fixed in the code (October 2026 was deleted 2026-12-15).
 - `LEVEL_MAP`, `STAGES` (legacy, unused for compatibility), `TOURNAMENT_GROUPS` (`:51`, from DEFAULT_CONFIG at import).
 - Qualification: `coach_qualified_levels` (`:86`), `is_coach_qualified(coach, level)` (`:96`) = coach listed in
   `config.coach_priority[level]`; coordinators never. **This is the single qualification rule.**
@@ -139,8 +139,6 @@ An override of 0 counts as complete (`:54`).
 - `to_scheduled_class` (`:187`): protected & untouched keeps stored labels; adds "short by" soft notice for new G/L.
 
 ### engine/reference_scheduler.py (754) — source of patterns, protected months, replay/projection
-- `ReferenceScheduleEngine` (`:20`) loads legacy `reference_oct_schedule.json` / `Oct26_Schedule_Final.xlsx` (Legacy Scheduler
-  fallback only). Fabricates ids `MKS{row}` when missing (`:173`).
 - `MIN_RECURRING_OCCURRENCES = 2` (`:313`) — **the recurrence rule**.
 - Generators `RECURRENCE_GENERATOR="recurring_pattern_v2"`, `ENGINE_RUN_GENERATOR="monthly_engine_run_v1"` (`:324`);
   `is_current_generated_baseline` / `is_engine_or_seeded_baseline` (`:328/:332`) decide which baselines are protected.
@@ -148,8 +146,8 @@ An override of 0 counts as complete (`:54`).
 - `routine_overrides(from, before)` (`:394`): owner Q87 — active exception records with `after.permanent`
   (`add_student`, `move`) become the student's weekly slot; move drops the old weekday.
 - `load_absolute_source(before_month)` (`:444`): Clevermate → latest locked month < before_month + overrides;
-  Legacy Scheduler → active 2026-10 baseline, else JSON. `get_protected_month_source(month)` (`:483`): Clevermate → locked months;
-  Legacy Scheduler → 2026-10 always, other months only admin-uploaded active baselines.
+  test academy → latest uploaded month. `get_protected_month_source(month)` (`:483`): Clevermate → locked months;
+  test academy → months with an uploaded baseline.
 - `derive_recurring_patterns(classes, overrides)` (`:517`) → `(patterns, one_offs)`; pattern = most common
   (start, coach) per weekday with ≥2 dates (ties: earliest time, coach name); overrides win (`permanent: True`).
 - `recurring_dates`, `recurring_monthly_quota` (dynamic quota = matching dates).
@@ -205,10 +203,6 @@ An override of 0 counts as complete (`:54`).
   `qualified_coaches`; `below_monthly_min`; `check_new_class` (`:88`) → table/derived via `check_coach_new_placement`,
   else master-data timings/daily max/monthly max.
 - `CoachSelector` (`:133`): legacy selection (substitute flag, `RULE_COACH_PREFERRED_TIMING` hard/soft). No engine caller.
-
-### engine/batch_scheduler.py (293) — legacy
-`load_dataset_daily_schedule` (September CSV), `run_batch_based_scheduler` (master batches → classes on weekly slots,
-warnings only). Legacy Scheduler-era; not used by `run_scheduler`.
 
 ### engine/tournaments.py (205) — Clevermate automatic Sunday tournaments
 - `tournaments_auto_for(month, cfg)` (`:27`): profile clevermate, `tournament_mode=="automatic"`, month ≥
@@ -409,8 +403,7 @@ Singleton `engine_queue` worker thread; `enqueue_task` merges a queued task of s
    `validator._recurring_allowance` (`validator.py:56`) and `generate_assignments` call `derive_recurring_patterns`
    **without routine_overrides** and `load_absolute_source()` without a month → can disagree with the real build
    (`scheduler.py:400`). In Clevermate `load_absolute_source(None)` = latest locked month overall.
-8. Derived coach availability always reads the **2026-10** baseline (`coach_availability_service.py:55,79,450`) even
-   in Clevermate latest_locked mode.
+8. (Fixed 2026-12-15) Derived coach availability came from a fixed October baseline; Clevermate never uses it now.
 9. `_run_engine`: if `target_dates` is empty, `state` stays None → `AttributeError` at `scheduler.py:536`.
 10. `validate_schedule_integrity` overlap check compares exact `time_slot` strings (`scheduler.py:94`), misses
     partial overlaps (notice only).
@@ -431,8 +424,8 @@ Singleton `engine_queue` worker thread; `enqueue_task` merges a queued task of s
     `#10b981/#38bdf8/#f59e0b` in coach summaries (`effective_schedule_service.py:991–998`), emoji in WhatsApp text
     (`:937,943`).
 17. `batch_naming.allocate_students_to_subdivisions` ignores `existing_subdivisions` and its overflow check is dead.
-18. Dead/legacy: `batch_scheduler.py`, `CoachSelector`, `BatchGroup/group_students_for_slot`, `ENGINE_SETTINGS["weights"]`,
-    `STAGES`, `TOURNAMENT_GROUPS`, bitmask helpers (only `build_*_mask` users outside?), `ReferenceScheduleEngine` Excel path.
+18. Dead/legacy: `CoachSelector`, `BatchGroup/group_students_for_slot`, `ENGINE_SETTINGS["weights"]`,
+    `STAGES`, `TOURNAMENT_GROUPS`, bitmask helpers (only `build_*_mask` users outside?).
 19. `engine_queue.enqueue_task` defaults month to "2026-10" (`:88`, `:156`); `get_status` locks the class-level lock
     shared with singleton creation (fine, but coarse).
 20. `CoachSelector.get_priority_rank` reads `monthly_coach_assignments` by raw name while the check uses upper-case

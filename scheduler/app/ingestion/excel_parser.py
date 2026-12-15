@@ -11,107 +11,8 @@ openpyxl = LazyModule("openpyxl")
 
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
-from app.config import DEFAULT_CONFIG, SystemConfig
+from app.config import DEFAULT_CONFIG, SystemConfig, canonical_coach_name
 from app.storage.database import load_master_data_db, save_all_master_batches_db
-
-COACH_ALIAS_MAP = {
-    "bryn": "BRYN",
-    "brynmor": "BRYN",
-    "brynmor k": "BRYN",
-    "brynmor k trainer": "BRYN",
-    "bryn trainer": "BRYN",
-    "bryn k trainer": "BRYN",
-    "grier": "GRIER",
-    "grierson": "GRIER",
-    "dean": "DEAN",
-    "demi": "DEAN",
-    "arlo": "ARLO",
-    "sage": "SAGE",
-    "abby": "ABBY",
-    "paxton": "PAXTON",
-    "mabel": "MABEL",
-    "hope": "HOPE"
-}
-
-STANDARD_COACH_DEFAULTS = {
-    "grier": {
-        "coach_name": "GRIER",
-        "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1"],
-        "monthly_capacity_min": 35, "monthly_capacity_max": 40,
-        "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
-        "sunday_pref": "Available", "preferred_timings": "Evening (4 PM - 9 PM)"
-    },
-    "grierson": {
-        "coach_name": "GRIER",
-        "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1"],
-        "monthly_capacity_min": 35, "monthly_capacity_max": 40,
-        "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
-        "sunday_pref": "Available", "preferred_timings": "Evening (4 PM - 9 PM)"
-    },
-    "dean": {
-        "coach_name": "DEAN",
-        "levels_handled": ["Beginner 1", "Beginner 2", "Early Intermediate 1", "Early Intermediate 2", "Intermediate 1", "Intermediate 2"],
-        "monthly_capacity_min": 70, "monthly_capacity_max": 78,
-        "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 0,
-        "sunday_pref": "No Sunday Tournaments", "preferred_timings": "Midday & Evening"
-    },
-    "arlo": {
-        "coach_name": "ARLO",
-        "levels_handled": ["Early Intermediate 2", "Intermediate 1", "Intermediate 2"],
-        "monthly_capacity_min": 16, "monthly_capacity_max": 20,
-        "mon_max": 3, "tue_max": 3, "wed_max": 3, "thu_max": 3, "fri_max": 3, "sat_max": 4, "sun_max": 2,
-        "sunday_pref": "Available", "preferred_timings": "Evening (6 PM - 9 PM)"
-    },
-    "sage": {
-        "coach_name": "SAGE",
-        "levels_handled": ["Beginner 2", "Early Intermediate 1", "Early Intermediate 2", "Intermediate 1", "Intermediate 2"],
-        "monthly_capacity_min": 0, "monthly_capacity_max": 8,
-        "mon_max": 3, "tue_max": 3, "wed_max": 3, "thu_max": 3, "fri_max": 3, "sat_max": 4, "sun_max": 0,
-        "sunday_pref": "No Sunday Tournaments", "preferred_timings": "Evening"
-    },
-    "bryn": {
-        "coach_name": "BRYN",
-        "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2"],
-        "monthly_capacity_min": 30, "monthly_capacity_max": 60,
-        "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
-        "sunday_pref": "Available", "preferred_timings": "Morning & Evening"
-    },
-    "brynmor": {
-        "coach_name": "BRYN",
-        "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2"],
-        "monthly_capacity_min": 30, "monthly_capacity_max": 60,
-        "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
-        "sunday_pref": "Available", "preferred_timings": "Morning & Evening"
-    },
-    "abby": {
-        "coach_name": "ABBY",
-        "levels_handled": ["Basic 1", "Basic 2", "Beginner 1"],
-        "monthly_capacity_min": 30, "monthly_capacity_max": 60,
-        "mon_max": 3, "tue_max": 3, "wed_max": 3, "thu_max": 3, "fri_max": 3, "sat_max": 4, "sun_max": 2,
-        "sunday_pref": "Available", "preferred_timings": "Morning (6 AM - 8 AM) & Evening"
-    },
-    "paxton": {
-        "coach_name": "PAXTON",
-        "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1", "Early Intermediate 2", "Intermediate 1", "Intermediate 2"],
-        "monthly_capacity_min": 40, "monthly_capacity_max": 90,
-        "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
-        "sunday_pref": "Available", "preferred_timings": "All Operating Hours"
-    },
-    "mabel": {
-        "coach_name": "MABEL",
-        "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1"],
-        "monthly_capacity_min": 20, "monthly_capacity_max": 60,
-        "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
-        "sunday_pref": "Available", "preferred_timings": "Evening & Weekend"
-    },
-    "hope": {
-        "coach_name": "HOPE",
-        "levels_handled": [],
-        "monthly_capacity_min": 0, "monthly_capacity_max": 20,
-        "mon_max": 0, "tue_max": 0, "wed_max": 0, "thu_max": 0, "fri_max": 0, "sat_max": 0, "sun_max": 5,
-        "sunday_pref": "Available", "preferred_timings": "Sunday Tournaments"
-    }
-}
 
 class ExcelParsingError:
     def __init__(self, sheet: str, row: int, column: str, message: str, severity: str = "ERROR"):
@@ -230,7 +131,7 @@ def parse_monthly_schedule_workbook(
     config: SystemConfig
 ) -> Tuple[List[StudentModel], List[CoachModel], List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
-    Parses a monthly matrix Excel schedule workbook (like the reference September/October workbook).
+    Parses a monthly matrix Excel schedule workbook.
     Extracts:
     1. Students with full batch identity (e.g. G Beginner1), level, rating, planned classes, and day preferences.
     2. Coaches that appear in the sheet, mapped to master configs/defaults.
@@ -423,11 +324,8 @@ def parse_monthly_schedule_workbook(
         top_coach_tuple = b_info["coaches"].most_common(1)
         fixed_trainer = top_coach_tuple[0][0] if top_coach_tuple else "Unassigned"
         # Normalize coach name
-        c_lower = fixed_trainer.lower()
-        if c_lower in COACH_ALIAS_MAP:
-            fixed_trainer = COACH_ALIAS_MAP[c_lower]
-        elif fixed_trainer != "Unassigned":
-            fixed_trainer = fixed_trainer.upper()
+        if fixed_trainer != "Unassigned":
+            fixed_trainer = canonical_coach_name(fixed_trainer)
 
         b_type = b_info["batch_type"]
         lvl = b_info["level"]
@@ -450,23 +348,15 @@ def parse_monthly_schedule_workbook(
         })
         batch_counter += 1
 
-    # Build Coaches list
+    # Coaches named in the file only (other spellings come from the academy's own coach aliases)
     existing_data = load_master_data_db()
     existing_coaches_map = {c["coach_name"].strip().lower(): CoachModel(**c) for c in existing_data.get("coaches", [])}
 
     coaches: List[CoachModel] = []
-    all_coach_keys = set(COACH_ALIAS_MAP.values())
-    for raw_c in coaches_found:
-        c_clean = raw_c.strip().lower()
-        resolved = COACH_ALIAS_MAP.get(c_clean, raw_c.strip().title())
-        all_coach_keys.add(resolved)
-
-    for c_name in sorted(list(all_coach_keys)):
+    for c_name in sorted({canonical_coach_name(raw_c) for raw_c in coaches_found} - {""}):
         c_key = c_name.lower()
         if c_key in existing_coaches_map:
             coaches.append(existing_coaches_map[c_key])
-        elif c_key in STANDARD_COACH_DEFAULTS:
-            coaches.append(CoachModel(**STANDARD_COACH_DEFAULTS[c_key]))
         else:
             coaches.append(CoachModel(
                 coach_name=c_name,
@@ -494,7 +384,7 @@ def parse_excel_file(
 ) -> Tuple[List[StudentModel], List[CoachModel], List[Dict[str, Any]]]:
     """
     Reads an uploaded Excel file, automatically detecting:
-    1. Monthly Schedule Matrix format (reference schedule like September/October).
+    1. Monthly Schedule Matrix format.
     2. Master Data format (sheets 'Students' and 'Coaches').
     Returns parsed students, coaches, and error dicts.
     """
@@ -749,7 +639,7 @@ def parse_excel_file(
                     except (ValueError, TypeError):
                         return default_val
 
-                canonical_coach = COACH_ALIAS_MAP.get(c_name.lower(), c_name.upper())
+                canonical_coach = canonical_coach_name(c_name)
                 coach = CoachModel(
                     coach_name=canonical_coach,
                     levels_handled=valid_handled,

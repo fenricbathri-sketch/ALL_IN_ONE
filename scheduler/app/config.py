@@ -40,9 +40,6 @@ COACH_QUALIFICATION_MATRIX: Dict[str, Tuple[int, int]] = {
 # Coaches always kept at the bottom of every level list they are qualified for (new coach).
 BOTTOM_PRIORITY_COACHES = ["VINCE"]
 
-# The one approved Saturday 9:00 – 10:00 PM class. Never offered to anyone else.
-SATURDAY_9PM_EXCEPTION_RECORD_ID = "MKS00165 & MKS00164"
-
 # Bump when the defaults below change in a way older saved configs must be migrated to.
 CONFIG_SCHEMA_VERSION = 2
 
@@ -59,7 +56,7 @@ def canonical_coach_name(name: Optional[str]) -> str:
 
 def is_reference_academy(cfg: Any = None) -> bool:
     """
-    True only for the reference academy, whose people, level names and protected October 2026 month are constants in this
+    True only for the reference academy, whose people and level names are constants in this
     code (kept for its regression tests). An academy that brings its own configuration (profile "clevermate") must never see
     them: everything it uses comes from its own data.
     """
@@ -246,7 +243,7 @@ def get_default_coach_schedule_limits() -> Dict[str, CoachScheduleLimits]:
 def get_coach_schedule_limits(coach_name: str, config: Optional["SystemConfig"] = None) -> Optional[CoachScheduleLimits]:
     """
     The coach's table entry, or None when the coach has no entry (GRIER, MABEL, SAGE, new coaches).
-    None is the hook: the engine must derive that coach's availability from the absolute schedule
+    None is the hook: the engine must derive that coach's availability from the uploaded schedule
     (see time_utils.derive_coach_availability_from_classes).
     """
     cfg = config or active_config()
@@ -566,7 +563,7 @@ def get_default_rules_registry() -> List[ConstraintRule]:
         ConstraintRule(
             rule_id="RULE_COACH_WINDOWS_CAPS",
             name="Coach Weekday Windows, Daily & Monthly Caps",
-            description="New placements respect each coach's weekday working windows, daily class cap and monthly min/max. Coaches without a table entry (GRIER, MABEL, SAGE) are limited to the weekday start times they taught in the absolute schedule.",
+            description="New placements respect each coach's weekday working windows, daily class cap and monthly min/max. Coaches without a table entry (GRIER, MABEL, SAGE) are limited to the weekday start times they taught in the uploaded schedule.",
             category="Coach Capability",
             constraint_type="HARD_CONSTRAINT",
             enabled=True,
@@ -599,8 +596,8 @@ class SystemConfig(BaseModel):
     # "dynamic" = reference academy (an existing student gets every date of their usual weekdays); "fixed" = the student's
     # monthly number every month (Clevermate: the academy quota, 12)
     quota_mode: str = "dynamic"
-    # Where existing students' weekly patterns come from: the reference academy's absolute month, or the latest locked month
-    pattern_source: str = "absolute_month"
+    # Where existing students' weekly patterns come from: the latest locked month, or (built-in test academy) the latest uploaded one
+    pattern_source: str = "latest_uploaded"
     # Display names of the batch type codes and the under-size wording ("Squad short by 1")
     batch_type_labels: Dict[str, str] = Field(default_factory=lambda: {"G": "Group", "L": "Limited", "I": "Individual"})
     short_by_wording: bool = False
@@ -709,14 +706,10 @@ class SystemConfig(BaseModel):
         **{day: "21:00" for day in WEEKDAY_NAMES[:6]}, "Sunday": "15:00"
     })
     class_duration_minutes: int = 60
-    approved_slot_exceptions: List[ApprovedSlotException] = Field(default_factory=lambda: [
-        ApprovedSlotException(
-            student_id=SATURDAY_9PM_EXCEPTION_RECORD_ID, weekday="Saturday", start="09:00 PM",
-            note="The only approved Saturday 9:00 – 10:00 PM class"
-        )
-    ])
+    # One student's (or a shared record's) approved class outside the slot table; none by default
+    approved_slot_exceptions: List[ApprovedSlotException] = Field(default_factory=list)
 
-    # Coach windows and caps for new placements. A coach with no entry derives availability from the absolute schedule.
+    # Coach windows and caps for new placements. A coach with no entry derives availability from the uploaded schedule.
     coach_schedule_limits: Dict[str, CoachScheduleLimits] = Field(default_factory=get_default_coach_schedule_limits)
     absolute_schedule_derived_coaches: List[str] = ["GRIER", "MABEL", "SAGE"]
 

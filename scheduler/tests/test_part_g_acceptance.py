@@ -47,19 +47,19 @@ from app.storage.database import (
     get_exception_records_db,
     save_exception_record_db,
     revert_exception_record_db,
-    seed_october_baseline_if_missing,
     get_connection,
     save_schedule_db,
     get_schedule_db
 )
 from app.engine.baseline_service import generate_next_month_draft
+from tests.sample_academy import install_sample
 
 client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def setup_test_environment():
-    """Ensures database and master data are initialized with October 2026 baseline."""
-    seed_october_baseline_if_missing()
+    """The made-up sample academy with its uploaded month, unless the test database already has it."""
+    install_sample()
     ensure_active_data()
     base = get_active_baseline_db("2026-10")
     students = base["students_data"] if (base and base.get("students_data")) else ACTIVE_DATA.get("students", [])
@@ -291,7 +291,7 @@ def test_3_batch_conversion_chain():
 def test_4_circled_c_capacity():
     month = "2026-10"
     cls_date = "2026-10-06"
-    cls_slot = "06:00 PM"
+    cls_slot = "08:00 PM"  # free for this coach in the sample month
     cls_coach = "Brynmor"
     stu_ids_8 = [f"STU_C8_{i}" for i in range(1, 9)]
     stu_id_9 = "STU_C8_9"
@@ -349,8 +349,9 @@ def test_4_circled_c_capacity():
 
     # Verify ⓒ visible everywhere in effective schedule
     eff = get_effective_schedule(month)
-    matching = [c for c in eff["scheduled_classes"] if c["date"] == cls_date and c["time_slot"] == cls_slot]
-    assert len(matching) > 0
+    matching = [c for c in eff["scheduled_classes"] if c["date"] == cls_date and c["time_slot"] == cls_slot
+                and resolve_coach_canonical_name(c["coach_name"]) == resolve_coach_canonical_name(cls_coach)]
+    assert len(matching) == 1
     target_c = matching[0]
     assert len(target_c["student_ids"]) == 9
     assert target_c["is_compensation"] is True
@@ -364,7 +365,8 @@ def test_4_circled_c_capacity():
     # Engine re-run keeps it
     client.post("/api/schedule/run", json={"start_date": "2026-10-01", "end_date": "2026-10-31"})
     eff_after_run = get_effective_schedule(month)
-    c_kept = next((c for c in eff_after_run["scheduled_classes"] if c["date"] == cls_date and c["time_slot"] == cls_slot), None)
+    c_kept = next((c for c in eff_after_run["scheduled_classes"] if c["date"] == cls_date and c["time_slot"] == cls_slot
+                   and resolve_coach_canonical_name(c["coach_name"]) == resolve_coach_canonical_name(cls_coach)), None)
     assert c_kept is not None
     assert c_kept["is_compensation"] is True
 
@@ -462,7 +464,8 @@ def test_6_circled_c_move():
     # Pick an existing class on 15 Oct from baseline
     oct_15_classes = [c for c in base["classes_data"] if c.get("date") == "2026-10-15"]
     assert len(oct_15_classes) > 0, "October baseline must have a class on 15 Oct"
-    target = oct_15_classes[0]
+    busy_16 = {(c["time_slot"], c["coach_name"]) for c in base["classes_data"] if c.get("date") == "2026-10-16"}
+    target = next(c for c in oct_15_classes if (c["time_slot"], c["coach_name"]) not in busy_16)
     t_slot = target["time_slot"]
     t_coach = target["coach_name"]
     t_students = target.get("student_ids", [])
@@ -710,8 +713,8 @@ def test_10_delete_coach():
     ensure_active_data()
     master = load_master_data_db()
     students = [s for s in master["students"] if s.get("student_level") in CURRENT_CONFIG.coach_priority]
-    target = next((s for s in students if s["student_id"] == "MKS00219"), students[0] if students else None)
-    student_id = target["student_id"] if target else "MKS00219"
+    target = next((s for s in students if s["student_id"] == "SMP0025"), students[0] if students else None)
+    student_id = target["student_id"] if target else "SMP0025"
     stored_level = target["student_level"] if target else "Beginner 1"
     test_coach_name = CURRENT_CONFIG.coach_priority[stored_level][-1]
     original_row = next((c for c in master["coaches"] if c["coach_name"].upper() == test_coach_name.upper()), None)
@@ -832,7 +835,7 @@ def test_12_attention_count_consistency():
     resolve_resp = client.post("/api/schedule/exception/apply", json={
         "month": month,
         "date": "2026-10-29",
-        "time_slot": "06:00 PM",
+        "time_slot": "08:00 PM",
         "coach_name": "Brynmor",
         "action_type": "add",
         "affected_student_ids": test_sids,

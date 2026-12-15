@@ -15,6 +15,14 @@ from app.storage.database import (
     delete_single_coach_db
 )
 from app.engine.effective_schedule_service import get_effective_schedule
+from tests.sample_academy import install_sample
+
+
+@pytest.fixture(autouse=True)
+def _sample_academy():
+    """The made-up sample academy with its uploaded month, unless the test database already has it."""
+    install_sample()
+
 
 def test_output1_daily_whatsapp_format_and_batch_details():
     """Verify that Output 1 coach slots include batch details and student information for WhatsApp export."""

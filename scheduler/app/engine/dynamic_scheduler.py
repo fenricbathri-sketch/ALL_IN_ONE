@@ -510,7 +510,7 @@ def place_new_students(
     return state, results
 
 def derive_all_coach_availability(classes: List[Dict[str, Any]], config: SystemConfig) -> Dict[str, dict]:
-    """Absolute-schedule availability for every coach without a table entry (GRIER, MABEL, SAGE)."""
+    """Uploaded-schedule availability for every coach without a table entry (GRIER, MABEL, SAGE)."""
     return {
         canonical_coach_name(c): derive_coach_availability_from_classes(classes, c)
         for c in config.absolute_schedule_derived_coaches

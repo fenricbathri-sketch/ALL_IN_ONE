@@ -1,4 +1,4 @@
-"""Month plans (absolute schedule / baselines).
+"""Month plans (uploaded schedule / baselines).
 
 Moved out of app/main.py unchanged (UPGRADE_PLAN Part 0, step 0b): same paths, bodies and responses.
 Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG are read through `_m`
@@ -18,7 +18,6 @@ router = APIRouter()
 @router.get("/api/baseline/status")
 def get_baseline_status_api(month: Optional[str] = Query(default=None)):
     month = month or current_month()
-    seed_october_baseline_if_missing()
     active_b = get_active_baseline_db(month)
     draft_b = get_draft_baseline_db(month)
     history = list_baselines_for_month_db(month)
@@ -58,12 +57,6 @@ async def upload_baseline_excel_api(
 ):
     if not (file.filename or "").lower().endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Only Excel files (.xlsx, .xls) are allowed.")
-    # The protected month only refuses a file while it has an active schedule (after Clear All it can be loaded again)
-    if month in protected_baseline_months() and get_active_baseline_db(month):
-        raise HTTPException(
-            status_code=409,
-            detail=f"{month} is the protected absolute schedule; a new baseline cannot be uploaded for it. {EXCEPTION_FLOW_HINT}"
-        )
     try:
         parts = month.split("-")
         yr, mo = int(parts[0]), int(parts[1])
@@ -115,7 +108,7 @@ async def upload_baseline_excel_api(
         before=None,
         after={"version": next_ver, "file_name": file.filename, "student_count": parsed_res["student_count"]},
         violated_rules=parsed_res.get("baseline_exceptions", []),
-        source_page="Absolute Schedule",
+        source_page="Uploaded Schedule",
         month=month
     )
 
@@ -130,12 +123,6 @@ async def upload_baseline_excel_api(
 
 @router.post("/api/baseline/activate")
 def activate_baseline_api(req: BaselineActivationRequest):
-    # The absolute schedule month is protected: its active baseline is never replaced (spec §1)
-    if req.month in protected_baseline_months() and get_active_baseline_db(req.month):
-        raise HTTPException(
-            status_code=409,
-            detail=f"{req.month} is the protected absolute schedule; its active baseline cannot be replaced. {EXCEPTION_FLOW_HINT}"
-        )
     ok = activate_baseline_db(req.month, req.version, req.user or "Admin")
     if not ok:
         raise HTTPException(status_code=400, detail="Could not activate baseline version.")
@@ -149,7 +136,7 @@ def activate_baseline_api(req: BaselineActivationRequest):
         before={"status": "Draft"},
         after={"status": "Active", "version": req.version},
         violated_rules=[],
-        source_page="Absolute Schedule",
+        source_page="Uploaded Schedule",
         month=req.month
     )
 
@@ -205,7 +192,7 @@ def get_actual_completed_schedule_api(
     current_date: Optional[str] = Query(default=None)
 ):
     """
-    Rule 2: Absolute Schedule — Actual Completed Schedule Display
+    Rule 2: Uploaded Schedule — Actual Completed Schedule Display
     Displays schedule data ONLY up to the previous completed calendar day (Current Date - 1 Day).
     Strictly excludes the current day's schedule and all upcoming dates in the current month.
     Pure non-destructive read filter over effective schedule without mutating underlying database records.
@@ -284,7 +271,7 @@ def generate_next_month_api(req: Dict[str, Any]):
     if t_month_str in protected_baseline_months():
         raise HTTPException(
             status_code=409,
-            detail=f"{t_month_str} is the protected absolute schedule month; its baseline is never regenerated."
+            detail=f"{t_month_str} is the protected uploaded schedule month; its baseline is never regenerated."
         )
 
     try:
@@ -300,7 +287,7 @@ def generate_next_month_api(req: Dict[str, Any]):
         before=None,
         after={"source_month": source_month, "target_month": t_month_str},
         violated_rules=[],
-        source_page="Absolute Schedule",
+        source_page="Uploaded Schedule",
         month=t_month_str
     )
 
@@ -315,7 +302,7 @@ def promote_effective_api(req: Dict[str, Any]):
     if month in protected_baseline_months():
         raise HTTPException(
             status_code=409,
-            detail=f"{month} is the protected absolute schedule month; ⓒ exceptions stay an overlay and are never promoted into its baseline."
+            detail=f"{month} is the protected uploaded schedule month; ⓒ exceptions stay an overlay and are never promoted into its baseline."
         )
     eff = get_effective_schedule(month)
     promoted_classes = [c for c in eff["scheduled_classes"] if not c.get("is_compensation")]

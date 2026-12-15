@@ -14,13 +14,9 @@ from app.engine import clock
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.config import (
-    batch_type_label, canonical_coach_name, is_non_teaching_staff, level_number, normalize_batch_type, tournament_eligibility
+    batch_type_label, canonical_coach_name, is_non_teaching_staff, is_reference_academy, level_number, normalize_batch_type, tournament_eligibility
 )
-from app.engine.rule_engine import absolute_month
 from app.engine.student_status import available_share, current_break, is_left, resume_due, student_breaks
-
-# The month of the admin's absolute schedule: the protected source of every recurring pattern (spec §1, §2)
-ABSOLUTE_SCHEDULE_MONTH = "2026-10"
 
 SEVERITY_ORDER = {"action": 0, "info": 1}
 
@@ -160,7 +156,7 @@ def _normalize_created_at(value: Any) -> str:
 
 def recurring_pattern(classes: Iterable[Dict[str, Any]]) -> Tuple[Dict[str, Dict[str, Tuple[str, str]]], Dict[str, List[str]]]:
     """
-    Spec §2 recurrence from the absolute schedule's classes. A weekday recurs for a student when they had a
+    Spec §2 recurrence from the uploaded schedule's classes. A weekday recurs for a student when they had a
     class on it at least twice; its (time, coach) is the most common pair (ties: earliest time, then coach).
     Returns ({student_id: {weekday: (time, coach)}}, {student_id: [one-off weekdays]}).
     """
@@ -187,30 +183,6 @@ def recurring_pattern(classes: Iterable[Dict[str, Any]]) -> Tuple[Dict[str, Dict
             else:
                 one_offs.setdefault(sid, []).append(weekday)
     return recurring, one_offs
-
-
-def is_auto_generated_baseline(baseline: Dict[str, Any]) -> bool:
-    """True for baselines the system produced itself (seed / engine draft), not ones the admin uploaded."""
-    uploaded_by = str(baseline.get("uploaded_by") or "")
-    file_name = str(baseline.get("file_name") or "")
-    return "Seed" in uploaded_by or uploaded_by.startswith("Engine Draft") or file_name.startswith("Generated_Draft_from_")
-
-
-def stale_seeded_baselines(active_baselines: List[Dict[str, Any]], source_baseline: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """
-    Active baselines of months after the absolute schedule month that the system generated from the old data,
-    i.e. auto-generated before the current absolute schedule baseline was activated (spec §1).
-    """
-    if not source_baseline or not absolute_month():
-        return []  # only the reference academy ever had months seeded from old data
-    source_created = _normalize_created_at(source_baseline.get("created_at"))
-    stale = []
-    for b in active_baselines:
-        if str(b.get("month", "")) <= absolute_month():
-            continue
-        if is_auto_generated_baseline(b) and _normalize_created_at(b.get("created_at")) < source_created:
-            stale.append(b)
-    return stale
 
 
 def _level_unknown(student: Dict[str, Any], config) -> bool:
@@ -246,7 +218,6 @@ def build_attention_issues(
     inactive_students: Optional[List[Dict[str, Any]]] = None,
     month_baseline: Optional[Dict[str, Any]] = None,
     source_baseline: Optional[Dict[str, Any]] = None,
-    active_baselines: Optional[List[Dict[str, Any]]] = None,
     latest_schedule: Optional[Dict[str, Any]] = None,
     exception_records: Optional[List[Dict[str, Any]]] = None,
     config=None,
@@ -258,8 +229,8 @@ def build_attention_issues(
     """
     Builds every Attention issue for `month` from current data (spec §7). Inputs:
     - students / coaches: active master records; inactive_students: archived / removed ones.
-    - month_baseline: the month's Active baseline; source_baseline: the Active absolute-schedule baseline.
-    - active_baselines: metadata of every month's Active baseline (stale-seed detection).
+    - month_baseline: the month's Active baseline; source_baseline: the uploaded month's baseline
+      (built-in test academy only).
     - latest_schedule: the latest engine run (used only when it covers `month`).
     - exception_records: the month's active ⓒ exception records.
     - effective_classes: the month's effective classes, scanned for rule breaks in future months.
@@ -269,14 +240,16 @@ def build_attention_issues(
     """
     today_str = (today or clock.today()).isoformat()
     label = month_label(month)
-    first_month = absolute_month(config)  # "" outside the reference academy: every month is an ordinary, generated month
-    new_student = "new student " if first_month else ""
+    # Built-in test academy only: the uploaded month its patterns come from; "" otherwise (every month is an ordinary one)
+    reference_academy = is_reference_academy(config)
+    first_month = str((source_baseline or {}).get("month") or "") if reference_academy else ""
+    new_student = "new student " if reference_academy else ""
     is_future_month = month > first_month
     # Outside the reference academy there is nothing to remind about when the engine builds the Sunday tournaments itself,
     # or when the student already has a place in one this month
     from app.engine.tournaments import tournaments_auto_for
-    engine_builds_tournaments = not first_month and config is not None and tournaments_auto_for(month, config)
-    in_tournament: Set[str] = set() if first_month else {
+    engine_builds_tournaments = not reference_academy and config is not None and tournaments_auto_for(month, config)
+    in_tournament: Set[str] = set() if reference_academy else {
         sid for c in effective_classes or [] if c.get("tournament") or c.get("is_tournament") for sid in c.get("student_ids") or []}
     exception_records = exception_records or []
     inactive_students = inactive_students or []
@@ -289,10 +262,7 @@ def build_attention_issues(
     for sid in whole_month_break:
         covered.update({("NO_CLASSES", sid), ("QUOTA_NOT_GIVEN", sid)})
 
-    # Stale auto-seeded baselines never count as real schedules
-    stale = stale_seeded_baselines(active_baselines or [], source_baseline)
-    stale_months = {b.get("month") for b in stale}
-    month_baseline_usable = bool(month_baseline) and month not in stale_months
+    month_baseline_usable = bool(month_baseline)
 
     latest_in_month = None
     if latest_schedule and str(latest_schedule.get("start_date", ""))[:7] == month:
@@ -316,7 +286,7 @@ def build_attention_issues(
     if is_future_month:
         has_class.update(sid for sid, days in recurring.items() if days)
 
-    # Unplaced NEW students of the latest run (existing students keep their absolute-schedule pattern; a gap
+    # Unplaced NEW students of the latest run (existing students keep their uploaded-schedule pattern; a gap
     # in that pattern is reported as NO_CLASSES / one-off instead)
     unplaced_records = [
         rec for rec in (latest_in_month or {}).get("unscheduled_records", []) or []
@@ -325,7 +295,7 @@ def build_attention_issues(
     ]
     unplaced_ids: Set[str] = {rec["student_id"] for rec in unplaced_records}
 
-    # 1. The month's absolute-schedule baseline exceptions (historical violations are preserved, only reported)
+    # 1. The month's uploaded-schedule baseline exceptions (historical violations are preserved, only reported)
     if month_baseline_usable:
         version = month_baseline.get("version", 1)
         for exc in month_baseline.get("baseline_exceptions", []) or []:
@@ -401,7 +371,7 @@ def build_attention_issues(
         if month >= first_month and sid not in has_class and sid not in unplaced_ids \
                 and ("NO_CLASSES", sid) not in covered:
             if is_future_month and not is_new:
-                text = f"{who}: no recurring weekday in the {month_label(ABSOLUTE_SCHEDULE_MONTH)} absolute schedule, so no classes in {label}."
+                text = f"{who}: no recurring weekday in the {month_label(first_month)} schedule, so no classes in {label}."
             elif is_new:
                 text = f"{who}: {new_student + 'with ' if new_student else ''}no classes in {label} yet."
             else:
@@ -486,7 +456,7 @@ def build_attention_issues(
                 continue
             days = ", ".join(one_offs[sid])
             issues.append(_make_issue(_issue_id("ONE_OFF", month, sid), "ONE_OFF_CLASS", "info",
-                                      f"{_student_label(student_map[sid], sid)}: the single {days} class in {month_label(ABSOLUTE_SCHEDULE_MONTH)} does not recur in {label}.",
+                                      f"{_student_label(student_map[sid], sid)}: the single {days} class in {month_label(first_month)} does not recur in {label}.",
                                       student_id=sid, student_name=student_map[sid].get("student_name")))
 
     # 5. Archived / removed students still sitting in upcoming classes of a protected schedule
@@ -510,18 +480,6 @@ def build_attention_issues(
             issues.append(_make_issue(_issue_id("INACTIVE_STUDENT", month, sid), "INACTIVE_STUDENT_SCHEDULED", "action",
                                       f"{_student_label(inactive_map[sid], sid)} is {status} but still in {len(upcoming[sid])} upcoming class(es) in {label} (first {first[0]} {first[1]} {first[2]}). Remove them through the exception flow.",
                                       student_id=sid, student_name=inactive_map[sid].get("student_name"), date_str=first[0]))
-
-    # 6. Auto-seeded baselines built from the old data, for this month and later ones
-    for b in stale:
-        b_month = str(b.get("month", ""))
-        if b_month < month:
-            continue
-        issues.append(_make_issue(
-            _issue_id("STALE_BASELINE", b_month, f"v{b.get('version', 1)}", b.get("id")), "STALE_BASELINE", "action",
-            f"The active {month_label(b_month)} baseline (v{b.get('version', 1)}, {b.get('student_count', 0)} students, "
-            f"{b.get('class_count', 0)} classes) was auto-generated on {_normalize_created_at(b.get('created_at'))[:10]} from old data, "
-            f"before the {month_label(ABSOLUTE_SCHEDULE_MONTH)} absolute schedule. Regenerate it from the absolute schedule?"
-        ))
 
     # Unique ids (first wins), then a deterministic order: action first
     seen: Set[str] = set()
@@ -585,8 +543,8 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
                          config=None, coach_monthly_max: Optional[Dict[str, int]] = None,
                          coaches: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """
-    Rule breaks in a generated month's classes. Existing students keep their October weekday, time and coach,
-    so a break October already had repeats here; nothing is changed, it is reported for the admin to fix.
+    Rule breaks in a generated month's classes. Existing students keep their usual weekday, time and coach,
+    so an earlier break repeats here; nothing is changed, it is reported for the admin to fix.
     One issue per weekly slot (weekday, start, coach) and rule, naming the dates it happens on.
     """
     from app.config import active_config, batch_max_capacity, is_isolated_level
@@ -614,7 +572,7 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
         weekday = _class_weekday(cls)
         latest = str((cfg.latest_class_end or {}).get(weekday) or ("15:00" if weekday == "Sunday" else "21:00"))
         close = int(latest[:2]) * 60 + int(latest[3:5])
-        if (start + (cfg.class_duration_minutes or 60) > close and not (weekday == "Saturday" and sids == ["MKS00165 & MKS00164"])
+        if (start + (cfg.class_duration_minutes or 60) > close
                 and not any(is_approved_slot_exception(x, weekday, str(cls.get("time_slot", "")).split("-")[0].strip(), cfg) for x in sids)):
             closing = f"{(close // 60) % 12 or 12}:{close % 60:02d} {'AM' if close < 720 else 'PM'}"
             note("ENDS_AFTER_HOURS", "action", cls, f"the class ends after {closing}")

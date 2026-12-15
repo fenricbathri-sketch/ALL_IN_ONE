@@ -162,7 +162,7 @@ def test_clear_all_then_new_people(client, monkeypatch):
 
 def test_coach_names_are_never_rewritten(client):
     """The reference academy's spellings (DEMI was DEAN there) mean nothing elsewhere; an academy's own aliases still work."""
-    from app.engine.rule_engine import absolute_month, get_coach_reference, resolve_coach_canonical_name
+    from app.engine.rule_engine import uploaded_month, get_coach_reference, resolve_coach_canonical_name
     c = coach("DEMI", {"Level 1": 1})
     c["clevermate_profile_id"], c["aliases"] = "cm-DEMI", ["Coach D"]
     save_single_coach_db(c)
@@ -172,7 +172,7 @@ def test_coach_names_are_never_rewritten(client):
         assert resolve_coach_canonical_name(name) == name
     assert resolve_coach_canonical_name("coach d") == "DEMI"
     assert set(get_coach_reference()) == {"DEMI"}  # no coordinator from another academy
-    assert absolute_month() == ""
+    assert uploaded_month() == ""
 
 
 @pytest.mark.parametrize("auto", [True, False])
@@ -212,7 +212,7 @@ def test_engine_settings_follow_the_academy(client):
 @pytest.mark.parametrize("broken", ["unreadable", "empty"])
 def test_the_live_database_never_falls_back_to_the_reference_academy(fresh_db, monkeypatch, broken):  # noqa: F811
     """On Postgres a configuration that is missing or cannot be read keeps the academy's last one, or fails: the engine
-    never goes on with the reference academy's levels and coaches, and its sample schedules are never loaded."""
+    never goes on with the reference academy's levels and coaches."""
     from app import clevermate_config as cc
     from app.storage import database as db
 
@@ -242,8 +242,40 @@ def test_the_live_database_never_falls_back_to_the_reference_academy(fresh_db, m
         live.setitem(cc._CACHE, "config", last)
         assert cc.apply_clevermate_profile([], None, used.append) is last
         assert used == [last]
-        db.seed_october_baseline_if_missing()
-        db.seed_september_baseline_if_missing()
-    conn = get_connection()
-    assert conn.execute("SELECT COUNT(*) FROM absolute_baselines").fetchone()[0] == 0
-    conn.close()
+
+
+def test_no_month_is_fixed_and_no_old_schedule_exists_in_the_engine():
+    """Owner 2026-12-15: October 2026 is deleted. The engine names no month, ships no schedule file and loads none."""
+    import pathlib
+    import app
+    from app.storage import database as db
+    root = pathlib.Path(app.__file__).parent
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"october|september|[\"']20\d\d-\d\d[\"']|MKS\d|oct_", text, re.IGNORECASE), path
+    assert [p.name for p in root.rglob("*") if p.suffix in (".json", ".tsv", ".txt", ".xlsx", ".db", ".csv")] == []
+    assert not [n for n in vars(db) if n.startswith("seed_")]
+
+
+def test_an_excel_import_brings_in_only_the_people_in_the_file(client):
+    """The import used to add every coach of the old academy and rewrite names that looked like theirs (DEMI → DEAN)."""
+    import io
+    import pandas as pd
+    from app import main as m
+    from app.ingestion.excel_parser import parse_excel_file
+    fill()
+    m.ensure_active_data()
+    book = io.BytesIO()
+    with pd.ExcelWriter(book) as w:
+        pd.DataFrame([{"Student ID": "ZZ900", "Student Name": "Pupil New", "Student Level": "Level 1", "Batch Type": "G",
+                       "Required Classes": 12, "Monday": "18:00-21:00"}]).to_excel(w, sheet_name="Students", index=False)
+        pd.DataFrame([{"Coach Name": n, "Levels Handled": "Level 1"} for n in ("Demi", "Grierson")]).to_excel(w, sheet_name="Coaches", index=False)
+    students, coaches, _ = parse_excel_file(book.getvalue(), m.CURRENT_CONFIG)
+    assert [s.student_id for s in students] == ["ZZ900"]
+    assert sorted(c.coach_name for c in coaches) == ["DEMI", "GRIERSON"]
+
+
+def test_a_monthly_matrix_import_adds_no_coach_of_its_own(client):
+    import inspect
+    from app.ingestion import excel_parser
+    assert not re.search(r"\b(BRYN\w*|ABBY|MABEL|PAXTON|GRIER|VINCE|DEAN|ARLO|SAGE|HOPE)\b", inspect.getsource(excel_parser), re.IGNORECASE)

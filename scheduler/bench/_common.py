@@ -49,7 +49,6 @@ def prepare_env(db_path: str, fake_now: str):
     os.environ["MK_FAKE_NOW"] = fake_now
     os.environ.pop("SCHEDULER_DB_URL", None)
     os.environ.pop("SCHEDULER_TEST_PG_URL", None)
-    os.environ.setdefault("SCHEDULER_DATA_DIR", os.path.join(SCHEDULER_DIR, "tests", "fixtures", "academy_sample"))
     if SCHEDULER_DIR not in sys.path:
         sys.path.insert(0, SCHEDULER_DIR)
 

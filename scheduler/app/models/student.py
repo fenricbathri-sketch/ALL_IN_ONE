@@ -58,7 +58,7 @@ class StudentModel(BaseModel):
     start_date: Optional[str] = Field(None, description="Mid-month start date")
     notes: Optional[str] = Field("", description="Administrative notes")
     is_active: bool = Field(True, description="Active status")
-    # Set by the absolute-schedule import when level / batch type were not given; cleared when the admin sets them
+    # Set by the uploaded-schedule import when level / batch type were not given; cleared when the admin sets them
     level_unresolved: bool = Field(False, description="Level not known yet")
     batch_type_unresolved: bool = Field(False, description="Batch type (G/L/I) not known yet")
     # Clevermate (features/06 C2): a preference change "from next month" — that month's build places the student afresh

@@ -16,6 +16,14 @@ from app.storage.database import (
     save_single_student_db,
     delete_single_student_db
 )
+from tests.sample_academy import install_sample
+
+
+@pytest.fixture(autouse=True)
+def _sample_academy():
+    """The made-up sample academy with its uploaded month, unless the test database already has it."""
+    install_sample()
+
 
 client = TestClient(app)
 
@@ -109,18 +117,12 @@ def test_priority_matrix_move_rank():
 # 2. ABSOLUTE SCHEDULE MULTI-MONTH PERSISTENCE & LOADING (Section 5)
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Spec §1: November / December are no longer auto-seeded from the old data, so only the past month (September)
-# and the absolute month (October) have a persisted schedule here; future months are covered below.
+# Only an uploaded month has a schedule here; future months stay empty until generated (covered below).
 @pytest.mark.parametrize("month_key, min_classes, min_students", [
-    ("2026-09", 400, 130),
-    ("2026-10", 350, 110),
+    ("2026-10", 250, 110),
 ])
-def test_absolute_schedule_loads_correct_month(month_key, min_classes, min_students):
-    """Verify selecting Sep, Oct, Nov, Dec 2026 loads their actual persisted schedule."""
-    # The past month (September) is seeded only once October's absolute schedule exists, so load October first
-    # (an earlier test did this by chance on SQLite; the Postgres reset empties the baselines before every test)
-    from app.engine.rule_engine import ABSOLUTE_SCHEDULE_MONTH
-    assert client.get(f"/api/effective-schedule/{ABSOLUTE_SCHEDULE_MONTH}").status_code == 200
+def test_uploaded_schedule_loads_correct_month(month_key, min_classes, min_students):
+    """Selecting an uploaded month loads its own schedule."""
     res = client.get(f"/api/effective-schedule/{month_key}")
     assert res.status_code == 200
     data = res.json()

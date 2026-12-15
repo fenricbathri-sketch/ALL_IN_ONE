@@ -17,6 +17,15 @@ from app.storage.database import (
     save_schedule_db, get_schedule_db, compute_master_data_fingerprint,
     save_single_student_db, save_single_coach_db
 )
+from tests.sample_academy import install_sample
+
+
+@pytest.fixture(autouse=True)
+def _sample_academy(request):
+    """The made-up sample academy with its uploaded month, unless the test database already has it."""
+    if "test_10_" not in request.node.name:  # that test needs an empty database
+        install_sample()
+
 
 client = TestClient(app)
 
@@ -360,6 +369,25 @@ def test_9_manual_operations_reject_hard_constraint_violations():
         assert "unknown" in resp2.json()["detail"].lower()
 
 
+def test_9b_a_hand_edit_keeps_the_other_classes_of_a_part_month_run():
+    """A run over part of a month has no baseline: adding a class must keep the run's own classes in the stored schedule."""
+    ACTIVE_DATA["students"] = [
+        StudentModel(student_id=f"STU_{x}", student_name=f"Student {x}", student_level="Basic 1", batch_type="G",
+                     required_classes=2).model_dump() for x in "AB"]
+    ACTIVE_DATA["coaches"] = [CoachModel(coach_name="ABBY", levels_handled=["Basic 1"], mon_max=4, monthly_capacity_max=10).model_dump()]
+    res = run_scheduler([StudentModel(**s) for s in ACTIVE_DATA["students"]], [CoachModel(**c) for c in ACTIVE_DATA["coaches"]],
+                        date(2026, 9, 7), date(2026, 9, 7), DEFAULT_CONFIG).model_dump()
+    save_schedule_db(res)
+    had = {c["class_id"] for c in res["scheduled_classes"]}
+    assert had
+    used = {c["time_slot"][:8] for c in res["scheduled_classes"]}
+    free = next(t for t in ("07:00 PM", "08:00 PM", "06:00 PM") if t not in used)
+    resp = client.post(f"/api/schedule/{res['schedule_id']}/classes", json={
+        "coach_name": "ABBY", "date": "2026-09-07", "time_slot": free, "student_level": "Basic 1", "batch_type": "G", "student_ids": []})
+    assert resp.status_code == 200, resp.text
+    assert had < {c["class_id"] for c in get_schedule_db(res["schedule_id"])["scheduled_classes"]}
+
+
 def test_10_master_data_fingerprint_invalidation_and_finalized_guard(tmp_path, monkeypatch):
     """
     Test 10: Changing master data or config invalidates old schedule fingerprint.
@@ -378,7 +406,8 @@ def test_10_master_data_fingerprint_invalidation_and_finalized_guard(tmp_path, m
         {"coach_name": "GRIER", "levels_handled": ["Basic 1"], "monthly_capacity_min": 0, "monthly_capacity_max": 20}
     )
 
-    # Get active schedule (Draft)
+    # Build the month (a read never builds it), then get the active schedule (Draft)
+    assert client.post("/api/schedule/run", json={"year": 2026, "month": 10}).status_code == 200
     resp = client.get("/api/schedule/latest/active")
     assert resp.status_code == 200
     sched_data = resp.json()

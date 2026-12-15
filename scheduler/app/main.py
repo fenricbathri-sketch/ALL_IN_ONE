@@ -45,17 +45,17 @@ from app.storage.database import (
     save_baseline_db, get_active_baseline_db, get_draft_baseline_db, get_baseline_by_version_db,
     activate_baseline_db, discard_draft_baseline_db, list_baselines_for_month_db,
     save_exception_record_db, get_exception_records_db, revert_exception_record_db,
-    log_audit_event_db, get_audit_logs_db, log_activity_db, get_activity_db, seed_october_baseline_if_missing,
+    log_audit_event_db, get_audit_logs_db, log_activity_db, get_activity_db,
     get_finalized_schedule_for_range_db, list_active_baselines_db,
     get_resolved_attention_issue_ids_db, resolve_attention_issue_db
 )
-from app.outputs.attention_issues import ABSOLUTE_SCHEDULE_MONTH, build_attention_issues, count_issues
+from app.outputs.attention_issues import build_attention_issues, count_issues
 from app.engine.effective_schedule_service import get_effective_schedule, ScheduleEventBus
 from app.engine.baseline_service import (
     generate_monthly_excel_template, parse_baseline_excel_file, generate_next_month_draft
 )
 from app.engine.rule_engine import (
-    validate_all_rules_for_occurrence, resolve_coach_canonical_name, absolute_month, get_coach_reference,
+    validate_all_rules_for_occurrence, resolve_coach_canonical_name, uploaded_month, get_coach_reference,
     parse_time_to_minutes
 )
 from app.engine.time_utils import normalize_start_time
@@ -238,8 +238,6 @@ def describe_change(method: str, path: str, body: Dict[str, Any], query: Dict[st
         return ("batch", f"Batch saved: {b.get('batch_name')}", f"{b.get('batch_type')} · {b.get('level')} · {len(b.get('student_ids') or [])} students", None, None, None)
     if seg[:3] == ["api", "master", "batches"] and method == "DELETE":
         return ("batch", f"Batch deleted: {'/'.join(seg[3:])}", "", None, None, None)
-    if path == "/api/master/batches/import-dataset":
-        return ("batch", "Batches imported from the dataset", "", None, None, None)
     if path in ("/api/master/clear-all", "/api/master/all"):
         return ("data", "All master data cleared", "A backup was taken first.", None, None, None)
     if path == "/api/upload":
@@ -308,7 +306,7 @@ def describe_change(method: str, path: str, body: Dict[str, Any], query: Dict[st
     if seg[:2] == ["api", "baseline"]:
         what = {"upload": "uploaded", "activate": "activated", "discard": "discarded", "generate-next-month": "next-month draft generated",
                 "promote-effective": "promoted from the effective schedule"}.get(seg[-1], seg[-1])
-        return ("schedule", f"Absolute schedule {what}", "", month, None, None)
+        return ("schedule", f"Uploaded schedule {what}", "", month, None, None)
     return None
 
 # One change at a time (2026-12-03, tests/test_concurrency.py): five Admins pressing at the same moment each checked "is there a
@@ -541,9 +539,9 @@ def _ensure_active_data_load():
     data = load_master_data_db()
     batches = load_master_batches_db()
     cleared = is_master_cleared_db()
-    # The master_cleared flag (the engine's own Clear all) only means "empty, never re-seed". Under Clevermate the students
+    # The master_cleared flag (the engine's own Clear all) only means "empty". Under Clevermate the students
     # and batches come from Clevermate's tables, which never remove that flag: a stale flag used to hide every new student
-    # ("No master students or batches exist", 2026-12-15). Data that exists is always loaded; the flag only stops seeding.
+    # ("No master students or batches exist", 2026-12-15). Data that exists is always loaded.
     if cleared and not (data.get("students") or data.get("coaches") or batches):
         ACTIVE_DATA["students"] = []
         ACTIVE_DATA["coaches"] = []
@@ -553,11 +551,6 @@ def _ensure_active_data_load():
         ACTIVE_DATA["upload_timestamp"] = ""
         _apply_clevermate_profile(base_cfg)
         return
-
-    if not data.get("coaches") and not cleared:
-        seed_october_baseline_if_missing()
-        data = load_master_data_db()
-        batches = load_master_batches_db()
 
     ACTIVE_DATA["students"] = data.get("students", [])
     ACTIVE_DATA["coaches"] = data.get("coaches", [])
@@ -629,18 +622,18 @@ def sync_active_schedule_master_data_soon():
     _threading.Thread(target=_work, name="master-sync-soon", daemon=True).start()
 
 # ==============================================================================
-# PROTECTED SCHEDULES (spec §1): the active October absolute baseline and every Finalized schedule
+# PROTECTED SCHEDULES (spec §1): every Finalized schedule and the built-in test academy's uploaded month
 # are never regenerated or edited directly; changes go through the ⓒ exception flow.
 # ==============================================================================
 
 def protected_baseline_months() -> set:
-    """The reference academy's protected absolute month; empty for an academy with its own configuration (its published
+    """The built-in test academy's uploaded month; empty for an academy with its own configuration (its published
     months are locked through get_protected_month_source)."""
-    return {absolute_month()} - {""}
+    return {uploaded_month()} - {""}
 
 def default_month() -> str:
-    """The month meant when nothing names one: the reference academy's absolute month, otherwise the current month."""
-    return absolute_month() or current_month()
+    """The month meant when nothing names one."""
+    return current_month()
 
 def class_level(requested: Optional[str], student_ids: Optional[List[str]] = None, reference_level: str = "Basic 1") -> str:
     """A new class's level: the one asked for, else its first student's (the reference academy used a fixed default)."""
@@ -704,10 +697,18 @@ def effective_validation_base(res_dict: Dict[str, Any], month: str) -> Dict[str,
     replaced by the effective schedule (baseline + ⓒ overlay), which is what every page shows. The stored
     document does not carry the overlay, so checking it alone reports conflicts that were already removed
     and misses ones that were added.
+    A month without a baseline (a run over part of a month) exists only in the stored document: its classes are
+    kept and the overlay's added ones join them, otherwise a double booking passes and the edit drops the rest.
     """
     if not month:
         return res_dict
     eff_classes = [copy.deepcopy(c) for c in get_effective_schedule(month).get("scheduled_classes", [])]
+    if not get_active_baseline_db(month):
+        def slot(c):
+            return c.get("date"), normalize_start_time(c.get("time_slot")), resolve_coach_canonical_name(c.get("coach_name") or "")
+        stored = list(res_dict.get("scheduled_classes", []))
+        taken = {slot(c) for c in stored}
+        return dict(res_dict, scheduled_classes=stored + [c for c in eff_classes if slot(c) not in taken])
     others = [c for c in res_dict.get("scheduled_classes", []) if not str(c.get("date") or "").startswith(month)]
     return dict(res_dict, scheduled_classes=others + eff_classes)
 
@@ -722,7 +723,7 @@ def raise_if_protected(res_dict: Optional[Dict[str, Any]], class_id: Optional[st
     if protected_month:
         raise HTTPException(
             status_code=409,
-            detail=f"Class {class_id} belongs to the protected {protected_month} absolute schedule. {EXCEPTION_FLOW_HINT}"
+            detail=f"Class {class_id} belongs to the protected {protected_month} uploaded schedule. {EXCEPTION_FLOW_HINT}"
         )
 
 def finalized_schedule_guard(s_date: date, e_date: date) -> Optional[Dict[str, Any]]:
@@ -1359,7 +1360,7 @@ class ScheduleRequest(BaseModel):
 
 def engine_run_reasons(month: str) -> List[Dict[str, Any]]:
     """
-    Why a generated month differs from the absolute schedule (a class kept to capacity, a student moved to another
+    Why a generated month differs from the uploaded schedule (a class kept to capacity, a student moved to another
     coach or left for Attention, a weekday that had mixed times): shown on the Attention page for that month.
     """
     import calendar as _cal
@@ -1381,13 +1382,13 @@ def save_engine_run_baseline(res_dict: Dict[str, Any], month: str) -> Optional[D
     """
     Makes a monthly engine run the month's active baseline, so every page (all of which read the effective
     schedule: baseline + ⓒ overlay) shows what the engine produced. Earlier baselines of the month are
-    superseded, not deleted. Never for the protected absolute month, a Finalized month, or a month whose active
+    superseded, not deleted. Never for an uploaded month, a Finalized month, or a month whose active
     baseline the admin uploaded: the engine only replays those, and saving would downgrade their protection.
     Each student carries their dynamic quota for the month (scheduled classes + remaining deficit).
     """
     from app.engine.reference_scheduler import ENGINE_RUN_GENERATOR, get_protected_month_source
     from app.storage.database import list_baselines_for_month_db
-    if is_legacy_absolute_month(month) or res_dict.get("status") == "Finalized" or get_protected_month_source(month) is not None:
+    if is_uploaded_month(month) or res_dict.get("status") == "Finalized" or get_protected_month_source(month) is not None:
         return None
 
     classes = [copy.deepcopy(c) for c in res_dict.get("scheduled_classes", []) if str(c.get("date", "")).startswith(month)]
@@ -1547,15 +1548,15 @@ def create_class_via_exception(date_str: str, time_slot: str, coach_name: str, s
     return {"status": "success", "created_class_id": (created or {}).get("class_id"),
             "exception_id": (res or {}).get("exception_id") or ((res or {}).get("record") or {}).get("id")}
 
-def is_legacy_absolute_month(month: str) -> bool:
-    """Reference academy only: October 2026 was its protected absolute month. Clevermate has no such month (its locked months are
-    protected through get_protected_month_source), so October 2026 is an ordinary month there."""
-    return bool(month) and month == absolute_month()
+def is_uploaded_month(month: str) -> bool:
+    """Built-in test academy only: the month whose schedule was uploaded. An academy with its own configuration has none
+    (its locked months are protected through get_protected_month_source)."""
+    return bool(month) and month == uploaded_month()
 
 
 def month_needs_exception_flow(res_dict: Optional[Dict[str, Any]], date_str: str) -> bool:
-    """A Finalized schedule or the protected absolute month is changed only through ⓒ exception records."""
-    return bool((res_dict and res_dict.get("status") == "Finalized") or is_legacy_absolute_month((date_str or "")[:7]))
+    """A Finalized schedule or an uploaded month is changed only through ⓒ exception records."""
+    return bool((res_dict and res_dict.get("status") == "Finalized") or is_uploaded_month((date_str or "")[:7]))
 
 
 class CreateClassForStudentRequest(BaseModel):
@@ -1609,15 +1610,15 @@ def compute_attention_issues(month: str) -> List[Dict[str, Any]]:
         }
         if latest.get("is_stale") or latest.get("master_data_fingerprint") not in fresh_fps:
             latest = None
-    effective = get_effective_schedule(month) if month >= absolute_month() else {}
+    uploaded = uploaded_month()
+    effective = get_effective_schedule(month) if month >= uploaded else {}
     return build_attention_issues(
         month,
         students=ACTIVE_DATA.get("students", []),
         coaches=ACTIVE_DATA.get("coaches", []),
         inactive_students=[s for s in all_students if s.get("student_id") not in active_ids],
         month_baseline=get_active_baseline_db(month),
-        source_baseline=get_active_baseline_db(absolute_month()) if absolute_month() else None,
-        active_baselines=list_active_baselines_db(),
+        source_baseline=get_active_baseline_db(uploaded) if uploaded else None,
         latest_schedule=latest,
         exception_records=get_exception_records_db(month, status="active"),
         config=CURRENT_CONFIG,
@@ -1633,13 +1634,13 @@ class ResolveAttentionIssueRequest(BaseModel):
 
 
 # ==============================================================================
-# ABSOLUTE SCHEDULE SPACE ENDPOINTS (PART E)
+# UPLOADED SCHEDULE SPACE ENDPOINTS (PART E)
 # ==============================================================================
 
 
 def register_baseline_people(baseline: Dict[str, Any]) -> Dict[str, List[str]]:
     """
-    An activated absolute schedule brings its people into Master Data: students and coaches the master lists do
+    An activated uploaded schedule brings its people into Master Data: students and coaches the master lists do
     not have yet are added (existing records, including students who left, are never overwritten), and batches
     are built from the students when there are none (a fresh start after Clear All).
     """

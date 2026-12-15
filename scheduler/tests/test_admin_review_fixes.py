@@ -24,24 +24,28 @@ def _stored_student(sid):
     return next((s for s in load_master_data_db()["students"] if s["student_id"] == sid), None)
 
 
-# ── Protected October baseline ──────────────────────────────────────────────────────────────────
+# ── Uploaded months ─────────────────────────────────────────────────────────────────────────────
 
-def test_activate_and_upload_cannot_replace_the_protected_october_baseline(api):
+def test_an_uploaded_month_can_be_replaced_by_a_new_version_and_the_old_one_is_kept(api):
+    """No month is special: a newer upload can become the active one, and the version before it stays in the history."""
+    from app.storage.database import list_baselines_for_month_db
     a = student("PB1", "Beginner 1")
     install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
-    save_baseline_db({"month": "2026-10", "version": 2, "status": "Draft", "file_name": "other.xlsx",
-                      "uploaded_by": "Someone", "students_data": [], "classes_data": [], "created_at": "2026-10-22"})
     before = get_active_baseline_db("2026-10")
 
-    res = api.post("/api/baseline/activate", json={"month": "2026-10", "version": 2})
-    assert res.status_code == 409 and "protected" in res.json()["detail"].lower()
-
+    # An unreadable file changes nothing
     up = api.post("/api/baseline/upload", data={"month": "2026-10"},
                   files={"file": ("x.xlsx", b"not really excel", "application/octet-stream")})
-    assert up.status_code == 409
+    assert up.status_code == 400
+    assert get_active_baseline_db("2026-10")["version"] == before["version"]
 
-    after = get_active_baseline_db("2026-10")
-    assert after["version"] == before["version"] and after["file_name"] == before["file_name"]
+    new_version = before["version"] + 1
+    save_baseline_db({"month": "2026-10", "version": new_version, "status": "Draft", "file_name": "other.xlsx",
+                      "uploaded_by": "Someone", "students_data": [], "classes_data": [], "created_at": "2026-10-22"})
+    res = api.post("/api/baseline/activate", json={"month": "2026-10", "version": new_version})
+    assert res.status_code == 200, res.text
+    assert get_active_baseline_db("2026-10")["file_name"] == "other.xlsx"
+    assert {b["version"] for b in list_baselines_for_month_db("2026-10")} >= {before["version"], new_version}
 
 
 def test_activating_a_baseline_with_blocking_errors_or_missing_version_changes_nothing(fresh_db):
@@ -832,22 +836,6 @@ def test_every_set_b_plan_of_an_individual_student_keeps_one_coach(api):
 
 # ── Page-by-page audit (2026-10-23): absolute-schedule Excel, batch names, monthly numbers ─────────
 
-def test_the_academy_excel_with_its_header_below_the_students_is_read():
-    import os
-    from app.engine.baseline_service import parse_baseline_excel_file
-    from app.data_paths import data_file
-    path = data_file("Oct26_Schedule_Final.xlsx")
-    if not os.path.exists(path):
-        pytest.skip("private academy data (data/Oct26_Schedule_Final.xlsx) is not present")
-    res = parse_baseline_excel_file(open(path, "rb").read(), 2026, 10)
-    assert res["validation_report"]["blocking"] == []
-    assert res["student_count"] > 100 and res["class_count"] > 300
-    student_b = next(s for s in res["students_data"] if s["student_id"] == "MKS00037")
-    assert student_b["student_level"] == "Intermediate 2"  # "Intermediate" + batch "G Intermediate2"
-    first = sorted(c["date"] for c in res["classes_data"] if "MKS00037" in c["student_ids"])[0]
-    assert first == "2026-10-01"
-
-
 def test_activating_an_absolute_schedule_registers_new_students_and_coaches(api):
     from app.engine.baseline_service import generate_monthly_excel_template
     _future_month_setup()
@@ -866,14 +854,13 @@ def test_activating_an_absolute_schedule_registers_new_students_and_coaches(api)
     assert stored["student_level"] == "Beginner 1" and stored["batch_type"] == "I"
 
 
-def test_the_protected_month_can_be_loaded_again_after_clear_all(api):
+def test_an_uploaded_month_can_be_loaded_again_after_clear_all(api):
     from app.engine.baseline_service import generate_monthly_excel_template
     a = student("PM1", "Beginner 1")
     install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
     rows = [{"name": "Student PM1", "id": "PM1", "level": "Beginner 1", "batch": "GBN1-01", "planned": 1,
              "classes": {"2026-10-06": ("07:00 PM", "BRYN")}}]
     file = ("oct.xlsx", generate_monthly_excel_template(2026, 10, rows=rows), "application/octet-stream")
-    assert api.post("/api/baseline/upload", data={"month": "2026-10"}, files={"file": file}).status_code == 409
     assert api.post("/api/master/clear-all").status_code == 200
     up = api.post("/api/baseline/upload", data={"month": "2026-10"}, files={"file": file})
     assert up.status_code == 200, up.text

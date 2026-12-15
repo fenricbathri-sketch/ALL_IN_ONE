@@ -15,6 +15,14 @@ from app.main import app
 from app.engine.rule_engine import validate_all_rules_for_occurrence, COACH_REFERENCE
 from app.engine.effective_schedule_service import get_effective_schedule
 from app.storage.database import get_active_baseline_db, revert_exception_record_db, save_single_coach_db
+from tests.sample_academy import install_sample
+
+
+@pytest.fixture(autouse=True)
+def _sample_academy():
+    """The made-up sample academy with its uploaded month, unless the test database already has it."""
+    install_sample()
+
 
 client = TestClient(app)
 
@@ -255,12 +263,12 @@ def test_rule_4_deleted_coach_reassignment_workflow():
         "time_slot": "10:00 AM - 11:00 AM",
         "coach_name": temp_coach,
         "action_type": "add",
-        "affected_student_ids": ["MKS00219"],
+        "affected_student_ids": ["SMP0025"],
         "after": {
             "student_level": "Beginner 1",
             "batch_type": "G",
             "batch_name": "G-Beginner 1-Sat10",
-            "student_ids": ["MKS00219"],
+            "student_ids": ["SMP0025"],
             "day": "Saturday"
         },
         "subtype": "normal_assignment",

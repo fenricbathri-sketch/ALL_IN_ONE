@@ -11,7 +11,7 @@ Read-only: nothing here writes to the database. Every rule comes from config (sp
   Basic 1 never mixes.
 - Coach qualification from config.coach_priority; the coordinator (HOPE) never teaches.
 - Slot table and explicit-permission gate; classes end by 9:00 PM (Sunday 3:00 PM).
-- Coach windows, daily and monthly caps for new classes (GRIER, MABEL, SAGE: Absolute schedule).
+- Coach windows, daily and monthly caps for new classes (GRIER, MABEL, SAGE: Uploaded schedule).
 - Sunday tournaments are a separate system: tournament classes are never offered here, and a
   tournament-eligible student is not given Sunday regular classes (their Sunday need goes to Attention).
 - Same input, same output: every list is sorted on explicit keys.
@@ -172,7 +172,7 @@ def build_student_availability_mask(student: Dict[str, Any], day_name: str) -> i
 def build_coach_availability_mask(coach_name: str, coach_master: Dict[str, Any], day_name: str) -> int:
     """
     Builds 48-bit mask of coach availability intersected with academy hours.
-    Uses config windows (or the Absolute schedule for GRIER, MABEL, SAGE), then the master record.
+    Uses config windows (or the Uploaded schedule for GRIER, MABEL, SAGE), then the master record.
     """
     hours_mask = get_operating_hours_mask(day_name)
     from app.engine.coach_availability_service import get_unified_coaches_dict
@@ -627,7 +627,7 @@ def check_new_class_feasibility(
     """
     Whether a NEW class for the student at (coach, date, start) is allowed: student date/slot gate,
     coach qualification, overlap, and the coach's window, daily cap and monthly max (config §5;
-    Absolute-schedule availability for GRIER, MABEL, SAGE; master record for new coaches).
+    Uploaded-schedule availability for GRIER, MABEL, SAGE; master record for new coaches).
     """
     cfg = ctx.cfg
     canon = resolve_coach_canonical_name(coach)
@@ -857,7 +857,7 @@ def generate_new_slot_candidates(
     Generates new exact-level class options across the whole month for every qualified coach:
     - Only slot-table starts the student may use (standard, or explicitly granted), on available days.
     - Only coaches listed for the student's level in config; coordinators never.
-    - Each coach's weekday window, daily cap and monthly max (config §5 / Absolute schedule).
+    - Each coach's weekday window, daily cap and monthly max (config §5 / Uploaded schedule).
     - T4: Coach already teaching that day, placed back-to-back (no idle gaps).
     - T5: Any other feasible start.
     max_candidates: upper bound of options kept per coach (earliest dates first).

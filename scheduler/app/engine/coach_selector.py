@@ -30,7 +30,7 @@ class NewPlacementCoachRules:
     """
     Coach rules for NEW placements (new students and explicit reschedules), spec §3 and §5:
     strict qualification from config.coach_priority, coordinators never, per-weekday windows, daily and
-    monthly caps from config.coach_schedule_limits, absolute-schedule availability for coaches without a table
+    monthly caps from config.coach_schedule_limits, uploaded-schedule availability for coaches without a table
     entry, and the coach's own master-data limits for any other (new) coach.
     Overlap with the coach's other classes is checked by the caller, which knows every class of the day.
     """
@@ -126,7 +126,7 @@ class NewPlacementCoachRules:
                 derived_availability=self.derived_availability.get(key)
             )
 
-        # A coach with no table entry and no absolute-schedule history: their master-data limits apply
+        # A coach with no table entry and no uploaded-schedule history: their master-data limits apply
         if day_name == "Sunday" and coach.sunday_pref and str(coach.sunday_pref).strip().lower() in ["not available", "no", "off"]:
             return False, f"{key} is not available on Sundays"
         slot_range = f"{start} – {format_minutes_to_slot_time(start_min + self.config.class_duration_minutes)}"

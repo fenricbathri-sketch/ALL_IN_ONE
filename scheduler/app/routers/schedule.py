@@ -37,7 +37,7 @@ def trigger_scheduling_run(req: ScheduleRequest):
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
     else:
-        # No month given: the reference academy's absolute month, otherwise the current month
+        # No month given: the current month
         s_date = datetime.strptime(default_month(), "%Y-%m").date()
         e_date = date(s_date.year, s_date.month, calendar.monthrange(s_date.year, s_date.month)[1])
 
@@ -45,9 +45,9 @@ def trigger_scheduling_run(req: ScheduleRequest):
         raise HTTPException(status_code=400, detail="start_date cannot be after end_date.")
 
     # A Finalized schedule is never overwritten by a new run: return it unchanged. The one exception is a run
-    # inside the protected absolute month: that run is an exact replay of the protected baseline, so it cannot
+    # inside the built-in test academy's uploaded month: that run is an exact replay of the protected baseline, so it cannot
     # change protected content, and it is saved as a new row (older Finalized rows are left untouched).
-    is_absolute_replay = is_legacy_absolute_month(s_date.strftime("%Y-%m")) and is_legacy_absolute_month(e_date.strftime("%Y-%m"))
+    is_absolute_replay = is_uploaded_month(s_date.strftime("%Y-%m")) and is_uploaded_month(e_date.strftime("%Y-%m"))
     protected = None if is_absolute_replay else finalized_schedule_guard(s_date, e_date)
     if protected is not None:
         return protected
@@ -129,8 +129,8 @@ def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str,
                                  "deterministic": all(i.get("deterministic", True) for i in collector["v2"])}
         if collector.get("proposal_id"):  # written by Apply (shadow.apply_proposal): the proposal this build is
             res_dict["engine_v2"]["proposal_id"] = collector["proposal_id"]
-    # Reference academy only: its protected month is a replay, so the run is final. Any other month stays a draft.
-    if is_legacy_absolute_month(s_date.strftime("%Y-%m")) and is_legacy_absolute_month(e_date.strftime("%Y-%m")):
+    # Built-in test academy only: its uploaded month is a replay, so the run is final. Any other month stays a draft.
+    if is_uploaded_month(s_date.strftime("%Y-%m")) and is_uploaded_month(e_date.strftime("%Y-%m")):
         res_dict["status"] = "Finalized"
         res_dict["accountability_passed"] = True
     res_dict["master_data_fingerprint"] = compute_master_data_fingerprint(config_dict=_m.CURRENT_CONFIG.model_dump())
@@ -164,24 +164,10 @@ def get_active_or_latest_schedule(month: Optional[str] = Query(default=None)):
     """
     month = month or current_month()
     ensure_active_data()
-    seed_october_baseline_if_missing()
     
     current_fingerprint = compute_master_data_fingerprint(config_dict=_m.CURRENT_CONFIG.model_dump())
     # This month's own run (its status and staleness are what the header shows), not the last run of any month
     latest = get_latest_schedule_for_month_db(month)
-
-    # Reference academy only: an October 2026 run built on first view. Clevermate never builds (or writes) from a read.
-    if not latest and is_legacy_absolute_month(month) and _m.ACTIVE_DATA.get("students") and not load_clevermate_config_db():
-        s_date = date(2026, 10, 1)
-        e_date = date(2026, 10, 31)
-        students = [StudentModel(**s) for s in _m.ACTIVE_DATA.get("students", [])]
-        coaches = [CoachModel(**c) for c in _m.ACTIVE_DATA.get("coaches", [])]
-        result = run_scheduler(students, coaches, s_date, e_date, _m.CURRENT_CONFIG)
-        res_dict = result.model_dump()
-        res_dict["status"] = "Draft"
-        res_dict["master_data_fingerprint"] = current_fingerprint
-        save_schedule_db(res_dict)
-        latest = res_dict
 
     eff = get_effective_schedule(month)
     sched_id = latest["schedule_id"] if latest else f"SCHED_{month.replace('-', '')}"
@@ -647,7 +633,7 @@ def assign_unscheduled_student_to_class(schedule_id: str, req: AssignStudentRequ
     ensure_active_data()
     res_dict = get_schedule_db(schedule_id)
 
-    # A class of the protected absolute schedule or of a Finalized month is never edited directly: the
+    # A class of the protected uploaded schedule or of a Finalized month is never edited directly: the
     # assignment is checked against the rules and saved as an ⓒ exception record on top of it instead
     protected_month = protected_baseline_class_month(req.class_id)
     if protected_month or (res_dict and res_dict.get("status") == "Finalized"):
@@ -1008,7 +994,7 @@ def validate_exception_api(req: ValidateExceptionRequest):
         is_tournament=is_tourn
     )
 
-    # A rule the class already broke before this change (the Absolute schedule has such classes) is not blocked:
+    # A rule the class already broke before this change (the Uploaded schedule has such classes) is not blocked:
     # the save check only refuses breaks the change introduces
     if req.class_id:
         current = next((c for c in classes if c.get("class_id") == req.class_id), None)

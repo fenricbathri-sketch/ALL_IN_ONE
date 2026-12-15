@@ -12,13 +12,13 @@ from collections import defaultdict
 
 from app.storage.database import (
     get_active_baseline_db, get_exception_records_db, get_deleted_records_db,
-    seed_october_baseline_if_missing, seed_september_baseline_if_missing, load_master_data_db, get_db_path
+    load_master_data_db, get_db_path
 )
 from app.config import canonical_coach_name, is_non_teaching_staff, tournament_eligibility, normalize_batch_type
 from app.config import fallback_level, is_isolated_level, is_reference_academy
 from app.engine.student_status import adjusted_quota, is_blocked_on, is_left, left_before, student_breaks, timetable_lifecycle
 from app.engine.rule_engine import (
-    absolute_month, get_active_config, get_coach_reference, is_coach_qualified,
+    get_active_config, get_coach_reference, is_coach_qualified,
     resolve_coach_canonical_name, parse_time_to_minutes, check_tournament_eligibility, classify_tournament
 )
 from app.constants.batch_naming import format_batch_subdivision_name, resolve_level_code
@@ -198,23 +198,11 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     Computes the Effective Schedule (Part A2):
     Effective Schedule = Baseline (Layer 1) + Assignments (Layer 2) + ⓒ Overlay (Layer 3).
     Every page, output, counter, and export reads from this computed state.
-    The active Absolute schedule (October 2026) baseline is replayed exactly; it is never re-generated here.
-    Future months are never auto-seeded from here: a month without a baseline is reported as empty, and an
-    auto-seeded baseline built from the old data is flagged in baseline_notice.
+    A month without a baseline is empty: nothing is ever generated or loaded from a file here.
     pending_exceptions: unsaved exception records applied after the stored ones (a dry run of a change).
     """
     month = month or current_month()
     cfg = get_active_config()
-    first = absolute_month()
-    if not first:
-        pass  # an academy with its own configuration is never seeded with anyone else's schedule
-    elif not get_active_baseline_db(first):
-        # Legacy fallback only when no Absolute schedule baseline exists at all
-        seed_october_baseline_if_missing()
-    elif month < first:
-        # Past months are history and may still be loaded; future months are never auto-seeded
-        seed_september_baseline_if_missing()
-
     active_base = get_active_baseline_db(month)
     base_classes = []
     
@@ -246,7 +234,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     base_students = list(base_students_map.values())
 
     # A generated future-month baseline carries each student's dynamic monthly quota (recurring dates in
-    # that month); it replaces the October count for that month only. Students it could not schedule keep
+    # that month); it replaces the usual count for that month only. Students it could not schedule keep
     # their count and carry the reason (recurrence_status) to Attention.
     if active_base:
         generated = {s["student_id"]: s for s in active_base.get("students_data", []) if s.get("recurrence_status")}
@@ -517,7 +505,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 target_cls["exception_metadata"] = exc_meta
 
     effective_classes = list(effective_classes_map.values())
-    # One time format everywhere: the start ("06:00 PM"), as in the absolute schedule, also for classes an
+    # One time format everywhere: the start ("06:00 PM"), as in the uploaded schedule, also for classes an
     # exception added or moved with a "06:00 PM - 07:00 PM" range
     from app.engine.time_utils import normalize_start_time
     for c in effective_classes:
@@ -644,7 +632,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
 
         if rem > 0:
             if s.get("recurrence_status") == "no_recurring_weekday":
-                reason = f"Not scheduled: no weekday recurs in {'the Absolute schedule' if is_reference_academy(cfg) else 'the last published month'} (needs at least 2 classes on the same weekday). Needs {req} class assignments."
+                reason = f"Not scheduled: no weekday recurs in {'the uploaded schedule' if is_reference_academy(cfg) else 'the last published month'} (needs at least 2 classes on the same weekday). Needs {req} class assignments."
             elif s.get("recurrence_status") == "unresolved_level_or_batch":
                 reason = f"Not scheduled: level or batch type is unknown. Needs {req} class assignments once resolved."
             elif sch == 0:
@@ -758,7 +746,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             })
 
     # Check for classes assigned to a deleted/unavailable coach (Part G - Scenario 10 & Rule 4 & Historical Preservation)
-    # The coordinator (HOPE) counts as present: their committed Absolute-schedule classes are preserved as-is.
+    # The coordinator (HOPE) counts as present: their committed Uploaded-schedule classes are preserved as-is.
     master_coaches = master_data.get("coaches", [])
     coach_reference = get_coach_reference(cfg)
     if master_coaches:
@@ -1048,17 +1036,9 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     l_batches = sum(1 for b in batches_data if b.get("batch_type") == "L")
     i_batches = sum(1 for b in batches_data if b.get("batch_type") == "I")
 
-    # Baseline protection status (§1): the Absolute schedule is protected; auto-seeded future months built
-    # from the old 118-student data are reported so the admin can regenerate them from the Absolute schedule.
-    baseline_notice = None
-    if active_base:
-        from app.engine.baseline_service import describe_baseline_protection
-        baseline_notice = describe_baseline_protection(active_base)
-
     return {
         "month": month,
         "version": ScheduleEventBus._version_counter,
-        "baseline_notice": baseline_notice,
         "total_classes": total_classes,
         "total_batches": total_batches,
         "g_batches": g_batches,

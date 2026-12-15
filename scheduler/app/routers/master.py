@@ -293,38 +293,6 @@ def delete_master_batch(batch_id: str, scope: str = Query(default="remove_from_s
     }
 
 
-@router.post("/api/master/batches/import-dataset")
-def import_batch_dataset():
-    ensure_active_data()
-    dataset_path = os.path.join(BASE_DIR, "sample_data", "monthly_batch_schedule_dataset.csv")
-    if not os.path.exists(dataset_path):
-        raise HTTPException(status_code=404, detail="Dataset file not found")
-    
-    from app.ingestion.batch_dataset_parser import parse_monthly_batch_dataset
-    b_list, s_list, t_list = parse_monthly_batch_dataset(dataset_path)
-    
-    _m.ACTIVE_DATA["batches"] = b_list
-    save_all_master_batches_db(b_list)
-    
-    # Ensure students from dataset are synced into students list if not present
-    existing_stu_ids = {s["student_id"] for s in _m.ACTIVE_DATA.get("students", [])}
-    for s in s_list:
-        if s["student_id"] not in existing_stu_ids:
-            _m.ACTIVE_DATA["students"].append(s)
-            from app.storage.database import save_single_student_db
-            save_single_student_db(s)
-            existing_stu_ids.add(s["student_id"])
-
-    ScheduleEventBus.emit_change(current_month())
-    return {
-        "status": "success",
-        "batches_imported": len(b_list),
-        "students_synced": len(s_list),
-        "trainers_found": len(t_list),
-        "batches": b_list
-    }
-
-
 @router.post("/api/master/students")
 def save_master_student(req: MasterStudentRequest):
     ensure_active_data()
@@ -394,7 +362,7 @@ def save_master_student(req: MasterStudentRequest):
                     month=current_month()
                 )
 
-    # The edit form does not send the absolute-schedule fields, so keep them from the stored record (spec §1).
+    # The edit form does not send the uploaded-schedule fields, so keep them from the stored record (spec §1).
     # A level or batch type the admin has actually changed resolves the matching "unresolved" flag.
     prev_record = next((s for s in existing_students if s.get("student_id") == req.student_id), None)
     if prev_record:
