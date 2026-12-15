@@ -59,7 +59,9 @@ when `config=None` — callers must pass config.
 - `allocate_students_to_subdivisions` (`:233`) "Rule 1" chunking by (type, level) into max-cap subdivisions; flags
   duplicate ids. `existing_subdivisions` is indexed (`:282`) but **never used** (docstring says it preserves them);
   CAPACITY_OVERFLOW check (`:332`) can never fire (chunks are ≤ max_cap). Output carries `rating` key.
-- Used by `effective_schedule_service` (`format_batch_subdivision_name` for added classes, `:395`, `:446`).
+- 2026-12-15: own academy → codes from its level numbers (`academy_level_codes`, `L3`; no level → `X`), its own batch sizes
+  (`subdivision_capacity`); `BN1`-style codes only in the test academy.
+- Used by `effective_schedule_service` (`default_class_batch_name` for added classes).
 
 ### engine/clock.py (19)
 `now()/today()`; `MK_FAKE_NOW` env pins time for tests (`:12`). All "past vs future" cut-offs go through here.

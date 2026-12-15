@@ -21,7 +21,7 @@ from app.engine.rule_engine import (
     get_active_config, get_coach_reference, is_coach_qualified,
     resolve_coach_canonical_name, parse_time_to_minutes, check_tournament_eligibility, classify_tournament
 )
-from app.constants.batch_naming import format_batch_subdivision_name, resolve_level_code
+from app.constants.batch_naming import default_class_batch_name
 
 # Real-time event bus for fire-speed delta updates (Part A4 & A6)
 class ScheduleEventBus:
@@ -399,10 +399,9 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                     "student_names": [student_name_map.get(sid, sid) for sid in exc.get("affected_student_ids", [])],
                     "student_level": exc.get("after", {}).get("student_level", fallback_level("Beginner 1")),
                     "batch_type": exc.get("after", {}).get("batch_type", "G"),
-                    "batch_name": format_batch_subdivision_name(
+                    "batch_name": default_class_batch_name(
                         exc.get("after", {}).get("batch_type", "G"),
-                        exc.get("after", {}).get("student_level", fallback_level("Beginner 1")),
-                        1
+                        exc.get("after", {}).get("student_level", fallback_level("Beginner 1"))
                     ),
                     "warnings": []
                 }
@@ -452,7 +451,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 "coach_name": c_coach,
                 "student_level": lvl,
                 "batch_type": b_type,
-                "batch_name": format_batch_subdivision_name(b_type, lvl, 1),
+                "batch_name": default_class_batch_name(b_type, lvl),
                 "student_ids": s_ids,
                 "student_names": s_names,
                 "warnings": ["Manual class (ⓒ)"] if is_comp else [],

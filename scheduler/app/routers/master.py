@@ -7,6 +7,7 @@ because main replaces those objects.
 from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
+from app.config import is_reference_academy
 from app.models.student import student_rating
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
@@ -147,7 +148,12 @@ def save_master_batch(req: MasterBatchRequest):
     
     from app.constants.batch_naming import normalize_batch_name_to_subdivision, parse_batch_subdivision_name
     parsed = parse_batch_subdivision_name(b_dict["batch_name"])
-    if not parsed:
+    if not is_reference_academy():
+        # The academy names its own batches: the name is kept as typed
+        b_dict["batch_name"] = " ".join(str(b_dict["batch_name"] or "").split())
+        if not b_dict["batch_name"]:
+            raise HTTPException(status_code=400, detail="Give the batch a name.")
+    elif not parsed:
         # A free-text name becomes the standard subdivision name; its number is the first one no other batch uses
         taken = {str(b.get("batch_name") or "").strip().upper() for b in _m.ACTIVE_DATA.get("batches", [])
                  if b.get("batch_id") != b_dict.get("batch_id")}
@@ -335,7 +341,7 @@ def save_master_student(req: MasterStudentRequest):
             s_dict.get("batch_type", "G"),
             s_dict.get("student_level", fallback_level("Beginner 1")),
             1
-        )
+        ) if is_reference_academy() else s_dict.get("batch_type", "G")
 
     # If editing, check for scheduling-relevant conversions
     if not is_new:

@@ -136,6 +136,16 @@ async def request_context(request, call_next):
     from app.storage import pg_compat
     path = request.scope.get("path", "")
     streaming = path.startswith("/api/events")
+    if not _ACTIVE_DATA_LOADED_AT and path.startswith("/api/") and not streaming and path != "/api/health":
+        # The load at start-up failed (database away for a moment): no route may answer with the built-in test
+        # academy's rules and coach aliases, so the academy's own configuration is loaded first
+        from fastapi.concurrency import run_in_threadpool
+        from fastapi.responses import JSONResponse
+        try:
+            await run_in_threadpool(ensure_active_data)
+        except Exception as e:
+            _REQ_LOG.warning("academy configuration not loaded yet: %s", e)
+            return JSONResponse(status_code=503, content={"detail": "The scheduling engine is starting. Try again in a moment."})
     # Every request reads the data version once; a write inside it drops the snapshot (database.note_local_write)
     snapshot = not streaming
     rt_token = pg_compat.start_round_trip_count()

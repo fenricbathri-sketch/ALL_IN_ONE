@@ -11,6 +11,8 @@ import { useAcademyConfig } from '../../features/academy/api';
 import { resetCoachCache, useCoaches } from '../../features/schedule/lookups';
 import { toast } from '../ui';
 import { levelCode, levelTitle } from '../../../shared/levels';
+import { CoachRuleForm } from '../../features/coaches/CoachRules';
+import { CoachTimes, CoachTimesSection } from '../../features/coaches/CoachTimes';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -267,7 +269,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
           <div>
             <label htmlFor="user-form-availability" className="block font-semibold text-neutral-600 mb-1">Note about availability</label>
             <input id="user-form-availability" value={form.availability} onChange={set('availability')} className={input} placeholder="Enter a note (optional)" />
-            <p className="mt-1 text-xs text-neutral-500">A note only. The working hours and preferred timing the scheduler uses are set in Coaches → Scheduling rules → Edit (or the coach's profile panel → Edit scheduling rules), or by the coach on their Profile.</p>
+            <p className="mt-1 text-xs text-neutral-500">A note only. Working hours and preferred times are set with the Edit coach profile button of the coach, or by the coach on their Profile.</p>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             {editing ? (
@@ -383,8 +385,12 @@ export const CoachProfileModal: React.FC<{
   coach: CoachProfile | null;
   onClose: () => void;
   onSaved: (created: boolean) => void;
-}> = ({ user, coach, onClose, onSaved }) => {
+  times: CoachTimes;
+}> = ({ user, coach, onClose, onSaved, times }) => {
   const [form, setForm] = useState({ coach_status: 'active' as 'active' | 'inactive', specialization: '', experience: '', availability: '' });
+  const [editingTimes, setEditingTimes] = useState(false);
+  const [timesSaved, setTimesSaved] = useState('');
+  useEffect(() => { setEditingTimes(false); setTimesSaved(''); }, [user?.id]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -397,7 +403,8 @@ export const CoachProfileModal: React.FC<{
       experience: coach?.experience || '',
       availability: user.availability || '',
     });
-  }, [user?.id, coach]);
+    // not on every reload of the list: saving the times reloads it, and that must not wipe what is typed here
+  }, [user?.id, coach?.user_id]);
 
   if (!user) return null;
   const adding = !coach;
@@ -418,10 +425,11 @@ export const CoachProfileModal: React.FC<{
   };
 
   return (
+    <>
     <ModalShell
       title={adding ? `Add Coach role — ${user.username}` : `Coach profile — ${user.username}`}
       icon={<GraduationCap className="w-4 h-4 text-primary-600" />}
-      onClose={onClose}
+      onClose={editingTimes ? () => undefined : onClose}
     >
       <form onSubmit={submit} className="mt-4 space-y-3 text-xs">
         {error && <div id="coach-form-error" className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-danger-700">{error}</div>}
@@ -440,10 +448,11 @@ export const CoachProfileModal: React.FC<{
             <input id="coach-form-experience" value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} maxLength={300} className={input} placeholder="e.g. 6 years, FIDE 1850" />
           </div>
         </div>
+        {!adding && <CoachTimesSection times={times} id={user.id} saved={timesSaved} onEdit={() => { setTimesSaved(''); setEditingTimes(true); }} />}
         <div>
           <label htmlFor="coach-form-availability" className="block font-semibold text-neutral-600 mb-1">Note about availability</label>
           <input id="coach-form-availability" value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })} maxLength={1000} className={input} placeholder="Enter a note (optional)" />
-          <p className="mt-1 text-xs text-neutral-500">A note only. The working hours and preferred timing the scheduler uses are set in Coaches → Scheduling rules → Edit (or the coach's profile panel → Edit scheduling rules), or by the coach on their Profile.</p>
+          <p className="mt-1 text-xs text-neutral-500">{adding ? 'A note only. Once the role is added, open Edit coach profile again to set the working hours and preferred times.' : 'A note only. The scheduler uses the working hours and preferred times above.'}</p>
         </div>
         <div>
           <label className="block font-semibold text-neutral-600 mb-1">Coaching status</label>
@@ -462,6 +471,15 @@ export const CoachProfileModal: React.FC<{
         </ModalActions>
       </form>
     </ModalShell>
+    {/* outside the form above: a form inside a form would save both */}
+    {editingTimes && times.byId?.get(user.id) && (
+      <CoachRuleForm
+        coach={times.byId.get(user.id)!}
+        onClose={() => setEditingTimes(false)}
+        onSaved={(t) => { setEditingTimes(false); setTimesSaved(t); resetCoachCache(); times.reload(); }}
+      />
+    )}
+    </>
   );
 };
 

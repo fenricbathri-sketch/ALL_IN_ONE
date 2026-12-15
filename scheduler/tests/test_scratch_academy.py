@@ -107,6 +107,7 @@ def check_pages(client, month, schedule_id, months=()):
         text = r.text.replace("basic1_isolation", "")  # an internal code; the screens show its sentence instead
         for m in {month, *months}:  # "October 2026" is right when October is the month on the page
             text = text.replace(datetime.datetime.strptime(m, "%Y-%m").strftime("%B %Y"), "")
+            text = text.replace("All clear for " + datetime.datetime.strptime(m, "%Y-%m").strftime("%B"), "")
         leaks = {text[max(0, m.start() - 50):m.end() + 40] for m in FORBIDDEN.finditer(text)}
         assert not leaks, f"{path}: {sorted(leaks)[:3]}"
 
@@ -182,6 +183,7 @@ def test_no_reminder_for_tournaments_the_engine_builds(client, monkeypatch, auto
     if auto:
         set_meta("clevermate_config", json.dumps(academy(tournaments_auto_from="2026-12")))
     fill()
+    save_single_student_db(pupil("ZZ901", 3, sun_pref="Available", availability={"Sunday": ["09:00-15:00"], "Friday": ["18:00-19:00"]}))
     build(client, "2026-12")
     r = client.get("/api/attention/issues?month=2026-12")
     assert r.status_code == 200
@@ -279,3 +281,75 @@ def test_a_monthly_matrix_import_adds_no_coach_of_its_own(client):
     import inspect
     from app.ingestion import excel_parser
     assert not re.search(r"\b(BRYN\w*|ABBY|MABEL|PAXTON|GRIER|VINCE|DEAN|ARLO|SAGE|HOPE)\b", inspect.getsource(excel_parser), re.IGNORECASE)
+
+
+# The built-in test academy's batch codes (GB1-01, GBN1-01, LEM2-03 …)
+OLD_BATCH_CODE = re.compile(r"\b[GLI](B|BN|EM|IM)[12]-\d{2}\b")
+
+
+def test_a_class_added_by_hand_carries_the_academy_level_and_no_old_code(client, monkeypatch):
+    """
+    Browser check 2026-12-15: every class added by hand was labelled GBN1-01, whatever its level. It is also the first
+    request after a start whose load failed: the coach must not be renamed by the reference academy's aliases.
+    """
+    from app import main
+    monkeypatch.setenv("MK_FAKE_NOW", "2026-12-01T09:00:00")
+    monkeypatch.setattr(main, "_ACTIVE_DATA_LOADED_AT", 0.0)
+    fill()
+    save_single_student_db(pupil("ZZ900", 4))
+    r = client.post("/api/schedule/exception/apply", json={
+        "month": "2026-12", "date": "2026-12-22", "time_slot": "06:00 PM", "coach_name": "GRIERSON", "action_type": "add",
+        "affected_student_ids": ["ZZ900"], "after": {"student_level": "Level 4", "batch_type": "G", "student_ids": ["ZZ900"], "day": "Tuesday"},
+        "subtype": "normal_assignment", "reason": "By hand"})
+    assert r.status_code == 200, r.text
+    body = client.get("/api/effective-schedule/2026-12")
+    added = [c for c in body.json()["scheduled_classes"] if "ZZ900" in c["student_ids"]]
+    assert [c["batch_name"] for c in added] == ["Level 4"]
+    assert not OLD_BATCH_CODE.search(body.text)
+
+
+def test_a_batch_keeps_the_name_the_academy_typed(client):
+    fill()
+    body = {"batch_id": "B-1", "batch_name": "G  Level 3 Batch 1", "batch_type": "G", "level": "Level 3", "student_ids": ["ZZ009"]}
+    r = client.post("/api/master/batches", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["batch"]["batch_name"] == "G Level 3 Batch 1"
+    assert client.post("/api/master/batches", json=dict(body, batch_id="B-2", student_ids=[])).status_code == 400  # name in use
+    assert client.post("/api/master/batches", json=dict(body, batch_id="B-3", batch_name=" ", student_ids=[])).status_code == 400
+
+
+def test_batches_made_for_the_academy_never_mix_levels(client):
+    from app.constants.batch_naming import allocate_students_to_subdivisions
+    from app.storage.database import load_master_data_db
+    fill()
+    client.get("/api/master/students")  # loads the academy's configuration
+    batches, _ = allocate_students_to_subdivisions(load_master_data_db()["students"] + [pupil("ZZ999", 1, student_level="")])
+    level_of = {s["student_id"]: s["student_level"] for s in load_master_data_db()["students"]}
+    level_of["ZZ999"] = ""
+    for b in batches:
+        assert {level_of[sid] for sid in b["student_ids"]} == {b["level"]}, b["batch_name"]
+        assert not OLD_BATCH_CODE.search(b["batch_name"])
+    assert {b["batch_name"] for b in batches} >= {"GL1-01", "GL2-01", "LL3-01", "IL4-01"}
+    assert next(b["capacity_max"] for b in batches if b["batch_type"] == "L") == 4  # this academy's own size, not 3
+
+
+@pytest.mark.parametrize("free_on_sunday", [True, False])
+def test_a_tournament_place_is_asked_only_for_students_free_on_sunday(client, monkeypatch, free_on_sunday):
+    monkeypatch.setenv("MK_FAKE_NOW", "2026-12-01T09:00:00")
+    set_meta("clevermate_config", json.dumps(academy(tournaments=dict(academy()["tournaments"], mode="manual"))))
+    fill()
+    extra = {"sun_pref": "Available", "availability": {"Sunday": ["09:00-15:00"], "Friday": ["18:00-19:00"]}} if free_on_sunday \
+        else {"availability": {"Friday": ["18:00-19:00"]}}
+    save_single_student_db(pupil("ZZ901", 3, start_date="2026-12-17", **extra))
+    build(client, "2026-12")
+    issues = client.get("/api/attention/issues?month=2026-12").json()["issues"]
+    asked = [i for i in issues if i["category"] == "TOURNAMENT_REQUIRED" and i["student_id"] == "ZZ901"]
+    assert bool(asked) is free_on_sunday
+
+
+def test_no_route_answers_before_the_academy_is_loaded(client, monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, "_ACTIVE_DATA_LOADED_AT", 0.0)
+    monkeypatch.setattr(main, "_ensure_active_data_load", lambda: (_ for _ in ()).throw(RuntimeError("database away")))
+    assert client.get("/api/v2/rules").status_code == 503
+    assert client.get("/api/health").status_code == 200

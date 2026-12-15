@@ -14,7 +14,7 @@ from app.engine import clock
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.config import (
-    batch_type_label, canonical_coach_name, is_non_teaching_staff, is_reference_academy, level_number, normalize_batch_type, tournament_eligibility
+    active_config, batch_type_label, canonical_coach_name, is_non_teaching_staff, is_reference_academy, level_number, normalize_batch_type, tournament_eligibility
 )
 from app.engine.student_status import available_share, current_break, is_left, resume_due, student_breaks
 
@@ -247,7 +247,7 @@ def build_attention_issues(
     is_future_month = month > first_month
     # Outside the reference academy there is nothing to remind about when the engine builds the Sunday tournaments itself,
     # or when the student already has a place in one this month
-    from app.engine.tournaments import tournaments_auto_for
+    from app.engine.tournaments import student_sunday_starts, tournaments_auto_for
     engine_builds_tournaments = not reference_academy and config is not None and tournaments_auto_for(month, config)
     in_tournament: Set[str] = set() if reference_academy else {
         sid for c in effective_classes or [] if c.get("tournament") or c.get("is_tournament") for sid in c.get("student_ids") or []}
@@ -385,6 +385,9 @@ def build_attention_issues(
         # Spec §6: a new tournament-eligible student needs a tournament place (existing students keep their Sundays)
         if is_new and month >= first_month and not _level_unknown(s, config) and not _batch_type_unknown(s):
             eligible, t_day, reason = tournament_eligibility(s.get("student_level"), s.get("batch_type"), config)
+            # A student of the academy who is not free at a Sunday tournament start gets regular classes only (owner, N8)
+            if eligible and t_day == "Sunday" and not reference_academy and not student_sunday_starts(s, config or active_config()):
+                eligible = False
             if eligible and not engine_builds_tournaments and sid not in in_tournament:
                 issues.append(_make_issue(_issue_id("TOURNAMENT", month, sid), "TOURNAMENT_REQUIRED", "action",
                                           f"{who}: {'new ' if new_student else ''}{s.get('student_level')} student — add them to a {t_day} tournament in {label} ({reason}).",

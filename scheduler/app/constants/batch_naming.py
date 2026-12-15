@@ -123,8 +123,54 @@ def extract_source_suffix_tag(raw_batch: Optional[str]) -> Tuple[Optional[str], 
 # ------------------------------------------------------------------------------
 # 4. NAMING HELPERS
 # ------------------------------------------------------------------------------
+NO_LEVEL_CODE = "X"  # a record without a level of the academy: never filed under another level
+
+
+def academy_level_codes() -> Optional[Dict[str, str]]:
+    """
+    {level name: code} of an academy with its own configuration: "Level 3" -> "L3", otherwise its place in the
+    academy's level list. None = the built-in test academy, which uses LEVEL_TO_CODE.
+    """
+    from app.config import active_config, is_reference_academy
+    if is_reference_academy():
+        return None
+    codes: Dict[str, str] = {}
+    for i, name in enumerate(active_config().student_levels or [], 1):
+        m = re.match(r'^level\s*(\d+)$', str(name).strip(), re.IGNORECASE)
+        codes[str(name)] = f"L{m.group(1) if m else i}"
+    return codes
+
+
+def subdivision_capacity(batch_type: str) -> Dict[str, int]:
+    """Smallest and largest batch of a type; an academy with its own configuration uses its own sizes."""
+    base = SUBDIVISION_CAPACITIES.get(batch_type, {"min": 1, "max": 8})
+    if academy_level_codes() is None:
+        return base
+    from app.config import active_config, batch_max_capacity
+    return {"min": 1, "max": batch_max_capacity(batch_type, active_config()) or base["max"]}
+
+
+def level_of_code(code: str) -> str:
+    """The level a batch code stands for; blank when the academy has no such level."""
+    own = academy_level_codes()
+    if own is not None:
+        return next((lvl for lvl, c in own.items() if c == code), "")
+    return CODE_TO_LEVEL.get(code, "Beginner 1")
+
+
+def default_class_batch_name(batch_type: str, level: str) -> str:
+    """The label of a class added by hand: the level name, as on the classes the engine builds."""
+    if academy_level_codes() is not None:
+        return str(level or "").strip()
+    return format_batch_subdivision_name(batch_type, level, 1)
+
+
 def resolve_level_code(level_str: str) -> str:
-    """Returns canonical level code (e.g. 'Beginner 1' -> 'BN1')."""
+    """Returns canonical level code (e.g. 'Beginner 1' -> 'BN1'; an academy with its own levels: 'Level 3' -> 'L3')."""
+    own = academy_level_codes()
+    if own is not None:
+        wanted = re.sub(r'\s+', ' ', str(level_str or "")).strip().lower()
+        return next((c for lvl, c in own.items() if lvl.lower() == wanted or c.lower() == wanted), NO_LEVEL_CODE)
     if not level_str:
         return "BN1"
     clean = str(level_str).strip()
@@ -148,7 +194,7 @@ def format_batch_subdivision_name(batch_type: str, level_name_or_code: str, subd
 
     # Check if level_name_or_code is already a code (e.g. 'BN1') or full name
     code = level_name_or_code.strip().upper()
-    if code in CODE_TO_LEVEL:
+    if academy_level_codes() is None and code in CODE_TO_LEVEL:
         lvl_code = code
     else:
         lvl_code = resolve_level_code(level_name_or_code)
@@ -173,8 +219,8 @@ def parse_batch_subdivision_name(batch_name: str) -> Optional[Dict[str, Any]]:
     sub_num = int(m.group(3))
     sub_str = m.group(3)
 
-    official_level = CODE_TO_LEVEL.get(lvl_code, "Beginner 1")
-    cap_info = SUBDIVISION_CAPACITIES.get(b_type, {"min": 1, "max": 8})
+    official_level = level_of_code(lvl_code)
+    cap_info = subdivision_capacity(b_type)
 
     return {
         "batch_name": s,
@@ -256,7 +302,7 @@ def allocate_students_to_subdivisions(
         sid = s.get("student_id", "")
         sname = s.get("student_name", sid)
         btype = s.get("batch_type", "G")
-        level = s.get("student_level", "Beginner 1")
+        level = s.get("student_level") or ""
         lvl_code = resolve_level_code(level)
         bucket_key = (btype, lvl_code)
 
@@ -292,9 +338,9 @@ def allocate_students_to_subdivisions(
 
     # 3. For each bucket, allocate sequentially according to capacity limits
     for (btype, lvl_code), stud_list in sorted(students_by_bucket.items()):
-        max_cap = SUBDIVISION_CAPACITIES.get(btype, {"max": 8})["max"]
-        min_cap = SUBDIVISION_CAPACITIES.get(btype, {"min": 1})["min"]
-        official_level = CODE_TO_LEVEL.get(lvl_code, "Beginner 1")
+        max_cap = subdivision_capacity(btype)["max"]
+        min_cap = subdivision_capacity(btype)["min"]
+        official_level = level_of_code(lvl_code)
 
         # Sort students preserving historical tag groups and original order
         def _stud_sort_key(st):

@@ -6,6 +6,7 @@ import {
 import { Link } from 'react-router-dom';
 import { displayCoachName } from '../../../shared/names';
 import { CoachName } from '../../features/coaches/CoachPanel';
+import { CoachTimesText, useCoachTimes } from '../../features/coaches/CoachTimes';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, ROLE_COMBOS } from '../../../shared/roles';
 import { LockedScreen, RefreshButton } from '../ui';
 import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
@@ -70,6 +71,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const [tab, setTab] = useState<AdminTab>(initialTab || visibleTabs?.[0] || 'overview');
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [coachProfiles, setCoachProfiles] = useState<CoachProfile[]>([]);
+  const times = useCoachTimes();
   const [coachEditing, setCoachEditing] = useState<UserProfile | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [error, setError] = useState('');
@@ -253,7 +255,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   <td className="px-3 py-2 text-right">{s?.class_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.month_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.syllabus_count ?? 0}</td>
-                  <td className="px-3 py-2 max-w-[200px] truncate text-neutral-600" title={p.availability}>{p.availability || '—'}</td>
+                  <td className="px-3 py-2 min-w-[180px] text-neutral-600">{coachById.has(p.id) ? <CoachTimesText times={times} id={p.id} note={p.availability} /> : p.availability || '—'}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     <button onClick={() => setViewing(p)} title="View profile & syllabus" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><Eye className="w-3.5 h-3.5" /></button>
                     <button
@@ -344,7 +346,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   <td className="px-3 py-2 text-right">{s?.upcoming_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.month_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.syllabus_count ?? 0}</td>
-                  <td className="px-3 py-2 max-w-[180px] truncate text-neutral-600" title={p.availability}>{p.availability || '—'}</td>
+                  <td className="px-3 py-2 min-w-[180px] text-neutral-600"><CoachTimesText times={times} id={p.id} note={p.availability} /></td>
                   <td className="px-3 py-2 whitespace-nowrap text-neutral-600">{new Date(c.created_at).toLocaleDateString()}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     <button onClick={() => setViewing(p)} title="View profile & syllabus" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><Eye className="w-3.5 h-3.5" /></button>
@@ -535,7 +537,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                       <span>
                         <b><CoachName id={c.id}>{displayCoachName(c.full_name)}</CoachName></b> <span className="font-mono text-neutral-500">{c.username}</span>
                         <span className="block text-xs text-neutral-500">{rolesLabel(c.role, coachingOn(c))}</span>
-                        <span className="block text-neutral-600">{c.availability || 'No availability set'}</span>
+                        <span className="block text-neutral-600"><CoachTimesText times={times} id={c.id} note={c.availability} /></span>
                       </span>
                       <StatusPill status={coachActive(c) ? 'active' : 'inactive'} />
                     </li>
@@ -671,6 +673,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
       <CoachProfileModal
         user={coachEditing}
         coach={coachEditing ? coachById.get(coachEditing.id) || null : null}
+        times={times}
         onClose={() => setCoachEditing(null)}
         onSaved={(created) => {
           flash(created ? `${coachEditing?.username} now also has the Coach role.` : 'Coach profile saved.');
@@ -696,7 +699,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
               <div><span className="text-neutral-500">Linked user ID:</span> <span className="font-mono text-xs break-all">{viewing.id}</span></div>
               <div><span className="text-neutral-500">Email:</span> {viewing.contact_email || '—'}</div>
               <div><span className="text-neutral-500">Phone:</span> {viewing.phone || '—'}</div>
-              <div><span className="text-neutral-500">Availability:</span> {viewing.availability || '—'}</div>
+              <div><span className="text-neutral-500">Availability:</span> {coachById.has(viewing.id) ? <CoachTimesText times={times} id={viewing.id} note={viewing.availability} /> : viewing.availability || '—'}</div>
               <div><span className="text-neutral-500">Classes:</span> {perUser.get(viewing.id)?.class_count ?? 0} total · {perUser.get(viewing.id)?.upcoming_count ?? 0} upcoming · {perUser.get(viewing.id)?.month_count ?? 0} this month</div>
               <div><span className="text-neutral-500">Created:</span> {new Date(viewing.created_at).toLocaleDateString()}</div>
               <button
