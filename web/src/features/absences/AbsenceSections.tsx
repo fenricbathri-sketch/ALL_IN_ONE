@@ -14,13 +14,18 @@ import { displayCoachName } from '../../../shared/names';
 import { AbsenceCase, CaseCounts, Holiday, absences, changeSets, clock12, holidays, shortDate } from './api';
 import { RescheduleDialog, caseWhen } from './RescheduleDialog';
 import { StudentName } from '../students/StudentPanel';
+import { useLiveVersion } from '../../lib/useLiveVersion';
+import { useLatest } from '../../lib/useLatest';
+import { ChartCard, RecoveryDonut } from '../../components/charts';
+import { recoveryOf, Recovery } from '../../../shared/operational';
+import { monthLabel } from '../schedule/shared';
 
 export type AbsenceSection = 'absences' | 'on_hold' | 'holiday';
 type Toast = { id: number; text: string; tone: 'success' | 'danger'; undo?: () => Promise<void> };
 
 const CANCEL_REASONS = ['Absent without notice', 'Parent declined a make-up', 'Student left the class', 'Holiday class not made up'];
 
-export const AbsenceSections: React.FC<{ section: AbsenceSection; onCounts?: (c: CaseCounts) => void }> = ({ section, onCounts }) => {
+export const AbsenceSections: React.FC<{ section: AbsenceSection; month: string; onCounts?: (c: CaseCounts) => void }> = ({ section, month, onCounts }) => {
   const [cases, setCases] = useState<AbsenceCase[] | null>(null);
   const [hols, setHols] = useState<Holiday[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -39,24 +44,32 @@ export const AbsenceSections: React.FC<{ section: AbsenceSection; onCounts?: (c:
     if (t.tone === 'success') window.setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 12_000);
   }, []);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
-    setErr(null);
+    const mine = latest();
     try {
       const status = section === 'on_hold' ? ['on_hold' as const] : ['open' as const];
       const kind = section === 'absences' ? 'absence' : section === 'holiday' ? 'holiday' : undefined;
       const [r, h] = await Promise.all([absences.list(status, kind), section === 'holiday' ? holidays.list() : Promise.resolve({ holidays: [] as Holiday[] })]);
+      if (!mine()) return;
+      setErr(null);
       setCases(r.cases);
       setHols(h.holidays.filter((x) => x.status === 'applied'));
       onCounts?.(r.counts);
-      setSel(new Set());
+      // a live reload keeps the ticks of the cases that are still here
+      const ids = new Set(r.cases.map((c) => c.id));
+      setSel((s) => new Set([...s].filter((id) => ids.has(id))));
     } catch (e: any) {
-      setErr(e.message);
+      if (mine()) setErr(e.message);
     }
-  }, [section, onCounts]);
+  }, [section, onCounts, latest]);
   useEffect(() => {
     setCases(null);
-    load();
+    setSel(new Set());
+    void load();
   }, [load]);
+  // A class approved without the student, a make-up booked or undone, a holiday: the list follows by itself
+  useLiveVersion(load, ['attendance', 'schedule', 'config', 'sessions', 'students']);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -87,8 +100,8 @@ export const AbsenceSections: React.FC<{ section: AbsenceSection; onCounts?: (c:
     return [...by.values()];
   }, [section, cases, hols]);
 
-  if (err) return <Alert tone="danger">{err} <Button size="sm" variant="ghost" onClick={load}>Retry</Button></Alert>;
-  if (!cases) return <Spinner label="Loading…" />;
+  const failed = err && <Alert tone="danger">{err} <Button size="sm" variant="ghost" onClick={load}>Retry</Button></Alert>;
+  if (!cases) return failed || <Spinner label="Loading…" />;
 
   const toggle = (id: string) => setSel((s) => {
     const x = new Set(s);
@@ -142,6 +155,9 @@ export const AbsenceSections: React.FC<{ section: AbsenceSection; onCounts?: (c:
 
   return (
     <div className="space-y-3">
+      {failed}
+      {/* Owner: never on Holiday compensation. The count of open cases makes it follow every decision on this page. */}
+      {section !== 'holiday' && <RecoverySummary section={section} month={month} follow={cases} />}
       {sel.size > 0 && (
         <Card className="flex flex-wrap items-center gap-2 sticky top-2 z-20">
           <span className="text-sm font-medium">{sel.size} selected</span>
@@ -239,6 +255,28 @@ export const AbsenceSections: React.FC<{ section: AbsenceSection; onCounts?: (c:
         ))}
       </div>
     </div>
+  );
+};
+
+/** Missed classes of the month: make-up booked against still owed (shared/operational.ts recoveryOf). */
+const RecoverySummary: React.FC<{ section: 'absences' | 'on_hold'; month: string; follow: unknown }> = ({ section, month, follow }) => {
+  const [r, setR] = useState<{ month: string; value: Recovery } | null>(null);
+  const latest = useLatest();
+  useEffect(() => {
+    const mine = latest();
+    absences.list(['open', 'on_hold', 'rescheduled'], section === 'absences' ? 'absence' : undefined, month)
+      .then((x) => mine() && setR({ month, value: recoveryOf(x.cases) }))
+      .catch(() => undefined); // the figures on screen stay; the list itself reports a failure
+  }, [section, month, follow, latest]);
+  if (!r || r.month !== month) return null;
+  const v = r.value;
+  return (
+    <ChartCard title={`Make-up classes · ${monthLabel(month)}`} live={['attendance', 'schedule']}
+      subtitle={section === 'absences' ? 'Classes students missed this month: how many already have a make-up' : 'Missed and holiday classes of this month: how many already have a make-up'}
+      table={{ columns: ['', 'Classes'], rows: [['Recovered (make-up booked)', v.recovered], ['Pending, to decide', v.open], ['Pending, on hold', v.onHold]] }}>
+      <RecoveryDonut name="Make-up classes" value={v}
+        subtext={v.total ? `${v.recovered}/${v.total} recovered · ${v.pending} pending${v.onHold ? ` (${v.onHold} on hold)` : ''}` : `No missed classes in ${monthLabel(month)}`} />
+    </ChartCard>
   );
 };
 

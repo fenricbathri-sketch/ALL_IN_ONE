@@ -10,6 +10,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge, Card, PercentBadge, PercentFigure } from '../../components/ui';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { useLatest } from '../../lib/useLatest';
 import { batchTypeLabel, shortDate, weekdayOf } from '../../../shared/handover';
 import { levelCode } from '../../../shared/levels';
 import type { AttendanceMetrics } from '../../../shared/coachAttendance';
@@ -53,7 +54,7 @@ export const MetricsPanel: React.FC<{ metrics: AttendanceMetrics; covers?: Cover
         <p className="mt-1.5 text-xs text-fg-subtle">Own + additional taken, against the classes planned on the 1st of the month.</p>
       </Card>
       {open && covers.length > 0 && (
-        <Card className="md:col-span-3 p-0 overflow-hidden">
+        <Card padded={false} className="md:col-span-3 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-xs text-fg-muted bg-surface-muted">
@@ -114,14 +115,16 @@ export const TotalInline: React.FC<{ metrics: AttendanceMetrics | undefined }> =
 /** The month's metrics of every coach, by profile id — reloads live when attendance or the schedule changes. */
 export function useMonthMetrics(month: string): Map<string, AttendanceMetrics> | null {
   const [map, setMap] = useState<Map<string, AttendanceMetrics> | null>(null);
+  const latest = useLatest();
   const load = useCallback(() => {
-    coachAtt.overview(month)
-      .then((r) => setMap(new Map(r.coaches.filter((c) => c.metrics).map((c) => [c.coach_id, c.metrics as AttendanceMetrics]))))
-      .catch(() => setMap(new Map()));
-  }, [month]);
+    const mine = latest();
+    return coachAtt.overview(month)
+      .then((r) => mine() && setMap(new Map(r.coaches.filter((c) => c.metrics).map((c) => [c.coach_id, c.metrics as AttendanceMetrics]))))
+      .catch(() => mine() && setMap((m) => m || new Map()));
+  }, [month, latest]);
   useEffect(() => {
     setMap(null);
-    load();
+    void load();
   }, [load]);
   useLiveVersion(load, ['coach_attendance', 'schedule', 'sessions', 'attendance']);
   return map;

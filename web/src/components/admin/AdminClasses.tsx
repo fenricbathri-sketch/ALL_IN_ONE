@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Edit3, Trash2, CalendarX, RefreshCw, RotateCcw, Archive, CalendarPlus } from 'lucide-react';
+import { Edit3, Trash2, CalendarX, RotateCcw, Archive, CalendarPlus } from 'lucide-react';
 import { getSupabase } from '../../lib/supabase';
 import { BATCH_COLUMNS, formatBatch, upsertBatch, deleteBatchWithPin } from '../../lib/storage';
 import { listSyllabuses } from '../../lib/syllabus';
@@ -11,6 +11,9 @@ import { generateUuid } from '../../lib/supabase';
 import { BatchModal } from '../BatchModal';
 import { DeletePinModal } from '../DeletePinModal';
 import { MonthDeleteModal } from '../MonthDeleteModal';
+import { useLatest } from '../../lib/useLatest';
+import { RefreshButton } from '../ui';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 
 const sel = 'rounded-md bg-surface border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-800 focus:outline-none focus:border-primary-600';
 
@@ -71,11 +74,12 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
     return p ? `${p.full_name} (${p.username})` : 'Unknown';
   };
 
-  const load = useCallback(async () => {
+  const latest = useLatest();
+  const load = useCallback(async (quiet?: boolean) => {
     const supabase = getSupabase();
     if (!supabase) return;
-    setLoading(true);
-    setError('');
+    const mine = latest();
+    if (quiet !== true) setLoading(true);
     try {
       let q = supabase.from('batches').select(BATCH_COLUMNS).is('deleted_at', null);
       if (coachId) q = q.eq('user_id', coachId);
@@ -89,21 +93,24 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
         q = q.gte('work_date', `${year}-01-01`).lt('work_date', `${year + 1}-01-01`);
       }
       const { data, error } = await q.order('work_date', { ascending: false }).limit(2000);
+      if (!mine()) return;
       if (error) throw new Error(error.message);
+      setError('');
       const list = (data || []).map(formatBatch);
       // group by date desc, then by time within a day
       const days = [...new Set(list.map((b) => b.work_date))].sort().reverse();
       setRows(days.flatMap((d) => sortBatchesByTime(list.filter((b) => b.work_date === d))));
     } catch (e: any) {
-      setError(e.message);
+      if (mine()) setError(e.message);
     } finally {
-      setLoading(false);
+      if (mine()) setLoading(false);
     }
-  }, [coachId, year, month, date, status]);
+  }, [coachId, year, month, date, status, latest]);
 
   useEffect(() => {
     load();
   }, [load]);
+  useLiveVersion(() => load(true), ['class_logs']);
 
   const openEdit = async (b: Batch) => {
     setEditing(b);
@@ -187,9 +194,7 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
           <button onClick={() => setDate('')} className="text-xs text-primary-600 underline pb-1.5">Clear date</button>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
-          <button onClick={load} className="px-2.5 py-1.5 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold text-neutral-700 inline-flex items-center gap-1">
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
+          <RefreshButton />
           <button
             id="admin-schedule-class-btn"
             onClick={openSchedule}
@@ -338,26 +343,29 @@ export const AdminArchive: React.FC<{ people: UserProfile[]; retentionDays: numb
   const [error, setError] = useState('');
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet?: boolean) => {
     const supabase = getSupabase();
     if (!supabase) return;
-    setLoading(true);
-    setError('');
+    if (quiet !== true) setLoading(true);
     const { data, error } = await supabase
       .from('batches')
       .select(`${BATCH_COLUMNS}, deleted_at, deleted_by`)
       .not('deleted_at', 'is', null)
       .order('deleted_at', { ascending: false })
       .limit(1000);
-    if (error) setError(error.message);
-    setRows((data || []).map(formatBatch));
-    setSelected(new Set());
     setLoading(false);
+    setError(error?.message || '');
+    if (error) return; // the list on screen stays
+    const list = (data || []).map(formatBatch);
+    setRows(list);
+    const ids = new Set(list.map((b) => b.id));
+    setSelected((s) => new Set([...s].filter((id) => ids.has(id))));
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+  useLiveVersion(() => load(true), ['class_logs']);
 
   const restore = async (ids: string[]) => {
     try {
@@ -386,9 +394,7 @@ export const AdminArchive: React.FC<{ people: UserProfile[]; retentionDays: numb
           Deleted classes are kept for <b>{retentionDays} days</b>, then permanently removed.
         </div>
         <div className="flex gap-2">
-          <button onClick={load} className="px-2.5 py-1.5 rounded bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700 inline-flex items-center gap-1">
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
+          <RefreshButton />
           <button
             disabled={selected.size === 0}
             onClick={() => restore([...selected])}

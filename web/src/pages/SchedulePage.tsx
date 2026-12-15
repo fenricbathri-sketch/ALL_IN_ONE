@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarDays } from 'lucide-react';
-import { PageHeader, Tabs } from '../components/ui';
+import { PageHeader, RefreshButton, Tabs } from '../components/ui';
 import { DayPlanner } from '../features/schedule/DayPlanner';
 import { WeekView } from '../features/schedule/WeekView';
 import { MonthPlans } from '../features/schedule/MonthPlans';
@@ -51,7 +51,8 @@ export const SchedulePage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Schedule" icon={<CalendarDays className="w-5 h-5" />} description="Plan classes with the scheduling engine. Every change is checked against the academy's rules." />
+      <PageHeader title="Schedule" icon={<CalendarDays className="w-5 h-5" />} description="Plan classes with the scheduling engine. Every change is checked against the academy's rules."
+        actions={<RefreshButton size="md" />} />
       <Tabs<Tab>
         value={tab as Tab}
         onChange={(t) => go(t)}

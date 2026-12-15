@@ -3,7 +3,7 @@ import { useLiveVersion } from '../lib/useLiveVersion';
 import { useSearchParams } from 'react-router-dom';
 import { displayCoachName, displayStudentName } from '../../shared/names';
 import { Check, CheckCheck, CheckSquare, Keyboard, MessageSquare, X } from 'lucide-react';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Skeleton, Tabs, Textarea, cx } from '../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Skeleton, Tabs, Textarea, cx, RefreshButton } from '../components/ui';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../features/attendance/api';
 import { DirectEntry } from '../features/attendance/DirectEntry';
 import { ChooseApprovers } from '../features/attendance/ChooseApprovers';
@@ -24,7 +24,7 @@ export const ApprovalsPage: React.FC = () => {
         title="Approvals"
         icon={<CheckSquare className="w-5 h-5" />}
         description="Attendance requests from everyone who teaches. Only approved attendance counts against a student's monthly quota. Only the chosen approvers see this page."
-        actions={<ChooseApprovers />}
+        actions={<><RefreshButton size="md" /><ChooseApprovers /></>}
       />
       <Tabs<Tab>
         value={tab}
@@ -47,6 +47,8 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undef
 const Inbox: React.FC = () => {
   const [rows, setRows] = useState<AttendanceRequest[] | null>(null);
   const [error, setError] = useState('');
+  /** Apart from `error` (a refused review): it goes away by itself when the list loads again. */
+  const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [focus, setFocus] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -58,16 +60,19 @@ const Inbox: React.FC = () => {
   const [replyNote, setReplyNote] = useState<Record<string, string>>({});
 
   const load = useCallback(() => {
-    attendanceApi
+    return attendanceApi
       .requests({ status: 'pending' })
-      .then((r) => setRows(r.requests.sort((a, b) => (a.class_date === b.class_date ? a.start_time.localeCompare(b.start_time) : a.class_date.localeCompare(b.class_date)))))
+      .then((r) => {
+        setLoadError('');
+        setRows(r.requests.sort((a, b) => (a.class_date === b.class_date ? a.start_time.localeCompare(b.start_time) : a.class_date.localeCompare(b.class_date))));
+      })
       .catch((e) => {
-        setError(e.message);
-        setRows([]);
+        setLoadError(e.message);
+        setRows((x) => x || []); // never "Nothing waiting" because a reload failed
       });
   }, []);
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
   // other approvers review too: the inbox follows the shared refresh check (it used to ask every 30 s)
   useLiveVersion(load, ['attendance', 'schedule', 'sessions']);
@@ -164,7 +169,7 @@ const Inbox: React.FC = () => {
         </span>
       </div>
       {notice && <Alert tone="success" className="mb-3">{notice}</Alert>}
-      {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
+      {(error || loadError) && <Alert tone="danger" className="mb-3">{error || loadError}</Alert>}
       {rows.length > 0 && <InboxCharts rows={rows} />}
       {rows.length === 0 ? (
         <Card>
@@ -338,12 +343,20 @@ const RejectAll: React.FC<{ req: AttendanceRequest; onClose: () => void; onDone:
 
 const Reviewed: React.FC = () => {
   const [rows, setRows] = useState<AttendanceRequest[] | null>(null);
-  useEffect(() => {
+  const [error, setError] = useState('');
+  const load = useCallback(() =>
     attendanceApi
       .requests({ status: 'all', from: addDays(todayISO(), -14) })
-      .then((r) => setRows(r.requests.filter((x) => x.status !== 'pending')))
-      .catch(() => setRows([]));
-  }, []);
+      .then((r) => {
+        setError('');
+        setRows(r.requests.filter((x) => x.status !== 'pending'));
+      })
+      .catch((e) => setError(e.message)), []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useLiveVersion(load, ['attendance', 'sessions']);
+  if (rows === null && error) return <Alert tone="danger">{error}</Alert>;
   if (rows === null)
     return (
       <Card>

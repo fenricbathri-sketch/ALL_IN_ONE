@@ -3,7 +3,7 @@
  * Under-utilised · Above target — information only), totals, search and status filter, a coach's timetable (with Edit /
  * Add class) and Excel / .ics / dispatch exports.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { attendanceApi, StatusSummary } from '../attendance/api';
 import { todayISO } from './shared';
 import { CalendarDays, Download, Plus, Share2 } from 'lucide-react';
@@ -20,6 +20,9 @@ import { displayCoachName } from '../../../shared/names';
 import { useNavigate } from 'react-router-dom';
 import { CoachName } from '../coaches/CoachPanel';
 import { useCoaches } from './lookups';
+import { useAcademyConfig } from '../academy/api';
+import { levelCode, levelNumber, levelTitle } from '../../../shared/levels';
+import { useLatest } from '../../lib/useLatest';
 import { MetricsInline, TotalInline, useMonthMetrics } from '../coachAttendance/Metrics';
 
 interface CoachRow {
@@ -46,14 +49,21 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
   const [q, setQ] = useUrlState('q');
   // I1.4: classes actually held so far (approved attendance), next to the planned classes
   const [held, setHeld] = useState<StatusSummary['by_coach'] | null>(null);
-  useEffect(() => {
-    setHeld(null);
+  const latest = useLatest();
+  const { config } = useAcademyConfig();
+  const loadHeld = useCallback(() => {
+    const mine = latest();
     const [y, m] = month.split('-').map(Number);
     const last = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
     const today = todayISO();
     if (`${month}-01` > today) return;
-    attendanceApi.statusSummary(`${month}-01`, today < last ? today : last).then((r) => setHeld(r.by_coach)).catch(() => setHeld(null));
-  }, [month]);
+    return attendanceApi.statusSummary(`${month}-01`, today < last ? today : last).then((r) => mine() && setHeld(r.by_coach)).catch(() => undefined);
+  }, [month, latest]);
+  useEffect(() => {
+    setHeld(null);
+    void loadHeld();
+  }, [loadHeld]);
+  useLiveVersion(loadHeld, ['attendance', 'coach_attendance', 'sessions']);
   const [st, setSt] = useUrlState('status');
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [dispatch, setDispatch] = useState<{ coach: string; scheduleId: string } | null>(null);
@@ -121,7 +131,10 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
               render: (r) => <span className="tabular-nums">{r.monthly_capacity_max ? `${Math.round((100 * r.classes_scheduled) / r.monthly_capacity_max)}%` : '—'}</span>,
             },
             { key: 'status', header: 'Status', render: (r) => <Badge tone={STATUS_TONE[status(r)]}>{status(r)}</Badge>, sortValue: (r) => status(r) },
-            { key: 'levels', header: 'Levels', hideOnMobile: true, render: (r) => <div className="flex flex-wrap gap-1">{(r.levels_taught || []).map((l) => <Badge key={l}>{l}</Badge>)}</div> },
+            { key: 'levels', header: 'Levels', hideOnMobile: true, render: (r) => <div className="flex flex-wrap gap-1">{(r.levels_taught || []).map((l) => {
+              const n = levelNumber(l);
+              return <Badge key={l} title={n ? levelTitle(n, config?.levels.find((x) => x.number === n)?.name) : undefined}>{n ? levelCode(n) : l}</Badge>;
+            })}</div> },
             {
               key: 'actions', header: '', hideOnMobile: true,
               render: (r) => (
@@ -160,7 +173,7 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
                   })} />
                 </ChartCard>
               )}
-              <Card className="p-0"><Table columns={columns} rows={rows} rowKey={(r) => r.coach_name} initialSort={{ key: 'classes', dir: 'desc' }} /></Card>
+              <Card padded={false}><Table columns={columns} rows={rows} rowKey={(r) => r.coach_name} initialSort={{ key: 'classes', dir: 'desc' }} /></Card>
               <p className="text-xs text-fg-muted mt-2">Showing {rows.length} of {all.length} coaches.</p>
               {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={() => (setEditing(null), reload())} />}
               <DispatchDialog open={Boolean(dispatch)} onClose={() => setDispatch(null)} coach={dispatch?.coach || ''} scheduleId={dispatch?.scheduleId || null} month={month} />

@@ -7,8 +7,8 @@
  * Design tokens only; works at phone width.
  */
 import React, { useEffect, useState } from 'react';
-import { Lightbulb, RefreshCw } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Spinner } from '../../components/ui';
+import { Lightbulb } from 'lucide-react';
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Spinner, RefreshButton } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { engine } from '../schedule/engineApi';
 
@@ -27,20 +27,16 @@ type Pending = { kind: 'weight'; s: WeightSuggestion } | { kind: 'student'; s: S
 export const LearningSuggestions: React.FC = () => {
   const [data, setData] = useState<Learning | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
 
   const load = async () => {
-    setLoading(true);
-    setError(null);
     try {
       setData(await apiFetch<Learning>('/api/engine/learning'));
+      setError(null);
     } catch (e: any) {
       setError(e.message);
-    } finally {
-      setLoading(false);
     }
   };
   useEffect(() => { void load(); }, []);
@@ -75,7 +71,7 @@ export const LearningSuggestions: React.FC = () => {
       <CardHeader
         title="Learned from your decisions"
         subtitle="What Admins kept and undid, and the offers parents refused, over the last 6 months — as suggestions. Nothing changes until you press Use this."
-        action={<Button size="sm" variant="ghost" icon={<RefreshCw className="w-4 h-4" />} loading={loading} onClick={() => void load()}>Refresh</Button>}
+        action={<RefreshButton variant="ghost" also={load} />}
       />
       {error && <Alert tone="danger">{error}</Alert>}
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}

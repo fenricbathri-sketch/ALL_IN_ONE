@@ -6,7 +6,7 @@ import {
   AlertTriangle, BadgeIndianRupee, CakeSlice, CalendarClock, CalendarDays, CheckCheck, CheckCircle2, CheckSquare, ClipboardCheck, Gauge as GaugeIcon,
   Lock, Trophy, UserPlus, Users, BarChart3, Activity,
 } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, PageHeader, Skeleton, cx } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, PageHeader, RefreshButton, Skeleton, cx } from '../../components/ui';
 import type { BadgeTone } from '../../components/ui';
 import { BarChart, C, ChartCard, Donut, KpiRow, LineChart, SegmentedBar, StatTile, full, slot } from '../../components/charts';
 import { apiFetch, ApiError } from '../../lib/api';
@@ -68,7 +68,7 @@ function useLocked<T>(url: string | null, bump = 0): Locked<T> {
     if (!url) return setS({ state: 'off' });
     apiFetch<T>(url)
       .then((data) => setS({ state: 'ok', data }))
-      .catch((e) => setS(e instanceof ApiError && e.status === 423 ? { state: 'locked' } : e instanceof ApiError && e.status === 403 ? { state: 'off' } : { state: 'error' }));
+      .catch((e) => setS(e instanceof ApiError && e.status === 423 ? { state: 'locked' } : e instanceof ApiError && e.status === 403 ? { state: 'off' } : (x) => (x.state === 'ok' ? x : { state: 'error' })));
   }, [url, bump]);
   return s;
 }
@@ -96,7 +96,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
   const ym = { y: Number(todayStr.slice(0, 4)), m: Number(todayStr.slice(5, 7)) };
 
   const load = useCallback(() => {
-    apiFetch<TodayData>('/api/today/staff').then(setD).catch((e) => setError(e.message));
+    return apiFetch<TodayData>('/api/today/staff').then((r) => { setD(r); setError(''); }).catch((e) => setError(e.message));
   }, []);
   const loadCharts = useCallback(() => {
     // the whole month: past days carry their official status, the rest come back as "scheduled" (the plan line; coach load "to come")
@@ -208,6 +208,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
         <Link to="/achievements?new=1"><Button size="sm" icon={<Trophy className="w-4 h-4" />}>New tournament record</Button></Link>
         {settings?.fees_module_enabled !== false && <Link to="/fees"><Button size="sm" icon={<BadgeIndianRupee className="w-4 h-4" />}>Record payment</Button></Link>}
         <Link to="/month-end"><Button size="sm" variant="ghost" icon={<CalendarDays className="w-4 h-4" />}>Month-end close</Button></Link>
+        <RefreshButton variant="ghost" className="ml-auto" />
       </div>
       {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
       {notice && <Alert tone="success" className="mb-3">{notice}</Alert>}

@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, UserCheck, UserX, Shield, CalendarDays, CalendarCheck, BookOpen, CalendarClock, Layers, Search, UserPlus,
-  Eye, Edit3, KeyRound, Power, Trash2, RefreshCw, ScrollText, Settings, Archive, LayoutDashboard, GraduationCap, ShieldCheck,
+  Eye, Edit3, KeyRound, Power, Trash2, ScrollText, Settings, Archive, LayoutDashboard, GraduationCap, ShieldCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { displayCoachName } from '../../../shared/names';
 import { CoachName } from '../../features/coaches/CoachPanel';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, ROLE_COMBOS } from '../../../shared/roles';
-import { LockedScreen } from '../ui';
+import { LockedScreen, RefreshButton } from '../ui';
 import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
 import { getSupabase } from '../../lib/supabase';
 import { apiFetch } from '../../lib/api';
@@ -23,6 +23,7 @@ import { AccountForceDelete } from '../../features/forceDelete/AccountForceDelet
 import { OwnerPinForgot } from '../../features/settings/OwnerPinForgot';
 import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 import { BarChart, C, ChartCard, Donut, SegmentedBar, slot } from '../charts';
+import { useLatest } from '../../lib/useLatest';
 
 export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'settings';
 
@@ -110,20 +111,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
     const supabase = getSupabase();
     if (!supabase) return;
-    setError('');
+    const mine = latest();
     const [{ data: ppl, error: e1 }, { data: st, error: e2 }, cps] = await Promise.all([
       supabase.from('profiles').select('*').order('full_name'),
       supabase.rpc('admin_dashboard_stats', { p_today: getTodayString() }),
-      listCoachProfiles().catch(() => [] as CoachProfile[]),
+      listCoachProfiles().catch(() => null),
     ]);
-    if (e1 || e2) setError((e1 || e2)!.message);
-    setPeople((ppl || []) as UserProfile[]);
-    setStats((st as DashboardStats) || null);
-    setCoachProfiles(cps);
-  }, []);
+    if (!mine()) return;
+    // What did not load keeps its last numbers: an empty list would say every account is gone
+    setError((e1 || e2)?.message || '');
+    if (!e1) setPeople((ppl || []) as UserProfile[]);
+    if (!e2) setStats((st as DashboardStats) || null);
+    if (cps) setCoachProfiles(cps);
+  }, [latest]);
 
   useEffect(() => {
     load();
@@ -479,12 +483,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {headerActions}
-            <button onClick={load} className="px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-muted text-fg text-xs font-semibold inline-flex items-center gap-1.5">
-              <RefreshCw className="w-3.5 h-3.5" /> Refresh
-            </button>
+            <RefreshButton />
           </div>
         </div>
-        <nav className={`max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto ${tabs.filter((t) => t.show !== false).length < 2 ? 'hidden' : ''}`}>
+        <nav className={`max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto overflow-y-hidden ${tabs.filter((t) => t.show !== false).length < 2 ? 'hidden' : ''}`}>
           {tabs.filter((t) => t.show !== false).map((t) => (
             <button
               key={t.id}
@@ -529,7 +531,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
               ) : (
                 <ul className="grid sm:grid-cols-2 gap-2 text-xs">
                   {coaches.map((c) => (
-                    <li key={c.id} className="p-2.5 rounded border border-neutral-200 bg-neutral-50/60 flex justify-between gap-2">
+                    <li key={c.id} className="p-2.5 rounded border border-neutral-200 bg-neutral-50/60 flex items-start justify-between gap-2">
                       <span>
                         <b><CoachName id={c.id}>{displayCoachName(c.full_name)}</CoachName></b> <span className="font-mono text-neutral-500">{c.username}</span>
                         <span className="block text-xs text-neutral-500">{rolesLabel(c.role, coachingOn(c))}</span>

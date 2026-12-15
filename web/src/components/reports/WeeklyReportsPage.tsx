@@ -3,7 +3,7 @@ import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { BarChart, C, ChartCard, slot } from '../charts';
 import {
-  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Edit3, Plus, RefreshCw, Search, Trash2, X, History,
+  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Edit3, Plus, Search, Trash2, X, History,
   Trophy,
 } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
@@ -32,7 +32,7 @@ export interface ReportMarker {
 const fetchMarkers = (from: string, to: string) =>
   apiFetch<{ markers: Record<string, ReportMarker> }>(`/api/class-reports/markers?from=${from}&to=${to}`).then((r) => r.markers).catch(() => ({} as Record<string, ReportMarker>));
 import { DeletePinModal } from '../DeletePinModal';
-import { Button, PageBand } from '../ui';
+import { Button, PageBand, RefreshButton } from '../ui';
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
@@ -460,9 +460,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
         actions={
           <>
           <ForcePageButton page="class_reports" onDone={() => load()} what="Every class report (coach work log) goes for good: live and archived, with their students and topics. The schedule, attendance and the curriculum stay." />
-          <Button size="sm" onClick={() => load()} icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}>
-            Refresh
-          </Button>
+          <RefreshButton />
           </>
         }
       />

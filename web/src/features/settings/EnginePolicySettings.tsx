@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Save, Wand2 } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Select, Spinner, Toggle, toast } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Select, Spinner, Toggle, toast, RefreshButton } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
@@ -391,14 +391,14 @@ const CompareEngines: React.FC = () => {
 const SwitchoverCheck: React.FC = () => {
   const [data, setData] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = () => { setError(null); apiFetch<any>('/api/engine/switchover').then(setData).catch((e) => setError(e.message)); };
-  useEffect(() => { load(); }, []);
+  const load = () => apiFetch<any>('/api/engine/switchover').then((r) => { setError(null); setData(r); }).catch((e) => setError(e.message));
+  useEffect(() => { void load(); }, []);
   const cols: [string, string][] = [['classes_placed', 'Classes placed'], ['students_with_0', 'Students with no class'], ['students_fully_placed', 'Students with every class'],
     ['first_choice_pct', 'First-choice times %'], ['one_student_group_squad_classes', 'One-student Group / Squad classes'], ['hard_rule_findings', 'Hard-rule findings'], ['classes_without_backup', 'Classes no coach could cover'], ['seconds', 'Run time (s)']];
   return (
     <Card>
       <CardHeader title="Switch-over check" subtitle="Two built months compared side by side (Q67). When both pass, switch Engine version to v2 above; v1 stays one click away."
-        action={<Button size="sm" variant="ghost" onClick={load}>Refresh</Button>} />
+        action={<RefreshButton variant="ghost" also={load} />} />
       {error && <Alert tone="danger">{error}</Alert>}
       {!data && !error && <Spinner label="Reading the comparisons…" />}
       {data && (

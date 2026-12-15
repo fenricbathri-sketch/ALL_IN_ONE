@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { displayStudentName } from '../../../shared/names';
 import { AlertTriangle, BarChart3, CalendarPlus, CheckCircle2, CheckSquare, Clock, ListChecks, Trophy } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, Skeleton } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, RefreshButton, Skeleton } from '../../components/ui';
 import { useProfile } from '../../app/AuthContext';
 import { ClassSession, clock, rosterName, sessionsApi } from '../sessions/api';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../attendance/api';
@@ -36,9 +36,10 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
       ]);
       setSessions(s.sessions);
       setRequests(r.requests);
+      setError('');
     } catch (e: any) {
       setError(e.message);
-      setSessions([]);
+      setSessions((x) => x || []); // a failed reload never says "no classes"
     }
   }, [today]);
   useEffect(() => {
@@ -46,7 +47,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
     if (new URLSearchParams(window.location.search).get('log') === '1') setOpen({ session: null });
   }, [load]);
   // Live: an approval, a schedule change or a new class shows without reloading the page
-  useLiveVersion(() => void load(), ['attendance', 'schedule', 'sessions']);
+  useLiveVersion(load, ['attendance', 'schedule', 'sessions']);
 
   const reqBySession = useMemo(() => {
     const m = new Map<string, AttendanceRequest>();
@@ -121,6 +122,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
         actions={
           <>
             {headerRight}
+            <RefreshButton size="md" />
             <Button icon={<CalendarPlus className="w-4 h-4" />} onClick={() => setOpen({ session: null })}>
               Log a class
             </Button>

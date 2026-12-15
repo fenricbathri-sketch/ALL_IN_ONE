@@ -14,13 +14,15 @@
  *                            expected new students, the month to hire before and the coach that would help (H9 upgrade 4)
  * Design tokens only; works at phone width.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Lightbulb, RefreshCw, UserPlus } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Spinner, cx } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Spinner, cx, RefreshButton } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { useAcademyConfig } from '../academy/api';
 import { monthLabel } from './shared';
 import { StudentName } from '../students/StudentPanel';
+import { useLatest } from '../../lib/useLatest';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 
 interface Row { level: string; weekday: string; start: string; time_slot: string; students: number; free_seats: number; coaches_free: string[]; supply: number; no_coach_available: boolean; text: string | null }
 interface Gap { student_id: string; student_name: string; needed: number; text: string; reasons?: string[] }
@@ -327,23 +329,26 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
   const sb = useTask<SandboxResult>(300);
   const [showAll, setShowAll] = useState(false);
 
-  const load = async () => {
-    setError(null);
-    setData(null);
+  const latest = useLatest();
+  const load = useCallback(async () => {
+    const mine = latest();
     try {
-      setData(await apiFetch<Capacity>(`/api/planning/capacity?month=${month}`));
+      const r = await apiFetch<Capacity>(`/api/planning/capacity?month=${month}`);
+      if (!mine()) return;
+      setError(null);
+      setData(r);
     } catch (e: any) {
-      setError(e.message);
+      if (mine()) setError(e.message);
     }
-  };
-  useEffect(() => { void load(); }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [month, latest]);
+  useEffect(() => { setData(null); setError(null); void load(); }, [load]);
+  useLiveVersion(load, ['schedule', 'config', 'students']);
   useEffect(() => {
     apiFetch<{ coaches: any[] }>('/api/coaches/scheduling').then((r) => setCoaches((r.coaches || []).filter((c) => c.active)
       .map((c) => ({ engine_key: c.engine_key, full_name: c.full_name })).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name))))).catch(() => undefined);
   }, []);
 
-  if (error) return <Alert tone="danger">{error}</Alert>;
-  if (!data) return <Spinner label="Working out the capacity…" />;
+  if (!data) return error ? <Alert tone="danger">{error}</Alert> : <Spinner label="Working out the capacity…" />;
   const rows = showAll ? data.rows : data.rows.slice(0, 20);
   const set = (k: string, v: unknown) => setLever((l) => ({ ...l, [k]: v }));
 
@@ -353,7 +358,7 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
         <span className="text-sm min-w-0 break-words">
           {data.students_short ? <>{data.students_short} student{data.students_short === 1 ? '' : 's'} short of {data.classes_short} class{data.classes_short === 1 ? '' : 'es'} in {monthLabel(month)}</> : <>Nobody is short of classes in {monthLabel(month)}</>}
         </span>
-        <Button className="ml-auto" size="sm" variant="ghost" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={load}>Refresh</Button>
+        <RefreshButton className="ml-auto" variant="ghost" />
       </Card>
 
       <Card>

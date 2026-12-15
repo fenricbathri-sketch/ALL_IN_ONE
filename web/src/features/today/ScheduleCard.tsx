@@ -17,7 +17,7 @@ export const ScheduleCard: React.FC = () => {
   const next = addMonths(now, 1);
   const [rows, setRows] = useState<MonthState[] | null>(null);
   const load = useCallback(() => {
-    scheduling.months(now, next).then(setRows).catch(() => setRows([]));
+    return scheduling.months(now, next).then(setRows).catch(() => setRows((x) => x || []));
   }, [now, next]);
   useEffect(() => {
     load();
@@ -30,8 +30,9 @@ export const ScheduleCard: React.FC = () => {
   const builtKey = (rows || []).filter((r) => r.built_at || r.state === 'locked').map((r) => r.month).join(',');
   const loadLive = useCallback(() => {
     const months = builtKey ? builtKey.split(',') : [];
-    Promise.all(months.map((m) => engine.activeSchedule(m).then((x: any) => [m, x] as const).catch(() => [m, null] as const)))
-      .then((pairs) => setLive(Object.fromEntries(pairs.filter(([, x]) => x && typeof x.total_classes === 'number'))));
+    // a month that does not answer keeps the figures it had
+    return Promise.all(months.map((m) => engine.activeSchedule(m).then((x: any) => [m, x] as const).catch(() => [m, undefined] as const)))
+      .then((pairs) => setLive((old) => Object.fromEntries(pairs.map(([m, x]) => [m, x === undefined ? old[m] : x] as const).filter(([, x]) => x && typeof x.total_classes === 'number'))));
   }, [builtKey]);
   useEffect(() => {
     loadLive();

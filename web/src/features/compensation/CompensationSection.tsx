@@ -61,7 +61,8 @@ export const CompensationSection: React.FC<{ onCount?: (n: number) => void }> = 
   useEffect(() => {
     load();
   }, [load]);
-  useLiveVersion(load);
+  // audit: a request made, edited or closed by somebody else changes no class yet
+  useLiveVersion(load, ['schedule', 'config', 'audit']);
 
   const months = useMemo(() => [...new Set((rows || []).map((r) => r.scheduling_month))].sort().reverse(), [rows]);
   const shown = useMemo(() => {
@@ -105,11 +106,12 @@ export const CompensationSection: React.FC<{ onCount?: (n: number) => void }> = 
     }
   };
 
-  if (err) return <Alert tone="danger">{err} <Button size="sm" variant="ghost" onClick={load}>Retry</Button></Alert>;
-  if (!rows) return <Spinner label="Loading…" />;
+  const failed = err && <Alert tone="danger">{err} <Button size="sm" variant="ghost" onClick={load}>Retry</Button></Alert>;
+  if (!rows) return failed || <Spinner label="Loading…" />;
 
   return (
     <div className="space-y-3">
+      {failed}
       <Card className="flex flex-wrap items-center gap-3">
         <div className="flex-1 min-w-56">
           <h2 className="text-sm font-semibold">Compensation classes</h2>

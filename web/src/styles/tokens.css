@@ -199,6 +199,15 @@
   --cm-scale-critical: #dc2626; --cm-scale-critical-ink: #b91c1c; --cm-scale-critical-on: #ffffff;
   --cm-scale-track: var(--cm-neutral-200);
 
+  /* ── Operational donuts, "Scale B" (MASTER_IMPLEMENTATION_PROMPT 2.2; charts/OperationalDonutChart.tsx). Ring colours
+     only, never text. The owner's neon values are for the dark theme (further down); these are the same hues stepped
+     darker, because the neon ones nearly vanish on white. ── */
+  --cm-neon-seat-open: #12a173;       --cm-neon-seat-filled: #1d7fc4;   --cm-neon-seat-track: rgba(56, 189, 248, 0.2);
+  --cm-neon-fulfill-full: #059669;    --cm-neon-fulfill-good: #4f46e5;  --cm-neon-fulfill-mid: #d97706;
+  --cm-neon-fulfill-low: #ea580c;     --cm-neon-fulfill-critical: #e11d48;
+  --cm-neon-fulfill-track: rgba(244, 63, 94, 0.16);
+  --cm-neon-recovered: #7c3aed;       --cm-neon-pending: #d97706;       --cm-neon-recovery-track: rgba(167, 139, 250, 0.2);
+
   color-scheme: light;
 }
 
@@ -335,6 +344,12 @@
   --cm-scale-low: #f97316;      --cm-scale-low-ink: #fb923c;      --cm-scale-low-on: #431407;
   --cm-scale-critical: #ef4444; --cm-scale-critical-ink: #f87171; --cm-scale-critical-on: #ffffff;
   --cm-scale-track: var(--cm-neutral-300);
+  /* Scale B: the owner's exact neon values */
+  --cm-neon-seat-open: #2ee59d;       --cm-neon-seat-filled: #38bdf8;   --cm-neon-seat-track: rgba(56, 189, 248, 0.12);
+  --cm-neon-fulfill-full: #34d399;    --cm-neon-fulfill-good: #818cf8;  --cm-neon-fulfill-mid: #fbbf24;
+  --cm-neon-fulfill-low: #fb923c;     --cm-neon-fulfill-critical: #f43f5e;
+  --cm-neon-fulfill-track: rgba(244, 63, 94, 0.16);
+  --cm-neon-recovered: #a78bfa;       --cm-neon-pending: #fdba74;       --cm-neon-recovery-track: rgba(167, 139, 250, 0.14);
   color-scheme: dark;
 }
 

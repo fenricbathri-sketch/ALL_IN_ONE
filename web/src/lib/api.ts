@@ -1,4 +1,5 @@
 import { getSupabase } from './supabase';
+import { trackRead } from './reads';
 import { usernameToAuthEmail } from '../../shared/accounts';
 import type { UserProfile } from '../types';
 
@@ -20,7 +21,12 @@ let lastToken: string | null = null;
 const NO_LIVE_CHECK = /^\/api\/(notes\/|locks\/|security\/locks\/|account\/display|engine\/preferences\/infer)|\/preview(\?|$)/;
 
 /** Calls the server API with the signed-in user's access token (+ page-unlock cookies). */
-export async function apiFetch<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export function apiFetch<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const call = request<T>(path, init);
+  return (init.method || 'GET') === 'GET' ? trackRead(call) : call;
+}
+
+async function request<T>(path: string, init: { method?: string; body?: unknown }): Promise<T> {
   const supabase = getSupabase();
   const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
   const token = data.session?.access_token;
@@ -36,6 +42,7 @@ export async function apiFetch<T = any>(path: string, init: { method?: string; b
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       credentials: 'same-origin',
+      cache: 'no-store',
     });
   } catch {
     // Offline, or the connection dropped before any answer: the server may or may not have done it
@@ -133,8 +140,8 @@ export async function signInWithUsername(username: string, password: string, cap
 export async function fetchMyProfile(userId: string): Promise<UserProfile | null> {
   const supabase = getSupabase();
   if (!supabase) return null;
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
-  if (error) throw new Error(error.message);
+  const { data, error, status } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  if (error) throw new ApiError(status, error.message);
   return (data as UserProfile) ?? null;
 }
 

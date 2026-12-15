@@ -10,6 +10,7 @@ import { BuildScheduleDialog, BuildSummaryCard } from './BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { ResyncNotice } from './ResyncNotice';
 import { StudentName, StudentNames } from '../students/StudentPanel';
+import { useLatest } from '../../lib/useLatest';
 
 /**
  * Month plans: the protected (absolute) schedule of each month. Upload → draft → activate; generate next
@@ -24,19 +25,18 @@ export const MonthPlans: React.FC<{ month: string; onMonth: (m: string) => void 
   const [buildOpen, setBuildOpen] = useState(false);
   const [life, setLife] = useState<MonthState | null | undefined>(undefined);
   const fileRef = useRef<HTMLInputElement>(null);
+  const latest = useLatest();
   const loadLife = useCallback(() => {
-    scheduling.months(month, month).then((rows) => setLife(rows[0] || null)).catch(() => setLife(null));
-  }, [month]);
+    const mine = latest();
+    return scheduling.months(month, month).then((rows) => mine() && setLife(rows[0] || null)).catch(() => mine() && setLife((l) => l ?? null));
+  }, [month, latest]);
   useEffect(() => {
     setLife(undefined);
     loadLife();
   }, [loadLife]);
   const locked = life?.state === 'locked';
   // Someone else built / published / changed the schedule: show it without a reload.
-  useLiveVersion(() => {
-    reload();
-    loadLife();
-  });
+  useLiveVersion(() => Promise.all([reload(), loadLife()]));
 
   const act = async (key: string, fn: () => Promise<any>, ok: (r: any) => string) => {
     setBusy(key);

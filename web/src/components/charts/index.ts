@@ -8,4 +8,5 @@ export { LineChart } from './LineChart';
 export type { LineSeries } from './LineChart';
 export { Donut, SegmentedBar, Meter, MeterList, Gauge, Heatmap } from './Parts';
 export type { Part } from './Parts';
+export { OperationalDonutChart, SeatsDonut, FulfillmentDonut, CardFulfillment, RecoveryDonut } from './OperationalDonutChart';
 export { StatTile, Sparkline, KpiRow } from './StatTile';

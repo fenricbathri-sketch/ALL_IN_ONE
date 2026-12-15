@@ -84,16 +84,17 @@ export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }
       ]);
       setRows(r.rows);
       setRequired(s.required);
+      setError('');
     } catch (e) {
       if (!handleLockError(e)) setError((e as Error).message);
-      setRows([]);
+      setRows((x) => x || []);
     }
   }, [studentId, handleLockError]);
   useEffect(() => {
     load();
   }, [load]);
   // Live: a record added or changed by anyone redraws the list and the charts
-  useLiveVersion(() => void load(), ['records', 'students']);
+  useLiveVersion(load, ['records', 'students']);
 
   const years = useMemo(() => [...new Set((rows || []).map((r) => r.tournament_date?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse(), [rows]);
   const shown = (rows || []).filter(

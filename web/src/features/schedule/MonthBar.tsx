@@ -12,6 +12,7 @@ import { addMonths, monthLabel } from './shared';
 import { BuildScheduleDialog } from './BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { currentMonth, rememberMonth } from '../../lib/scheduleMonth';
+import { useLatest } from '../../lib/useLatest';
 
 interface Stats {
   total_classes?: number;
@@ -46,14 +47,19 @@ export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void; b
   const [life, setLife] = useState<MonthState | null>(null);
   const [compact, setCompact] = useState(readCompact);
   const [buildOpen, setBuildOpen] = useState(false);
+  const latest = useLatest();
+  // A month that did not answer keeps its last figures; they are cleared only when another month is picked
   const load = useCallback(() => {
-    engine.activeSchedule(month).then((s: Stats) => setStats(s)).catch(() => setStats(null));
-    scheduling.months(month, month).then((r) => setLife(r[0] || null)).catch(() => setLife(null));
-  }, [month]);
+    const mine = latest();
+    return Promise.all([
+      engine.activeSchedule(month).then((s: Stats) => mine() && setStats(s)).catch(() => undefined),
+      scheduling.months(month, month).then((r) => mine() && setLife(r[0] || null)).catch(() => undefined),
+    ]);
+  }, [month, latest]);
   useEffect(() => {
     setStats(null);
     setLife(null);
-    load();
+    void load();
     rememberMonth(month);
   }, [load, month]);
   useLiveVersion(load);

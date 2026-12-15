@@ -32,7 +32,8 @@ function useEscape(open: boolean, onClose: () => void) {
 function useFocusOnOpen(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (open) ref.current?.focus();
+    // A field inside that took the focus itself (autoFocus, e.g. the PIN) keeps it
+    if (open && ref.current && !ref.current.contains(document.activeElement)) ref.current.focus();
   }, [open]);
   return ref;
 }

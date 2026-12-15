@@ -16,6 +16,8 @@ export interface ToastOptions {
   undoLabel?: string;
   /** Milliseconds on screen (default 7 s, 10 s with Undo). */
   timeout?: number;
+  /** A message with the same key takes the place of the one on screen (no pile of the same warning). */
+  key?: string;
 }
 interface ToastItem extends ToastOptions {
   id: number;
@@ -31,7 +33,8 @@ const emit = () => listeners.forEach((l) => l(items));
 export const toast = {
   show(text: string, opts: ToastOptions = {}): number {
     const id = nextId++;
-    items = [{ ...opts, id, text, tone: opts.tone || 'success' }, ...items].slice(0, 4);
+    const others = opts.key ? items.filter((t) => t.key !== opts.key) : items;
+    items = [{ ...opts, id, text, tone: opts.tone || 'success' }, ...others].slice(0, 4);
     emit();
     window.setTimeout(() => toast.dismiss(id), opts.timeout ?? (opts.onUndo ? 10_000 : 7_000));
     return id;
@@ -40,6 +43,10 @@ export const toast = {
     if (!items.some((t) => t.id === id)) return;
     items = items.filter((t) => t.id !== id);
     emit();
+  },
+  dismissKey(key: string) {
+    const hit = items.find((t) => t.key === key);
+    if (hit) toast.dismiss(hit.id);
   },
 };
 

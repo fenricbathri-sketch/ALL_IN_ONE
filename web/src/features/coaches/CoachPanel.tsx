@@ -11,7 +11,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, Gauge, ListOrdered, Pencil, Plane } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Alert, Badge, Button, Card, Drawer, Skeleton } from '../../components/ui';
+import { Alert, Badge, Button, Card, Drawer, PercentBadge, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/cx';
 import { displayCoachName } from '../../../shared/names';
 import { levelCode, levelTitle } from '../../../shared/levels';
@@ -87,6 +87,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
   // a hand-over, a moved class or a verified attendance elsewhere: the open profile follows (BREAK_HANDOVER Part 7)
   const [tick, setTick] = useState(0);
   useLiveVersion(() => setTick((t) => t + 1), ['schedule', 'sessions', 'coach_attendance', 'config']);
+  useEffect(() => setAtt(null), [found?.profile_id]);
   useEffect(() => {
     if (!found) return;
     let alive = true;
@@ -98,7 +99,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
       .catch((e) => alive && setError(e.message));
     coachAtt.month(found.profile_id, month)
       .then((p) => alive && setAtt(p))
-      .catch(() => alive && setAtt(null)); // attendance is optional here (e.g. no records yet)
+      .catch(() => undefined); // attendance is optional here (e.g. no records yet); a failed reload keeps what is shown
     return () => {
       alive = false;
     };
@@ -232,7 +233,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
                   <Stat label="Classes" value={att.summary.S_reg} />
                   <Stat label="Present" value={att.summary.P_reg} />
                   <Stat label="Absent" value={att.summary.A_reg} />
-                  <Stat label="Rate" value={att.summary.attendance_pct === null ? 'N/A' : `${Math.round(att.summary.attendance_pct)}%`} />
+                  <Stat label="Rate" value={<PercentBadge pct={att.summary.attendance_pct}>{att.summary.attendance_pct === null ? 'N/A' : undefined}</PercentBadge>} />
                 </dl>
                 {history.length > 0 && (
                   <ul className="mt-2 max-h-56 overflow-y-auto divide-y divide-border rounded border border-border">

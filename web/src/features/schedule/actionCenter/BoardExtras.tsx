@@ -3,11 +3,13 @@
  * classes; the Admin picks which class the coach keeps, the other class gets the free coach the engine found).
  * Design tokens only; works at phone width.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Swords } from 'lucide-react';
 import { Alert, Badge, Button, Card, Field, Modal, Spinner, Textarea, toast } from '../../../components/ui';
 import { apiFetch } from '../../../lib/api';
 import { copyToClipboard } from '../../../lib/reportUtils';
+import { useLatest } from '../../../lib/useLatest';
+import { useLiveVersion } from '../../../lib/useLiveVersion';
 import { changeSets } from '../../absences/api';
 import { StudentName } from '../../students/StudentPanel';
 
@@ -98,8 +100,16 @@ export const ClashCards: React.FC<{ month: string; onChanged: () => void }> = ({
   const [busy, setBusy] = useState<string | null>(null);
   const [dismiss, setDismiss] = useState<ClashCard | null>(null);
   const [reason, setReason] = useState('');
-  const load = () => apiFetch<{ cards: ClashCard[] }>(`/api/action-center/clashes?month=${month}`).then((r) => setCards(r.cards || [])).catch(() => setCards([]));
-  useEffect(() => { void load(); }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
+  const latest = useLatest();
+  const load = useCallback(() => {
+    const mine = latest();
+    return apiFetch<{ cards: ClashCard[] }>(`/api/action-center/clashes?month=${month}`).then((r) => mine() && setCards(r.cards || [])).catch(() => undefined);
+  }, [month, latest]);
+  useEffect(() => {
+    setCards([]);
+    void load();
+  }, [load]);
+  useLiveVersion(load);
 
   const options = async (c: ClashCard) => {
     setWays((w) => ({ ...w, [c.id]: 'loading' }));

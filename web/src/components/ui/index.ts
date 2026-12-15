@@ -1,5 +1,6 @@
 export { Button } from './Button';
 export type { ButtonProps } from './Button';
+export { RefreshButton } from './RefreshButton';
 export { Card, CardHeader, StatCard } from './Card';
 export { Badge, CountBadge } from './Badge';
 export type { BadgeTone } from './Badge';

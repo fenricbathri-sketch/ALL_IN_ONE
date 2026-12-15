@@ -48,6 +48,7 @@ const CoachFree: React.FC<{ month: string }> = ({ month }) => {
   const [status, setStatus] = useState('');
   const [date, setDate] = useState('');
   const { state, reload } = useEngine(() => engine.coachAvailability({ month, coach_name: coach || undefined, status: status || undefined, date: date || undefined }), [month, coach, status, date]);
+  useLiveVersion(reload);
   return (
     <>
       <div className="flex flex-wrap gap-2 mb-3">
@@ -291,6 +292,7 @@ const Exceptions: React.FC<{ month: string; onChanged: () => void }> = ({ month,
 
 const Smart: React.FC<{ month: string }> = ({ month }) => {
   const { state, reload } = useEngine(() => engine.smartBatches(month), [month]);
+  useLiveVersion(reload);
   return (
     <EngineView state={state} reload={reload}>
       {(d: any) => {
@@ -319,6 +321,7 @@ const Smart: React.FC<{ month: string }> = ({ month }) => {
 
 const Merge: React.FC<{ month: string }> = ({ month }) => {
   const { state, reload } = useEngine(() => engine.consolidation(month), [month]);
+  useLiveVersion(reload);
   return (
     <EngineView state={state} reload={reload}>
       {(d: any) => {

@@ -17,6 +17,8 @@ import { PlanChooser } from './StudentActions';
 import { StudentTicket, TICKET_LABEL, TicketKind, TicketPlans, addDaysISO, istToday, lifecycle, niceDate } from './lifecycle';
 import { apiFetch } from '../../lib/api';
 import { StudentName } from './StudentPanel';
+import { useLiveVersion } from '../../lib/useLiveVersion';
+import { useLatest } from '../../lib/useLatest';
 
 const ORDER: TicketKind[] = ['break_end_reached', 'break_ends_soon', 'resume_reassign', 'conversion_pending', 'preference_change'];
 const TONE: Record<TicketKind, 'danger' | 'warning' | 'primary' | 'neutral'> = {
@@ -34,20 +36,25 @@ export const StudentChangesSection: React.FC<{ onCount?: (n: number) => void }> 
   const [rejectFor, setRejectFor] = useState<StudentTicket | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
-    setErr('');
+    const mine = latest();
     try {
       const r = await lifecycle.tickets(showAll);
+      if (!mine()) return;
+      setErr('');
       setRows(r.rows);
       onCount?.(r.counts.total || 0);
     } catch (e: any) {
-      setErr(e.message);
+      if (mine()) setErr(e.message);
     }
-  }, [showAll, onCount]);
+  }, [showAll, onCount, latest]);
   useEffect(() => {
     setRows(null);
-    load();
+    void load();
   }, [load]);
+  // audit: every ticket that opens, closes or is decided writes one line there
+  useLiveVersion(load, ['students', 'schedule', 'config', 'audit']);
 
   const run = async (fn: () => Promise<unknown>, text: string, undoTicket?: string) => {
     setBusy(true);
@@ -124,7 +131,7 @@ export const StudentChangesSection: React.FC<{ onCount?: (n: number) => void }> 
             onClick={() => run(() => lifecycle.undo(msg.undo!, 'Undone from the Action Center'), 'Undone: the item is open again.')}>Undo</Button>}
         </Alert>
       )}
-      {rows === null ? <Card><Skeleton lines={4} /></Card> : open.length === 0 ? (
+      {rows === null ? !err && <Card><Skeleton lines={4} /></Card> : open.length === 0 ? (
         <EmptyState title="Nothing to decide" description="Preference changes, conversions waiting for classes, breaks about to end and returns appear here." />
       ) : (
         <ul className="space-y-2" aria-label="Student changes">

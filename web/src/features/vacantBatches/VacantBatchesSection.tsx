@@ -17,6 +17,9 @@ import { StudentName } from '../students/StudentPanel';
 import { changeSets, clock12, shortDate } from '../absences/api';
 import { invalidateShared } from '../../lib/sharedCache';
 import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
+import { useLatest } from '../../lib/useLatest';
+import { ChartCard, SeatsDonut } from '../../components/charts';
+import { seatFigures, seatTotals } from '../../../shared/operational';
 import { monthLabel, todayISO } from '../schedule/shared';
 import { Assigned, Fill, Suggestion, VacantBatch, VacantBoard, vacantBatches } from './api';
 
@@ -36,16 +39,19 @@ export const VacantBatchesSection: React.FC<{ month: string; onCount?: (n: numbe
   const [manual, setManual] = useState<VacantBatch | null>(null);
   const past = month < todayISO().slice(0, 7);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
+    const mine = latest();
     try {
       const r = await vacantBatches.board(month);
+      if (!mine()) return;
       setBoard(r);
       setErr(null);
       onCount?.(r.counts.batches);
     } catch (e: any) {
-      setErr(e.message);
+      if (mine()) setErr(e.message);
     }
-  }, [month, onCount]);
+  }, [month, onCount, latest]);
   useEffect(() => {
     setBoard(null);
     load();
@@ -91,24 +97,30 @@ export const VacantBatchesSection: React.FC<{ month: string; onCount?: (n: numbe
     return m;
   }, [applied]);
 
-  if (err) return <Alert tone="danger">{err} <Button size="sm" variant="ghost" onClick={load}>Retry</Button></Alert>;
-  if (!board) return <Spinner label="Looking at the batches…" />;
+  const failed = err && <Alert tone="danger">{err} <Button size="sm" variant="ghost" onClick={load}>Retry</Button></Alert>;
+  if (!board) return failed || <Spinner label="Looking at the batches…" />;
+  const totals = seatTotals(board.batches);
 
   return (
     <div className="space-y-3">
+      {failed}
       <Card>
         <h2 className="text-sm font-semibold">Vacant batches — {monthLabel(month)}</h2>
         <p className="text-xs text-fg-muted">
           Group and Squad batches with a free seat for the rest of the month. A student appears under a batch only if they still need classes and it fits them.
           Individual classes are never listed. The list follows every change in the schedule at once.
         </p>
-        {board.batches.length > 0 && (
-          <p className="text-xs mt-1 tabular-nums">
-            {board.summary.batches} batch{board.summary.batches === 1 ? '' : 'es'} · {board.summary.open_seats} open seat{board.summary.open_seats === 1 ? '' : 's'} ·{' '}
-            {board.summary.suggested} student{board.summary.suggested === 1 ? '' : 's'} who could fill {board.summary.suggested === 1 ? 'one' : 'them'}
-          </p>
-        )}
       </Card>
+      {board.batches.length > 0 && (
+        <ChartCard title="Vacant capacity" subtitle={`Seats in one class of each of the ${board.batches.length} vacant batch${board.batches.length === 1 ? '' : 'es'}`} live={['schedule', 'config']}
+          table={{ columns: ['Batch', 'Open', 'Filled', 'Seats'], rows: board.batches.map((b) => { const s = seatFigures(b); return [`${b.weekday}s ${clock12(b.start)} · ${displayCoachName(b.coach_name)}`, s.open, s.filled, s.capacity]; }) }}>
+          <SeatsDonut size="summary" name="Vacant capacity" seats={totals}
+            subtext={<>
+              {totals.filled} filled · {totals.open} open / {totals.capacity} seats{totals.someDatesSeats > 0 ? ` (${totals.someDatesSeats} open on some dates only)` : ''}
+              {' · '}{board.summary.suggested} student{board.summary.suggested === 1 ? '' : 's'} could fill {board.summary.suggested === 1 ? 'one' : 'them'}
+            </>} />
+        </ChartCard>
+      )}
       {past && <Alert tone="info">{monthLabel(month)} has passed — nothing can be added to it.</Alert>}
       {!board.month_built && <Alert tone="warning">The {monthLabel(month)} schedule is not built yet, so there are no batches. Build it first (Schedule → Month plans).</Alert>}
 
@@ -143,7 +155,8 @@ const BatchCard: React.FC<{
 }> = ({ b, manualBy, disabled, onSuggest, onManual }) => (
   <li className="rounded-md border border-border bg-surface">
     <div className="flex flex-wrap items-start gap-3 px-3 py-2">
-      <div className="flex-1 min-w-52 text-sm">
+      <SeatsDonut name={`Seats of ${b.weekday}s ${clock12(b.start)}`} seats={seatFigures(b)} enrolled={b.students} />
+      <div className="flex-1 min-w-48 text-sm">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-semibold">{b.weekday}s {clock12(b.start)}</span>
           <span>{displayCoachName(b.coach_name)}</span>

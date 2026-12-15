@@ -3,6 +3,8 @@ import { CloudOff, Loader2, RefreshCw } from 'lucide-react';
 import { Alert, Button, Card, EmptyState, Skeleton } from '../../components/ui';
 import { isNotConfigured, isWaking } from './engineApi';
 import { invalidateShared } from '../../lib/sharedCache';
+import { toast } from '../../components/ui/Toast';
+import { REFRESH_TOAST } from '../../lib/refresh';
 
 export type EngineState<T> =
   | { status: 'loading' }
@@ -22,29 +24,44 @@ export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList)
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const alive = useRef(true);
+  /** Only the newest request may change the screen: a slow answer for the month before must not replace this one's. */
+  const seq = useRef(0);
+  /** Bumped when the deps change; `holds` = the deps the data on screen belongs to. */
+  const want = useRef(0);
+  const holds = useRef(-1);
 
   const run = useCallback(
     async (attempt = 0) => {
       window.clearTimeout(timer.current);
+      const mine = ++seq.current;
       if (attempt === 0) {
         setRefreshing(true);
         setState((s) => (s.status === 'ready' ? s : { status: 'loading' }));
       }
       try {
         const data = await load();
-        if (alive.current) {
+        if (alive.current && mine === seq.current) {
+          holds.current = want.current;
           setState({ status: 'ready', data });
           setUpdatedAt(Date.now());
           setRefreshing(false);
         }
       } catch (err) {
-        if (!alive.current) return;
+        if (!alive.current || mine !== seq.current) return;
+        // A reload that fails keeps the data on screen (it is this month's) and says so; the error screen is for a
+        // page that has nothing to show
+        const kept = holds.current === want.current;
         if (isWaking(err) && attempt < 24) {
-          setState({ status: 'waking', attempt: attempt + 1 });
+          setState((s) => (kept && s.status === 'ready' ? { ...s } : { status: 'waking', attempt: attempt + 1 }));
           timer.current = window.setTimeout(() => run(attempt + 1), 5000);
           return;
         }
         setRefreshing(false);
+        if (kept) {
+          setState((s) => (s.status === 'ready' ? { ...s } : { status: 'error', message: (err as Error).message }));
+          toast.show('Could not refresh the schedule data', { tone: 'danger', key: REFRESH_TOAST, detail: `${(err as Error).message} Showing the last numbers that loaded.` });
+          return;
+        }
         if (isNotConfigured(err)) setState({ status: 'not_configured' });
         else setState({ status: 'error', message: (err as Error).message });
       }
@@ -55,6 +72,7 @@ export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList)
 
   useEffect(() => {
     alive.current = true;
+    want.current++;
     run(0);
     return () => {
       alive.current = false;

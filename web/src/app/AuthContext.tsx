@@ -1,8 +1,8 @@
 import { rememberBranding } from '../lib/branding';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppSettings, CoachProfile, UserProfile, isStaffRole } from '../types';
 import { getSupabase } from '../lib/supabase';
-import { fetchMyProfile, apiFetch } from '../lib/api';
+import { ApiError, fetchMyProfile, apiFetch } from '../lib/api';
 import { fetchMyCoachProfile } from '../lib/coaches';
 import { clearLocalCachedBatches } from '../lib/storage';
 import { useLiveVersion } from '../lib/useLiveVersion';
@@ -46,6 +46,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profileError, setProfileError] = useState('');
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [loginNotice, setLoginNotice] = useState('');
+  /** The account whose profile is on screen. */
+  const loadedFor = useRef<string | null>(null);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -92,6 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const [p, c] = await Promise.all([fetchMyProfile(userId), fetchMyCoachProfile(userId)]);
         setProfile(p);
         setCoachProfile(c);
+        loadedFor.current = p ? userId : null;
         if (p) {
           reloadSettings();
           // my text size and font follow my account to every device (RLS: only my own row is readable)
@@ -105,7 +108,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             });
         }
       } catch (err: any) {
-        setProfileError(err.message);
+        // A reload that does not answer (a Refresh or a live check while the connection is down) must not take the whole
+        // app away: the loaded account stays. A refusal, or an account that was switched off, is an answer and is shown.
+        const noAnswer = err instanceof ApiError && (!err.status || [408, 429].includes(err.status) || err.status >= 500);
+        if (loadedFor.current !== userId || !noAnswer) setProfileError(err.message);
       } finally {
         setLoadingProfile(false);
       }
@@ -116,13 +122,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Someone changed an account (maybe mine: role, coaching, approver, active): reload my profile — the new account type,
   // menu and pages apply at once. The server already checks the role again on every request.
   useLiveVersion(() => {
-    if (authUserId) void loadProfile(authUserId);
+    if (authUserId) return loadProfile(authUserId);
   }, ['accounts'], Boolean(authUserId));
 
   useEffect(() => {
     // another account (or none): nothing the previous account loaded may be shown again
     invalidateShared();
     resetNavCounts();
+    loadedFor.current = null;
     if (authUserId) loadProfile(authUserId);
     else {
       setProfile(null);

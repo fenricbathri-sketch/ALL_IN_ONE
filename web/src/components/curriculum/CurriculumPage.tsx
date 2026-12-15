@@ -3,7 +3,7 @@ import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { BarChart, C, ChartCard } from '../charts';
 import {
-  BookOpenCheck, ChevronDown, ChevronRight, Edit3, GripVertical, ListTree, Plus, RefreshCw, Search, Trash2, Layers,
+  BookOpenCheck, ChevronDown, ChevronRight, Edit3, GripVertical, ListTree, Plus, Search, Trash2, Layers,
 } from 'lucide-react';
 import { UserProfile, isStaffRole } from '../../types';
 import {
@@ -12,7 +12,7 @@ import {
 } from '../../lib/curriculum';
 import { useFlash } from '../../lib/useFlash';
 import { ModalShell } from '../admin/AccountModals';
-import { BandTab, Button, PageBand } from '../ui';
+import { BandTab, Button, PageBand, RefreshButton } from '../ui';
 import { AcademyName } from '../AcademyName';
 
 const inputCls =
@@ -267,9 +267,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
 
   // Keep every screen on the latest published version: the shared refresh check reports a new curriculum version
   // (it used to run its own 30 s check). Not while this screen is in the middle of its own change.
-  useLiveVersion(() => {
-    if (!quietRef.current && curRef.current) load(true);
-  }, ['curriculum']);
+  useLiveVersion(() => (quietRef.current ? undefined : load(true)), ['curriculum']);
 
   const orderOf = (l: CurriculumLevel) => localOrder[l.level_number] ?? l.topics.filter((t) => !t.is_other).map((t) => t.id);
 
@@ -431,9 +429,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
         actions={
           <>
             <ForcePageButton page="curriculum" onDone={() => load()} what="The whole curriculum goes for good: every topic, the syllabus marks given on them and the change history. The ten levels stay (with plain names) because the academy's level rules and the coaches' level priorities use them. Class reports keep the topic names they recorded." />
-            <Button size="sm" onClick={() => load()} icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}>
-              Refresh
-            </Button>
+            <RefreshButton />
           </>
         }
         tabs={([

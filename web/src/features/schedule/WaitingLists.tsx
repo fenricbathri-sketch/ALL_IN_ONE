@@ -11,8 +11,8 @@
  * Staff only (the server and the database refuse coaches). Design tokens only; works at phone width.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Plus, RefreshCw, Send, Shuffle, X } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Spinner, toast } from '../../components/ui';
+import { Check, Copy, Plus, Send, Shuffle, X } from 'lucide-react';
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Spinner, toast, RefreshButton } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
@@ -20,6 +20,8 @@ import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
 import { changeSets } from '../absences/api';
 import { monthLabel } from './shared';
 import { StudentName } from '../students/StudentPanel';
+import { useLatest } from '../../lib/useLatest';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 
 interface Entry {
   id: string; student_id: string; student_code: string | null; name: string; level: number | null; batch_type: string | null;
@@ -58,22 +60,28 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
   const [boardError, setBoardError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
-    setError(null);
-    setBoardError(null);
+    const mine = latest();
     try {
-      setEntries((await apiFetch<{ entries: Entry[] }>('/api/waiting-lists?all=1')).entries || []);
+      const r = await apiFetch<{ entries: Entry[] }>('/api/waiting-lists?all=1');
+      if (!mine()) return;
+      setError(null);
+      setEntries(r.entries || []);
     } catch (e: any) {
-      setError(e.message);
+      if (mine()) setError(e.message);
       return;
     }
     try {
-      setBoard(await apiFetch<Board>(`/api/waiting-lists/board?month=${month}`));
+      const r = await apiFetch<Board>(`/api/waiting-lists/board?month=${month}`);
+      if (!mine()) return;
+      setBoardError(null);
+      setBoard(r);
     } catch (e: any) {
-      setBoard(null);
-      setBoardError(e.message);
+      if (mine()) setBoardError(e.message);
     }
-  }, [month]);
+  }, [month, latest]);
+  useLiveVersion(load, ['schedule', 'config', 'students', 'audit']); // audit: an entry added or taken off
   useEffect(() => { setBoard(null); void load(); }, [load]);
 
   const run = async (key: string, fn: () => Promise<unknown>, done: string) => {
@@ -108,11 +116,11 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [entries]);
 
-  if (error) return <Alert tone="danger">{error}</Alert>;
-  if (!entries) return <Spinner label="Loading the waiting lists…" />;
+  if (!entries) return error ? <Alert tone="danger">{error}</Alert> : <Spinner label="Loading the waiting lists…" />;
 
   return (
     <div className="space-y-4">
+      {error && <Alert tone="danger">{error}</Alert>}
       <AddEntry onAdded={load} />
       <BetterPlaces month={month} />
       {offered.length > 0 && (
@@ -135,7 +143,7 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
       )}
       <Card>
         <CardHeader title={`Seats free now · ${monthLabel(month)}`} subtitle="Worked out by the engine each time you open this: the first student in line, a seat in a matching class."
-          action={<Button size="sm" variant="ghost" icon={<RefreshCw className="w-4 h-4" />} onClick={() => void load()}>Refresh</Button>} />
+          action={<RefreshButton variant="ghost" />} />
         {boardError && <Alert tone="warning">{boardError}</Alert>}
         {!board && !boardError && <Spinner label="Asking the engine…" />}
         {board && board.offers.length === 0 && <EmptyState compact title="No free seat for anyone waiting" message="An offer appears here by itself when a seat frees (a student leaves, a break, a new class, release mode)." />}
@@ -230,10 +238,17 @@ const BetterPlaces: React.FC<{ month: string }> = ({ month }) => {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [ready, setReady] = useState<Record<string, string>>({});
+  const latest = useLatest();
   const load = useCallback(async () => {
-    setError(null);
-    try { setData(await apiFetch(`/api/waiting-lists/reoptimise?month=${month}`)); } catch (e: any) { setError(e.message); }
-  }, [month]);
+    const mine = latest();
+    try {
+      const r = await apiFetch(`/api/waiting-lists/reoptimise?month=${month}`);
+      if (!mine()) return;
+      setError(null);
+      setData(r);
+    } catch (e: any) { if (mine()) setError(e.message); }
+  }, [month, latest]);
+  useLiveVersion(load, ['schedule', 'config', 'students']);
   useEffect(() => { setData(null); void load(); }, [load]);
   const prepare = async (p: Better) => {
     setBusy(p.id);
@@ -256,7 +271,7 @@ const BetterPlaces: React.FC<{ month: string }> = ({ month }) => {
     <Card>
       <CardHeader title="Better places for students already placed"
         subtitle={data?.budget ? `Within the churn budget: ${data.budget.left} of ${data.budget.per_month} moves left this month; a student is moved at most once in ${data.budget.months_per_student} months. Every move needs your OK; the next months keep it.` : 'Within the churn budget; every move needs your OK.'}
-        action={<Button size="sm" variant="ghost" icon={<RefreshCw className="w-4 h-4" />} onClick={load}>Refresh</Button>} />
+        action={<RefreshButton variant="ghost" />} />
       {error && <Alert tone="danger">{error}</Alert>}
       {!data && !error && <Spinner label="Looking for better places…" />}
       {data && !data.proposals.length && <EmptyState title="Nothing to improve" message={data.budget?.stopped ? `The churn budget for the month is used up.` : 'No one-student class can be merged and nobody is waiting for their 1st-choice time with a seat free.'} />}

@@ -14,8 +14,10 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Check, ChevronDown, Copy, Layers, RefreshCw, Undo2 } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Modal, Spinner, cx, toast } from '../../components/ui';
+import { AlertTriangle, Check, ChevronDown, Copy, Layers, Undo2 } from 'lucide-react';
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Modal, RefreshButton, Spinner, cx, toast } from '../../components/ui';
+import { CardFulfillment } from '../../components/charts';
+import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
 import { ActionBoard, BoardCard, BoardLever, engine, FixView } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { useLiveVersion } from '../../lib/useLiveVersion';
@@ -211,8 +213,9 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
           return (
             <li key={c.id}>
               <Card className="space-y-2" aria-label={c.title}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  {c.kind === 'missing' && <CardFulfillment name={`Classes of ${c.student_name || 'the student'}`} scheduled={c.scheduled} required={c.required} />}
+                  <div className="flex-1 min-w-48">
                     <p className="text-sm font-semibold break-words">{c.title}</p>
                     {c.why && <p className="text-sm text-fg-muted break-words">{c.why}</p>}
                     {c.next && !c.recommended && <p className="text-xs text-fg-muted mt-0.5">{c.next}</p>}
@@ -265,7 +268,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                   <Button size="sm" variant="success" icon={<Check className="w-3.5 h-3.5" />} disabled={jointWaiting} title={jointWaiting ? 'Wait for the joint plan' : undefined}
                     onClick={() => setFixAll(true)}>Fix all safe ones ({d.counts.safe})</Button>
                 )}
-                <Button size="sm" variant="ghost" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => { polls.current = 0; reload(); }}>Refresh</Button>
+                <RefreshButton variant="ghost" also={() => void (polls.current = 0)} />
                 <Button size="sm" icon={<Layers className="w-3.5 h-3.5" />} onClick={onAdvanced}>All plans (advanced)</Button>
               </div>
               {jointWaiting && <div className="basis-full"><Spinner label="Planning everyone who is short together…" /></div>}
@@ -274,6 +277,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
               )}
               {d.together.status === 'failed' && <p className="basis-full text-xs text-fg-muted">The joint plan could not be made; each card shows the student's own plan.</p>}
             </Card>
+            <FulfillmentSummary cards={d.sections.flatMap((s) => s.cards)} />
             {d.waiting_error && <Alert tone="warning">The waiting lists could not be read just now. Open Schedule → Waiting lists.</Alert>}
 
             {d.levers.length > 0 && (

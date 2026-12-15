@@ -9,8 +9,8 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCheck, CheckCircle2, ChevronDown, MoreHorizontal, RefreshCw, Search, Undo2, X } from 'lucide-react';
-import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, FilterBar, Input, Select, Spinner, cx } from '../../components/ui';
+import { CheckCheck, CheckCircle2, ChevronDown, MoreHorizontal, Search, Undo2, X } from 'lucide-react';
+import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, FilterBar, Input, RefreshButton, Select, Spinner, cx } from '../../components/ui';
 import { engine, FixPreviewResult, PlanOption } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { monthLabel } from './shared';
@@ -33,6 +33,8 @@ import { vacantBatches as vacantApi } from '../vacantBatches/api';
 import { lifecycle } from '../students/lifecycle';
 import { StudentName } from '../students/StudentPanel';
 import { C, SegmentedBar } from '../../components/charts';
+import { useLatest } from '../../lib/useLatest';
+import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
 
 type SectionId = 'schedule' | AbsenceSection | 'students' | 'compensation' | 'vacant';
 const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' | 'compensation' | 'vacant' }[] = [
@@ -115,12 +117,22 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   const [studentCount, setStudentCount] = useState(0);
   const [compensationCount, setCompensationCount] = useState(0);
   const [vacantCount, setVacantCount] = useState(0);
+  const latest = useLatest();
+  // The numbers on the section tabs. An open section reports its own count, so it is not asked for twice.
+  const loadCounts = useCallback(() => {
+    const mine = latest();
+    const into = <T,>(p: Promise<T>, set: (r: T) => void) => p.then((r) => mine() && set(r)).catch(() => undefined);
+    return Promise.all([
+      !['absences', 'on_hold', 'holiday'].includes(section) && into(absencesApi.list(['open', 'on_hold']), (r) => setCaseCounts(r.counts)),
+      section !== 'students' && into(lifecycle.tickets(), (r) => setStudentCount(r.counts.total || 0)),
+      section !== 'compensation' && into(compensationApi.list({ status: ['pending', 'approved', 'modified'] }), (r) => setCompensationCount(r.counts.open)),
+      section !== 'vacant' && into(vacantApi.board(month), (r) => setVacantCount(r.counts.batches)),
+    ]);
+  }, [month, section, latest]);
   useEffect(() => {
-    absencesApi.list(['open', 'on_hold']).then((r) => setCaseCounts(r.counts)).catch(() => undefined);
-    lifecycle.tickets().then((r) => setStudentCount(r.counts.total || 0)).catch(() => undefined);
-    compensationApi.list({ status: ['pending', 'approved', 'modified'] }).then((r) => setCompensationCount(r.counts.open)).catch(() => undefined);
-    vacantApi.board(month).then((r) => setVacantCount(r.counts.batches)).catch(() => undefined);
-  }, [month]);
+    void loadCounts();
+  }, [loadCounts]);
+  useLiveVersion(loadCounts, ['schedule', 'config', 'attendance', 'students', 'sessions']);
   const allCounts = caseCounts ? { ...caseCounts, students: studentCount, compensation: compensationCount, vacant: vacantCount }
     : ({ absences: 0, on_hold: 0, holiday: 0, remind_due: 0, students: studentCount, compensation: compensationCount, vacant: vacantCount } as CaseCounts & { students: number; compensation: number; vacant: number });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -304,7 +316,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
     return (
       <>
         <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
-        <AbsenceSections section={sec as AbsenceSection} onCounts={setCaseCounts} />
+        <AbsenceSections section={sec as AbsenceSection} month={month} onCounts={setCaseCounts} />
       </>
     );
   }
@@ -338,7 +350,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
           <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-fg-subtle" />
           <Input ref={searchRef} aria-label="Search" placeholder="Search student, coach or date  ( / )" className="pl-8 w-64" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <Button size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => ((pollCount.current = 0), reload())}>Refresh</Button>
+        <RefreshButton also={() => void (pollCount.current = 0)} />
         <div className="relative ml-auto">
           <Button size="sm" icon={<MoreHorizontal className="w-4 h-4" />} aria-expanded={moreMenu} onClick={() => setMoreMenu((v) => !v)}>More <ChevronDown className="w-3 h-3" /></Button>
           {moreMenu && (
@@ -410,6 +422,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                   <Button className="ml-auto" variant="success" icon={<CheckCheck className="w-4 h-4" />} onClick={() => setBulk(ready)}>Accept all recommended ({ready.length})</Button>
                 )}
               </Card>
+              <FulfillmentSummary cards={items} />
               {items.length > 0 && (
                 <SegmentedBar ariaLabel="Issues by group" parts={[
                   { key: 'fix_now', label: 'Fix now', value: items.filter((i) => i.group === 'fix_now').length, color: C.critical },

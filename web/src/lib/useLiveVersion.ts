@@ -25,7 +25,7 @@ const MIN_GAP_MS = 4_000;
 
 interface Listener {
   kinds: LiveKind[];
-  fn: () => void;
+  fn: () => unknown;
 }
 const listeners = new Set<Listener>();
 let last: Versions | null = null;
@@ -49,21 +49,51 @@ async function readVersions(): Promise<Record<string, number | null>> {
   return apiFetch<Record<string, number | null>>('/api/live-version');
 }
 
+const remember = (v: Record<string, number | null>) => {
+  last = Object.fromEntries(KINDS.map((k) => [k, v[`${k}_version`] ?? null])) as Versions;
+  lastCheckAt = Date.now();
+};
+
+/**
+ * A Refresh button (src/lib/refresh.ts): every open view loads again, whatever the counters say. The counters are read
+ * first, so a change that lands while the views load is still seen by the next check, and one that is already in the
+ * new data does not reload the page a second time.
+ */
+export async function reloadAllViews(also?: () => unknown): Promise<void> {
+  await readVersions()
+    .then((v) => {
+      remember(v);
+      window.dispatchEvent(new CustomEvent<LiveKind[]>('cm-live-check', { detail: KINDS }));
+    })
+    .catch(() => undefined); // counted by reads.ts; the views may still load
+  const loads: unknown[] = [];
+  const call = (fn: () => unknown) => {
+    try {
+      loads.push(fn());
+    } catch (e) {
+      loads.push(Promise.reject(e));
+    }
+  };
+  duringRefresh(() => {
+    [...listeners].forEach((l) => call(l.fn));
+    if (also) call(also);
+  });
+  await Promise.allSettled(loads);
+}
+
 async function check(): Promise<void> {
   if (document.visibilityState !== 'visible' || !listeners.size) return;
   lastPoll = Date.now();
   try {
     const v = await readVersions();
     const prev = last;
-    last = Object.fromEntries(KINDS.map((k) => [k, v[`${k}_version`] ?? null])) as Versions;
+    remember(v);
     if (!prev) {
-      lastCheckAt = Date.now();
       window.dispatchEvent(new CustomEvent<LiveKind[]>('cm-live-check', { detail: [] }));
       return;
     }
     // A counter the database does not have yet (migration not applied) reads null both times: never a change
     const changed = KINDS.filter((k) => prev[k] !== last![k]);
-    lastCheckAt = Date.now();
     window.dispatchEvent(new CustomEvent<LiveKind[]>('cm-live-check', { detail: changed }));
     if (!changed.length) return;
     duringRefresh(() => {
@@ -144,7 +174,7 @@ function stop() {
  * Calls onChange when one of `kinds` changed (anywhere, by anyone). Default: schedule data or the academy configuration.
  * `enabled = false` (e.g. signed out) registers nothing.
  */
-export function useLiveVersion(onChange: () => void, kinds: LiveKind[] = ['schedule', 'config'], enabled = true) {
+export function useLiveVersion(onChange: () => unknown, kinds: LiveKind[] = ['schedule', 'config'], enabled = true) {
   const ref = useRef(onChange);
   ref.current = onChange;
   const kindsKey = kinds.join(',');

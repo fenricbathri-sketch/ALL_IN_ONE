@@ -9,12 +9,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, Column, EmptyState, FilterBar, PageHeader, Select, Skeleton, Table, Tabs } from '../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, Column, EmptyState, FilterBar, PageHeader, PercentBadge, PercentFigure, RefreshButton, Select, Skeleton, Table, Tabs } from '../components/ui';
 import {
   academyToday, addDaysYmd, addMonths, classDistribution, formatPct, heldCount, inRange, isMonth, isYmd, monthLabelOf,
   monthOfWeek, rangeLabelOf, summarize, weekBreakdown, weekRange,
 } from '../../shared/coachAttendance';
 import { displayCoachName } from '../../shared/names';
+import { levelCode } from '../../shared/levels';
+import { ratioPercent } from '../../shared/percentScale';
 import { listCoachProfiles } from '../lib/coaches';
 import { refreshLiveVersion, useLiveVersion } from '../lib/useLiveVersion';
 import type { CoachProfile } from '../types';
@@ -41,12 +43,12 @@ function useLoad<T>(key: string | null, fetcher: () => Promise<T>) {
   const reload = useCallback(() => {
     if (key === null) return;
     const mine = ++seq.current;
-    latest.current()
+    return latest.current()
       .then((data) => mine === seq.current && setState({ key, data, error: '' }))
       .catch((e) => mine === seq.current && setState((s) => ({ key, data: s.key === key ? s.data : null, error: e.message })));
   }, [key]);
   useEffect(() => {
-    reload();
+    void reload();
   }, [reload]);
   const mine = state.key === key;
   // Only an answer already on screen can be patched; a period still loading must not be thrown away.
@@ -105,6 +107,8 @@ export const CoachAttendancePage: React.FC = () => {
         icon={<CalendarCheck className="w-5 h-5" />}
         description="Every coach's classes, month by month. A student's absence never marks a coach absent — you confirm it."
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          <RefreshButton size="md" />
           <Select id="coach-select" aria-label="Coach" className="w-64" value={coachId} onChange={(e) => go({ coach: e.target.value })}>
             <option value="">All coaches</option>
             {coachId && !coaches.some((c) => c.profile_id === coachId) && <option value={coachId}>Selected coach</option>}
@@ -112,6 +116,7 @@ export const CoachAttendancePage: React.FC = () => {
               <option key={c.profile_id} value={c.profile_id}>{displayCoachName(c.full_name, c.name_keep_exact)}{c.active ? '' : ' (inactive)'}</option>
             ))}
           </Select>
+          </div>
         }
       />
       {coachId ? (
@@ -135,7 +140,7 @@ const AllCoaches: React.FC<{ month: string; onMonth: (m: string) => void; onPick
   const columns: Column<CoachOverview['coaches'][number]>[] = [
     { key: 'name', header: 'Coach', sortValue: (c) => c.name, render: (c) => <button type="button" className="font-medium text-primary-700 hover:underline cursor-pointer" onClick={() => onPick(c.coach_id)}>{displayCoachName(c.name)}</button> },
     // BREAK_HANDOVER Part 6.2: absolute (own classes only, scale colour) + additional, and the total against the baseline
-    { key: 'pct', header: 'Attendance', align: 'right', sortValue: (c) => c.summary.attendance_pct, render: (c) => (c.metrics ? <MetricsInline metrics={c.metrics} /> : formatPct(c.summary.attendance_pct)) },
+    { key: 'pct', header: 'Attendance', align: 'right', sortValue: (c) => c.summary.attendance_pct, render: (c) => (c.metrics ? <MetricsInline metrics={c.metrics} /> : <PercentBadge pct={c.summary.attendance_pct} />) },
     { key: 'total', header: 'Total', align: 'right', sortValue: (c) => c.metrics?.total_pct ?? -1, render: (c) => <TotalInline metrics={c.metrics} /> },
     { key: 'reg', header: 'Scheduled (regular)', align: 'right', sortValue: (c) => c.summary.S_reg, render: (c) => c.summary.S_reg },
     { key: 'done', header: 'Conducted', align: 'right', sortValue: (c) => c.summary.total_conducted, render: (c) => c.summary.total_conducted },
@@ -178,11 +183,7 @@ const CoachView: React.FC<{
   const months = useLoad<{ current: string; months: string[] }>(coachId, () => coachAtt.months(coachId));
   const [drawer, setDrawer] = useState<'period' | 'month' | null>(null);
   const [list, setList] = useState<'period' | 'history'>('period');
-  const reloadAll = () => {
-    monthData.reload();
-    weekData.reload();
-    months.reload();
-  };
+  const reloadAll = () => Promise.all([monthData.reload(), weekData.reload(), months.reload()]);
   useLiveVersion(reloadAll, ['coach_attendance', 'schedule', 'sessions', 'attendance']);
 
   const [profile, setProfile] = useState<CoachProfile | null>(null);
@@ -231,7 +232,7 @@ const CoachView: React.FC<{
           <h2 className="text-lg font-semibold text-fg">{name || 'Coach'}</h2>
           <p className="text-sm text-fg-muted">
             {[
-              info?.levels.length ? `Levels ${info.levels.map((l) => l.level).sort((a, b) => a - b).join(', ')}` : '',
+              info?.levels.length ? `Teaches ${info.levels.map((l) => l.level).sort((a, b) => a - b).map(levelCode).join(', ')}` : '',
               profile?.specialization || '',
               profile?.experience || '',
             ].filter(Boolean).join(' · ') || 'No coaching details yet'}
@@ -337,7 +338,7 @@ const HistoryMonth: React.FC<{ coachId: string; month: string; today: string; on
     <section aria-label={monthLabelOf(month)}>
       <CardHeader
         title={monthLabelOf(month)}
-        subtitle={s ? `${formatPct(s.attendance_pct)} attendance · ${s.S_reg} regular · ${s.P_reg} present · ${s.A_reg} absent · ${s.U_reg} pending${s.E_total ? ` · +${s.E_total} extra` : ''}` : undefined}
+        subtitle={s ? <><PercentBadge pct={s.attendance_pct}>{formatPct(s.attendance_pct)}</PercentBadge>{` attendance · ${s.S_reg} regular · ${s.P_reg} present · ${s.A_reg} absent · ${s.U_reg} pending${s.E_total ? ` · +${s.E_total} extra` : ''}`}</> : undefined}
       />
       {error && <ErrorBox message={error} retry={reload} />}
       {!data ? (!error && <Skeleton lines={3} />) : (
@@ -359,7 +360,7 @@ const OverviewCharts: React.FC<{ data: CoachOverview; month: string; onPick: (id
     <div className="space-y-4 mb-4">
       <KpiRow className="xl:grid-cols-4">
         <StatTile label="Regular classes" value={t.reg} hint={monthLabelOf(month)} />
-        <StatTile label="Attendance" value={decided ? Math.round((100 * t.p) / decided) : null} suffix="%" tone={decided && t.p / decided < 0.9 ? 'warning' : 'good'} hint={`${t.p} present of ${decided} decided`} />
+        <Card padded={false}><PercentFigure className="p-4" size="md" label="Attendance" pct={ratioPercent(t.p, decided)} fraction={`${t.p} present of ${decided} decided`} /></Card>
         <StatTile label="Absent" value={t.ab} tone={t.ab ? 'critical' : 'neutral'} />
         <StatTile label="Pending" value={t.u} hint={`+${t.e} extra classes held`} />
       </KpiRow>

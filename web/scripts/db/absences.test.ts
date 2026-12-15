@@ -92,7 +92,11 @@ test('re-detection is idempotent; correction to present auto-closes; a reversal 
 
 test('hold (note, remind date) → on hold; cancel needs a reason; undo reopens', async () => {
   const [c] = await cases();
+  // every other open Absences / On hold page follows the decision (migration 20261231160000)
+  const counter = async () => Number((await t.service(`select public.live_version() ->> 'attendance_version' v`))[0].v);
+  const before = await counter();
   assert.equal((await rpc('absence_hold', [admin, `{${c.id}}`, 'travelling', day(5)])).held, 1);
+  assert.ok((await counter()) > before, 'a hold moves the attendance counter');
   let [x] = await cases();
   assert.deepEqual([x.status, x.hold_note], ['on_hold', 'travelling']);
   const list = await t.service(`select status, student_name, days_on_hold from public.absence_case_list($1, '{on_hold}', null, null)`, [admin]);

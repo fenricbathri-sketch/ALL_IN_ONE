@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveVersion } from '../../lib/useLiveVersion';
-import { Search, UserPlus, RefreshCw, ExternalLink, Trash2 } from 'lucide-react';
+import { useLatest } from '../../lib/useLatest';
+import { Search, UserPlus, ExternalLink, Trash2 } from 'lucide-react';
 import { CoachDirectoryEntry, levelList, Student, StudentStatus, UserProfile, isStaffRole } from '../../types';
 import {
   chesscomGamesUrl,
@@ -24,7 +25,7 @@ import { fetchLevelNames } from '../../lib/curriculum';
 import { RebuildMonthButton } from '../../features/schedule/RebuildMonthButton';
 import { engine } from '../../features/schedule/engineApi';
 import { WEEKDAYS } from '../../../shared/academyConfig';
-import { BandTab, Button, PageBand } from '../ui';
+import { BandTab, Button, PageBand, RefreshButton } from '../ui';
 import { AcademyName } from '../AcademyName';
 import { ForceDeleteDialog } from '../../features/forceDelete/ForceDeleteDialog';
 import { forceApi } from '../../features/forceDelete/api';
@@ -148,16 +149,23 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
+  // The last good answer of the three side lists: when one of them fails on a reload, the page keeps what it had
+  // (an empty list instead would show deleted students as current ones).
+  const side = useRef({ st: [] as LifeStatus[], past: [] as PastStudent[], bin: { ready: true, rows: [] as DeletedStudent[] } });
+  const latest = useLatest();
   const load = useCallback(async () => {
+    const mine = latest();
     setLoading(true);
-    setError('');
     try {
       const [s, c, names, st, pastRows, bin] = await Promise.all([
         listStudents(), listCoachDirectory(), fetchLevelNames(),
-        lifecycle.statuses().catch(() => [] as LifeStatus[]),
-        canEdit ? lifecycle.past().catch(() => [] as PastStudent[]) : Promise.resolve([] as PastStudent[]),
-        isSuper ? trashApi.list().catch(() => ({ ready: true, rows: [] as DeletedStudent[] })) : Promise.resolve({ ready: true, rows: [] as DeletedStudent[] }),
+        lifecycle.statuses().catch(() => side.current.st),
+        canEdit ? lifecycle.past().catch(() => side.current.past) : Promise.resolve([] as PastStudent[]),
+        isSuper ? trashApi.list().catch(() => side.current.bin) : Promise.resolve({ ready: true, rows: [] as DeletedStudent[] }),
       ]);
+      if (!mine()) return;
+      side.current = { st, past: pastRows, bin };
+      setError('');
       // A deleted student is on the Deleted tab only (staff still read the row; coaches never get it)
       const gone = new Set(bin.rows.map((x) => x.id));
       setStudents(s.filter((x) => !gone.has(x.id)));
@@ -167,11 +175,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
       setStatuses(new Map(st.map((x) => [x.student_id, x])));
       setPast(new Map(pastRows.map((x) => [x.id, x])));
     } catch (err: any) {
-      setError(err.message);
+      if (mine()) setError(err.message);
     } finally {
-      setLoading(false);
+      if (mine()) setLoading(false);
     }
-  }, [canEdit, isSuper]);
+  }, [canEdit, isSuper, latest]);
 
   useEffect(() => {
     load();
@@ -260,9 +268,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         }
         actions={
           <>
-            <Button size="sm" onClick={load} icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}>
-              Refresh
-            </Button>
+            <RefreshButton />
             {/* M8.17: re-run the engine on the updated students for the month on screen */}
             {canEdit && <RebuildMonthButton />}
             {canEdit && (

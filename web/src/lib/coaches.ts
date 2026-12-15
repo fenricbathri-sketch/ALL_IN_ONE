@@ -1,5 +1,5 @@
 import { getSupabase } from './supabase';
-import { apiFetch } from './api';
+import { ApiError, apiFetch } from './api';
 import type { CoachProfile } from '../types';
 
 const COACH_COLUMNS = 'user_id, coach_status, specialization, experience, created_by, created_at, updated_at';
@@ -8,11 +8,11 @@ const COACH_COLUMNS = 'user_id, coach_status, specialization, experience, create
 export async function fetchMyCoachProfile(userId: string): Promise<CoachProfile | null> {
   const supabase = getSupabase();
   if (!supabase) return null;
-  const { data, error } = await supabase.from('coach_profiles').select(COACH_COLUMNS).eq('user_id', userId).maybeSingle();
+  const { data, error, status } = await supabase.from('coach_profiles').select(COACH_COLUMNS).eq('user_id', userId).maybeSingle();
   if (error) {
     // Database not migrated yet: behave as "no coach profile" instead of breaking sign-in.
     if (/coach_profiles/.test(error.message)) return null;
-    throw new Error(error.message);
+    throw new ApiError(status, error.message);
   }
   return (data as CoachProfile) ?? null;
 }

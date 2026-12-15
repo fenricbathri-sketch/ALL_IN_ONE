@@ -69,7 +69,7 @@ follow `coach_attendance`. After a hand-over or Undo the page runs extra live ch
 
 ## Files
 
-`web/supabase/migrations/20261231120000_coach_break_handover.sql` (not applied yet) · `web/server/routes/handover.ts` ·
+`web/supabase/migrations/20261231120000_coach_break_handover.sql` (applied to live 2026-12-14) · `web/server/routes/handover.ts` ·
 `web/shared/handover.ts`, `levels.ts`, `percentScale.ts` · `web/src/pages/BreakHandoverPage.tsx` ·
 `web/src/features/handover/*` · `web/src/features/coachAttendance/Metrics.tsx` · `web/src/components/ui/Percent.tsx`
 (ProgressLoader, MatchDonut, PercentBadge, PercentFigure) · tests: `scheduler/tests/test_handover.py`,

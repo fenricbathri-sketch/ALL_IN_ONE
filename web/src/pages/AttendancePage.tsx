@@ -5,12 +5,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarChart, C, ChartCard, KpiRow, Meter, MeterList, StatTile } from '../components/charts';
 import { Activity, RotateCcw, Save, Trophy } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../shared/names';
-import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, ProgressBar, SearchInput, Select, Skeleton, StatCard, Table, Textarea } from '../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, ProgressBar, SearchInput, Select, Skeleton, StatCard, Table, Textarea, RefreshButton } from '../components/ui';
 import type { Column } from '../components/ui';
 import { AttendanceRecord, attendanceApi, QuotaRow } from '../features/attendance/api';
 import { MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
 import { useClassStatuses } from '../features/schedule/PersonSchedule';
 import { StudentName } from '../features/students/StudentPanel';
+import { useLatest } from '../lib/useLatest';
 
 /** Attendance & Quota (NAVIGATION.md #9): quota per student, completed, remaining, pending, completion %. */
 export const AttendancePage: React.FC = () => {
@@ -21,15 +22,22 @@ export const AttendancePage: React.FC = () => {
   const [error, setError] = useState('');
   const [open, setOpen] = useState<QuotaRow | null>(null);
 
+  const latest = useLatest();
   const load = useCallback(() => {
-    attendanceApi
+    const mine = latest();
+    return attendanceApi
       .quota(month)
-      .then((r) => setRows(r.rows))
+      .then((r) => {
+        if (!mine()) return;
+        setRows(r.rows);
+        setError('');
+      })
       .catch((e) => {
+        if (!mine()) return;
         setError(e.message);
-        setRows([]);
+        setRows((x) => x || []);
       });
-  }, [month]);
+  }, [month, latest]);
   useEffect(() => {
     setRows(null);
     load();
@@ -114,7 +122,7 @@ export const AttendancePage: React.FC = () => {
         title="Attendance & Quota"
         icon={<Activity className="w-5 h-5" />}
         description="Monthly class quota per student. Only approved or directly recorded attendance counts; updates automatically."
-        actions={<ForcePageButton page="attendance" onDone={load} what="Every attendance record, attendance request and monthly quota goes for good, for every month. The schedule stays; quotas come back from the schedule the next time a month is published." />}
+        actions={<><RefreshButton size="md" /><ForcePageButton page="attendance" onDone={load} what="Every attendance record, attendance request and monthly quota goes for good, for every month. The schedule stays; quotas come back from the schedule the next time a month is published." /></>}
       />
       <KpiRow className="mb-4 xl:grid-cols-4">
         <StatTile label="Students" value={rows ? all.length : null} hint={`${all.filter((r) => r.quota === null).length} without a quota`} />
@@ -182,13 +190,17 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => {
-    attendanceApi
-      .history(studentId)
-      .then((r) => setRecords(r.records))
-      .catch((e) => setMsg({ tone: 'danger', text: e.message }));
-  }, [studentId]);
-  useEffect(load, [load]);
+  const load = useCallback(
+    () =>
+      attendanceApi
+        .history(studentId)
+        .then((r) => setRecords(r.records))
+        .catch((e) => setMsg({ tone: 'danger', text: e.message })),
+    [studentId]
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
   useLiveVersion(load, ['attendance']);
   useEffect(() => setQuota(initialQuota === null ? '' : String(initialQuota)), [initialQuota]);
 

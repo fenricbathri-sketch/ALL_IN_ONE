@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { X, Database, ShieldCheck, Activity } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Database, ShieldCheck, Activity } from 'lucide-react';
+import { Button, Modal } from './ui';
 
 interface DatabaseStatusModalProps {
   isOpen: boolean;
@@ -21,42 +22,43 @@ export const SupabaseSetupModal: React.FC<DatabaseStatusModalProps> = ({ isOpen,
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const load = () => {
+  const busy = useRef(false);
+  const load = useCallback(() => {
+    if (busy.current) return; // one check at a time, however often the button is pressed
+    busy.current = true;
     setLoading(true);
-    fetch('/api/supabase/status')
+    fetch('/api/supabase/status', { cache: 'no-store' })
       .then((r) => r.json())
       .then(setStatus)
       .catch(() => setStatus({ configured: false, connected: false, schemaReady: false, message: 'Server unreachable (offline?).' }))
-      .finally(() => setLoading(false));
-  };
+      .finally(() => {
+        busy.current = false;
+        setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
     if (isOpen) load();
-  }, [isOpen]);
+  }, [isOpen, load]);
 
   if (!isOpen) return null;
 
   const good = status?.connected && status?.schemaReady;
 
   return (
-    <div id="supabase-setup-modal-backdrop" className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
-      <div id="supabase-setup-container" className="w-full max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900">
-        <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-md bg-success-50 text-success-700 border border-success-200">
-              <Database className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold">Database Status</h3>
-              <p className="text-xs text-neutral-500">{good ? 'Connected' : loading ? 'Checking…' : 'Needs attention'}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded hover:bg-neutral-100 cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="mt-4 space-y-3 text-xs">
+    <Modal
+      open
+      onClose={onClose}
+      title={<span className="inline-flex items-center gap-2"><Database className="w-4 h-4 text-success-700" aria-hidden /> Database status</span>}
+      description={loading ? 'Checking…' : good ? 'Connected' : 'Needs attention'}
+      footer={
+        <>
+          <Button loading={loading} icon={<Activity className="w-4 h-4" />} onClick={load}>Re-check</Button>
+          <Button variant="primary" onClick={onClose}>Close</Button>
+        </>
+      }
+    >
+        <div id="supabase-setup-container" className="space-y-3 text-xs">
           <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 space-y-1.5">
             <div>{status?.message || '…'}</div>
           </div>
@@ -68,16 +70,6 @@ export const SupabaseSetupModal: React.FC<DatabaseStatusModalProps> = ({ isOpen,
             </p>
           </div>
         </div>
-
-        <div className="mt-4 pt-3 border-t border-neutral-100 flex justify-end gap-2">
-          <button onClick={load} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold text-neutral-700 inline-flex items-center gap-1.5 cursor-pointer">
-            <Activity className="w-3.5 h-3.5" /> Re-check
-          </button>
-          <button onClick={onClose} className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-xs font-medium cursor-pointer">
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

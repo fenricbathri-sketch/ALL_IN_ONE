@@ -96,7 +96,7 @@ export interface TabItem<T extends string> {
 
 export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: TabItem<T>[]; value: T; onChange: (id: T) => void; className?: string }) {
   return (
-    <div role="tablist" className={cx('flex gap-1 border-b border-border overflow-x-auto mb-4', className)}>
+    <div role="tablist" className={cx('flex gap-1 border-b border-border overflow-x-auto overflow-y-hidden mb-4', className)}>
       {tabs
         .filter((t) => !t.hidden)
         .map((t) => (
@@ -167,7 +167,7 @@ export const PageBand: React.FC<{
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
     {tabs && (
-      <nav role="tablist" className="flex gap-1 overflow-x-auto -mb-px">
+      <nav role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden -mb-px">
         {tabs}
       </nav>
     )}

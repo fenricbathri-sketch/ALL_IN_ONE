@@ -1,6 +1,18 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Master prompt Parts 1–9 · 2026-12-15 · **built, not committed** (migration 20261231160000 not applied to live)
+
+> Owner prompt: `prompts/MASTER_IMPLEMENTATION_PROMPT.md`. Spec: `docs/features/13_operational_donuts_and_refresh.md`.
+
+- **Parts 1–2:** the last four old-style pop-ups use the shared one (header and buttons always in view); L-codes on Coach attendance and Coach work; the one percentage scale on the coach panel and the attendance overview; neon tokens and the operational donut.
+- **Parts 3–6:** built 2026-12-14, checked again in a browser. On a phone, the cover-coach picker and its Assign button stay in view.
+- **Part 7:** donuts on Vacant batches, Schedule issues (simple, advanced, More details), Absences and On hold.
+- **Part 8:** one Refresh everywhere; a failed refresh keeps the data on screen; slow answers for another month can no longer replace the current one.
+- **Checks:** lint ✅, contrast ✅, production build ✅; offline security 54, unit 226, DB 364, all passed; scheduler 725 passed / 1 skipped (KPI gate inside, no engine file changed). Browser, made-up data only (not the live site): layouts at 1366×600 and 375×667, light and dark; 25 pages opened and 23 of them refreshed (Coach priority and Achievements have no Refresh button) with no console error or warning; a failed Refresh kept the rows on the pages that had made-up rows, Students and Approvals included.
+- **Found in the last pass:** Students swapped its status, past and deleted lists for empty ones when only one of them failed to reload, so deleted students could show as current. It now keeps the last good lists.
+- **Waiting for the owner:** migration 20261231160000, commit, push.
+
 ## Optimisation pass · 2026-12-14 · **built, not committed** (migration 20261231140000 not applied to live)
 
 > Owner prompt: `OPTIMIZATION_PROMPT.md`. Baseline `docs/perf/BASELINE_2026-12-14.md`, results `docs/perf/OPTIMIZATION_REPORT_2026-12-14.md`.

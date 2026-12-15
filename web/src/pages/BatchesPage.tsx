@@ -6,8 +6,8 @@
  * Action Center's Deleted & restored).
  */
 import React, { useMemo, useState } from 'react';
-import { Layers, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, Select, Textarea } from '../components/ui';
+import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, Select, Textarea, RefreshButton } from '../components/ui';
 import { BarChart, C, ChartCard, Donut, MeterList, slot, StatTile } from '../components/charts';
 import { PersonPicker } from '../components/people/PersonPicker';
 import type { PersonOption } from '../features/people/api';
@@ -69,7 +69,7 @@ export const BatchesPage: React.FC = () => {
           <span className="text-xs text-fg-muted" aria-live="polite">
             {refreshing ? 'Updating…' : updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}` : ''}
           </span>
-          <Button size="md" icon={<RefreshCw className="w-4 h-4" />} loading={refreshing} onClick={() => void reload()} title="Load the batches and students again">Refresh</Button>
+          <RefreshButton size="md" title="Load the batches and students again" />
           <RebuildMonthButton size="md" onDone={() => void reload()} />
           <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing('new')}>New batch</Button>
         </div>} />

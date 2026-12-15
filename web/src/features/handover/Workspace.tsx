@@ -7,7 +7,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, ClipboardCopy, FlaskConical, Search, Send, UserCheck, Users } from 'lucide-react';
-import { Alert, Badge, Button, Card, EmptyState, Field, MatchDonut, Modal, PercentBadge, ProgressLoader, Select, Spinner, Textarea, toast } from '../../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Modal, PercentBadge, Select, Spinner, Textarea, toast } from '../../components/ui';
 import { cx } from '../../components/ui/cx';
 import { ApiError } from '../../lib/api';
 import { settleLiveVersion } from '../../lib/useLiveVersion';
@@ -18,6 +18,7 @@ import { batchTypeLabel, LeaveType, requestLine, scheduleRequestText, shortDate 
 import type { CoachOption } from '../schedule/lookups';
 import { Assignment, Candidate, Evaluation, handoverApi, Pool, PoolClass, refOf, Suggestion, Verdict } from './api';
 import { ReasonModal } from './ReasonModal';
+import { CoachCompatibilityVisualizer } from './CoachCompatibilityVisualizer';
 
 interface Test {
   coachId: string;
@@ -175,7 +176,7 @@ export const Workspace: React.FC<{
 
       <div className="grid gap-4 lg:grid-cols-2 items-start">
         {/* ── LEFT: Break Classes Pool ── */}
-        <Card className="p-0 overflow-hidden">
+        <Card padded={false} className="overflow-hidden">
           <div className="px-4 py-3 border-b border-border flex flex-wrap items-center gap-2">
             <h3 className="font-semibold text-fg mr-auto">Break classes pool</h3>
             <PoolCount label="Unassigned" n={pool.classes.length - takeable.length} />
@@ -246,36 +247,9 @@ export const Workspace: React.FC<{
               {current && (
                 <div className="rounded-lg border border-border p-3 space-y-3 min-h-[21rem]">
                   <div className="text-sm font-semibold text-fg">{coachName(current.coachId)}</div>
-                  {!current.shown ? (
-                    <ProgressLoader key={current.run} done={Boolean(current.result)} label={`Checking ${pool.classes.length} classes`}
-                      onFinished={() => setTests((ts) => ts.map((t) => (t.run === current.run ? { ...t, shown: true } : t)))} />
-                  ) : current.error ? (
-                    <Alert tone="danger">{current.error}</Alert>
-                  ) : current.result && (
-                    <>
-                      <MatchDonut
-                        ariaLabel={`${current.result.takeable} of ${current.result.total} classes takeable`}
-                        pct={current.result.match_pct}
-                        parts={[
-                          { key: 'ok', label: 'Takeable', value: current.result.takeable },
-                          { key: 'clash', label: 'Clashing', value: current.result.clashing, color: 'var(--cm-scale-critical)' },
-                          { key: 'level', label: 'Not eligible (level)', value: current.result.not_eligible, color: 'var(--cm-scale-low)' },
-                          ...(current.result.blocked ? [{ key: 'other', label: 'Not possible (leave / inactive)', value: current.result.blocked }] : []),
-                        ]}
-                      />
-                      <div className="flex flex-wrap items-center gap-2 text-sm">
-                        <PercentBadge pct={current.result.match_pct} />
-                        <span className="font-semibold tabular-nums">{current.result.takeable} Takeable / {current.result.clashing} Clashing</span>
-                        {current.result.with_warnings > 0 && (
-                          <Badge tone="warning" title="Outside the coach's Availability or Preferred timing: takeable with an override reason">
-                            {current.result.with_warnings} outside their time
-                          </Badge>
-                        )}
-                        {current.result.is_new_coach && <Badge tone="neutral">No classes yet this month</Badge>}
-                      </div>
-                      {current.sig !== sig && <Alert tone="warning">The classes changed since this test. Test again.</Alert>}
-                    </>
-                  )}
+                  <CoachCompatibilityVisualizer key={current.run} classes={pool.classes.length} result={current.result} error={current.error} shown={current.shown}
+                    onFinished={() => setTests((ts) => ts.map((t) => (t.run === current.run ? { ...t, shown: true } : t)))} />
+                  {current.shown && current.result && current.sig !== sig && <Alert tone="warning">The classes changed since this test. Test again.</Alert>}
                 </div>
               )}
 
@@ -452,7 +426,7 @@ const Remaining: React.FC<{
   if (!pool.classes.length) return null;
   const noneCount = sugg ? pool.classes.filter((c) => sugg.get(refOf(c))?.none).length : 0;
   return (
-    <Card className="p-0 overflow-hidden">
+    <Card padded={false} className="overflow-hidden">
       <div className="px-4 py-3 border-b border-border flex flex-wrap items-center gap-2">
         <h3 className="font-semibold text-fg mr-auto">Remaining classes <span className="text-fg-muted font-normal">({pool.classes.length})</span></h3>
         <Button size="sm" icon={<Search className="w-4 h-4" />} loading={loading} onClick={() => void find()}>{sugg ? 'Refresh suggestions' : 'Find coaches'}</Button>
@@ -490,13 +464,14 @@ const Remaining: React.FC<{
                   <td className="px-3 pt-2 text-fg-muted">{c.student_names.length ? c.student_names.join(', ') : '—'}</td>
                 </tr>
                 <tr>
-                  <td colSpan={6} className="px-3 pt-1.5 pb-2.5">
+                  {/* on a phone the details scroll sideways, the picker and its button stay in view */}
+                  <td colSpan={6} className="px-3 pt-1.5 pb-2.5"><div className="sticky left-3 w-fit max-w-[calc(100vw-4.5rem)]">
                     {s?.none && (
                       <p className="text-xs text-danger-700 mb-1.5 flex gap-1"><AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />No eligible coach available for this class (running out of coaches).</p>
                     )}
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-medium text-fg-muted">Cover coach</span>
-                      <Select aria-label={`Cover coach for ${shortDate(c.date)} ${c.time_slot}`} value={pickId} className="w-auto min-w-[14rem] max-w-full"
+                      <Select aria-label={`Cover coach for ${shortDate(c.date)} ${c.time_slot}`} value={pickId} className="w-auto min-w-0 sm:min-w-[14rem] flex-1 sm:flex-none max-w-full"
                         onChange={(e) => setChoice((m) => ({ ...m, [r]: e.target.value }))}>
                         <option value="">{s ? (s.none ? 'Choose a coach by hand' : 'Choose a suggested coach') : 'Choose a coach'}</option>
                         {s && s.candidates.length > 0 && (
@@ -519,7 +494,7 @@ const Remaining: React.FC<{
                       {s && !s.none && !pickId && <span className="text-xs text-fg-muted">{s.candidates.length} suggested{s.more ? ` (+${s.more} more)` : ''}</span>}
                     </div>
                     {cand?.warnings.length ? <p className="text-xs text-warning-700 mt-1">{cand.warnings.map((w) => w.text).join(' ')} An override reason is asked.</p> : null}
-                  </td>
+                  </div></td>
                 </tr>
               </tbody>
             );

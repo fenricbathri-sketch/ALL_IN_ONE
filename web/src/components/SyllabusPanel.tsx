@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Plus, FileText, Edit3, Trash2, History, Upload, X, ExternalLink, RefreshCw } from 'lucide-react';
+import { BookOpen, Plus, FileText, Edit3, Trash2, History, Upload, X, ExternalLink } from 'lucide-react';
 import type { Syllabus, SyllabusHistoryEntry } from '../types';
 import {
   listSyllabuses,
@@ -10,6 +10,7 @@ import {
   getDocumentUrl,
   ACCEPTED_DOCUMENT_TYPES,
 } from '../lib/syllabus';
+import { RefreshButton } from './ui';
 
 interface SyllabusPanelProps {
   coachId: string;
@@ -33,7 +34,6 @@ export const SyllabusPanel: React.FC<SyllabusPanelProps> = ({ coachId, readOnly,
   onChangedRef.current = onChanged;
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError('');
     try {
       const list = await listSyllabuses(coachId);
@@ -115,9 +115,7 @@ export const SyllabusPanel: React.FC<SyllabusPanelProps> = ({ coachId, readOnly,
           <span>{readOnly ? 'Syllabus' : 'My Syllabus'} ({items.length})</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <button onClick={load} title="Refresh" className="p-1.5 rounded text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer">
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
+          <RefreshButton size="icon" variant="ghost" also={load} />
           <button onClick={toggleHistory} className="px-2.5 py-1 rounded text-xs font-semibold bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-neutral-200 inline-flex items-center gap-1 cursor-pointer">
             <History className="w-3.5 h-3.5" /> {history ? 'Hide history' : 'History'}
           </button>

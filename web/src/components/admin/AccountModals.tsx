@@ -340,7 +340,7 @@ async function saveLevels(profileId: string, before: number[], after: number[]) 
         const r = await apiFetch<{ flagged?: unknown[] }>(`/api/coach-priority/${level}/op`, { method: 'POST', body: { op, profile_id: profileId } });
         flagged += r.flagged?.length || 0;
       } catch (e) {
-        failed.push(`Level ${level}: ${(e as Error).message}`);
+        failed.push(`${levelCode(level)}: ${(e as Error).message}`);
       }
     }
   }

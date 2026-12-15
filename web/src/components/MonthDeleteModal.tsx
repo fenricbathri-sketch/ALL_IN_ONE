@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { X, AlertTriangle, CalendarX } from 'lucide-react';
+import { AlertTriangle, CalendarX } from 'lucide-react';
 import { PersonPicker } from './people/PersonPicker';
 import { PinEntry, PIN_LENGTH } from './DeletePinModal';
 import { countMonthClasses, deleteMonthWithPin } from '../lib/storage';
 import { MONTH_NAMES } from '../lib/dateUtils';
+import { Button, Modal } from './ui';
 
 interface CoachOption {
   id: string;
@@ -109,22 +110,39 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
-      <div className="w-full max-w-md max-h-[85vh] overflow-y-auto overscroll-contain rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900">
-        <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded bg-danger-50 text-danger-600 border border-danger-200">
-              <CalendarX className="w-4 h-4" />
-            </div>
-            <h3 className="text-base font-semibold">Delete Entire Month</h3>
-          </div>
-          <button onClick={onClose} className="p-1 text-neutral-400 hover:text-neutral-700 rounded hover:bg-neutral-100">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
+    <Modal
+      open
+      onClose={onClose}
+      title={<span className="inline-flex items-center gap-2"><CalendarX className="w-4 h-4 text-danger-600" aria-hidden /> Delete entire month</span>}
+      footer={
+        step === 'select' ? (
+          <>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button
+              id="month-delete-continue"
+              variant="danger"
+              disabled={!count || counting}
+              onClick={() => {
+                setError('');
+                setStep('confirm');
+              }}
+            >
+              Continue
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={() => setStep('select')}>Back</Button>
+            <Button id="month-delete-submit" type="submit" form="month-delete-form" variant="danger" loading={busy} disabled={pin.length !== PIN_LENGTH || confirmText !== 'DELETE'}>
+              {busy ? 'Deleting…' : `Delete ${count} class${count === 1 ? '' : 'es'}`}
+            </Button>
+          </>
+        )
+      }
+    >
+      <>
         {step === 'select' ? (
-          <div className="mt-4 space-y-3 text-xs">
+          <div className="space-y-3 text-xs">
             {isAdminMode && (
               <div>
                 <label className="block font-semibold text-neutral-600 mb-1" htmlFor="month-delete-coach">Coach</label>
@@ -181,26 +199,9 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
             </div>
 
             {error && <div className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-danger-700">{error}</div>}
-
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button onClick={onClose} className="py-2.5 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">
-                Cancel
-              </button>
-              <button
-                id="month-delete-continue"
-                disabled={!count || counting}
-                onClick={() => {
-                  setError('');
-                  setStep('confirm');
-                }}
-                className="py-2.5 rounded-md bg-danger-600 hover:bg-danger-700 disabled:opacity-50 text-on-solid font-semibold"
-              >
-                Continue
-              </button>
-            </div>
           </div>
         ) : (
-          <form onSubmit={handleDelete} className="mt-4 space-y-3 text-xs">
+          <form id="month-delete-form" onSubmit={handleDelete} className="space-y-3 text-xs">
             <div className="p-3 rounded-md bg-danger-50 border border-danger-200 text-danger-800 flex gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="space-y-1">
@@ -234,23 +235,9 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
             </div>
 
             {error && <div className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-danger-700 font-semibold">{error}</div>}
-
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button type="button" onClick={() => setStep('select')} className="py-2.5 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">
-                Back
-              </button>
-              <button
-                id="month-delete-submit"
-                type="submit"
-                disabled={busy || pin.length !== PIN_LENGTH || confirmText !== 'DELETE'}
-                className="py-2.5 rounded-md bg-danger-600 hover:bg-danger-700 disabled:opacity-50 text-on-solid font-semibold"
-              >
-                {busy ? 'Deleting…' : `Delete ${count} Classes`}
-              </button>
-            </div>
           </form>
         )}
-      </div>
-    </div>
+      </>
+    </Modal>
   );
 };

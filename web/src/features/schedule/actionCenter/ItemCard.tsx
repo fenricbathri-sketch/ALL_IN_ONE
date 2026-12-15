@@ -5,6 +5,7 @@ import { Badge, Button, Card, Skeleton, cx } from '../../../components/ui';
 import { OptionSets } from './OptionSets';
 import type { PlanOption } from '../engineApi';
 import { StudentProfileButton } from '../../students/StudentPanel';
+import { CardFulfillment } from '../../../components/charts';
 
 export type AcItem = any;
 
@@ -40,21 +41,28 @@ export const ItemCard: React.FC<{
   const g = GROUP_TONE[item.group] || GROUP_TONE.fyi;
   const canWeek = Boolean(item.student_id || (item.kind !== 'missing' && item.coach));
   const label = item.best_fix?.label;
+  const measured = item.kind === 'missing' && Number(item.required) > 0;
+  const ring = (size: 'compact' | 'summary') => (
+    <CardFulfillment name={`Classes of ${item.student_name || 'the student'}`} scheduled={item.scheduled} required={item.required} size={size} />
+  );
   return (
     <Card className={cx('space-y-2', focused && 'ring-2 ring-focus')} aria-label={item.title} tabIndex={-1}>
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {measured && ring('compact')}
+        <div className="flex-1 min-w-48 space-y-1">
         {canWeek ? (
           <button className="text-left text-sm font-semibold text-fg hover:underline cursor-pointer" onClick={onWeek} title="Open their week">{item.title}</button>
         ) : (
           <h3 className="text-sm font-semibold text-fg">{item.title}</h3>
         )}
+        {item.why && <p className="text-xs text-fg-muted">{item.why}</p>}
+        {item.dates?.length > 0 && <p className="text-xs text-fg-muted">Dates: {item.dates.join(', ')}</p>}
+        </div>
         <span className="flex items-center gap-1.5">
           {item.student_id && <StudentProfileButton code={item.student_id} name={item.student_name || item.student_id} />}
           <Badge tone={g.tone}>{g.label}</Badge>
         </span>
       </div>
-      {item.why && <p className="text-xs text-fg-muted">{item.why}</p>}
-      {item.dates?.length > 0 && <p className="text-xs text-fg-muted">Dates: {item.dates.join(', ')}</p>}
       {item.status === 'computing' && !expanded && (
         <div className="rounded-md border border-dashed border-border p-2 space-y-1.5">
           <p className="text-xs text-fg-muted">The best fix is still being worked out for the whole month (about 2 minutes after a change). You don't have to wait:</p>
@@ -110,10 +118,11 @@ export const ItemCard: React.FC<{
         <Button size="sm" variant="ghost" icon={<BellOff className="w-3.5 h-3.5" />} disabled={busy} onClick={onSnooze}>Remind me next month</Button>
       </div>
 
-      {item.details?.length > 0 && (
+      {(measured || item.details?.length > 0) && (
         <details className="text-xs text-fg-muted">
-          <summary className="cursor-pointer">Details</summary>
-          <ul className="list-disc pl-5 mt-1">{item.details.map((d: any) => <li key={d.code}>{d.text} — {d.count} check{d.count === 1 ? '' : 's'}</li>)}</ul>
+          <summary className="cursor-pointer">More details</summary>
+          {measured && <div className="mt-2">{ring('summary')}</div>}
+          {item.details?.length > 0 && <ul className="list-disc pl-5 mt-2">{item.details.map((d: any) => <li key={d.code}>{d.text} — {d.count} check{d.count === 1 ? '' : 's'}</li>)}</ul>}
         </details>
       )}
       {expanded && item.kind === 'missing' && (

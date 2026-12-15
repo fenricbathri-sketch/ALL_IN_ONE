@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarChart, C, ChartCard } from '../components/charts';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
-import { RefreshCw, ScrollText, Lock } from 'lucide-react';
+import { ScrollText, Lock } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
 import { apiFetch } from '../lib/api';
 import { useUrlState } from '../lib/navigation';
-import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, LockedScreen, PageHeader, Select, Skeleton, cx } from '../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, LockedScreen, PageHeader, Select, Skeleton, cx, RefreshButton } from '../components/ui';
 import { displayCoachName } from '../../shared/names';
+import { useLatest } from '../lib/useLatest';
 type LockKey = 'fees' | 'records' | 'contacts';
 
 /**
@@ -113,26 +114,30 @@ export const AuditPage: React.FC = () => {
     return apiFetch<{ rows: AuditEvent[]; counts: Counts[]; unlocked: string[]; next: string | null }>(`/api/audit/events?${sp}`);
   }, [module, q, from, to, result]);
 
+  const latest = useLatest();
   const load = useCallback(async (quiet?: boolean) => {
+    const mine = latest();
     if (quiet !== true) setRows(null);
-    setError('');
     try {
       const r = await query();
+      if (!mine()) return;
+      setError('');
       setRows(r.rows);
       setCounts(r.counts);
       setUnlocked(r.unlocked);
       setNext(r.rows.length >= 200 ? r.next : null);
     } catch (e: any) {
+      if (!mine()) return;
       setError(e.message);
-      setRows([]);
+      setRows((x) => x || []);
     }
-  }, [query]);
+  }, [query, latest]);
   useEffect(() => {
     const t = window.setTimeout(load, 250);
     return () => window.clearTimeout(t);
   }, [load]);
   // Live: a new audit line anywhere shows here without a skeleton flash
-  useLiveVersion(() => void load(true), ['audit']);
+  useLiveVersion(() => load(true), ['audit']);
 
   // ── charts (UI_REDESIGN_PROMPT.md section 6): entries per day and per person, from the entries loaded ──
   const perDay = useMemo(() => {
@@ -180,7 +185,7 @@ export const AuditPage: React.FC = () => {
         actions={
           <>
             <ForcePageButton page="audit" onDone={() => load()} what="The whole audit history goes for good: every audit, attendance, fee, security and engine activity line, and the engine's recycle bin. One new line records who cleared it and when." />
-            <Button icon={<RefreshCw className="w-4 h-4" />} onClick={() => load()}>Refresh</Button>
+            <RefreshButton size="md" />
           </>
         }
       />
@@ -225,10 +230,11 @@ export const AuditPage: React.FC = () => {
           {!module && hiddenTotal > 0 && (
             <Alert tone="neutral" className="mb-3">{hiddenTotal} entr{hiddenTotal === 1 ? 'y is' : 'ies are'} hidden until you unlock {MODULES.filter((m) => m.lock && Number(countOf.get(m.id)?.hidden || 0) > 0).map((m) => m.label).join(', ')}.</Alert>
           )}
-          {error ? <Alert tone="danger">{error}</Alert> : rows === null ? <Card><Skeleton lines={6} /></Card> : rows.length === 0 ? (
+          {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
+          {error && !rows?.length ? null : rows === null ? <Card><Skeleton lines={6} /></Card> : rows.length === 0 ? (
             <Card><EmptyState title="No entries" message="Nothing matches these filters." /></Card>
           ) : (
-            <Card className="p-0 overflow-hidden">
+            <Card padded={false} className="overflow-hidden">
               <ul className="divide-y divide-border">
                 {rows.map((r) => (
                   <li key={r.uid} className="px-4 py-3 grid gap-1 md:grid-cols-[11rem_1fr_12rem] md:gap-4">

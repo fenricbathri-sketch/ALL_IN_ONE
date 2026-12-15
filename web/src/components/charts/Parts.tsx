@@ -11,7 +11,11 @@ export interface Part {
   /** hatch on this part (colour-blind / print backup channel; e.g. "pending") */
   hatch?: boolean;
   icon?: React.ReactNode;
+  /** what is missing from the whole: left as bare track, still with its tooltip and legend line */
+  empty?: boolean;
 }
+/** A value that is safe to draw (never NaN, Infinity or negative). */
+const safe = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 const arc = (cx: number, cy: number, r: number, a0: number, a1: number) => {
   const p = (a: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
@@ -27,21 +31,28 @@ const arc = (cx: number, cy: number, r: number, a0: number, a1: number) => {
  */
 export const Donut: React.FC<{
   parts: Part[];
-  center?: { value: React.ReactNode; label: string };
+  center?: { value: React.ReactNode; label?: string };
   size?: number;
+  /** colour of the ring where nothing is drawn (default: the quiet neutral) */
+  track?: string;
+  /** a small ring on a card: thinner stroke, smaller figure in the middle */
+  dense?: boolean;
+  /** the hovered part in a tooltip above the ring; without it the middle shows the part */
+  tips?: boolean;
   ariaLabel: string;
   format?: (n: number) => string;
   legend?: 'side' | 'below' | 'none';
   onSelect?: (key: string) => void;
-}> = ({ parts, center, size = 148, ariaLabel, format = full, legend = 'side', onSelect }) => {
-  const vals = useTween(parts.map((p) => Math.max(0, p.value)));
+}> = ({ parts, center, size = 148, track = 'var(--cm-neutral-100)', dense, tips, ariaLabel, format = full, legend = 'side', onSelect }) => {
+  const vals = useTween(parts.map((p) => safe(p.value)));
   const [hover, setHover] = useState<number | null>(null);
-  const total = parts.reduce((a, p) => a + Math.max(0, p.value), 0);
+  const total = parts.reduce((a, p) => a + safe(p.value), 0);
   const shownTotal = vals.reduce((a, b) => a + b, 0);
   const R = size / 2;
-  const stroke = Math.max(12, Math.round(size * 0.14));
+  const stroke = Math.max(dense ? 7 : 12, Math.round(size * (dense ? 0.12 : 0.14)));
   const r = R - stroke / 2 - 2;
   const gap = parts.filter((p) => p.value > 0).length > 1 ? 2 / r : 0;
+  const middle = hover !== null && !tips;
   let a = -Math.PI / 2;
   const id = React.useId().replace(/:/g, '');
   return (
@@ -58,7 +69,7 @@ export const Donut: React.FC<{
               ) : null
             )}
           </defs>
-          <circle cx={R} cy={R} r={r} fill="none" stroke="var(--cm-neutral-100)" strokeWidth={stroke} />
+          <circle cx={R} cy={R} r={r} fill="none" stroke={track} strokeWidth={stroke} />
           {total > 0 &&
             parts.map((p, i) => {
               const share = shownTotal > 0 ? vals[i] / shownTotal : 0;
@@ -73,9 +84,10 @@ export const Donut: React.FC<{
                   key={p.key}
                   d={d}
                   fill="none"
-                  stroke={p.hatch ? `url(#h${id}${i})` : p.color}
-                  strokeWidth={hover === i ? stroke + 4 : stroke}
+                  stroke={p.empty ? 'transparent' : p.hatch ? `url(#h${id}${i})` : p.color}
+                  strokeWidth={hover === i ? stroke + (dense ? 2 : 4) : stroke}
                   opacity={hover !== null && hover !== i ? 0.45 : 1}
+                  pointerEvents="stroke"
                   tabIndex={0}
                   role="graphics-symbol"
                   aria-label={`${p.label} ${format(p.value)}, ${pct(p.value, total)}%`}
@@ -90,25 +102,30 @@ export const Donut: React.FC<{
             })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-3">
-          {hover !== null ? (
+          {middle ? (
             <>
               <span className="text-xl font-semibold text-fg">{format(parts[hover].value)}</span>
               <span className="text-xs text-fg-muted truncate max-w-full">{parts[hover].label} · {pct(parts[hover].value, total)}%</span>
             </>
           ) : center ? (
             <>
-              <span className="text-2xl font-semibold text-fg leading-tight">{center.value}</span>
-              <span className="text-xs text-fg-muted">{center.label}</span>
+              <span className={cx('font-semibold text-fg tabular-nums', dense ? 'text-sm leading-none' : 'text-2xl leading-tight')}>{center.value}</span>
+              {center.label && <span className={cx('text-xs text-fg-muted', dense && 'leading-none mt-0.5')}>{center.label}</span>}
             </>
           ) : null}
         </div>
+        {tips && hover !== null && parts[hover] && (
+          <div role="tooltip" className="pointer-events-none absolute left-1/2 bottom-full mb-1 z-10 -translate-x-1/2 rounded-md border border-border bg-surface-raised shadow-md px-2.5 py-1.5 text-xs text-fg whitespace-nowrap cm-pop">
+            <TipRow color={parts[hover].color} value={format(safe(parts[hover].value))} label={`${parts[hover].label} · ${pct(safe(parts[hover].value), total)}%`} />
+          </div>
+        )}
       </div>
       {legend !== 'none' && (
         <ul className="space-y-1.5 text-sm min-w-0" aria-label="Legend">
           {parts.map((p, i) => (
             <li key={p.key} className={cx('flex items-center gap-2 text-fg', hover === i && 'font-medium')} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <svg width="10" height="10" aria-hidden className="shrink-0">
-                <rect width="10" height="10" rx="2" fill={p.hatch ? `url(#h${id}${i})` : p.color} />
+                <rect x="0.5" y="0.5" width="9" height="9" rx="2" fill={p.hatch ? `url(#h${id}${i})` : p.color} stroke={p.empty ? 'var(--cm-border-strong)' : 'none'} />
               </svg>
               {p.icon}
               <span className="truncate">{p.label}</span>

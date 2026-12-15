@@ -94,7 +94,7 @@ const PriorityBody: React.FC = () => {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {levels.map((l) => (
-            <Card key={l.level} className="p-0 overflow-hidden">
+            <Card key={l.level} padded={false} className="overflow-hidden">
               <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border bg-surface-muted">
                 <h2 className="text-sm font-semibold text-fg">{levelTitle(l.level, l.name)}</h2>
                 <Button size="sm" variant="secondary" icon={<Plus className="w-3.5 h-3.5" />} disabled={busy} onClick={() => setAdding(l)}>Add coach</Button>
@@ -108,7 +108,7 @@ const PriorityBody: React.FC = () => {
                     return (
                       <li key={c.profile_id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
                         <span className="w-6 text-right tabular-nums text-fg-muted">{c.rank}</span>
-                        <span className="flex-1 min-w-0 sm:min-w-[8rem] font-medium text-fg break-words">
+                        <span className="flex-1 min-w-0 sm:min-w-[6rem] font-medium text-fg break-words">
                           {name}
                           {!c.active && <Badge className="ml-1.5">inactive</Badge>}
                           {tiersReady && c.effective_rank !== c.rank && <span className="ml-1.5 text-xs text-fg-muted">(engine order {c.effective_rank})</span>}

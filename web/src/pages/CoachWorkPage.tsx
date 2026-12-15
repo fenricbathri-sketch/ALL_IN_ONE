@@ -5,7 +5,7 @@
 import React from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Gauge } from 'lucide-react';
-import { PageHeader } from '../components/ui';
+import { PageHeader, RefreshButton } from '../components/ui';
 import { CoachWorkload } from '../features/schedule/CoachWorkload';
 import { MonthBar } from '../features/schedule/MonthBar';
 import { monthOf, todayISO } from '../features/schedule/shared';
@@ -26,9 +26,12 @@ export const CoachWorkPage: React.FC = () => {
         icon={<Gauge className="w-5 h-5" />}
         description="Each coach's classes this month against their monthly number and hours."
         actions={
-          <Link to="/coaches" className="text-xs text-primary-700 hover:underline inline-flex items-center gap-1">
-            <ArrowLeft className="w-3.5 h-3.5" /> Coaches
-          </Link>
+          <>
+            <RefreshButton size="md" />
+            <Link to="/coaches" className="text-xs text-primary-700 hover:underline inline-flex items-center gap-1">
+              <ArrowLeft className="w-3.5 h-3.5" /> Coaches
+            </Link>
+          </>
         }
       />
       <MonthBar month={month} onMonth={setMonth} />

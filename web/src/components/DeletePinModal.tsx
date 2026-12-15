@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { X, Lock, AlertTriangle } from 'lucide-react';
+import { Lock, AlertTriangle } from 'lucide-react';
 import { Batch } from '../types';
 import { formatFullHeaderDate } from '../lib/dateUtils';
+import { Button, Modal } from './ui';
 
 export const PIN_LENGTH = 4;
 
@@ -118,30 +119,22 @@ export const DeletePinModal: React.FC<DeletePinModalProps> = ({
   };
 
   return (
-    <div
-      id="delete-pin-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+    <Modal
+      open
+      size="sm"
+      onClose={onClose}
+      title={<span className="inline-flex items-center gap-2"><Lock className="w-4 h-4 text-danger-600" aria-hidden /> Delete this class?</span>}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button id="confirm-delete-btn" type="submit" form="delete-pin-form" variant="danger" loading={isVerifying} disabled={pin.length !== PIN_LENGTH}>
+            {isVerifying ? 'Verifying…' : 'Delete class'}
+          </Button>
+        </>
+      }
     >
-      <div
-        id="delete-pin-modal-container"
-        className="w-full max-w-sm max-h-[85vh] overflow-y-auto overscroll-contain rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900"
-      >
-        <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded bg-danger-50 text-danger-600 border border-danger-200">
-              <Lock className="w-4 h-4" />
-            </div>
-            <h3 className="text-base font-semibold text-neutral-900">Delete this class?</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-neutral-400 hover:text-neutral-700 rounded hover:bg-neutral-100 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="mt-3 p-3 rounded-md bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-1">
+      <div id="delete-pin-modal-container">
+        <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-1">
           <div className="font-semibold text-neutral-900 truncate">{batch.class_name}</div>
           <div className="text-neutral-600">
             {formatFullHeaderDate(batch.work_date)} · {batch.start_time} – {batch.end_time}
@@ -160,7 +153,7 @@ export const DeletePinModal: React.FC<DeletePinModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4">
+        <form id="delete-pin-form" onSubmit={handleSubmit} className="mt-3">
           <label className="block text-xs font-semibold text-neutral-500 mb-1.5 text-center">
             Enter 4-digit deletion PIN
           </label>
@@ -172,26 +165,8 @@ export const DeletePinModal: React.FC<DeletePinModalProps> = ({
               setErrorMsg('');
             }}
           />
-
-          <div className="mt-5 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full py-2.5 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              id="confirm-delete-btn"
-              type="submit"
-              disabled={isVerifying || pin.length !== PIN_LENGTH}
-              className="w-full py-2.5 rounded-md bg-danger-600 hover:bg-danger-700 disabled:opacity-50 text-on-solid text-xs font-semibold transition-colors cursor-pointer"
-            >
-              {isVerifying ? 'Verifying...' : 'Delete Class'}
-            </button>
-          </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 };

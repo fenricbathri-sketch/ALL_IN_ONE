@@ -38,6 +38,7 @@ const ROUTES: RouteInfo[] = [
   { pattern: /^\/coaches\/attendance\/?$/, title: 'Coach attendance', parent: '/coaches' },
   { pattern: /^\/coaches\/work\/?$/, title: 'Coach work', parent: '/coaches' },
   { pattern: /^\/coaches\/priority\/?$/, title: 'Coach priority', parent: '/coaches' },
+  { pattern: /^\/coaches\/handover\/?$/, title: 'Break handover', parent: '/coaches' },
   { pattern: /^\/schedule\/([^/]+)\/?$/, title: (m) => `Schedule · ${SCHEDULE_TABS[m[1]] || 'Schedule'}`, parent: '/today' },
   { pattern: /^\/schedule\/?$/, title: 'Schedule', parent: '/today' },
   { pattern: /^\/settings\/([^/]+)\/?$/, title: (m) => `Settings · ${SETTINGS_TABS[m[1]] || 'Settings'}`, parent: '/today' },

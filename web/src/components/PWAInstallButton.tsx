@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Download, Share, X, Smartphone } from 'lucide-react';
+import { Download, Share, Smartphone } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { Button, Modal } from './ui';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -41,23 +42,14 @@ export const PWAInstallButton: React.FC = () => {
         </button>
 
         {showIOSGuide && (
-          <div
-            id="ios-install-modal"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+          <Modal
+            open
+            size="sm"
+            title="Install on iPhone or iPad"
+            onClose={() => setShowIOSGuide(false)}
+            footer={<Button id="close-ios-guide-btn" variant="primary" onClick={() => setShowIOSGuide(false)}>Got it</Button>}
           >
-            <div className="w-full max-w-sm rounded-xl bg-surface border border-border p-6 shadow-lg text-fg">
-              <div className="flex items-center justify-between pb-3 border-b border-border">
-                <h3 className="text-base font-semibold text-fg">Install on iPhone or iPad</h3>
-                <button
-                  onClick={() => setShowIOSGuide(false)}
-                  aria-label="Close"
-                  className="p-1 text-fg-muted hover:text-fg rounded-md hover:bg-surface-muted"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="mt-4 space-y-3 text-sm text-fg-muted">
+              <div id="ios-install-modal" className="space-y-3 text-sm text-fg-muted">
                 <div className="flex items-start gap-3 p-3 rounded-lg bg-surface-muted border border-border">
                   <div className="p-2 rounded-md bg-surface text-fg-muted border border-border mt-0.5">
                     <Share className="w-4 h-4" />
@@ -78,16 +70,7 @@ export const PWAInstallButton: React.FC = () => {
                   </div>
                 </div>
               </div>
-
-              <button
-                id="close-ios-guide-btn"
-                onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full rounded-md bg-primary hover:bg-primary-hover py-2.5 text-sm font-medium text-on-primary transition-colors"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
+          </Modal>
         )}
       </>
     );

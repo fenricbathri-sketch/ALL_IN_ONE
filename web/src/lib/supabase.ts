@@ -1,4 +1,16 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { readFailed, trackRead } from './reads';
+
+/** Table reads and database functions are counted like the server's reads, so a Refresh waits for them too (reads.ts). */
+const countedFetch: typeof fetch = async (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const method = (init?.method || 'GET').toUpperCase();
+  const read = url.includes('/rest/v1/') && (method === 'GET' || url.includes('/rest/v1/rpc/'));
+  if (!read) return fetch(input, init);
+  const res = await trackRead(fetch(input, { ...init, cache: 'no-store' }));
+  if (!res.ok) readFailed(res.status, 'Some data did not load from the database.');
+  return res;
+};
 
 // Module-level singleton — only one GoTrueClient ever exists at a time
 let _client: SupabaseClient | null = null;
@@ -82,6 +94,7 @@ export function getSupabase(): SupabaseClient | null {
 
   try {
     _client = createClient(url, anonKey, {
+      global: { fetch: countedFetch },
       auth: {
         persistSession: true,
         autoRefreshToken: true,

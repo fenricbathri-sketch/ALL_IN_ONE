@@ -156,6 +156,24 @@ test('applied: one row per class, one audit row with the override reason; attend
   assert.equal(b[0].baseline_classes, 1, 'cover classes never change the baseline');
 });
 
+test('the Approver: the away coach cannot send a covered class; the cover coach can, and the request is theirs alone', async () => {
+  const today = (d: string) => t.db.exec(`create or replace function public.att_today() returns date language sql stable set search_path = '' as $$ select date '${d}' $$;`);
+  const s = (await t.service(`select id, coach_id from public.class_sessions where session_key = 'HA-2'`))[0];
+  assert.equal(s.coach_id, coachB, 'the class waits under the cover coach (also in "Not submitted")');
+  await today('2026-03-20');
+  try {
+    const away = await rpc('attendance_submit', [coachA, s.id, null, `{${k1}}`, null]);
+    assert.equal(away.error, 'not_found', JSON.stringify(away));
+    const cover = await rpc('attendance_submit', [coachB, s.id, null, `{${k1}}`, null]);
+    assert.ok(!cover.error, JSON.stringify(cover));
+    const inbox = await t.service(`select coach_id from public.attendance_requests where session_id = $1 and status = 'pending'`, [s.id]);
+    assert.deepEqual(inbox.map((x: any) => x.coach_id), [coachB]);
+  } finally {
+    await t.service(`delete from public.attendance_requests where session_id = $1`, [s.id]);
+    await today(TODAY);
+  }
+});
+
 test('Undo: refused once the cover coach recorded attendance; otherwise both classes go back', async () => {
   // an attendance request by the cover coach on HA-2 blocks the Undo
   const sid = (await t.service(`select id from public.class_sessions where session_key = 'HA-2'`))[0].id;

@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CalendarOff, CalendarPlus, Plane } from 'lucide-react';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Skeleton, Tabs, toast } from '../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, RefreshButton, Select, Skeleton, Tabs, toast } from '../components/ui';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { useCoaches } from '../features/schedule/lookups';
 import { displayCoachName } from '../../shared/names';
@@ -117,7 +117,7 @@ export const BreakHandoverPage: React.FC = () => {
         title="Break handover"
         icon={<Plane className="w-5 h-5" />}
         description="Hand a coach's classes to other coaches while they are away. Only the days of the leave change; the weekly routine stays as it is."
-        actions={<Link to="/coaches" className="text-xs text-primary-700 hover:underline inline-flex items-center gap-1"><ArrowLeft className="w-3.5 h-3.5" /> Coaches</Link>}
+        actions={<><RefreshButton size="md" /><Link to="/coaches" className="text-xs text-primary-700 hover:underline inline-flex items-center gap-1"><ArrowLeft className="w-3.5 h-3.5" /> Coaches</Link></>}
       />
       <div className="space-y-4">
         <Tabs<LeaveType>

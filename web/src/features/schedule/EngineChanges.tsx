@@ -9,14 +9,16 @@
  * Staff only (the server and the database refuse coaches). Design tokens only; works at phone width.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, History, RefreshCw, UserX, Wand2, X } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, Select, Spinner, Textarea, toast } from '../../components/ui';
+import { Check, Copy, History, UserX, Wand2, X } from 'lucide-react';
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, Select, Spinner, Textarea, toast, RefreshButton } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { changeSets } from '../absences/api';
 import { monthLabel } from './shared';
 import { runAutoRepairs } from './actionCenter/BoardExtras';
 import { StudentName } from '../students/StudentPanel';
+import { useLatest } from '../../lib/useLatest';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 
 interface Repair {
   kind: string; label: string; month: string; summary: string; why: string[]; notes: string[]; handled_by: string | null; safe: boolean;
@@ -151,14 +153,19 @@ export const EngineChanges: React.FC<{ month: string }> = ({ month }) => {
   const [dismiss, setDismiss] = useState<EventRow | null>(null);
   const [reason, setReason] = useState('');
 
+  const latest = useLatest();
   const load = useCallback(async () => {
-    setError(null);
+    const mine = latest();
     try {
-      setRows((await apiFetch<{ events: EventRow[] }>(`/api/engine-events?month=${month}`)).events || []);
+      const r = await apiFetch<{ events: EventRow[] }>(`/api/engine-events?month=${month}`);
+      if (!mine()) return;
+      setError(null);
+      setRows(r.events || []);
     } catch (e: any) {
-      setError(e.message);
+      if (mine()) setError(e.message);
     }
-  }, [month]);
+  }, [month, latest]);
+  useLiveVersion(load);
   useEffect(() => { setRows(null); void load(); }, [load]);
   // Owner Q90: repairs that only add classes apply by themselves (also run when this tab opens)
   useEffect(() => {
@@ -191,17 +198,17 @@ export const EngineChanges: React.FC<{ month: string }> = ({ month }) => {
     }
   };
 
-  if (error) return <Alert tone="danger">{error}</Alert>;
-  if (!rows) return <Spinner label="Loading the changes…" />;
+  if (!rows) return error ? <Alert tone="danger">{error}</Alert> : <Spinner label="Loading the changes…" />;
 
   return (
     <div className="space-y-4">
+      {error && <Alert tone="danger">{error}</Alert>}
       <Card>
         <CardHeader title={`Changes in ${monthLabel(month)}`}
           subtitle="Every change that can touch the schedule, logged with the change itself. Ask the engine for a repair: it re-plans only what the change touches."
           action={<div className="flex gap-2">
             <Button size="sm" icon={<UserX className="w-4 h-4" />} onClick={() => setAway(true)}>Coach away</Button>
-            <Button size="sm" variant="ghost" icon={<RefreshCw className="w-4 h-4" />} onClick={load} aria-label="Refresh">Refresh</Button>
+            <RefreshButton variant="ghost" />
           </div>} />
         {rows.length === 0 ? (
           <EmptyState icon={<History className="w-5 h-5" />} title="No changes yet" message="Breaks, new students, coach changes, holidays and manual edits appear here as they happen." />
