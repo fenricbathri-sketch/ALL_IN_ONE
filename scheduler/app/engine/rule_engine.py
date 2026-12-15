@@ -6,15 +6,24 @@ from datetime import datetime, date, time
 from app.config import (
     DEFAULT_CONFIG, LEVEL_NUMBERS, NON_TEACHING_STAFF, COACH_NAME_ALIASES, WEEKDAY_NAMES,
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility, is_isolated_level,
-    normalize_batch_type, batch_max_capacity, tournament_eligibility, get_coach_schedule_limits
+    normalize_batch_type, batch_max_capacity, tournament_eligibility, get_coach_schedule_limits,
+    is_reference_academy, fallback_level
 )
 from app.engine.time_utils import (
     check_student_start_slot, is_approved_slot_exception, get_slot_rules,
     parse_window_list, normalize_start_time, format_minutes_to_slot_time
 )
 
-# The month whose active baseline is the Absolute schedule (protected, source of every recurring pattern)
+# Reference academy only: the month whose active baseline is the Absolute schedule (protected, source of every recurring
+# pattern). Engine code asks absolute_month(), because no other academy has such a month.
 ABSOLUTE_SCHEDULE_MONTH = "2026-10"
+
+def absolute_month(config=None) -> str:
+    """
+    The reference academy's protected month; "" for an academy with its own configuration, where every month is ordinary
+    and only a published month is locked. "" sorts before every month and no month equals it.
+    """
+    return ABSOLUTE_SCHEDULE_MONTH if is_reference_academy(config or get_active_config()) else ""
 
 def get_active_config():
     """
@@ -113,6 +122,10 @@ def build_coach_reference(config=None) -> CaseInsensitiveDict:
     """
     cfg = config or get_active_config()
     rules = cfg.tournament_rules
+    # The names below belong to the reference academy; any other academy uses its own coordinators and aliases only
+    reference_academy = is_reference_academy(cfg)
+    staff = NON_TEACHING_STAFF if reference_academy else cfg.non_teaching_staff
+    alias_table = COACH_NAME_ALIASES if reference_academy else cfg.coach_name_aliases
     names = []
 
     def add(name):
@@ -123,7 +136,7 @@ def build_coach_reference(config=None) -> CaseInsensitiveDict:
     for lvl in cfg.student_levels:
         for n in cfg.coach_priority.get(lvl, []):
             add(n)
-    for n in list(cfg.coach_schedule_limits) + list(cfg.absolute_schedule_derived_coaches) + list(NON_TEACHING_STAFF):
+    for n in list(cfg.coach_schedule_limits) + list(cfg.absolute_schedule_derived_coaches) + list(staff):
         add(n)
 
     excluded = {canonical_coach_name(c) for c in rules.excluded_coaches}
@@ -134,8 +147,9 @@ def build_coach_reference(config=None) -> CaseInsensitiveDict:
     for canon in names:
         limits = get_coach_schedule_limits(canon, cfg)
         non_teaching = is_non_teaching_staff(canon)
-        aliases = [canon.lower()] + [a.lower() for a, target in COACH_NAME_ALIASES.items() if target == canon]
-        aliases += _LEGACY_COACH_ALIASES.get(canon, [])
+        aliases = [canon.lower()] + [a.lower() for a, target in alias_table.items() if target == canon]
+        if reference_academy:
+            aliases += _LEGACY_COACH_ALIASES.get(canon, [])
 
         daily_limits, availability = {}, {}
         if limits is not None:
@@ -189,7 +203,7 @@ def resolve_coach_canonical_name(coach_name: str) -> str:
     from app import config as _cfgmod
     cfg = getattr(_cfgmod, "CURRENT_CONFIG", None)
     aliases = getattr(cfg, "coach_name_aliases", None)
-    ck = (id(aliases), len(aliases) if aliases is not None else -1)
+    ck = (id(aliases), len(aliases) if aliases is not None else -1, is_reference_academy(get_active_config()))
     if _RESOLVE_CACHE_KEY[0] != ck or len(_RESOLVE_CACHE) > 20000:
         _RESOLVE_CACHE.clear()
         _RESOLVE_CACHE_KEY[0] = ck
@@ -204,17 +218,18 @@ def resolve_coach_canonical_name(coach_name: str) -> str:
 
 
 def _resolve_coach_canonical_name(coach_name: str) -> str:
+    # An academy's own aliases come from Coaches → Scheduling rules. The spellings below are the reference academy's, so
+    # a coach elsewhere who happens to share one of those names is never renamed.
+    if not is_reference_academy(get_active_config()):
+        return canonical_coach_name(coach_name)
     clean = str(coach_name or "").strip().lower()
     for canon, data in COACH_REFERENCE.items():
         if clean == canon.lower() or clean in [a.lower() for a in data["aliases"]]:
             return canon.upper()
-    # The reference academy's uploads spell two coaches several ways; Clevermate's aliases come from Coaches → Scheduling
-    # rules, so a Clevermate coach whose name merely contains these letters is never renamed.
-    if getattr(get_active_config(), "profile", "") != "clevermate":
-        if "bryn" in clean:
-            return "BRYN"
-        if "grier" in clean:
-            return "GRIER"
+    if "bryn" in clean:
+        return "BRYN"
+    if "grier" in clean:
+        return "GRIER"
     return canonical_coach_name(coach_name)
 
 _PARSE_CACHE: Dict[Any, Optional[int]] = {}
@@ -573,7 +588,7 @@ def validate_all_rules_for_occurrence(
             s_name = s_obj.get("student_name", sid)
             violations.append({
                 "rule_name": "Student On Break",
-                "reason": f"Student {s_name} ({sid}) is on break on {c_date}. End the break in Master Data first.",
+                "reason": f"Student {s_name} ({sid}) is on break on {c_date}. End the break on the student's page first.",
                 "exact_values": f"Student: {s_name}, Date: {c_date}",
                 "severity": "hard"
             })
@@ -669,12 +684,12 @@ def validate_all_rules_for_occurrence(
     student_levels = []
     for sid in student_ids:
         s_obj = student_master_map.get(sid, {})
-        lvl = s_obj.get("student_level", cls_dict.get("student_level", "Beginner 1"))
+        lvl = s_obj.get("student_level", cls_dict.get("student_level", fallback_level("Beginner 1")))
         student_levels.append(lvl)
         if s_obj and level_number(lvl, cfg) is None:
             violations.append({
                 "rule_name": "Unknown Student Level",
-                "reason": f"Student {s_obj.get('student_name', sid)} ({sid}) has level '{lvl}', which is not one of the 8 academy levels.",
+                "reason": f"Student {s_obj.get('student_name', sid)} ({sid}) has level '{lvl}', which is not one of the academy's levels.",
                 "exact_values": f"Student Level: {lvl}",
                 "severity": "soft"
             })

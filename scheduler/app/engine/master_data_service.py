@@ -18,11 +18,11 @@ from typing import Dict, Any, List, Tuple, Optional
 from collections import defaultdict
 
 from app.config import (
-    COACH_QUALIFICATION_MATRIX, BOTTOM_PRIORITY_COACHES, LEVEL_NUMBERS, canonical_coach_name, is_non_teaching_staff,
+    COACH_QUALIFICATION_MATRIX, BOTTOM_PRIORITY_COACHES, LEVEL_NUMBERS, fallback_level, canonical_coach_name, is_non_teaching_staff,
     normalize_batch_type, batch_max_capacity
 )
 from app.engine.rule_engine import (
-    LEVEL_MAP, COACH_REFERENCE, get_active_config, get_coach_reference, resolve_coach_canonical_name,
+    LEVEL_MAP, get_active_config, get_coach_reference, resolve_coach_canonical_name,
     parse_time_to_minutes, check_operating_hours,
     check_tournament_eligibility, check_regular_level_compatibility,
     check_tournament_grouping
@@ -443,7 +443,7 @@ def handle_batch_type_conversion(
         return {"status": "error", "message": f"Student {student_id} not found"}
 
     old_batch_type = s_obj.get("batch_type", "G")
-    s_lvl = s_obj.get("student_level", "Beginner 1")
+    s_lvl = s_obj.get("student_level", fallback_level("Beginner 1"))
     s_name = s_obj.get("student_name", student_id)
 
     # 1. Update Student record
@@ -548,7 +548,7 @@ def handle_student_level_change(
     if not s_obj:
         return {"status": "error", "message": f"Student {student_id} not found"}
 
-    old_level = s_obj.get("student_level", "Beginner 1")
+    old_level = s_obj.get("student_level", fallback_level("Beginner 1"))
     now_str = datetime.now().strftime("%Y-%m-%d %I:%M %p")
 
     # Record history

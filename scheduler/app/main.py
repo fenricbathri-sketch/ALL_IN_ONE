@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from app.security import install_security, allowed_origins, read_excel_upload
 from app.engine.plan_cache import cached_option_sets
 
-from app.config import DEFAULT_CONFIG, SystemConfig, save_config, load_config, normalize_batch_type, batch_max_capacity, is_non_teaching_staff, COACH_NAME_ALIASES, official_levels
+from app.config import DEFAULT_CONFIG, SystemConfig, save_config, load_config, normalize_batch_type, batch_max_capacity, is_non_teaching_staff, fallback_level, official_levels
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass
@@ -41,7 +41,7 @@ from app.storage.database import (
     save_system_config_db, load_system_config_db,
     save_engine_settings_db, load_engine_settings_db,
     compute_master_data_fingerprint,
-    log_db_status, BASE_DIR,
+    log_db_status, using_postgres, BASE_DIR,
     save_baseline_db, get_active_baseline_db, get_draft_baseline_db, get_baseline_by_version_db,
     activate_baseline_db, discard_draft_baseline_db, list_baselines_for_month_db,
     save_exception_record_db, get_exception_records_db, revert_exception_record_db,
@@ -55,7 +55,7 @@ from app.engine.baseline_service import (
     generate_monthly_excel_template, parse_baseline_excel_file, generate_next_month_draft
 )
 from app.engine.rule_engine import (
-    validate_all_rules_for_occurrence, resolve_coach_canonical_name, COACH_REFERENCE,
+    validate_all_rules_for_occurrence, resolve_coach_canonical_name, absolute_month, get_coach_reference,
     parse_time_to_minutes
 )
 from app.engine.time_utils import normalize_start_time
@@ -257,7 +257,7 @@ def describe_change(method: str, path: str, body: Dict[str, Any], query: Dict[st
         return ("assignment", f"{len(items)} class(es) assigned: {_activity_name(b.get('student_id'))}", when, month, b.get("student_id"), ", ".join(coaches) or None)
     if path in ("/api/schedule/run", "/api/schedule/generate"):
         m = f"{b.get('year')}-{int(b.get('month')):02d}" if b.get("year") and b.get("month") else (str(b.get("start_date") or "")[:7] or None)
-        return ("engine", f"Monthly engine run: {m}", "Schedule rebuilt from recurring patterns and new students.", m, None, None)
+        return ("engine", f"Schedule built: {m}", "Schedule rebuilt from recurring patterns and new students.", m, None, None)
     if path == "/api/schedule/exception/apply":
         act = b.get("action_type")
         bf = b.get("before") or {}
@@ -531,7 +531,7 @@ def _ensure_active_data_load():
             # Only the very first load shows the saved reference config before the Clevermate profile is built. Later
             # reloads keep the active config until the final one is ready: other threads (the plan warmer, other
             # requests) must never see a half-loaded config (wrong rules, and plan-cache keys that never match).
-            if not _ACTIVE_DATA_LOADED_AT:
+            if not _ACTIVE_DATA_LOADED_AT and not using_postgres():
                 set_current_config(cfg)
             base_cfg = cfg
         except Exception as e:
@@ -563,7 +563,7 @@ def _ensure_active_data_load():
     ACTIVE_DATA["coaches"] = data.get("coaches", [])
     ACTIVE_DATA["batches"] = batches
     ACTIVE_DATA["parsing_errors"] = data.get("parsing_errors", [])
-    ACTIVE_DATA["filename"] = data.get("last_filename") or ("Master Data" if (ACTIVE_DATA["students"] or ACTIVE_DATA["batches"]) else "Empty (Clean Slate)")
+    ACTIVE_DATA["filename"] = data.get("last_filename") or ("Students and coaches" if (ACTIVE_DATA["students"] or ACTIVE_DATA["batches"]) else "Empty (Clean Slate)")
     ACTIVE_DATA["upload_timestamp"] = data.get("last_upload_timestamp") or ""
     _apply_clevermate_profile(base_cfg)
 
@@ -633,14 +633,29 @@ def sync_active_schedule_master_data_soon():
 # are never regenerated or edited directly; changes go through the ⓒ exception flow.
 # ==============================================================================
 
-PROTECTED_BASELINE_MONTHS = {ABSOLUTE_SCHEDULE_MONTH}
+def protected_baseline_months() -> set:
+    """The reference academy's protected absolute month; empty for an academy with its own configuration (its published
+    months are locked through get_protected_month_source)."""
+    return {absolute_month()} - {""}
+
+def default_month() -> str:
+    """The month meant when nothing names one: the reference academy's absolute month, otherwise the current month."""
+    return absolute_month() or current_month()
+
+def class_level(requested: Optional[str], student_ids: Optional[List[str]] = None, reference_level: str = "Basic 1") -> str:
+    """A new class's level: the one asked for, else its first student's (the reference academy used a fixed default)."""
+    if requested:
+        return requested
+    levels = {s.get("student_id"): s.get("student_level") for s in ACTIVE_DATA.get("students", [])}
+    return fallback_level(reference_level) or next((levels[sid] for sid in student_ids or [] if levels.get(sid)), "")
+
 EXCEPTION_FLOW_HINT = "Use the exception flow instead (POST /api/schedule/exception/validate, then /api/schedule/exception/apply with a reason)."
 
 def protected_baseline_class_month(class_id: Optional[str]) -> Optional[str]:
     """The protected month whose active baseline contains class_id, or None."""
     if not class_id:
         return None
-    for month in sorted(PROTECTED_BASELINE_MONTHS):
+    for month in sorted(protected_baseline_months()):
         base = get_active_baseline_db(month)
         if any(c.get("class_id") == class_id for c in (base or {}).get("classes_data", [])):
             return month
@@ -648,14 +663,14 @@ def protected_baseline_class_month(class_id: Optional[str]) -> Optional[str]:
 
 def export_month(schedule_id: str, month: Optional[str] = None) -> str:
     """The month a download refers to: the one asked for, else the stored run's month, else the one in a
-    SCHED_YYYYMM id, else the absolute schedule month."""
+    SCHED_YYYYMM id, else default_month()."""
     if month:
         return month
     doc = get_schedule_db(schedule_id) if schedule_id not in ("latest", "active") else None
     if doc and doc.get("start_date"):
         return doc["start_date"][:7]
     id_month = re.fullmatch(r"SCHED_(\d{4})(\d{2})", schedule_id or "")
-    return f"{id_month.group(1)}-{id_month.group(2)}" if id_month else ABSOLUTE_SCHEDULE_MONTH
+    return f"{id_month.group(1)}-{id_month.group(2)}" if id_month else default_month()
 
 def schedule_for_export(schedule_id: str, month: Optional[str] = None) -> Dict[str, Any]:
     """
@@ -750,6 +765,24 @@ def _warm_start():
     _th.Thread(target=work, name="engine-warm-start", daemon=True).start()
 
 
+def apply_engine_settings(values: Dict[str, Any]):
+    """
+    Saved or edited engine settings over the active ones. Only the settings the engine has are taken (a whole
+    configuration sent along is ignored), and the parts that describe the academy (class sizes, tournament times and
+    coaches) always follow its current configuration, never an older saved copy.
+    """
+    for k, v in values.items():
+        if k not in ENGINE_SETTINGS:
+            continue
+        if isinstance(v, dict) and isinstance(ENGINE_SETTINGS[k], dict):
+            ENGINE_SETTINGS[k].update(v)
+        else:
+            ENGINE_SETTINGS[k] = v
+    from app.clevermate_config import clevermate_profile_active, refresh_engine_settings
+    if clevermate_profile_active():
+        refresh_engine_settings(CURRENT_CONFIG)
+
+
 @app.on_event("startup")
 def startup_event():
     """
@@ -761,7 +794,7 @@ def startup_event():
         ensure_active_data()
         saved_engine = load_engine_settings_db()
         if saved_engine:
-            ENGINE_SETTINGS.update(saved_engine)
+            apply_engine_settings(saved_engine)
     except Exception as e:  # a start-up problem must never stop the app; requests load the data lazily
         print(f"[STARTUP] Saved settings not restored: {e}", flush=True)
     log_db_status("STARTUP")
@@ -792,7 +825,7 @@ def coaches_with_qualified_levels(coaches: List[Dict[str, Any]]) -> List[Dict[st
     excluded = {resolve_coach_canonical_name(n).upper() for n in rules.excluded_coaches}
     lowest = {resolve_coach_canonical_name(n).upper() for n in rules.lowest_priority_coaches}
     aliases: Dict[str, List[str]] = {}
-    for alias, name in COACH_NAME_ALIASES.items():
+    for alias, name in CURRENT_CONFIG.coach_name_aliases.items():
         aliases.setdefault(name.upper(), []).append(alias)
     matrix = get_authoritative_priority_matrix(coaches)
     levels_by_coach: Dict[str, List[str]] = {}
@@ -822,7 +855,7 @@ class MasterBatchRequest(BaseModel):
     batch_id: str
     batch_name: str
     batch_type: str = "G"
-    level: str = "Beginner 1"
+    level: str = Field(default_factory=lambda: fallback_level("Beginner 1"))
     capacity_min: Optional[int] = 1
     capacity_max: Optional[int] = 8
     fixed_trainer: Optional[str] = "Unassigned"
@@ -955,10 +988,10 @@ def _save_student_status_change(s: Dict[str, Any], action: str, before: Dict[str
     ACTIVE_DATA["batches"] = refreshed.get("batches", [])
     log_audit_event_db(user="Admin", action=action, entity_type="STUDENT", entity_id=s["student_id"],
                        before=before, after={k: s.get(k) for k in ("status", "left_date", "breaks")},
-                       violated_rules=[], source_page="Master Data Hub",
-                       month=months[0] if months else ABSOLUTE_SCHEDULE_MONTH)
+                       violated_rules=[], source_page="Students and coaches",
+                       month=months[0] if months else default_month())
     sync_active_schedule_master_data_soon()
-    for m in sorted(set(months)) or [ABSOLUTE_SCHEDULE_MONTH]:
+    for m in sorted(set(months)) or [default_month()]:
         ScheduleEventBus.emit_change(m, student_ids=[s["student_id"]])
 
 
@@ -1021,10 +1054,9 @@ class CoachPriorityMoveRequest(BaseModel):
     direction: str  # "up" or "down"
 
 def format_priority_matrix_response(matrix: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
-    from app.engine.master_data_service import OFFICIAL_8_LEVELS
     levels_list = []
     unique_coaches = set()
-    for lvl in OFFICIAL_8_LEVELS:
+    for lvl in matrix:
         coaches_list = matrix.get(lvl, [])
         for c in coaches_list:
             unique_coaches.add(c["coach_name"])
@@ -1269,7 +1301,7 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
                 "affected_student_ids": [req.student_id],
                 "before": {},
                 "after": {
-                    "student_level": s_obj.get("student_level", "Beginner 1"),
+                    "student_level": s_obj.get("student_level", fallback_level("Beginner 1")),
                     "batch_type": s_obj.get("batch_type", "G"),
                     "student_ids": [req.student_id],
                     "day": datetime.strptime(dt, "%Y-%m-%d").strftime("%A") if dt else "Monday"
@@ -1388,7 +1420,7 @@ def save_engine_run_baseline(res_dict: Dict[str, Any], month: str) -> Optional[D
         "version": max(versions, default=0) + 1,
         "status": "Active",
         "file_name": f"Engine_Run_{month}.json",
-        "uploaded_by": "Monthly Engine (Admin)",
+        "uploaded_by": "Schedule build",
         "uploaded_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
         "student_count": len(students),
         "class_count": len(classes),
@@ -1398,7 +1430,7 @@ def save_engine_run_baseline(res_dict: Dict[str, Any], month: str) -> Optional[D
         "baseline_exceptions": engine_run_reasons(month),
         "validation_report": {
             "blocking": [], "baseline_exceptions": [], "issues": [],
-            "info": [f"Saved by the monthly engine run {res_dict.get('schedule_id')}: {len(classes)} classes, "
+            "info": [f"Saved by the schedule build {res_dict.get('schedule_id')}: {len(classes)} classes, "
                      f"{len(res_dict.get('unscheduled_records', []))} students with a remaining deficit."],
             "generator": ENGINE_RUN_GENERATOR,
             "schedule_id": res_dict.get("schedule_id")
@@ -1475,7 +1507,7 @@ def assign_student_via_exception(req: AssignStudentRequest, month: str) -> Dict[
         raise HTTPException(
             status_code=400,
             detail=f"Not assigned. {reasons}. " + ("This rule can never be overridden." if never else
-                                                  "To approve it anyway with a reason, add the student from the Daily Schedule Planner.")
+                                                  "To approve it anyway with a reason, add the student in the Day planner.")
         )
 
     return apply_exception_api(ApplyExceptionRequest(
@@ -1518,7 +1550,7 @@ def create_class_via_exception(date_str: str, time_slot: str, coach_name: str, s
 def is_legacy_absolute_month(month: str) -> bool:
     """Reference academy only: October 2026 was its protected absolute month. Clevermate has no such month (its locked months are
     protected through get_protected_month_source), so October 2026 is an ordinary month there."""
-    return month == ABSOLUTE_SCHEDULE_MONTH and getattr(CURRENT_CONFIG, "profile", "") != "clevermate"
+    return bool(month) and month == absolute_month()
 
 
 def month_needs_exception_flow(res_dict: Optional[Dict[str, Any]], date_str: str) -> bool:
@@ -1531,7 +1563,7 @@ class CreateClassForStudentRequest(BaseModel):
     coach_name: str
     date: str
     time_slot: str
-    student_level: Optional[str] = "Basic 1"
+    student_level: Optional[str] = None  # blank: see class_level
     batch_type: Optional[str] = "G"
 
 
@@ -1539,7 +1571,7 @@ class CreateClassGeneralRequest(BaseModel):
     coach_name: str
     date: str
     time_slot: str
-    student_level: Optional[str] = "Basic 1"
+    student_level: Optional[str] = None  # blank: see class_level
     batch_type: Optional[str] = "G"
     batch_name: Optional[str] = ""
     student_ids: Optional[List[str]] = []
@@ -1577,14 +1609,14 @@ def compute_attention_issues(month: str) -> List[Dict[str, Any]]:
         }
         if latest.get("is_stale") or latest.get("master_data_fingerprint") not in fresh_fps:
             latest = None
-    effective = get_effective_schedule(month) if month >= ABSOLUTE_SCHEDULE_MONTH else {}
+    effective = get_effective_schedule(month) if month >= absolute_month() else {}
     return build_attention_issues(
         month,
         students=ACTIVE_DATA.get("students", []),
         coaches=ACTIVE_DATA.get("coaches", []),
         inactive_students=[s for s in all_students if s.get("student_id") not in active_ids],
         month_baseline=get_active_baseline_db(month),
-        source_baseline=get_active_baseline_db(ABSOLUTE_SCHEDULE_MONTH),
+        source_baseline=get_active_baseline_db(absolute_month()) if absolute_month() else None,
         active_baselines=list_active_baselines_db(),
         latest_schedule=latest,
         exception_records=get_exception_records_db(month, status="active"),
@@ -1612,7 +1644,7 @@ def register_baseline_people(baseline: Dict[str, Any]) -> Dict[str, List[str]]:
     are built from the students when there are none (a fresh start after Clear All).
     """
     from app.storage.database import save_single_student_db, save_single_coach_db, load_master_batches_db, save_all_master_batches_db
-    from app.engine.rule_engine import COACH_REFERENCE
+    from app.engine.rule_engine import get_coach_reference
     from app.constants.levels import OFFICIAL_LEVELS
     month = str(baseline.get("month") or "")
     stored = load_master_data_db(include_inactive=True)
@@ -1645,7 +1677,7 @@ def register_baseline_people(baseline: Dict[str, Any]) -> Dict[str, List[str]]:
             known_coaches.add(name.upper())
             added_coaches.append(name)
             continue
-        info = COACH_REFERENCE.get(name, {})
+        info = get_coach_reference().get(name, {})
         save_single_coach_db({
             "coach_name": name, "levels_handled": info.get("levels", []),
             "monthly_capacity_min": info.get("monthly_min") or 0, "monthly_capacity_max": info.get("monthly_max") or 100,
@@ -1679,7 +1711,7 @@ class ValidateExceptionRequest(BaseModel):
     time_slot: str
     coach_name: str
     class_id: Optional[str] = None
-    student_level: Optional[str] = "Beginner 1"
+    student_level: Optional[str] = None  # blank: see class_level
     batch_type: Optional[str] = "G"
     student_ids: Optional[List[str]] = []
     action_type: Optional[str] = "edit"
@@ -1729,7 +1761,7 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
     def _hard_breaks(cls, classes):
         others = [c for c in classes if c is not cls and c.get("class_id") != cls.get("class_id")]
         found = validate_all_rules_for_occurrence(
-            cls, others, master_students, COACH_REFERENCE, is_tournament=bool(cls.get("is_tournament"))
+            cls, others, master_students, get_coach_reference(), is_tournament=bool(cls.get("is_tournament"))
         )
         return {(v["rule_name"], v["reason"]): v for v in found if v["severity"] == "hard"}
 
@@ -1743,7 +1775,7 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
         s_obj = master_students.get(sid)
         if s_obj and is_blocked_on(s_obj, target_day, respect_history=False):
             raise HTTPException(status_code=400, detail=f"Not saved. Student On Break: {s_obj.get('student_name')} ({sid}) "
-                                                        f"is on break on {target_day}. End the break in Master Data first.")
+                                                        f"is on break on {target_day}. End the break on the student's page first.")
 
     prior = list(prior or [])
     before_sched = get_effective_schedule(rec["month"], pending_exceptions=prior)

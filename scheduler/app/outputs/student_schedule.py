@@ -1,5 +1,6 @@
 from typing import List, Dict, Any
 from app.branding import ACADEMY_NAME
+from app.config import fallback_level
 from datetime import datetime
 from app.models.schedule import ScheduleResult
 from app.utils.time_utils import parse_time_slot_sort_key
@@ -48,7 +49,7 @@ def format_student_schedules(result: ScheduleResult, master_students: List[Dict[
             student_meta[sid] = {
                 "student_id": sid,
                 "student_name": s.get("student_name", "").strip(),
-                "student_level": s.get("student_level", "Basic 1"),
+                "student_level": s.get("student_level", fallback_level("Basic 1")),
                 "batch_type": s.get("batch_type", "G")
             }
 
@@ -77,7 +78,7 @@ def format_student_schedules(result: ScheduleResult, master_students: List[Dict[
                 student_meta[sid] = {
                     "student_id": sid,
                     "student_name": sname,
-                    "student_level": cls.student_level or "Basic 1",
+                    "student_level": cls.student_level or fallback_level("Basic 1"),
                     "batch_type": cls.batch_type or "G"
                 }
 
@@ -90,7 +91,7 @@ def format_student_schedules(result: ScheduleResult, master_students: List[Dict[
         meta = student_meta.get(sid, {
             "student_id": sid,
             "student_name": student_names_map.get(sid, sid),
-            "student_level": "Basic 1",
+            "student_level": fallback_level("Basic 1"),
             "batch_type": "G"
         })
 
@@ -171,7 +172,7 @@ def generate_student_ics(student_id_or_name: str, scheduled_classes: List[Dict[s
         date_str = cls.get("date", "2026-08-24")
         time_slot = cls.get("time_slot", "05:00 PM - 06:00 PM")
         class_id = cls.get("class_id", "CLS_UNKNOWN")
-        level = cls.get("student_level", "Basic 1")
+        level = cls.get("student_level", fallback_level("Basic 1"))
         batch_type = cls.get("batch_type", "G")
         coach_name = cls.get("coach_name", "Assigned Coach")
 

@@ -15,10 +15,10 @@ from app.storage.database import (
     seed_october_baseline_if_missing, seed_september_baseline_if_missing, load_master_data_db, get_db_path
 )
 from app.config import canonical_coach_name, is_non_teaching_staff, tournament_eligibility, normalize_batch_type
-from app.config import is_isolated_level
+from app.config import fallback_level, is_isolated_level, is_reference_academy
 from app.engine.student_status import adjusted_quota, is_blocked_on, is_left, left_before, student_breaks, timetable_lifecycle
 from app.engine.rule_engine import (
-    ABSOLUTE_SCHEDULE_MONTH, get_active_config, get_coach_reference, is_coach_qualified,
+    absolute_month, get_active_config, get_coach_reference, is_coach_qualified,
     resolve_coach_canonical_name, parse_time_to_minutes, check_tournament_eligibility, classify_tournament
 )
 from app.constants.batch_naming import format_batch_subdivision_name, resolve_level_code
@@ -205,10 +205,13 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     """
     month = month or current_month()
     cfg = get_active_config()
-    if not get_active_baseline_db(ABSOLUTE_SCHEDULE_MONTH):
+    first = absolute_month()
+    if not first:
+        pass  # an academy with its own configuration is never seeded with anyone else's schedule
+    elif not get_active_baseline_db(first):
         # Legacy fallback only when no Absolute schedule baseline exists at all
         seed_october_baseline_if_missing()
-    elif month < ABSOLUTE_SCHEDULE_MONTH:
+    elif month < first:
         # Past months are history and may still be loaded; future months are never auto-seeded
         seed_september_baseline_if_missing()
 
@@ -406,11 +409,11 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                     "coach_name": c_coach,
                     "student_ids": exc.get("affected_student_ids", []),
                     "student_names": [student_name_map.get(sid, sid) for sid in exc.get("affected_student_ids", [])],
-                    "student_level": exc.get("after", {}).get("student_level", "Beginner 1"),
+                    "student_level": exc.get("after", {}).get("student_level", fallback_level("Beginner 1")),
                     "batch_type": exc.get("after", {}).get("batch_type", "G"),
                     "batch_name": format_batch_subdivision_name(
                         exc.get("after", {}).get("batch_type", "G"),
-                        exc.get("after", {}).get("student_level", "Beginner 1"),
+                        exc.get("after", {}).get("student_level", fallback_level("Beginner 1")),
                         1
                     ),
                     "warnings": []
@@ -450,7 +453,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             after_fields = exc.get("after", {})
             s_ids = exc.get("affected_student_ids") or after_fields.get("student_ids", [])
             s_names = [student_name_map.get(sid, sid) for sid in s_ids]
-            lvl = after_fields.get("student_level", "Beginner 1")
+            lvl = after_fields.get("student_level", fallback_level("Beginner 1"))
             b_type = after_fields.get("batch_type", "G")
             is_comp = (exc.get("subtype") != "normal_assignment")
             new_cls = {
@@ -641,7 +644,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
 
         if rem > 0:
             if s.get("recurrence_status") == "no_recurring_weekday":
-                reason = f"Not scheduled: no weekday recurs in the Absolute schedule (needs at least 2 classes on the same weekday). Needs {req} class assignments."
+                reason = f"Not scheduled: no weekday recurs in {'the Absolute schedule' if is_reference_academy(cfg) else 'the last published month'} (needs at least 2 classes on the same weekday). Needs {req} class assignments."
             elif s.get("recurrence_status") == "unresolved_level_or_batch":
                 reason = f"Not scheduled: level or batch type is unknown. Needs {req} class assignments once resolved."
             elif sch == 0:
@@ -649,7 +652,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             else:
                 reason = f"Partially scheduled ({sch}/{req} classes). Shortfall of {rem} class session(s)."
 
-            s_lvl = s.get("student_level", "Beginner 1")
+            s_lvl = s.get("student_level", fallback_level("Beginner 1"))
             s_btype = s.get("batch_type", "G")
             is_tourn_el, tourn_reason = check_tournament_eligibility(s_lvl, s_btype, "Sunday", cfg)
             _, tourn_day, _ = tournament_eligibility(s_lvl, s_btype, cfg)
@@ -808,7 +811,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
 
             # Upcoming class: original coach is inactive/deleted; routes to Attention Required.
             # The class itself is kept as-is (no automatic reassignment); only a recommendation is made.
-            lvl = c.get("student_level", "Beginner 1")
+            lvl = c.get("student_level", fallback_level("Beginner 1"))
             class_levels = sorted({
                 student_map.get(sid, {}).get("student_level") for sid in c.get("student_ids", [])
                 if student_map.get(sid, {}).get("student_level")
@@ -1012,7 +1015,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         student_schedules.append({
             "student_id": sid,
             "student_name": s.get("student_name", sid),
-            "student_level": s.get("student_level", "Beginner 1"),
+            "student_level": s.get("student_level", fallback_level("Beginner 1")),
             "batch_type": s.get("batch_type", "G"),
             "required_classes": s.get("required_classes", 12),
             "scheduled_classes_count": len(s_cls),

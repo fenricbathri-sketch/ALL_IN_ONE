@@ -50,6 +50,7 @@ def egress_totals():
 
 @router.get("/api/config")
 def get_system_config():
+    ensure_active_data()  # the academy's current configuration first
     _m.CURRENT_CONFIG.sync_to_rules_registry()
     return _m.CURRENT_CONFIG.model_dump()
 
@@ -74,6 +75,7 @@ def update_system_config(config_data: Dict[str, Any]):
 
 @router.get("/api/engine/settings")
 def get_engine_settings_api():
+    ensure_active_data()  # the academy's current configuration first
     return {
         "engine_settings": ENGINE_SETTINGS,
         "system_config": _m.CURRENT_CONFIG.model_dump()
@@ -82,11 +84,8 @@ def get_engine_settings_api():
 
 @router.post("/api/engine/settings")
 def update_engine_settings_api(settings_data: Dict[str, Any]):
-    for k, v in settings_data.items():
-        if k in ENGINE_SETTINGS and isinstance(v, dict) and isinstance(ENGINE_SETTINGS[k], dict):
-            ENGINE_SETTINGS[k].update(v)
-        else:
-            ENGINE_SETTINGS[k] = v
+    ensure_active_data()  # the academy's current configuration first
+    apply_engine_settings(settings_data)
     save_engine_settings_db(ENGINE_SETTINGS)
     ScheduleEventBus.emit_change(current_month())
     return {"status": "success", "engine_settings": ENGINE_SETTINGS}

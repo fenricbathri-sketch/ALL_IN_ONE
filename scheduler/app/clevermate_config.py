@@ -286,9 +286,17 @@ def apply_clevermate_profile(coaches: List[Dict[str, Any]], base: Optional[Syste
     """
     Builds (or reuses) the Clevermate configuration when the database provides one and makes it the active config.
     Returns it, or None when there is no Clevermate configuration (the reference profile stays).
+    When the configuration cannot be read for a moment, the academy's last one stays active; with none yet the request
+    fails (try again) rather than run on another academy's rules.
     """
-    from app.storage.database import load_clevermate_config_db
-    raw = load_clevermate_config_db()
+    from app.storage.database import AcademyConfigUnavailable, load_clevermate_config_db
+    try:
+        raw = load_clevermate_config_db()
+    except AcademyConfigUnavailable:
+        if _CACHE["config"] is None:
+            raise
+        set_config(_CACHE["config"])
+        return _CACHE["config"]
     if not raw:
         return None
     key = hashlib.sha256((json.dumps(raw, sort_keys=True) + json.dumps(coaches, sort_keys=True, default=str)
@@ -296,12 +304,12 @@ def apply_clevermate_profile(coaches: List[Dict[str, Any]], base: Optional[Syste
     if _CACHE["key"] != key:
         _CACHE["config"] = build_clevermate_config(raw, coaches, base)
         _CACHE["key"] = key
-        _refresh_engine_settings(_CACHE["config"])
+        refresh_engine_settings(_CACHE["config"])
     set_config(_CACHE["config"])
     return _CACHE["config"]
 
 
-def _refresh_engine_settings(cfg: SystemConfig):
+def refresh_engine_settings(cfg: SystemConfig):
     """The informational parts of the engine settings follow the academy (tuning weights are kept)."""
     from app.engine.suggestion_engine import ENGINE_SETTINGS
     rules = cfg.tournament_rules

@@ -16,6 +16,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from app.config import (
     batch_type_label, canonical_coach_name, is_non_teaching_staff, level_number, normalize_batch_type, tournament_eligibility
 )
+from app.engine.rule_engine import absolute_month
 from app.engine.student_status import available_share, current_break, is_left, resume_due, student_breaks
 
 # The month of the admin's absolute schedule: the protected source of every recurring pattern (spec §1, §2)
@@ -200,12 +201,12 @@ def stale_seeded_baselines(active_baselines: List[Dict[str, Any]], source_baseli
     Active baselines of months after the absolute schedule month that the system generated from the old data,
     i.e. auto-generated before the current absolute schedule baseline was activated (spec §1).
     """
-    if not source_baseline:
-        return []
+    if not source_baseline or not absolute_month():
+        return []  # only the reference academy ever had months seeded from old data
     source_created = _normalize_created_at(source_baseline.get("created_at"))
     stale = []
     for b in active_baselines:
-        if str(b.get("month", "")) <= ABSOLUTE_SCHEDULE_MONTH:
+        if str(b.get("month", "")) <= absolute_month():
             continue
         if is_auto_generated_baseline(b) and _normalize_created_at(b.get("created_at")) < source_created:
             stale.append(b)
@@ -268,7 +269,15 @@ def build_attention_issues(
     """
     today_str = (today or clock.today()).isoformat()
     label = month_label(month)
-    is_future_month = month > ABSOLUTE_SCHEDULE_MONTH
+    first_month = absolute_month(config)  # "" outside the reference academy: every month is an ordinary, generated month
+    new_student = "new student " if first_month else ""
+    is_future_month = month > first_month
+    # Outside the reference academy there is nothing to remind about when the engine builds the Sunday tournaments itself,
+    # or when the student already has a place in one this month
+    from app.engine.tournaments import tournaments_auto_for
+    engine_builds_tournaments = not first_month and config is not None and tournaments_auto_for(month, config)
+    in_tournament: Set[str] = set() if first_month else {
+        sid for c in effective_classes or [] if c.get("tournament") or c.get("is_tournament") for sid in c.get("student_ids") or []}
     exception_records = exception_records or []
     inactive_students = inactive_students or []
     student_map = {s.get("student_id"): s for s in students if s.get("student_id")}
@@ -389,26 +398,26 @@ def build_attention_issues(
             issues.append(_make_issue(_issue_id("DATA", "BATCH_TYPE_UNKNOWN", sid), "BATCH_TYPE_UNKNOWN", "action",
                                       f"{who}: batch type (I / L / G) is not known. Set it before the student can be scheduled.",
                                       student_id=sid, student_name=name))
-        if month >= ABSOLUTE_SCHEDULE_MONTH and sid not in has_class and sid not in unplaced_ids \
+        if month >= first_month and sid not in has_class and sid not in unplaced_ids \
                 and ("NO_CLASSES", sid) not in covered:
             if is_future_month and not is_new:
                 text = f"{who}: no recurring weekday in the {month_label(ABSOLUTE_SCHEDULE_MONTH)} absolute schedule, so no classes in {label}."
             elif is_new:
-                text = f"{who}: new student with no classes in {label} yet."
+                text = f"{who}: {new_student + 'with ' if new_student else ''}no classes in {label} yet."
             else:
                 text = f"{who}: no classes in {label}."
             issues.append(_make_issue(_issue_id("DATA", "NO_CLASSES", sid), "NO_CLASSES", "action", text,
                                       student_id=sid, student_name=name))
         if not s.get("required_classes") and ("QUOTA_NOT_GIVEN", sid) not in covered:
             issues.append(_make_issue(_issue_id("DATA", "QUOTA_NOT_GIVEN", sid), "QUOTA_NOT_GIVEN", "action",
-                                      f"{who}: {'new student ' if is_new else ''}without a monthly class count. Enter the admin-given number of classes in Master Data.",
+                                      f"{who}: {new_student if is_new else ''}without a monthly class count. Enter the number of classes a month on the student's page.",
                                       student_id=sid, student_name=name))
         # Spec §6: a new tournament-eligible student needs a tournament place (existing students keep their Sundays)
-        if is_new and month >= ABSOLUTE_SCHEDULE_MONTH and not _level_unknown(s, config) and not _batch_type_unknown(s):
+        if is_new and month >= first_month and not _level_unknown(s, config) and not _batch_type_unknown(s):
             eligible, t_day, reason = tournament_eligibility(s.get("student_level"), s.get("batch_type"), config)
-            if eligible:
+            if eligible and not engine_builds_tournaments and sid not in in_tournament:
                 issues.append(_make_issue(_issue_id("TOURNAMENT", month, sid), "TOURNAMENT_REQUIRED", "action",
-                                          f"{who}: new {s.get('student_level')} student — add them to a {t_day} tournament in {label} ({reason}).",
+                                          f"{who}: {'new ' if new_student else ''}{s.get('student_level')} student — add them to a {t_day} tournament in {label} ({reason}).",
                                           student_id=sid, student_name=name))
 
     # 3a. A student listed in a master batch of another batch type (G / L / I are never mixed)

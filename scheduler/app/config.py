@@ -57,6 +57,19 @@ def canonical_coach_name(name: Optional[str]) -> str:
     aliases = getattr(cfg, "coach_name_aliases", None) if cfg is not None else None
     return (aliases if aliases is not None else COACH_NAME_ALIASES).get(clean, clean)
 
+def is_reference_academy(cfg: Any = None) -> bool:
+    """
+    True only for the reference academy, whose people, level names and protected October 2026 month are constants in this
+    code (kept for its regression tests). An academy that brings its own configuration (profile "clevermate") must never see
+    them: everything it uses comes from its own data.
+    """
+    cfg = cfg if cfg is not None else globals().get("CURRENT_CONFIG")
+    return getattr(cfg, "profile", "") != "clevermate"
+
+def fallback_level(reference_level: str) -> str:
+    """The level shown when a record has none: the reference academy's default name, otherwise blank (never another academy's level)."""
+    return reference_level if is_reference_academy() else ""
+
 def is_non_teaching_staff(name: Optional[str]) -> bool:
     """True for a coordinator (reference academy: HOPE), who is never assigned regular classes. Clevermate: from configuration."""
     cfg = globals().get("CURRENT_CONFIG")
@@ -529,8 +542,8 @@ def get_default_rules_registry() -> List[ConstraintRule]:
         ),
         ConstraintRule(
             rule_id="RULE_FINGERPRINT_INVALIDATION",
-            name="Master Data Fingerprinting & Finalized Schedule Guard",
-            description="Automatically invalidates Draft schedules on master data or config changes. Marks Finalized schedules as stale and requires an explicit re-run.",
+            name="Data Change Check & Published Schedule Guard",
+            description="Marks a draft schedule out of date when students, coaches or settings change. A published schedule is flagged too, and only changes when it is built again on purpose.",
             category="Cache Integrity",
             constraint_type="HARD_CONSTRAINT",
             enabled=True,
@@ -854,10 +867,12 @@ class SystemConfig(BaseModel):
 
         if "RULE_COACH_PRIORITY" in registry_map:
             registry_map["RULE_COACH_PRIORITY"].params = {
-                "coach_priority": self.coach_priority,
-                # Read-only reference; qualification is applied through coach_priority membership
-                "qualification_matrix": {c: list(r) for c, r in COACH_QUALIFICATION_MATRIX.items()}
+                "coach_priority": self.coach_priority
             }
+            if is_reference_academy(self):
+                # Read-only reference; qualification is applied through coach_priority membership
+                registry_map["RULE_COACH_PRIORITY"].params["qualification_matrix"] = {
+                    c: list(r) for c, r in COACH_QUALIFICATION_MATRIX.items()}
 
         if "RULE_OPERATING_TIME_SLOTS" in registry_map:
             registry_map["RULE_OPERATING_TIME_SLOTS"].params = {

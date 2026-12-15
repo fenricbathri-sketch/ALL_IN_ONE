@@ -7,7 +7,7 @@ from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.config import (
     SystemConfig, DEFAULT_CONFIG, canonical_coach_name, is_non_teaching_staff, normalize_batch_type,
-    batch_max_capacity, are_levels_compatible, level_number
+    batch_max_capacity, are_levels_compatible, level_number, is_reference_academy
 )
 from app.engine.time_utils import (
     parse_slot_range, parse_time_to_minutes, check_student_start_slot, ends_within_operating_hours,
@@ -102,10 +102,11 @@ def collect_schedule_findings(
         coach_model_map.setdefault(c_obj.canonical_name(), c_obj)
         for alias in c_obj.aliases or []:
             coach_model_map.setdefault(canonical_coach_name(alias), c_obj)
-    # Spellings of the same coach used in older schedules
-    for alias, canon in (("BRYNMOR K TRAINER", "BRYN"), ("BRYNMOR K", "BRYN"), ("GRIERSON", "GRIER"), ("DEMI", "DEAN")):
-        if canon in coach_model_map:
-            coach_model_map.setdefault(alias, coach_model_map[canon])
+    # Reference academy: spellings of the same coach used in its older schedules
+    if is_reference_academy(config):
+        for alias, canon in (("BRYNMOR K TRAINER", "BRYN"), ("BRYNMOR K", "BRYN"), ("GRIERSON", "GRIER"), ("DEMI", "DEAN")):
+            if canon in coach_model_map:
+                coach_model_map.setdefault(alias, coach_model_map[canon])
 
     historical = _historical_flags(classes)
     duration = config.class_duration_minutes or 60

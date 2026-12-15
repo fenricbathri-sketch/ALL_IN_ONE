@@ -412,7 +412,7 @@ class NewStudentPlacer:
 
         if level_number(student.student_level, self.config) is None:
             result["reason"] = (
-                f"LEVEL_UNKNOWN: Level '{student.student_level}' is not one of the 8 official levels, so no trainer "
+                f"LEVEL_UNKNOWN: Level '{student.student_level}' is not one of the academy's levels, so no trainer "
                 f"or class can be matched. Set the student's level first."
             )
             return result

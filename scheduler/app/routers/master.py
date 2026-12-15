@@ -89,7 +89,7 @@ def get_data_summary():
         "students_count": len(_m.ACTIVE_DATA["students"]),
         "coaches_count": len(_m.ACTIVE_DATA["coaches"]),
         "parsing_errors": _m.ACTIVE_DATA["parsing_errors"],
-        "filename": _m.ACTIVE_DATA.get("filename", "Master Data"),
+        "filename": _m.ACTIVE_DATA.get("filename", "Students and coaches"),
         "upload_timestamp": _m.ACTIVE_DATA.get("upload_timestamp", "")
     }
 
@@ -101,7 +101,7 @@ def get_master_data():
         "students": _m.ACTIVE_DATA["students"],
         "coaches": coaches_with_qualified_levels(_m.ACTIVE_DATA["coaches"]),
         "batches": _m.ACTIVE_DATA.get("batches", []),
-        "filename": _m.ACTIVE_DATA.get("filename", "Master Data"),
+        "filename": _m.ACTIVE_DATA.get("filename", "Students and coaches"),
         "upload_timestamp": _m.ACTIVE_DATA.get("upload_timestamp", "")
     }
 
@@ -155,7 +155,7 @@ def save_master_batch(req: MasterBatchRequest):
             candidate = normalize_batch_name_to_subdivision(
                 b_dict["batch_name"],
                 default_btype=b_dict.get("batch_type", "G"),
-                default_level=b_dict.get("level", "Beginner 1"),
+                default_level=b_dict.get("level", fallback_level("Beginner 1")),
                 subdivision_num=n
             )
             if candidate.upper() not in taken:
@@ -224,7 +224,7 @@ def delete_master_batch(batch_id: str, scope: str = Query(default="remove_from_s
     ensure_active_data()
     existing_batch = next((b for b in _m.ACTIVE_DATA.get("batches", []) if b.get("batch_id") == batch_id), None)
     bname = existing_batch.get("batch_name", batch_id) if existing_batch else batch_id
-    blevel = existing_batch.get("level", "Basic 1") if existing_batch else "Basic 1"
+    blevel = existing_batch.get("level", fallback_level("Basic 1")) if existing_batch else fallback_level("Basic 1")
     btype = existing_batch.get("batch_type", "G") if existing_batch else "G"
     coach = existing_batch.get("fixed_trainer", "") if existing_batch else ""
 
@@ -365,7 +365,7 @@ def save_master_student(req: MasterStudentRequest):
         from app.constants.batch_naming import format_batch_subdivision_name
         s_dict["batch"] = format_batch_subdivision_name(
             s_dict.get("batch_type", "G"),
-            s_dict.get("student_level", "Beginner 1"),
+            s_dict.get("student_level", fallback_level("Beginner 1")),
             1
         )
 
@@ -438,7 +438,7 @@ def delete_master_student(student_id: str, scope: str = Query(default="remove_fr
     snapshot = copy.deepcopy(existing_student) if existing_student else None
     sname = existing_student.get("student_name", student_id) if existing_student else student_id
     sbatch = (existing_student.get("assigned_batch_id") if existing_student else None) or "Unassigned"
-    slevel = existing_student.get("student_level", "Basic 1") if existing_student else "Basic 1"
+    slevel = existing_student.get("student_level", fallback_level("Basic 1")) if existing_student else fallback_level("Basic 1")
     sbtype = existing_student.get("batch_type", "G") if existing_student else "G"
 
     now = clock.now()
@@ -454,7 +454,7 @@ def delete_master_student(student_id: str, scope: str = Query(default="remove_fr
     hist_count = 0
     upc_count = 0
     try:
-        eff = get_effective_schedule(ABSOLUTE_SCHEDULE_MONTH)
+        eff = get_effective_schedule(default_month())
         all_cls = eff.get("scheduled_classes", [])
         for cls in all_cls:
             if student_id in cls.get("student_ids", []):
@@ -830,10 +830,9 @@ def save_master_coach(req: MasterCoachRequest):
     # An existing trainer's form levels are applied to the matrix: a new level puts them last in it, a level taken
     # off removes them (others move up). Order inside a level only changes through the matrix arrows.
     if not is_non_teaching_staff(canon_name) and stored is not None:
-        from app.engine.master_data_service import OFFICIAL_8_LEVELS
         in_matrix = {lvl for lvl, rows in get_authoritative_priority_matrix(_m.ACTIVE_DATA["coaches"]).items()
                      if any(r["coach_name"] == canon_name for r in rows)}
-        wanted = {l for l in (req.levels_handled or []) if l in OFFICIAL_8_LEVELS}
+        wanted = {l for l in (req.levels_handled or []) if l in official_levels()}
         try:
             for lvl in sorted(wanted - in_matrix):
                 _m.ACTIVE_DATA["coaches"] = add_coach_to_level_priority(_m.ACTIVE_DATA["coaches"], level=lvl, target_coach_name=canon_name)
@@ -1268,7 +1267,7 @@ def clear_all_master_data():
     log_audit_event_db(
         user="Admin", action="CLEAR_ALL", entity_type="DATABASE", entity_id="ALL",
         before={"backup": os.path.basename(backup_path) if backup_path else None}, after={},
-        violated_rules=[], source_page="Master Data Hub", month=ABSOLUTE_SCHEDULE_MONTH
+        violated_rules=[], source_page="Students and coaches", month=default_month()
     )
     ScheduleEventBus.emit_change(current_month())
     return {

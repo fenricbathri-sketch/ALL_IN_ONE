@@ -8,9 +8,9 @@ from collections import Counter, defaultdict
 from app.lazy import LazyModule
 openpyxl = LazyModule("openpyxl")
 
-from app.config import WEEKDAY_NAMES, is_non_teaching_staff, level_number, normalize_batch_type, batch_max_capacity
+from app.config import WEEKDAY_NAMES, fallback_level, is_non_teaching_staff, level_number, normalize_batch_type, batch_max_capacity
 from app.engine.rule_engine import (
-    LEVEL_MAP, COACH_REFERENCE, ABSOLUTE_SCHEDULE_MONTH, get_active_config, get_coach_reference,
+    LEVEL_MAP, absolute_month, get_active_config, get_coach_reference,
     resolve_coach_canonical_name, classify_tournament,
     parse_time_to_minutes, format_minutes_to_time, check_intervals_overlap,
     check_operating_hours, is_morning_class, check_tournament_eligibility,
@@ -418,8 +418,8 @@ def parse_baseline_excel_file(
             batch_level = re.sub(r"(\d)[A-Za-z]{1,2}$", r"\1", batch_val.replace("Intrmediate", "Intermediate").replace("intrmediate", "intermediate"))
             lvl_val = normalize_student_level(batch_level, cfg)
         if lvl_val == UNKNOWN_LEVEL:
-            lvl_val = raw_lvl or "Beginner 1"
-            info_notes.append(f"Row {r} ({name_str}): level '{raw_lvl}' could not be read exactly; check it in Master Data.")
+            lvl_val = raw_lvl or fallback_level("Beginner 1")
+            info_notes.append(f"Row {r} ({name_str}): level '{raw_lvl}' could not be read exactly; check it on the student's page.")
         
         # Determine batch type
         b_type = "G"
@@ -627,8 +627,9 @@ def is_stale_seeded_baseline(baseline: Optional[Dict[str, Any]]) -> bool:
     True for a future-month baseline that was auto-generated from the old (pre-Absolute-schedule) data:
     engine-generated or system-seeded, and not produced by a current generator (recurring patterns, engine run).
     """
-    if not baseline or str(baseline.get("month", "")) <= ABSOLUTE_SCHEDULE_MONTH:
-        return False
+    first = absolute_month()
+    if not first or not baseline or str(baseline.get("month", "")) <= first:
+        return False  # only the reference academy ever had baselines seeded from old data
     if is_current_generated_baseline(baseline):
         return False
     uploaded_by = str(baseline.get("uploaded_by") or "")
@@ -643,7 +644,7 @@ def describe_baseline_protection(baseline: Optional[Dict[str, Any]]) -> Optional
     if not baseline:
         return None
     month = baseline.get("month", "")
-    is_absolute = month == ABSOLUTE_SCHEDULE_MONTH and baseline.get("status") == "Active"
+    is_absolute = bool(month) and month == absolute_month() and baseline.get("status") == "Active"
     stale = is_stale_seeded_baseline(baseline)
     if is_absolute:
         message = "Absolute schedule: replayed exactly and protected (never regenerated, reshuffled or reassigned)."
@@ -671,13 +672,15 @@ def find_stale_seeded_baselines(db_path: Optional[str] = None) -> List[Dict[str,
     (category STALE_SEEDED_BASELINE, severity 'action'). Read-only; nothing is deleted.
     """
     from app.storage.database import get_connection, init_db, get_db_path
+    if not absolute_month():
+        return []
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
     try:
         months = [r[0] for r in conn.execute(
             "SELECT DISTINCT month FROM absolute_baselines WHERE status = 'Active' AND month > ? ORDER BY month",
-            (ABSOLUTE_SCHEDULE_MONTH,)
+            (absolute_month(),)
         ).fetchall()]
     finally:
         conn.close()
@@ -716,11 +719,11 @@ def generate_next_month_draft(
     source_base = get_active_baseline_db(source_month)
     note_source = None
     if not source_base or is_stale_seeded_baseline(source_base):
-        absolute_base = get_active_baseline_db(ABSOLUTE_SCHEDULE_MONTH)
+        absolute_base = get_active_baseline_db(absolute_month()) if absolute_month() else None
         if absolute_base:
             note_source = (
                 f"Source {source_month} baseline {'was auto-seeded from old data' if source_base else 'not found'}; "
-                f"recurring patterns taken from the Absolute schedule ({ABSOLUTE_SCHEDULE_MONTH} v{absolute_base.get('version')})."
+                f"recurring patterns taken from the Absolute schedule ({absolute_month()} v{absolute_base.get('version')})."
             )
             source_base = absolute_base
     if not source_base:

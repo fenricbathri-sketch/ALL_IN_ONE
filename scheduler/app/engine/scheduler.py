@@ -36,7 +36,7 @@ from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass
 from app.config import (
     SystemConfig, DEFAULT_CONFIG, is_non_teaching_staff, normalize_batch_type, batch_max_capacity,
-    are_levels_compatible, tournament_eligibility, tournament_group_for_level, official_levels
+    are_levels_compatible, tournament_eligibility, tournament_group_for_level, official_levels, is_reference_academy
 )
 from app.engine.time_utils import generate_date_range, check_student_start_slot
 from app.constants.levels import OFFICIAL_LEVELS
@@ -201,6 +201,24 @@ def classify_students(
             kinds[sid] = "no_pattern"
     return kinds
 
+def pattern_source_text(source: Optional[Dict[str, Any]] = None, config: Optional[SystemConfig] = None) -> str:
+    """
+    What the weekly patterns come from, in words: the reference academy's absolute schedule, otherwise the published
+    month the engine really read ("the published November 2026 schedule").
+    """
+    if is_reference_academy(config):
+        return "the absolute schedule"
+    month = str((source or {}).get("month") or "")
+    return f"the published {_month_words(month)} schedule" if month else "the published schedule"
+
+
+def _month_words(month: str) -> str:
+    try:
+        return datetime.datetime.strptime(month, "%Y-%m").strftime("%B %Y")
+    except ValueError:
+        return month
+
+
 def _flag_recurring_coaches(classes: list, coaches: List[CoachModel]):
     """Recurring classes keep their coach; an inactive or unavailable coach is flagged, never reassigned."""
     active = {c.canonical_name(): c for c in coaches}
@@ -208,7 +226,7 @@ def _flag_recurring_coaches(classes: list, coaches: List[CoachModel]):
         if cls.origin != "recurring":
             continue
         if is_non_teaching_staff(cls.coach_key):
-            cls.warnings.append(f"Info: coordinator {cls.coach_key} keeps this committed class from the absolute schedule.")
+            cls.warnings.append(f"Info: coordinator {cls.coach_key} keeps this committed class from {pattern_source_text()}.")
             continue
         coach = active.get(cls.coach_key)
         if coaches and coach is None:
@@ -377,7 +395,7 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
                 classes.append(new_cls)  # later overflow students at this time can join it
             records.append({"student_id": m.student_id, "date": cls.date, "time_slot": cls.time_slot, "coach": cls.coach_key,
                             "moved_to": target, "capacity": cap})
-        cls.warnings.append(f"Info: kept at {cap} students (the absolute schedule had more); the others were moved or listed in Attention.")
+        cls.warnings.append(f"Info: kept at {cap} students ({pattern_source_text()} had more); the others were moved or listed in Attention.")
     return records
 
 def _run_engine(
@@ -559,6 +577,8 @@ def _run_engine(
 
     # 4. Accountability (Output 3): every student is scheduled or has a reason
     tracker = AccountabilityTracker(students)
+    reference_academy = is_reference_academy(config)
+    dated_source = f"the {ABSOLUTE_SCHEDULE_MONTH} absolute schedule" if reference_academy else pattern_source_text(source, config)
     for s_cls in scheduled_classes:
         for sid in s_cls.student_ids:
             tracker.record_class_scheduled(sid)
@@ -589,22 +609,29 @@ def _run_engine(
             if res.get("reason"):
                 tracker.record_failure_reason(sid, res["reason"] if (fixed_quota and kind == "recurring") else f"RESCHEDULE: {res['reason']}")
             elif any_protected:
-                tracker.record_failure_reason(
-                    sid,
-                    "ABSOLUTE_SCHEDULE: The absolute / finalized schedule has fewer classes than this student's planned count. The remaining deficit is not auto-filled.",
-                    "Absolute / finalized schedule kept exactly as uploaded."
-                )
+                if reference_academy:
+                    tracker.record_failure_reason(
+                        sid,
+                        "ABSOLUTE_SCHEDULE: The absolute / finalized schedule has fewer classes than this student's planned count. The remaining deficit is not auto-filled.",
+                        "Absolute / finalized schedule kept exactly as uploaded."
+                    )
+                else:
+                    tracker.record_failure_reason(
+                        sid,
+                        "PUBLISHED_SCHEDULE: The published schedule has fewer classes than this student's planned count. The remaining classes are not filled automatically.",
+                        "Published schedule kept exactly as it is."
+                    )
         else:
             had_classes = any(sid in c.get("student_ids", []) for c in source.get("classes", []))
             if kind == "unresolved":
-                reason = (f"LEVEL_OR_BATCH_UNRESOLVED: {s.student_name} ({sid}) has no level or batch type in the absolute "
-                          f"schedule. Not scheduled in generated months until the admin sets them (see Attention).")
+                reason = (f"LEVEL_OR_BATCH_UNRESOLVED: {s.student_name} ({sid}) has no level or batch type in "
+                          f"{pattern_source_text(source, config)}. Not scheduled in generated months until the admin sets them (see Attention).")
             elif had_classes:
-                reason = (f"NO_RECURRING_PATTERN: {s.student_name} ({sid}) has no weekday with {MIN_RECURRING_OCCURRENCES}+ classes in the "
-                          f"{ABSOLUTE_SCHEDULE_MONTH} absolute schedule, so nothing recurs. Not scheduled (see Attention).")
+                reason = (f"NO_RECURRING_PATTERN: {s.student_name} ({sid}) has no weekday with {MIN_RECURRING_OCCURRENCES}+ classes in "
+                          f"{dated_source}, so nothing recurs. Not scheduled (see Attention).")
             else:
-                reason = (f"NO_CLASSES: {s.student_name} ({sid}) has no classes in the {ABSOLUTE_SCHEDULE_MONTH} absolute "
-                          f"schedule. Not scheduled (see Attention).")
+                reason = (f"NO_CLASSES: {s.student_name} ({sid}) has no classes in "
+                          f"{dated_source}. Not scheduled (see Attention).")
             tracker.record_failure_reason(sid, reason, "Existing student without a recurring pattern")
 
     total_in, scheduled_cnt, unscheduled_cnt, acc_passed, unscheduled_recs = tracker.generate_report()
@@ -716,6 +743,10 @@ def collect_engine_issues(
     target_dates = generate_date_range(start_date, end_date)
     generated = [(m, d) for m, d in _month_segments(target_dates) if get_protected_month_source(m, source) is None]
     issues: List[Dict[str, Any]] = []
+    source_text = pattern_source_text(source, config)
+    reference_academy = is_reference_academy(config)
+    october_source = "the October absolute schedule" if reference_academy else source_text
+    source_month = "October" if reference_academy else _month_words(str(source.get("month") or ""))
 
     def add(issue_id, category, severity, text, student_id=None, coach=None, date=None):
         issues.append({"id": issue_id, "category": category, "severity": severity, "text": text,
@@ -738,19 +769,19 @@ def collect_engine_issues(
         sid, kind = s.student_id, kinds[s.student_id]
         if kind == "unresolved":
             add(f"ENG_UNRESOLVED_{sid}", "LEVEL_OR_BATCH_UNKNOWN", "action",
-                f"{s.student_name} ({sid}): level or batch type unknown in the absolute schedule; not scheduled.", sid)
+                f"{s.student_name} ({sid}): level or batch type unknown in {source_text}; not scheduled.", sid)
         elif kind == "no_pattern":
             if sid in one_offs:
                 days = ", ".join(f"{d} {v['time_slot']} {v['coach_name']}" for d, v in sorted(one_offs[sid].items()))
                 add(f"ENG_NO_PATTERN_{sid}", "NO_RECURRING_PATTERN", "action",
-                    f"{s.student_name} ({sid}): only one-off classes in October ({days}); nothing recurs, not scheduled.", sid)
+                    f"{s.student_name} ({sid}): only one-off classes in {source_month} ({days}); nothing recurs, not scheduled.", sid)
             else:
                 add(f"ENG_NO_CLASSES_{sid}", "NO_CLASSES", "action",
-                    f"{s.student_name} ({sid}): no classes in the October absolute schedule; not scheduled.", sid)
+                    f"{s.student_name} ({sid}): no classes in {october_source}; not scheduled.", sid)
         elif kind == "recurring" and sid in one_offs:
             for day, v in sorted(one_offs[sid].items()):
                 add(f"ENG_ONE_OFF_{sid}_{day}", "ONE_OFF_WEEKDAY", "info",
-                    f"{s.student_name} ({sid}): one {day} class in October ({v['date']} {v['time_slot']} {v['coach_name']}) does not recur.", sid)
+                    f"{s.student_name} ({sid}): one {day} class in {source_month} ({v['date']} {v['time_slot']} {v['coach_name']}) does not recur.", sid)
         elif kind == "new":
             if s.required_classes <= 0:
                 add(f"ENG_QUOTA_{sid}", "QUOTA_NOT_GIVEN", "action",
@@ -775,7 +806,7 @@ def collect_engine_issues(
         if base and is_engine_or_seeded_baseline(base) and not is_current_generated_baseline(base):
             add(f"ENG_STALE_BASELINE_{month}_{base.get('version')}", "STALE_SEEDED_BASELINE", "action",
                 f"The active {month} baseline ({base.get('file_name', '')}, {base.get('student_count', 0)} students) was generated "
-                f"automatically from old data, not from the absolute schedule. Regenerate it from the absolute schedule?", date=f"{month}-01")
+                f"automatically from old data, not from {source_text}. Regenerate it from {source_text}?", date=f"{month}-01")
         # Classes the absolute schedule filled beyond capacity: who moved coach, who could not be placed
         from app.engine.dynamic_scheduler import derive_all_coach_availability
         names = {x.student_id: x.student_name for x in students}
@@ -806,7 +837,7 @@ def collect_engine_issues(
                 # Only a real tie / no majority needs a word; "3 of 4 Mondays" is plainly the regular slot
                 if pat.get("pair_count", 0) * 2 <= pat.get("occurrences", 0):
                     add(f"ENG_MIXED_PATTERN_{sid}_{day}", "PATTERN_MIXED", "info",
-                        f"{names.get(sid, sid)} ({sid}): {day}s in the absolute schedule were not always at the same time with the "
+                        f"{names.get(sid, sid)} ({sid}): {day}s in {source_text} were not always at the same time with the "
                         f"same coach; {month} uses {pat['time_slot']} with {pat['coach_name']} "
                         f"({pat['pair_count']} of {pat['occurrences']} {day}s; the earlier time wins a tie).", sid, pat["coach_name"])
 

@@ -310,7 +310,8 @@ class _PlanContext:
         try:
             self.year, self.mo = map(int, target_month.split("-"))
         except Exception:
-            self.year, self.mo = 2026, 10
+            today = clock.today()
+            self.year, self.mo = today.year, today.month
         _, num_days = calendar.monthrange(self.year, self.mo)
         start_floor = str(student.get("start_date") or "")[:10]
         from app.engine.student_status import is_blocked_on

@@ -37,9 +37,9 @@ def trigger_scheduling_run(req: ScheduleRequest):
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
     else:
-        # Default to October 2026 reference month
-        s_date = date(2026, 10, 1)
-        e_date = date(2026, 10, 31)
+        # No month given: the reference academy's absolute month, otherwise the current month
+        s_date = datetime.strptime(default_month(), "%Y-%m").date()
+        e_date = date(s_date.year, s_date.month, calendar.monthrange(s_date.year, s_date.month)[1])
 
     if s_date > e_date:
         raise HTTPException(status_code=400, detail="start_date cannot be after end_date.")
@@ -47,7 +47,7 @@ def trigger_scheduling_run(req: ScheduleRequest):
     # A Finalized schedule is never overwritten by a new run: return it unchanged. The one exception is a run
     # inside the protected absolute month: that run is an exact replay of the protected baseline, so it cannot
     # change protected content, and it is saved as a new row (older Finalized rows are left untouched).
-    is_absolute_replay = s_date.strftime("%Y-%m") == ABSOLUTE_SCHEDULE_MONTH and e_date.strftime("%Y-%m") == ABSOLUTE_SCHEDULE_MONTH
+    is_absolute_replay = is_legacy_absolute_month(s_date.strftime("%Y-%m")) and is_legacy_absolute_month(e_date.strftime("%Y-%m"))
     protected = None if is_absolute_replay else finalized_schedule_guard(s_date, e_date)
     if protected is not None:
         return protected
@@ -129,8 +129,8 @@ def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str,
                                  "deterministic": all(i.get("deterministic", True) for i in collector["v2"])}
         if collector.get("proposal_id"):  # written by Apply (shadow.apply_proposal): the proposal this build is
             res_dict["engine_v2"]["proposal_id"] = collector["proposal_id"]
-    is_oct_2026 = (s_date.year == 2026 and s_date.month == 10 and e_date.year == 2026 and e_date.month == 10)
-    if is_oct_2026:
+    # Reference academy only: its protected month is a replay, so the run is final. Any other month stays a draft.
+    if is_legacy_absolute_month(s_date.strftime("%Y-%m")) and is_legacy_absolute_month(e_date.strftime("%Y-%m")):
         res_dict["status"] = "Finalized"
         res_dict["accountability_passed"] = True
     res_dict["master_data_fingerprint"] = compute_master_data_fingerprint(config_dict=_m.CURRENT_CONFIG.model_dump())
@@ -171,7 +171,7 @@ def get_active_or_latest_schedule(month: Optional[str] = Query(default=None)):
     latest = get_latest_schedule_for_month_db(month)
 
     # Reference academy only: an October 2026 run built on first view. Clevermate never builds (or writes) from a read.
-    if not latest and month == ABSOLUTE_SCHEDULE_MONTH and _m.ACTIVE_DATA.get("students") and not load_clevermate_config_db():
+    if not latest and is_legacy_absolute_month(month) and _m.ACTIVE_DATA.get("students") and not load_clevermate_config_db():
         s_date = date(2026, 10, 1)
         e_date = date(2026, 10, 31)
         students = [StudentModel(**s) for s in _m.ACTIVE_DATA.get("students", [])]
@@ -431,7 +431,7 @@ def update_schedule_status(schedule_id: str, req: StatusUpdateRequest):
 
     res_dict["status"] = req.status
     save_schedule_db(res_dict)
-    ScheduleEventBus.emit_change(str(res_dict.get("start_date", ""))[:7] or ABSOLUTE_SCHEDULE_MONTH)
+    ScheduleEventBus.emit_change(str(res_dict.get("start_date", ""))[:7] or default_month())
     return {"schedule_id": schedule_id, "status": req.status}
 
 
@@ -723,12 +723,13 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
     Persists ExceptionRecord and emits real-time ScheduleChanged event.
     """
     ensure_active_data()
+    level = class_level(req.student_level, [req.student_id])
     res_dict = get_schedule_db(schedule_id)
     # The protected month is changed through exception records even without a stored schedule document
     if month_needs_exception_flow(res_dict, req.date):
-        return create_class_via_exception(req.date, req.time_slot, req.coach_name, req.student_level or "Basic 1",
+        return create_class_via_exception(req.date, req.time_slot, req.coach_name, level,
                                           req.batch_type or "G", [req.student_id],
-                                          f"{req.student_level or 'Basic 1'} - {req.coach_name.strip()}",
+                                          f"{level} - {req.coach_name.strip()}",
                                           f"Created class for student {req.student_id}")
     if not res_dict:
         raise HTTPException(status_code=404, detail="Schedule not found")
@@ -752,9 +753,9 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
             "day": day_name,
             "time_slot": req.time_slot,
             "coach_name": req.coach_name.strip(),
-            "student_level": req.student_level or "Basic 1",
+            "student_level": level,
             "batch_type": req.batch_type or "G",
-            "batch_name": f"{req.student_level or 'Basic 1'} - {req.coach_name.strip()}",
+            "batch_name": f"{level} - {req.coach_name.strip()}",
             "student_ids": [req.student_id],
             "student_names": [s_name],
             "students_formatted": f"{s_name} ({req.student_id})",
@@ -783,7 +784,7 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
         "affected_student_ids": [req.student_id],
         "before": {},
         "after": {
-            "student_level": req.student_level or "Basic 1",
+            "student_level": level,
             "batch_type": req.batch_type or "G",
             "student_ids": [req.student_id],
             "day": datetime.strptime(req.date, "%Y-%m-%d").strftime("%A") if req.date else "Monday"
@@ -809,13 +810,14 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
     Persists ExceptionRecord and emits real-time ScheduleChanged event.
     """
     ensure_active_data()
+    level = class_level(req.student_level, req.student_ids)
     res_dict = get_schedule_db(schedule_id)
     # The protected month is changed through exception records even without a stored schedule document
     if month_needs_exception_flow(res_dict, req.date):
-        return create_class_via_exception(req.date, req.time_slot, req.coach_name, req.student_level or "Basic 1",
+        return create_class_via_exception(req.date, req.time_slot, req.coach_name, level,
                                           req.batch_type or "G", list(req.student_ids or []),
-                                          req.batch_name or f"{req.student_level or 'Basic 1'} - {req.coach_name.strip()}",
-                                          "New class added from the Daily Schedule Planner")
+                                          req.batch_name or f"{level} - {req.coach_name.strip()}",
+                                          "New class added by hand")
     if not res_dict:
         raise HTTPException(status_code=404, detail="Schedule not found")
     raise_if_protected(res_dict)
@@ -840,9 +842,9 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
             "day": day_name,
             "time_slot": req.time_slot,
             "coach_name": req.coach_name.strip(),
-            "student_level": req.student_level or "Basic 1",
+            "student_level": level,
             "batch_type": req.batch_type or "G",
-            "batch_name": req.batch_name or f"{req.student_level or 'Basic 1'} - {req.coach_name.strip()}",
+            "batch_name": req.batch_name or f"{level} - {req.coach_name.strip()}",
             "student_ids": req.student_ids or [],
             "student_names": s_names,
             "students_formatted": s_formatted,
@@ -872,7 +874,7 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
         "affected_student_ids": req.student_ids or [],
         "before": {},
         "after": {
-            "student_level": req.student_level or "Basic 1",
+            "student_level": level,
             "batch_type": req.batch_type or "G",
             "student_ids": req.student_ids or [],
             "day": datetime.strptime(req.date, "%Y-%m-%d").strftime("%A") if req.date else "Monday"
@@ -991,7 +993,7 @@ def validate_exception_api(req: ValidateExceptionRequest):
         "date": req.date,
         "time_slot": req.time_slot,
         "coach_name": req.coach_name,
-        "student_level": req.student_level or "Beginner 1",
+        "student_level": class_level(req.student_level, req.student_ids, "Beginner 1"),
         "batch_type": req.batch_type or "G",
         "student_ids": req.student_ids or []
     }
@@ -1002,7 +1004,7 @@ def validate_exception_api(req: ValidateExceptionRequest):
         target_cls,
         classes,
         master_students,
-        COACH_REFERENCE,
+        get_coach_reference(),
         is_tournament=is_tourn
     )
 
@@ -1013,7 +1015,7 @@ def validate_exception_api(req: ValidateExceptionRequest):
         if current:
             others = [c for c in classes if c.get("class_id") != req.class_id]
             existing = {v["rule_name"] for v in validate_all_rules_for_occurrence(
-                current, others, master_students, COACH_REFERENCE, is_tournament=bool(current.get("is_tournament")))}
+                current, others, master_students, get_coach_reference(), is_tournament=bool(current.get("is_tournament")))}
             for v in violations:
                 if v["rule_name"] in existing:
                     v["pre_existing"] = True
@@ -1109,7 +1111,7 @@ def apply_exception_api(req: ApplyExceptionRequest):
     save_exception_records_db([companion, rec] if companion else [rec], audit=dict(
         user=req.created_by or "Admin", action=f"APPLY_EXCEPTION_{req.action_type.upper()}", entity_type="EXCEPTION_RECORD",
         entity_id=exc_id, before=req.before, after=req.after, violated_rules=req.violated_rules,
-        source_page="Daily Schedule Planner", month=req.month))
+        source_page="Day planner", month=req.month))
     if companion:
         ScheduleEventBus.emit_change(companion["month"], dates=[companion["date"]])
 
@@ -1140,7 +1142,7 @@ def revert_exception_api(exception_id: str, month: Optional[str] = Query(default
     ok = save_exception_records_db([], revert_ids=[exception_id], audit=dict(
         user="Admin", action="REVERT_EXCEPTION", entity_type="EXCEPTION_RECORD", entity_id=exception_id,
         before={"status": "active"}, after={"status": "reverted"}, violated_rules=[],
-        source_page="Daily Schedule Planner", month=month))
+        source_page="Day planner", month=month))
     if not ok:
         raise HTTPException(status_code=404, detail="Exception not found or already reverted.")
 

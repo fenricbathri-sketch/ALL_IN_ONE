@@ -1327,11 +1327,25 @@ def save_system_config_db(config_dict: Dict[str, Any], db_path: Optional[str] = 
     conn.commit()
     conn.close()
 
+class AcademyConfigUnavailable(RuntimeError):
+    """The academy's own configuration could not be read (Postgres only)."""
+
+
+def _may_seed_reference_data(db_path: str) -> bool:
+    """Sample schedules are only ever loaded into the reference academy's test database, never into a real academy's."""
+    try:
+        return not load_clevermate_config_db(db_path)
+    except AcademyConfigUnavailable:
+        return False
+
+
 def load_clevermate_config_db(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
     Clevermate's Academy Configuration for the engine (app/clevermate_config.py), or None for the reference academy.
     An explicit active_metadata['clevermate_config'] wins (tests); on the Clevermate Postgres the view
     scheduler.clevermate_config provides it (NULL on a database marked as the reference test profile).
+    On Postgres only a database with that mark is the reference academy. When the configuration is missing or cannot be
+    read, AcademyConfigUnavailable is raised: the engine must never go on with the reference academy's people and rules.
     """
     target_path = db_path or get_db_path()
     init_db(target_path)
@@ -1341,16 +1355,17 @@ def load_clevermate_config_db(db_path: Optional[str] = None) -> Optional[Dict[st
         if value:
             return json.loads(value)
         if using_postgres():
-            try:
-                # the view computes the configuration; its text is downloaded only when it changed (H1b)
-                rows = _row_cache.fetch_rows(conn, "clevermate_config", "clevermate_config", "1", ["config"])
-            except Exception:
-                return None
+            # the view computes the configuration; its text is downloaded only when it changed (H1b)
+            rows = _row_cache.fetch_rows(conn, "clevermate_config", "clevermate_config", "1", ["config"])
             if rows and rows[0]["config"]:
                 return json.loads(rows[0]["config"])
+            if _metadata_value(conn, "engine_profile") != "reference":
+                raise AcademyConfigUnavailable("The academy's configuration is empty.")
         return None
     except Exception as e:
         print(f"[CONFIG] Could not read the Clevermate configuration: {e}", flush=True)
+        if using_postgres():
+            raise e if isinstance(e, AcademyConfigUnavailable) else AcademyConfigUnavailable(str(e)) from e
         return None
     finally:
         conn.close()
@@ -1925,7 +1940,7 @@ def seed_october_baseline_if_missing(db_path: Optional[str] = None):
     """
     target_path = db_path or get_db_path()
     init_db(target_path)
-    if load_clevermate_config_db(target_path):
+    if not _may_seed_reference_data(target_path):
         return  # Clevermate's academy has no reference October schedule (data rules: no reference-academy people or schedules)
     conn = get_connection(target_path)
     cursor = conn.cursor()
@@ -2020,10 +2035,10 @@ def seed_september_baseline_if_missing(db_path: Optional[str] = None):
     """Seeds September 2026 from september_raw.txt. Legacy: no longer called automatically."""
     target_path = db_path or get_db_path()
     init_db(target_path)
+    if not _may_seed_reference_data(target_path):
+        return
     conn = get_connection(target_path)
     cursor = conn.cursor()
-    if load_clevermate_config_db(target_path):
-        return
     cursor.execute("SELECT COUNT(*) FROM absolute_baselines WHERE month = '2026-09' AND status = 'Active'")
     cnt = cursor.fetchone()[0]
     conn.close()

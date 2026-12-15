@@ -1,0 +1,249 @@
+"""
+Owner 2026-12-15: "even when I use Clear all and give scratch data for students or coaches it should work … everything
+should be dynamic." A brand-new academy (made-up people) is typed in from nothing, through the same HTTP API the app uses.
+Coaches and levels on purpose carry names the reference academy gives a special meaning (aliases, its coordinator).
+"""
+import datetime
+import json
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.storage.database import clear_all_master_data_db, get_connection, save_single_coach_db, save_single_student_db
+from tests.test_absolute_v3_rules import fresh_db  # noqa: F401
+from tests.test_clevermate_profile import DAYS, academy, coach
+
+FORBIDDEN = re.compile(
+    r"Basic ?\d|Beginner|Intermediate \d|\b(BRYN|ABBY|MABEL|PAXTON|GRIER|VINCE|DEAN|ARLO|SAGE)\b|MKCA|Mighty"
+    r"|Master Data|Daily Planner|Monthly Engine|absolute schedule|October|MKS00|qualification_matrix", re.IGNORECASE)
+
+MONTHS = ["2026-10", "2026-12", "2031-03"]  # 2026-10 is the reference academy's protected month: ordinary here
+
+
+def pupil(code, level, bt="G", **extra):
+    rec = {"student_id": code, "student_name": f"Pupil {code}", "student_level": f"Level {level}", "batch_type": bt, "batch": bt,
+           "required_classes": 12, "requirement_mode": "fixed", "level_unresolved": False, "batch_type_unresolved": False,
+           "availability": {d: ["17:00-21:00"] for d in DAYS[:6]}, "status": "ACTIVE", "clevermate_student_id": f"id-{code}",
+           "time_preference": "none", "start_date": None}
+    for d, f in zip(DAYS, ["mon_pref", "tue_pref", "wed_pref", "thu_pref", "fri_pref", "sat_pref", "sun_pref"]):
+        rec[f] = "Available" if d != "Sunday" else "Not Available"
+    rec.update(extra)
+    return rec
+
+
+def set_meta(key, value):
+    conn = get_connection()
+    conn.execute("INSERT OR REPLACE INTO active_metadata (key, value) VALUES (?, ?)", (key, value))
+    conn.commit()
+    conn.close()
+
+
+COACHES = [("DEMI", 1), ("BRYNMOR", 2), ("HOPE", 3), ("GRIERSON", 4)]
+
+
+def fill(coaches=COACHES):
+    for name, lvl in coaches:
+        c = coach(name, {f"Level {lvl}": 1})
+        c["clevermate_profile_id"] = f"cm-{name}"
+        save_single_coach_db(c)
+    n = 0
+    for _, lvl in coaches:
+        for bt in ("G", "G", "L", "I"):
+            n += 1
+            save_single_student_db(pupil(f"ZZ{n:03d}", lvl, bt))
+
+
+@pytest.fixture
+def client(fresh_db, monkeypatch):  # noqa: F811
+    from app.main import app
+    set_meta("clevermate_config", json.dumps(academy()))
+    return TestClient(app)
+
+
+def build(client, month):
+    y, m = map(int, month.split("-"))
+    r = client.post("/api/schedule/run", json={"year": y, "month": m})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def coach_names(value):
+    """Every coach name anywhere in an answer."""
+    found = set()
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k in ("coach_name", "coach", "coach_id", "trainer", "fixed_trainer") and isinstance(v, str) and v:
+                found.add(v.upper())
+            else:
+                found |= coach_names(v)
+    elif isinstance(value, list):
+        for v in value:
+            found |= coach_names(v)
+    return found
+
+
+def pages(month, schedule_id):
+    """The answers behind the pages an Admin opens after a build."""
+    return [f"/api/attention/issues?month={month}", f"/api/attention-report/{month}", f"/api/action-center?month={month}",
+            f"/api/effective-schedule?month={month}", "/api/config", "/api/engine/settings", "/api/master/coaches",
+            "/api/master/students", "/api/master/batches", "/api/master/stats", "/api/master/coaches/priority-matrix",
+            "/api/coach-availability", "/api/v2/rules", f"/api/v2/action-center?month={month}", f"/api/v2/capacity?month={month}",
+            f"/api/baseline/status?month={month}", f"/api/schedule/latest/active?month={month}", f"/api/schedule/{schedule_id}",
+            f"/api/schedule/{schedule_id}/output1", f"/api/schedule/{schedule_id}/output2", f"/api/schedule/{schedule_id}/output3",
+            f"/api/schedule/{schedule_id}/output5", f"/api/schedule/{schedule_id}/validate",
+            f"/api/engine/suggestions?month={month}&student_id=ZZ001", f"/api/engine/smart-batches?month={month}",
+            f"/api/engine/consolidation-advisor?month={month}", "/api/activity",
+            f"/api/schedule/{schedule_id}/coach/{COACHES[0][0]}/whatsapp"]
+
+
+def check_pages(client, month, schedule_id, months=()):
+    """Every page answers, names only this academy's coaches, and shows nothing of the reference academy."""
+    own = {name for name, _ in COACHES} | {"UNASSIGNED"}
+    for path in pages(month, schedule_id):
+        r = client.get(path)
+        assert r.status_code == 200, f"{path}: {r.status_code} {r.text[:200]}"
+        assert coach_names(r.json()) <= own, f"{path} names someone else: {coach_names(r.json()) - own}"
+        text = r.text.replace("basic1_isolation", "")  # an internal code; the screens show its sentence instead
+        for m in {month, *months}:  # "October 2026" is right when October is the month on the page
+            text = text.replace(datetime.datetime.strptime(m, "%Y-%m").strftime("%B %Y"), "")
+        leaks = {text[max(0, m.start() - 50):m.end() + 40] for m in FORBIDDEN.finditer(text)}
+        assert not leaks, f"{path}: {sorted(leaks)[:3]}"
+
+
+@pytest.mark.parametrize("month", MONTHS)
+def test_a_new_academy_builds_any_month_with_its_own_people(client, month, monkeypatch):
+    monkeypatch.setenv("MK_FAKE_NOW", f"{month}-01T09:00:00")
+    fill()
+    built = build(client, month)
+    classes = built["scheduled_classes"]
+    assert classes and built["status"] == "Draft" and built["unscheduled_records"] == []
+    assert {c["coach_name"] for c in classes} == {name for name, _ in COACHES}
+
+    # What the pages show is what was built: same classes, same coaches (2026-10 used to come back empty)
+    eff = client.get(f"/api/effective-schedule?month={month}").json()
+    key = lambda c: (c["date"], c["time_slot"], c["coach_name"])  # noqa: E731
+    assert sorted(map(key, eff["scheduled_classes"])) == sorted(map(key, classes))
+    check_pages(client, month, built["schedule_id"])
+
+
+def test_the_next_month_follows_the_published_one(client, monkeypatch):
+    monkeypatch.setenv("MK_FAKE_NOW", "2026-10-01T09:00:00")
+    fill()
+    build(client, "2026-10")
+    r = client.post("/api/schedule/month-status", json={"month": "2026-10", "status": "Finalized"})
+    assert r.status_code == 200, r.text
+    save_single_student_db(pupil("ZZ900", 3))  # joins after October was published
+    built = build(client, "2026-11")
+    assert {c["coach_name"] for c in built["scheduled_classes"]} == {name for name, _ in COACHES}
+    assert any("ZZ900" in c["student_ids"] for c in built["scheduled_classes"])
+    check_pages(client, "2026-11", built["schedule_id"], months=["2026-10"])
+
+
+def test_clear_all_then_new_people(client, monkeypatch):
+    """Clear all, then completely different students and coaches: nothing of the old set comes back, the month builds."""
+    monkeypatch.setenv("MK_FAKE_NOW", "2026-12-01T09:00:00")
+    old = [("ZARA", 1), ("QUIN", 5)]
+    fill(old)
+    assert build(client, "2026-12")["scheduled_classes"]
+
+    clear_all_master_data_db()  # leaves the engine's "cleared" flag behind, as a live Clear all does
+    y, m = 2026, 12
+    r = client.post("/api/schedule/run", json={"year": y, "month": m})
+    assert r.status_code == 400 and "Add students first" in r.text
+    assert client.get("/api/effective-schedule?month=2026-12").json()["scheduled_classes"] == []
+
+    fill()
+    built = build(client, "2026-12")
+    assert {c["coach_name"] for c in built["scheduled_classes"]} == {name for name, _ in COACHES}
+    assert built["unscheduled_records"] == []
+    check_pages(client, "2026-12", built["schedule_id"])
+
+
+def test_coach_names_are_never_rewritten(client):
+    """The reference academy's spellings (DEMI was DEAN there) mean nothing elsewhere; an academy's own aliases still work."""
+    from app.engine.rule_engine import absolute_month, get_coach_reference, resolve_coach_canonical_name
+    c = coach("DEMI", {"Level 1": 1})
+    c["clevermate_profile_id"], c["aliases"] = "cm-DEMI", ["Coach D"]
+    save_single_coach_db(c)
+    save_single_student_db(pupil("ZZ001", 1))
+    assert client.get("/api/master/coaches").status_code == 200  # loads the academy
+    for name in ("DEMI", "BRYNMOR", "BRYNMOR K", "GRIERSON", "BRYNDLE", "HOPE"):
+        assert resolve_coach_canonical_name(name) == name
+    assert resolve_coach_canonical_name("coach d") == "DEMI"
+    assert set(get_coach_reference()) == {"DEMI"}  # no coordinator from another academy
+    assert absolute_month() == ""
+
+
+@pytest.mark.parametrize("auto", [True, False])
+def test_no_reminder_for_tournaments_the_engine_builds(client, monkeypatch, auto):
+    """"Add them to a Sunday tournament" is only for an academy that plans its tournaments by hand."""
+    monkeypatch.setenv("MK_FAKE_NOW", "2026-12-01T09:00:00")
+    if auto:
+        set_meta("clevermate_config", json.dumps(academy(tournaments_auto_from="2026-12")))
+    fill()
+    build(client, "2026-12")
+    r = client.get("/api/attention/issues?month=2026-12")
+    assert r.status_code == 200
+    assert ("add them to a Sunday tournament" in r.text) is (not auto)
+
+
+def test_engine_settings_follow_the_academy(client):
+    """An old saved copy (or a whole configuration sent along) never replaces this academy's class sizes and times."""
+    from app import main
+    from app.storage.database import load_engine_settings_db, save_engine_settings_db
+    fill()
+    now = client.get("/api/engine/settings").json()["engine_settings"]
+    old = json.loads(json.dumps(now))
+    old["capacities"]["G"] = {"min": 1, "max": 99, "name": "Old group"}
+    old["tournament_slots"] = {"Sunday": ["10:30 AM"], "Friday": ["07:30 PM"]}
+    old["tournament_tiers"]["coordinators"] = ["SOMEONE ELSE"]
+    old["new_slot_budget_soft_cap"] = 31
+    old["system_config"] = {"coach_priority": {"Level 1": ["SOMEONE ELSE"]}}
+    want = dict(now, new_slot_budget_soft_cap=31)
+
+    assert client.post("/api/engine/settings", json=old).json()["engine_settings"] == want
+    assert load_engine_settings_db() == want
+    save_engine_settings_db(old)  # saved before this fix; the engine restarts
+    main.apply_engine_settings(load_engine_settings_db())
+    assert client.get("/api/engine/settings").json()["engine_settings"] == want
+
+
+@pytest.mark.parametrize("broken", ["unreadable", "empty"])
+def test_the_live_database_never_falls_back_to_the_reference_academy(fresh_db, monkeypatch, broken):  # noqa: F811
+    """On Postgres a configuration that is missing or cannot be read keeps the academy's last one, or fails: the engine
+    never goes on with the reference academy's levels and coaches, and its sample schedules are never loaded."""
+    from app import clevermate_config as cc
+    from app.storage import database as db
+
+    def fetch_rows(*_a, **_k):
+        if broken == "unreadable":
+            raise RuntimeError("connection lost")
+        return []
+
+    db.init_db()
+    path, connect = db.get_db_path(), db.get_connection
+    last = cc.build_clevermate_config(academy(), [], None)
+    used = []
+
+    def connect_sqlite(_path=None):  # the test's own SQLite file, while the engine believes it is on Postgres
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(db, "using_postgres", lambda: False)
+            return connect(path)
+
+    with monkeypatch.context() as live:
+        live.setattr(db, "using_postgres", lambda: True)
+        live.setattr(db, "get_connection", connect_sqlite)
+        live.setattr(db._row_cache, "fetch_rows", fetch_rows)
+        live.setitem(cc._CACHE, "config", None)
+        with pytest.raises(db.AcademyConfigUnavailable):
+            cc.apply_clevermate_profile([], None, used.append)
+        assert used == []
+        live.setitem(cc._CACHE, "config", last)
+        assert cc.apply_clevermate_profile([], None, used.append) is last
+        assert used == [last]
+        db.seed_october_baseline_if_missing()
+        db.seed_september_baseline_if_missing()
+    conn = get_connection()
+    assert conn.execute("SELECT COUNT(*) FROM absolute_baselines").fetchone()[0] == 0
+    conn.close()
