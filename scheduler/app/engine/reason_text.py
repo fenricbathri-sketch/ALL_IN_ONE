@@ -8,10 +8,10 @@ from typing import Dict, Iterable, List, Tuple
 REJECTION_TEXT: Dict[str, str] = {
     "tournament_rule": "Tournament classes are planned separately",
     "sunday_tournament_student": "Sunday is their tournament day",
-    "batch_type_mismatch": "Different batch type (G, L and I don't mix)",
+    "batch_type_mismatch": "Different batch type (batch types never mix)",
     "individual_alone": "Individual students always have their own class",
     "level_mismatch": "Class is 2 or more levels away",
-    "basic1_isolation": "Basic 1 never mixes with another level",
+    "basic1_isolation": "This level never shares a class with another level",
     "level_unknown": "Level not set",
     "batch_type_unknown": "Batch type not set",
     "full": "Class is full",
@@ -19,7 +19,7 @@ REJECTION_TEXT: Dict[str, str] = {
     "student_unavailable": "Student is not free then",
     "slot_not_permitted": "Permission-only time (needs your OK)",
     "outside_hours": "Outside academy hours",
-    "coordinator_never_teaches": "HOPE runs tournaments only",
+    "coordinator_never_teaches": "This coach runs tournaments only",
     "coach_not_qualified": "Coach doesn't teach this level",
     "coach_inactive": "Coach is inactive",
     "coach_not_registered": "Coach is not on the coach list",
@@ -43,7 +43,7 @@ CATEGORY_TEXT: Dict[str, str] = {
     "TOURNAMENT_REQUIRED": "Needs a tournament place",
     "COACH_INACTIVE": "Coach removed — classes need a new coach",
     "COACH_UNAVAILABLE": "Coach is off that day but has classes",
-    "COORDINATOR_TEACHING": "HOPE listed on a regular class",
+    "COORDINATOR_TEACHING": "Tournament-only coach on a regular class",
     "OVER_CAPACITY": "Class is over capacity",
     "COACH_OVERLAP": "Coach booked twice at once",
     "STUDENT_DOUBLE_BOOKED": "Two classes on one day",
@@ -52,7 +52,7 @@ CATEGORY_TEXT: Dict[str, str] = {
     "TOURNAMENT_INELIGIBLE": "Student not eligible for this tournament",
     "BATCH_TYPE_MIXED": "Batch types mixed in one class",
     "LEVEL_GAP": "Levels 2+ apart in one class",
-    "BASIC1_MIXED": "Basic 1 mixed with another level",
+    "BASIC1_MIXED": "A kept-apart level shares a class",
     "COACH_NOT_QUALIFIED": "Coach not listed for this level",
     "ONE_OFF_CLASS": "One-off class",
     "COACH_OVER_MONTHLY_MAX": "Coach above their monthly number",
@@ -75,7 +75,12 @@ def category_text(category: str) -> str:
 
 
 def batch_type_word(bt: str) -> str:
-    return BATCH_TYPE_WORD.get(str(bt or "").upper(), str(bt or ""))
+    """The academy's own name for a batch type (settings), e.g. L -> "Squad"; T stays "Tournament"."""
+    code = str(bt or "").upper()
+    if code in ("G", "L", "I"):
+        from app.config import batch_type_label
+        return batch_type_label(code) or BATCH_TYPE_WORD[code]
+    return BATCH_TYPE_WORD.get(code, str(bt or ""))
 
 
 def explain_rejections(counts: Dict[str, int], top: int = 0) -> List[Dict[str, object]]:

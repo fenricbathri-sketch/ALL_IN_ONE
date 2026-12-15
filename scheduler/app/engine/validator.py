@@ -227,7 +227,7 @@ def collect_schedule_findings(
                                 if sid in student_model_map and level_number(student_model_map[sid].student_level, config) is not None})
         if len(member_levels) > 1 and not are_levels_compatible(member_levels, allow_adjacent=True, config=config):
             add("level_mix", identity,
-                f"Level Mix Violation: class on {label} mixes {', '.join(member_levels)}. Levels may be at most one step apart and Basic 1 never mixes.",
+                f"Level Mix Violation: class on {label} mixes {', '.join(member_levels)}. Levels may be at most one step apart, and a kept-apart level never mixes.",
                 [idx], size)
 
         # 9. Slot rules: operating hours (9 PM, Sunday 3 PM), discontinued and permission-only slots
@@ -236,7 +236,7 @@ def collect_schedule_findings(
             approved = any(is_approved_slot_exception(sid, day_name, cls.get("time_slot", ""), config) for sid in member_ids)
             if not approved and not ends_within_operating_hours(day_name, cls.get("time_slot", ""), config):
                 add("hours", identity,
-                    f"Operating Hours Violation: class on {label} ends after the day's latest end time (9:00 PM; Sunday 3:00 PM).",
+                    f"Operating Hours Violation: class on {label} ends after the academy's closing time for that day.",
                     [idx], size)
             for sid in member_ids:
                 s_data = student_data_map.get(sid)

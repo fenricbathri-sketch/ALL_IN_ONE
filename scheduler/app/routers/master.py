@@ -854,7 +854,7 @@ def _matrix_edits_refused() -> None:
     rebuilt from there on every request, so an edit here would be lost. Refused with the place to go (Phase 8)."""
     from app.clevermate_config import clevermate_profile_active
     if clevermate_profile_active():
-        raise HTTPException(status_code=410, detail="Coach priority is edited in Clevermate: Coaches → Coach priority.")
+        raise HTTPException(status_code=410, detail="Coach priority is edited in Coaches → Coach priority.")
 
 
 @router.get("/api/master/coaches/priority-matrix")

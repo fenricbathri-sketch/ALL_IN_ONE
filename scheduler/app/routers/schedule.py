@@ -23,7 +23,7 @@ def trigger_scheduling_run(req: ScheduleRequest):
     epoch = data_epoch_db()
     ensure_active_data()
     if not _m.ACTIVE_DATA.get("students") and not _m.ACTIVE_DATA.get("batches"):
-        raise HTTPException(status_code=400, detail="No master students or batches exist in Master Data Hub. Please create students and batches first.")
+        raise HTTPException(status_code=400, detail="There are no current students or batches yet. Add students first, then build the schedule.")
 
     import calendar
     if req.year and req.month:

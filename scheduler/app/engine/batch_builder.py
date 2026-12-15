@@ -158,7 +158,7 @@ class EngineClass:
         if any(level_number(l, config) is None for l in levels) or level_number(level, config) is None:
             return None, "Level unknown for the student or a class member"
         if not are_levels_compatible(levels + [level], allow_adjacent=True, config=config):
-            return None, "Levels would be more than one step apart (or mix Basic 1)"
+            return None, "Levels would be more than one step apart (or mix a kept-apart level)"
         worst = "exact"
         for l in set(levels):
             if level_compatibility(level, l, config) == "adjacent":

@@ -688,7 +688,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 "failure_reason": reason,
                 "is_historical": False,
                 "is_upcoming": True,
-                "action_required": f"Assign {rem} class slot(s) for {sname} matching {s_lvl} ({s_btype}): generate ranked suggestions below and accept a set, or add the student to a class in the Daily Planner.",
+                "action_required": f"Assign {rem} class slot(s) for {sname} matching {s_lvl} ({s_btype}): generate ranked suggestions below and accept a set, or add the student to a class in the Day planner.",
                 "impact": f"{rem} of {req} classes this month have no slot, so {sname}'s monthly classes cannot all be delivered.",
                 "eligible_coaches": eligible_coaches_list,
                 "required_classes": req,

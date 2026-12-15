@@ -91,7 +91,7 @@ export const SingleClassDialog: React.FC<{
       {err && <Alert tone="danger" className="mb-3">{err}</Alert>}
       {preview ? <Alert tone="success">Checked by the engine — {preview.title}. Nothing is saved until you book it.</Alert> : !opts && !err ? <Spinner label="Finding classes…" /> : (
         <div className="space-y-3">
-          {opts && !opts.options.length && <Alert tone="warning">No single class fits the rules{opts.reasons?.length ? `: ${opts.reasons.join('; ')}` : '.'} Enter one by hand.</Alert>}
+          {opts && !opts.options.length && <Alert tone="warning">No single class fits the rules{opts.reasons?.length ? `: ${opts.reasons.join('; ')}.` : '.'} Enter one by hand.</Alert>}
           {opts?.options.map((o, i) => (
             <label key={`${o.date}-${o.start_time}-${o.coach}`} className={cx('flex items-start gap-3 rounded-md border px-3 py-2 cursor-pointer', pick === i ? 'border-primary bg-primary-50' : 'border-border')}>
               <input type="radio" name="single" className="mt-1" checked={pick === i} onChange={() => setPick(i)} />

@@ -456,7 +456,7 @@ def parse_baseline_excel_file(
 
         # Check Master Data match
         if master_stu_ids and stud_id not in master_stu_ids:
-            info_notes.append(f"New student '{name_str}' ({stud_id}) found in file; not yet registered in Master Data Hub.")
+            info_notes.append(f"New student '{name_str}' ({stud_id}) found in file; not yet added as a student.")
 
         # Read classes for this student across date columns
         stu_classes_count = 0

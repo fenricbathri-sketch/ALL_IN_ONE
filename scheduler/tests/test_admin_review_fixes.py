@@ -106,6 +106,25 @@ def test_clear_all_is_not_undone_by_the_next_read(api):
     assert _stored_student("CA1") is None
 
 
+def test_a_stale_cleared_flag_never_hides_students_added_later(fresh_db):
+    """2026-12-15: Clevermate writes students and batches through its own tables, which never remove the engine's
+    master_cleared flag. The flag must not make the engine see "no master students or batches" when they exist."""
+    from app import main as m
+    from app.storage.database import get_connection, save_single_batch_db
+    clear_all_master_data_db()
+    save_single_student_db(student("SF1", "Beginner 1"))
+    save_single_batch_db({"batch_id": "B_SF", "batch_name": "B_SF", "level": "Beginner 1", "batch_type": "G",
+                          "fixed_trainer": "BRYN", "schedule_timings": "", "student_ids": ["SF1"]})
+    conn = get_connection(fresh_db)  # the flag as Clevermate leaves it: still set while the data exists
+    conn.execute("INSERT OR REPLACE INTO active_metadata (key, value) VALUES ('master_cleared', 'true')")
+    conn.commit()
+    conn.close()
+
+    m.ensure_active_data()
+    assert [s["student_id"] for s in m.ACTIVE_DATA["students"]] == ["SF1"]
+    assert [b["batch_id"] for b in m.ACTIVE_DATA["batches"]] == ["B_SF"]
+
+
 # ── Batch reassignment and exception rules ──────────────────────────────────────────────────────
 
 def _reassign_setup():
@@ -572,7 +591,7 @@ def test_a_student_in_a_batch_of_another_type_is_reported():
                                     batches=[{"batch_id": "BAT_LEM1_01", "batch_name": "LEM1-01", "batch_type": "L",
                                               "student_ids": ["MK48"]}])
     found = [i for i in issues if i["category"] == "BATCH_TYPE_MISMATCH"]
-    assert len(found) == 1 and "an Individual (I) student" in found[0]["message"] and "LEM1-01" in found[0]["message"]
+    assert len(found) == 1 and "has batch type Individual (I)" in found[0]["message"] and "(L) batch LEM1-01" in found[0]["message"]
 
 
 # ── Student breaks and Mark as Left ─────────────────────────────────────────────────────────────

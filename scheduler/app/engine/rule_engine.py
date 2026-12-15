@@ -382,8 +382,6 @@ def check_regular_level_compatibility(levels: List[str], config=None) -> Tuple[b
     # Check NEVER: an isolated level (reference academy: Basic 1) mixed with ANY other level (Rule 1 Absolute Exception)
     isolated = [l for l in distinct if is_isolated_level(l, cfg)]
     if isolated:
-        if "Basic 1" in isolated:
-            return False, "Level compatibility violation (Hard): Basic 1 students must attend Basic 1 batches ONLY and can NEVER be mixed with any other level (Rule 1).", "hard"
         return False, f"Level compatibility violation (Hard): {isolated[0]} students attend {isolated[0]} classes ONLY and are never mixed with any other level.", "hard"
 
     # Check NEVER: 2 or more levels apart (Rule 1)
@@ -730,7 +728,7 @@ def validate_all_rules_for_occurrence(
                 if is_isolated_level(s_lvl, cfg) or is_isolated_level(class_lvl, cfg):
                     iso = s_lvl if is_isolated_level(s_lvl, cfg) else class_lvl
                     violations.append({
-                        "rule_name": "Basic 1 Absolute Exception" if iso == "Basic 1" else "Isolated Level",
+                        "rule_name": "Isolated Level",
                         "reason": f"Level compatibility violation (Hard): {iso} students must attend {iso} batches ONLY. Student {s_name} ({s_lvl}) cannot be placed in a {class_lvl} batch (Rule 1).",
                         "exact_values": f"Student Level: {s_lvl}, Class Level: {class_lvl}",
                         "severity": "hard"

@@ -14,7 +14,7 @@ from app.engine import clock
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.config import (
-    canonical_coach_name, is_non_teaching_staff, level_number, normalize_batch_type, tournament_eligibility
+    batch_type_label, canonical_coach_name, is_non_teaching_staff, level_number, normalize_batch_type, tournament_eligibility
 )
 from app.engine.student_status import available_share, current_break, is_left, resume_due, student_breaks
 
@@ -34,7 +34,6 @@ ADDING_ACTIONS = {"add", "add_student", "edit", "move"}
 REMOVING_ACTIONS = {"remove_student", "delete"}
 
 # "an Individual (I)" / "a Group (G)" for issue text
-BATCH_TYPE_WORDS = {"G": "a Group (G)", "L": "a Limited (L)", "I": "an Individual (I)"}
 
 WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -48,21 +47,21 @@ def _issue_id(*parts: Any) -> str:
 # What each kind of issue stops, and what the admin does about it (shown under the issue text)
 CATEGORY_GUIDANCE: Dict[str, Tuple[str, str]] = {
     "NO_CLASSES": ("The student has no classes this month, so their monthly classes cannot be delivered.",
-                   "Open Unresolved Attention Records, generate ranked suggestions for the student and accept a set, or add them to a class in the Daily Planner."),
+                   "Generate ranked suggestions for the student in the Action Center and accept a set, or add them to a class in the Day planner."),
     "QUOTA_NOT_GIVEN": ("Without a monthly class count the engine cannot plan the student's classes.",
-                        "Enter the number of classes per month for the student in Master Data Hub → Students."),
+                        "Enter the number of classes per month on the student's page (Students)."),
     "LEVEL_UNKNOWN": ("A student without a known level cannot be matched to a class or a qualified coach.",
-                      "Set the student's level in Master Data Hub → Students."),
-    "BATCH_TYPE_UNKNOWN": ("Without G / L / I the student cannot be placed, because batch types are never mixed.",
-                           "Set the batch type in Master Data Hub → Students."),
+                      "Set the student's level on their page (Students)."),
+    "BATCH_TYPE_UNKNOWN": ("Without a batch type the student cannot be placed, because batch types are never mixed.",
+                           "Set the batch type on the student's page (Students)."),
     "BATCH_TYPE_MISMATCH": ("The batch lists a student of a different batch type, which breaks the no-mixing rule for new placements.",
-                            "Remove the student from that batch, or correct their batch type, in Master Data Hub."),
+                            "Remove the student from that batch, or correct their batch type, on the student's page."),
     "UNPLACED_STUDENT": ("Some of the student's monthly classes could not be placed.",
                          "Generate ranked suggestions for the student and accept a set, or add the classes manually."),
     "TOURNAMENT_REQUIRED": ("The new student has no Sunday tournament place yet.",
-                            "Add the student to an eligible tournament in the Daily Planner."),
+                            "Add the student to an eligible tournament in the Day planner."),
     "COACH_INACTIVE": ("Classes are still assigned to a coach who is no longer active, so nobody will teach them.",
-                       "Reassign the classes to one of the suggested coaches (New Trainer Assignment or the Daily Planner)."),
+                       "Reassign the classes to one of the suggested coaches (Action Center or the Day planner)."),
     "COACH_UNAVAILABLE": ("The coach is marked unavailable on that weekday but still has classes then.",
                           "Move the classes to another qualified coach, or update the coach's availability."),
     "COORDINATOR_TEACHING": ("A coordinator is listed as the coach of regular classes, which coordinators do not teach.",
@@ -73,30 +72,30 @@ CATEGORY_GUIDANCE: Dict[str, Tuple[str, str]] = {
                       "Move one class to another time or coach."),
     "STUDENT_DOUBLE_BOOKED": ("The student has more than one class on the same day.",
                               "Move one of the classes to another day."),
-    "ENDS_AFTER_HOURS": ("The class runs past closing time (9:00 PM, Sunday 3:00 PM).",
+    "ENDS_AFTER_HOURS": ("The class runs past the academy's closing time for that day.",
                          "Move the class to an earlier slot."),
     "TOURNAMENT_COACH": ("This coach never runs tournaments.",
-                         "Assign the tournament to HOPE or another eligible coach."),
+                         "Assign the tournament to another eligible coach."),
     "TOURNAMENT_INELIGIBLE": ("A student who is not tournament-eligible is in a tournament.",
                               "Move the student to a regular class."),
     "BATCH_TYPE_MIXED": ("Students of different batch types share a class.",
                          "Review the class and separate the batch types when possible."),
     "LEVEL_GAP": ("Students two or more levels apart share a class.",
                   "Review the class and move students to a closer level when possible."),
-    "BASIC1_MIXED": ("Basic 1 students share a class with another level.",
-                     "Review the class and give Basic 1 its own class when possible."),
+    "BASIC1_MIXED": ("A level that is kept apart (it never mixes) shares a class with another level.",
+                     "Review the class and give that level its own class when possible."),
     "COACH_NOT_QUALIFIED": ("The coach is not listed for this level in Coaches → Coach priority; existing classes are kept.",
                             "Keep the class with this coach, add the coach back to the level, or move the class to a listed coach."),
-    "ONE_OFF_CLASS": ("A one-off October class does not repeat in later months.",
+    "ONE_OFF_CLASS": ("A one-off class does not repeat in later months.",
                       "No action needed unless the class should repeat; then add it manually."),
     "COACH_OVER_MONTHLY_MAX": ("The coach is above the planning number set for the month (not a hard limit).",
                                "No action needed; move classes only if the coach is overloaded."),
     "INACTIVE_STUDENT_SCHEDULED": ("An archived student still has upcoming classes.",
-                                   "Remove the student from those classes in the Daily Planner."),
+                                   "Remove the student from those classes in the Day planner."),
     "STALE_BASELINE": ("The month's schedule was generated from old data.",
-                       "Run Monthly Engine for that month to rebuild it from the absolute schedule."),
+                       "Build the schedule for that month again (Day planner → Build schedule)."),
     "BREAK_RESUME_DUE": ("The student's break is ending; they stay out of scheduling until you confirm they are back.",
-                         "In Master Data Hub → Students, choose Resume (with the return date) or extend the break."),
+                         "On the student's page, choose Resume (with the return date) or extend the break."),
     "ON_BREAK": ("The student is on break and takes no classes during it.",
                  "No action needed until the break ends."),
 }
@@ -423,9 +422,9 @@ def build_attention_issues(
             if s_type and s_type != b_type:
                 issues.append(_make_issue(
                     _issue_id("DATA", "BATCH_MEMBERSHIP", sid, b.get("batch_id")), "BATCH_TYPE_MISMATCH", "action",
-                    f"{_student_label(s, sid)} is {BATCH_TYPE_WORDS.get(s_type, s_type)} student but is listed in the "
-                    f"{BATCH_TYPE_WORDS.get(b_type, b_type).split(' ', 1)[1]} batch "
-                    f"{b.get('batch_name') or b.get('batch_id')}. Remove them from that batch or correct their batch type in Master Data.",
+                    f"{_student_label(s, sid)} has batch type {batch_type_label(s_type)} ({s_type}) but is listed in the "
+                    f"{batch_type_label(b_type)} ({b_type}) batch "
+                    f"{b.get('batch_name') or b.get('batch_id')}. Remove them from that batch or correct their batch type on the student's page.",
                     student_id=sid, student_name=s.get("student_name")
                 ))
 

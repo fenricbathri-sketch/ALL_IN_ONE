@@ -537,7 +537,14 @@ def _ensure_active_data_load():
         except Exception as e:
             print(f"[STARTUP] Could not parse saved DB config: {e}", flush=True)
 
-    if is_master_cleared_db():
+    # Load master data directly from the database as the single source of truth
+    data = load_master_data_db()
+    batches = load_master_batches_db()
+    cleared = is_master_cleared_db()
+    # The master_cleared flag (the engine's own Clear all) only means "empty, never re-seed". Under Clevermate the students
+    # and batches come from Clevermate's tables, which never remove that flag: a stale flag used to hide every new student
+    # ("No master students or batches exist", 2026-12-15). Data that exists is always loaded; the flag only stops seeding.
+    if cleared and not (data.get("students") or data.get("coaches") or batches):
         ACTIVE_DATA["students"] = []
         ACTIVE_DATA["coaches"] = []
         ACTIVE_DATA["batches"] = []
@@ -547,15 +554,14 @@ def _ensure_active_data_load():
         _apply_clevermate_profile(base_cfg)
         return
 
-    # Load master data directly from SQLite database as the single source of truth
-    data = load_master_data_db()
-    if not data.get("coaches") and not is_master_cleared_db():
+    if not data.get("coaches") and not cleared:
         seed_october_baseline_if_missing()
         data = load_master_data_db()
+        batches = load_master_batches_db()
 
     ACTIVE_DATA["students"] = data.get("students", [])
     ACTIVE_DATA["coaches"] = data.get("coaches", [])
-    ACTIVE_DATA["batches"] = load_master_batches_db()
+    ACTIVE_DATA["batches"] = batches
     ACTIVE_DATA["parsing_errors"] = data.get("parsing_errors", [])
     ACTIVE_DATA["filename"] = data.get("last_filename") or ("Master Data" if (ACTIVE_DATA["students"] or ACTIVE_DATA["batches"]) else "Empty (Clean Slate)")
     ACTIVE_DATA["upload_timestamp"] = data.get("last_upload_timestamp") or ""

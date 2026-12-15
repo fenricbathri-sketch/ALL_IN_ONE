@@ -9,13 +9,14 @@
  *   useCoachPanel().open()   from code
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, Gauge, ListOrdered, Plane } from 'lucide-react';
+import { CalendarCheck, Gauge, ListOrdered, Pencil, Plane } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Alert, Badge, Card, Drawer, Skeleton } from '../../components/ui';
+import { Alert, Badge, Button, Card, Drawer, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/cx';
 import { displayCoachName } from '../../../shared/names';
 import { levelCode, levelTitle } from '../../../shared/levels';
-import { useCoaches, type CoachOption } from '../schedule/lookups';
+import { resetCoachCache, useCoaches, type CoachOption } from '../schedule/lookups';
+import { CoachRuleForm, type Coach as CoachRulesRow } from './CoachRules';
 import { coachAtt, type CoachPeriod } from '../coachAttendance/api';
 import { apiFetch } from '../../lib/api';
 import { useLiveVersion } from '../../lib/useLiveVersion';
@@ -59,8 +60,10 @@ interface SchedulingRow {
   default_tier?: Tier | null;
   departed_at?: string | null;
   general_availability?: Availability | null;
+  preferred_availability?: Availability | null;
   daily_caps?: number[] | null;
 }
+const hasWindows = (a?: Availability | null) => !!a && Object.values(a).some((w: [string, string][]) => w.length > 0);
 type Tier = 'PRIMARY' | 'NORMAL' | 'LAST_RESORT';
 const TIER_LABEL: Record<Tier, string> = { PRIMARY: 'Primary', NORMAL: 'Normal', LAST_RESORT: 'Last resort' };
 const TYPE_LABEL: Record<string, string> = { G: 'Group', L: 'Squad', I: 'Individual' };
@@ -75,7 +78,9 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
   const { config } = useAcademyConfig();
   const found = findCoach(coaches, coach);
   const month = todayISO().slice(0, 7);
-  const [rules, setRules] = useState<SchedulingRow | null>(null);
+  const [rules, setRules] = useState<(SchedulingRow & Partial<CoachRulesRow>) | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState('');
   const [att, setAtt] = useState<CoachPeriod | null>(null);
   const [classes, setClasses] = useState<ClassesAnswer | null>(null);
   const [error, setError] = useState('');
@@ -85,7 +90,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
   useEffect(() => {
     if (!found) return;
     let alive = true;
-    apiFetch<{ coaches: SchedulingRow[] }>('/api/coaches/scheduling')
+    apiFetch<{ coaches: (SchedulingRow & Partial<CoachRulesRow>)[] }>('/api/coaches/scheduling')
       .then((r) => alive && setRules(r.coaches.find((x) => x.profile_id === found.profile_id) || null))
       .catch((e) => alive && setError(e.message));
     apiFetch<ClassesAnswer>(`/api/coaches/${found.profile_id}/classes?month=${month}`)
@@ -108,6 +113,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
   const max = rules?.monthly_max ?? null;
   const history = att ? [...att.rows].sort((a, b) => (b.class_date + b.start_time).localeCompare(a.class_date + a.start_time)) : [];
   return (
+    <>
     <Drawer
       open
       onClose={onClose}
@@ -174,10 +180,19 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
           </section>
 
           <section aria-label="Weekly working hours">
-            <h3 className="text-xs font-semibold text-fg-muted mb-1">Weekly working hours</h3>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <h3 className="text-xs font-semibold text-fg-muted">Weekly working hours</h3>
+              {rules && <Button size="sm" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => { setSaved(''); setEditing(true); }}>Edit scheduling rules</Button>}
+            </div>
+            {saved && <Alert tone="success" className="mb-2">{saved}</Alert>}
             {rules ? (
               <>
-                <AvailabilitySummary className="text-sm" value={rules.general_availability && Object.values(rules.general_availability).some((w: [string, string][]) => w.length > 0) ? rules.general_availability : null} />
+                <AvailabilitySummary className="text-sm" value={hasWindows(rules.general_availability) ? rules.general_availability : null} />
+                {!hasWindows(rules.general_availability) && (
+                  <p className="mt-1 text-xs text-warning-800">No working hours yet: the engine cannot plan classes for this coach. Set General availability first, then Preferred timing inside it.</p>
+                )}
+                <h4 className="mt-2 text-xs font-semibold text-fg-muted">Preferred timing (tried first)</h4>
+                <AvailabilitySummary className="text-sm" value={hasWindows(rules.preferred_availability) ? rules.preferred_availability : null} />
                 {rules.daily_caps && rules.daily_caps.length === 7 && (
                   <p className="mt-1 text-xs text-fg-muted">Most classes a day: {WEEKDAYS_SHORT.map((d, i) => `${d} ${rules.daily_caps![i]}`).join(' · ')}</p>
                 )}
@@ -235,6 +250,14 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
         </div>
       )}
     </Drawer>
+    {editing && rules && (
+      <CoachRuleForm
+        coach={{ ...rules, full_name: rules.full_name || found?.full_name || name } as CoachRulesRow}
+        onClose={() => setEditing(false)}
+        onSaved={(t) => { setEditing(false); setSaved(t); resetCoachCache(); setTick((x) => x + 1); }}
+      />
+    )}
+    </>
   );
 };
 

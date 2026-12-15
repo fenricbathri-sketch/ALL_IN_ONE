@@ -18,7 +18,8 @@ import { Availability, normalizeAvailability, WEEKDAYS_SHORT } from '../../../sh
 import { useAcademyConfig } from '../academy/api';
 import { resetCoachCache } from '../schedule/lookups';
 
-interface Coach {
+/** One coach as GET /api/coaches/scheduling returns it (also opened from the coach profile panel). */
+export interface Coach {
   profile_id: string;
   full_name: string;
   username: string;
@@ -109,7 +110,20 @@ export const CoachRules: React.FC = () => {
   );
 };
 
-const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg: string) => void }> = ({ coach, onClose, onSaved }) => {
+const hasWindows = (a: Availability) => Object.values(a || {}).some((w) => w.length > 0);
+
+/** The union of two weekly availabilities (each day's windows of both, duplicates once). */
+function mergeAvailability(a: Availability, b: Availability): Availability {
+  const out: Availability = {};
+  for (let d = 0; d < 7; d++) {
+    const k = String(d);
+    const seen = new Set<string>();
+    out[k] = [...(a[k] || []), ...(b[k] || [])].filter((w) => !seen.has(w.join('-')) && seen.add(w.join('-')));
+  }
+  return normalizeAvailability(out);
+}
+
+export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg: string) => void }> = ({ coach, onClose, onSaved }) => {
   const { config } = useAcademyConfig();
   const [f, setF] = useState({
     engine_key: coach.engine_key,
@@ -208,6 +222,14 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
         <Field label="Preferred timing" hint="Tried first; must lie inside the general availability" error={errors.preferred_availability}>
           {config && <AvailabilityEditor config={config} value={preferred} onChange={setPreferred} />}
         </Field>
+        {hasWindows(preferred) && !hasWindows(general) && (
+          <Alert tone="warning">
+            <p>Preferred timing must lie inside the general availability, and this coach has no general availability yet, so the engine cannot plan any class for them.</p>
+            <Button size="sm" variant="secondary" className="mt-2" onClick={() => setGeneral(mergeAvailability(general, preferred))}>
+              Add these hours to general availability
+            </Button>
+          </Alert>
+        )}
         {config?.morning.enabled && (
           <Field label="Morning availability" hint={`Only used for students who prefer Morning (${config.morning.opens}–${config.morning.closes})`}>
             <AvailabilityEditor config={config} value={morning} onChange={setMorning} allowMorning />
