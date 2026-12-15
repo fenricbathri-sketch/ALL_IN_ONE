@@ -1,19 +1,12 @@
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
-# Records saved before 2026-12-04 keep the student's rating under this older key (a stored data key, not a name shown
-# anywhere); every read goes through student_rating() / StudentModel, every write uses "rating".
-OLD_RATING_KEY = "mkca_rating"
-
 
 def student_rating(record: Any, default: Any = None) -> Any:
-    """The student's rating from a raw record (dict), whichever key it was saved under."""
-    if not isinstance(record, dict):
+    """The student's rating from a raw record (dict)."""
+    if not isinstance(record, dict) or record.get("rating") is None:
         return default
-    for key in ("rating", OLD_RATING_KEY):
-        if record.get(key) is not None:
-            return record[key]
-    return default
+    return record["rating"]
 
 class StudentModel(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -107,9 +100,6 @@ class StudentModel(BaseModel):
                 prefix = raw_batch_str[:1].upper() if raw_batch_str else "G"
                 values["batch_type"] = prefix if prefix in ("G", "L", "I") else "G"
 
-            if values.get("rating") is None and values.get(OLD_RATING_KEY) is not None:
-                values["rating"] = values[OLD_RATING_KEY]  # a record saved before the 2026-12-04 rename
-            values.pop(OLD_RATING_KEY, None)
             if values.get("rating") is not None:
                 try:
                     values["rating"] = float(values["rating"])
