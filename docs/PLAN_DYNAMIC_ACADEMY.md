@@ -110,14 +110,15 @@ engine's defaults file and new settings (stored and passed on, **not used by any
 | Check | Result |
 |---|---|
 | Golden snapshot | 547 of 547 identical for both configurations, also with the new configuration and the old engine |
-| Scheduler tests on SQLite | 764 passed, 2 skipped (739 + 4 of step 0 + 21 new; one new test runs on Postgres only) |
-| Scheduler tests on Postgres | 752 passed, 14 skipped (they use SQLite files of their own) |
+| Scheduler tests on SQLite | 764 passed, 1 skipped (739 + 4 of step 0 + 21 new) |
+| Scheduler tests on Postgres | 749 passed, 16 skipped (they use SQLite files of their own) |
 | KPI gate | 3 of 3 pass, baseline not changed |
 | Web lint; offline security; unit tests | clean; 54 passed; 226 passed |
 | Database tests | 381 passed (366 + 1 of step 0 + 7 configuration + 7 dry run) |
 
-The three Postgres tests added last (the engine reads the new settings through the database view; both engines record the version) were run
-with their own file and four related ones; the complete run before them had 749 passed and 16 skipped.
+After these complete runs three tests were added for Postgres (the engine reads the new settings through the database view; both engines
+record the version). They passed with their own file and four related ones. So the next complete runs should give 764 passed and 2 skipped on
+SQLite, 752 passed and 14 skipped on Postgres, plus the tests of the next step.
 
 **Waiting for the owner:** the dry run and the migration on the live database. Both were rehearsed on throw-away databases only. Order and
 what a correct report looks like: `docs/DEPLOYMENT.md`, "Dynamic academy, step 1".
