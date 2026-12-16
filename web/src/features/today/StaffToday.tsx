@@ -238,7 +238,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
           </KpiRow>
 
           {/* ── Main chart + today's split ── */}
-          <div className="grid lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <ChartCard
               className="lg:col-span-2"
               icon={<BarChart3 className="w-4 h-4" />}
@@ -307,12 +307,12 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
             </ChartCard>
           </div>
 
-          <div className="grid lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <MonthHealthCards />
           </div>
 
           {/* ── Coach load · quota · fees ── */}
-          <div className="grid lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <ChartCard
               icon={<Users className="w-4 h-4" />}
               title="Coach load this month"
@@ -384,7 +384,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
           </div>
 
           {/* ── Lists that need a person ── */}
-          <div className="grid lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {fees.state !== 'off' && <ScheduleCard />}
 
             <Card>
