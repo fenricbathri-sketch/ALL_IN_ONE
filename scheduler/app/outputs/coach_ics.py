@@ -2,6 +2,7 @@ import re
 from datetime import datetime, timedelta
 from typing import List, Dict, Any
 from app.branding import ACADEMY_NAME
+from app.config import main_batch_type
 
 def parse_time_slot(date_str: str, time_slot: str):
     """
@@ -48,7 +49,7 @@ def generate_coach_ics(coach_name: str, scheduled_classes: List[Dict[str, Any]])
         time_slot = cls.get("time_slot", "05:00 PM - 06:00 PM")
         class_id = cls.get("class_id", "CLS_UNKNOWN")
         level = cls.get("student_level", "Chess Class")
-        batch_type = cls.get("batch_type", "G")
+        batch_type = cls.get("batch_type", main_batch_type())
         
         stu_names = cls.get("student_names", [])
         stu_ids = cls.get("student_ids", [])

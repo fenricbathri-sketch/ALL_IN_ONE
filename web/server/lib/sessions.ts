@@ -3,6 +3,8 @@
  * Pure functions (no I/O) so they are unit-tested in server/lib/sessions.test.ts.
  */
 
+import { academyBatchCode, BatchTypeRef } from '../../shared/academyConfig';
+
 export interface EngineClass {
   class_id: string;
   date: string; // YYYY-MM-DD
@@ -80,6 +82,8 @@ export function mapEngineClasses(
     coachIdByName: Map<string, string | null>;
     studentIdByCode: Map<string, string>;
     levelByName: Map<string, number | null>;
+    /** The academy's batch types: a class is stored with the academy's code (the engine calls the standard's Squad "L"). */
+    batchTypes: BatchTypeRef[];
     /** Force delete (owner 2026-12-04): engine names / student codes deleted for good (upper case). */
     forgottenCoaches?: Set<string>;
     forgottenStudents?: Set<string>;
@@ -139,8 +143,7 @@ export function mapEngineClasses(
       coach_name: c.coach_name,
       batch_id: c.batch_name || null,
       batch_label: c.batch_name || null,
-      // The engine's "L" is Clevermate's Squad (S).
-      batch_type: c.batch_type === 'L' ? 'S' : c.batch_type && ['G', 'S', 'I'].includes(c.batch_type) ? c.batch_type : null,
+      batch_type: academyBatchCode({ batch_types: maps.batchTypes }, c.batch_type),
       level: levelName ? maps.levelByName.get(levelName.toLowerCase()) ?? null : null,
       level_name: levelName,
       // M2.08: the engine says what is a tournament (no more guessing from the batch name)

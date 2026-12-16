@@ -15,12 +15,13 @@
  */
 import type { Check } from './checks';
 import { mapEngineClasses, type EngineClass } from '../../server/lib/sessions';
+import type { BatchTypeRef } from '../../shared/academyConfig';
 
 const AREA = 'Engine ↔ Clevermate' as const;
 /** Student codes held by an engine batch (its stored JSON list; anything unreadable counts as empty). */
 const SEATS = (b: string) => `(case when jsonb_typeof(scheduler.try_jsonb(${b}.student_ids_json)) = 'array' then scheduler.try_jsonb(${b}.student_ids_json) else '[]'::jsonb end)`;
-/** Clevermate's batch type letter → the engine's (Squad S is the engine's L). */
-const ENGINE_TYPE = (t: string) => `(case when ${t} = 'S' then 'L' else ${t} end)`;
+/** The academy's code of a batch type → the engine's. */
+const ENGINE_TYPE = (t: string) => `coalesce((select bt.engine_code from public.academy_batch_types bt where bt.code = ${t}), ${t})`;
 
 export const ENGINE_SYNC_CHECKS: Check[] = [
   {
@@ -123,6 +124,8 @@ export const ENGINE_SYNC_CHECKS: Check[] = [
 // ───────────────────────────── Published months vs the engine's months ─────────────────────────────
 
 export interface MonthMaps {
+  /** The academy's batch types (the engine has its own code for some). */
+  batchTypes: BatchTypeRef[];
   coachIdByName: Map<string, string | null>;
   studentIdByCode: Map<string, string>;
   levelByName: Map<string, number | null>;
@@ -196,6 +199,7 @@ export async function loadPublishedMonth(rows: Rows, month: string) {
   const coaches = await rows(`select coach_name, profile_id from public.scheduler_coach_map()`);
   const students = await rows(`select id, student_code from public.students where student_code is not null`);
   const levels = await rows(`select name, level from public.level_names`);
+  const types = await rows(`select code, engine_code, name, aliases, min_size, max_size, one_on_one, sort_order from public.academy_batch_types`);
   const sessions = await rows(`select s.session_key, s.class_date::text as class_date,
                                       coalesce(array_agg(x.student_id::text) filter (where x.student_id is not null), '{}') as student_ids
                                from public.class_sessions s left join public.class_session_students x on x.session_id = s.id
@@ -206,6 +210,7 @@ export async function loadPublishedMonth(rows: Rows, month: string) {
     coachIdByName: new Map(coaches.map((c) => [String(c.coach_name).trim().toLowerCase(), c.profile_id])),
     studentIdByCode: new Map(students.map((s) => [String(s.student_code).toUpperCase(), String(s.id)])),
     levelByName: new Map(levels.map((l) => [String(l.name).toLowerCase(), l.level])),
+    batchTypes: types as MonthMaps['batchTypes'],
     codeById: new Map(students.map((s) => [String(s.id), String(s.student_code)])),
   };
   return { maps, published: sessions as PublishedSession[], quotas: quotas as { student_id: string; quota: number }[] };

@@ -12,7 +12,7 @@ import type { PersonOption } from '../people/api';
 import { engine, EngineClass } from './engineApi';
 import { addStudentProposal, cancelProposal, Checked, checkChange, moveProposal, newClassProposal, Proposal, removeStudentProposal, saveChange } from './changes';
 import { Override, RuleProblems } from './RuleProblems';
-import { batchLabel } from './shared';
+import { useBatchTypes } from '../academy/batchTypes';
 import { levelNumber, useCoaches, useStartTimes } from './lookups';
 import { useAcademyConfig } from '../academy/api';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
@@ -32,12 +32,14 @@ export interface EditorState {
 export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; onSaved: (msg: string) => void }> = ({ state, onClose, onSaved }) => {
   const { mode, cls } = state;
   const { config } = useAcademyConfig();
+  const types = useBatchTypes();
   const coaches = useCoaches();
   const [date, setDate] = useState(cls?.date || state.date || '');
   const [slot, setSlot] = useState(state.time_slot || cls?.time_slot || '');
   const [coach, setCoach] = useState(state.coach_name || cls?.coach_name || '');
   const [level, setLevel] = useState(cls?.student_level || '');
-  const [btype, setBtype] = useState(cls?.batch_type || 'G');
+  const [pickedType, setBtype] = useState(cls?.batch_type || '');
+  const btype = pickedType || types.main.engine_code;
   const [roster, setRoster] = useState<{ id: string; name: string }[]>(
     mode === 'edit' && cls ? cls.student_ids.map((id, i) => ({ id, name: cls.student_names[i] || id })) : state.student ? [state.student] : []
   );
@@ -49,7 +51,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
   const starts = useStartTimes(date);
   const slotOptions = starts.some((s) => s.label === slot) || !slot ? starts : [{ label: slot, value: slot }, ...starts];
 
-  const cap = config?.batch_types.find((b) => b.engine_code === btype)?.max_size ?? (btype === 'I' ? 1 : btype === 'L' ? 4 : 8);
+  const cap = (types.find(btype) ?? types.main).max_size;
   const levelNum = levelNumber(level);
   const eligible = coaches.filter((c) => c.active && (levelNum == null || c.levels.some((l) => l.level === levelNum)));
   const coachList = eligible.some((c) => c.engine_key === coach) || !coach ? eligible : [...eligible, ...coaches.filter((c) => c.engine_key === coach)];
@@ -171,7 +173,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
                 </Field>
                 <Field label="Batch type" htmlFor="ce-bt">
                   <Select id="ce-bt" value={btype} onChange={(e) => setBtype(e.target.value)}>
-                    {(config?.batch_types || []).map((b) => <option key={b.code} value={b.engine_code}>{b.name} (max {b.max_size})</option>)}
+                    {types.list.map((b) => <option key={b.code} value={b.engine_code}>{b.name} (max {b.max_size})</option>)}
                   </Select>
                 </Field>
               </>
@@ -186,7 +188,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
           </div>
         )}
 
-        <Field label={mode === 'add_student' ? 'Add students' : 'Students'} hint={`${roster.length} of ${cap} seats${cls ? ` · ${batchLabel(cls.batch_type)}` : ''}`}>
+        <Field label={mode === 'add_student' ? 'Add students' : 'Students'} hint={`${roster.length} of ${cap} seats${cls ? ` · ${types.name(cls.batch_type)}` : ''}`}>
           <div className="space-y-2">
             <ul className="flex flex-wrap gap-1">
               {roster.map((r) => (
@@ -216,7 +218,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
                 setPickerIds([]);
               }}
             />
-            {over && <Alert tone="warning">That is more than the {cap} seats a {batchLabel(btype)} class has. The rule check will list it.</Alert>}
+            {over && <Alert tone="warning">That is more than the {cap} seats a {types.name(btype)} class has. The rule check will list it.</Alert>}
             {date && (
               <Candidates date={date} level={level || cls?.student_level || ''} btype={btype} have={roster.map((r) => r.id)}
                 onAdd={(r) => setRoster((x) => (x.some((y) => y.id === r.id) ? x : [...x, r]))} />
@@ -283,12 +285,13 @@ const CancelClass: React.FC<{ cls: EngineClass; onDone: (msg: string) => void }>
 const Candidates: React.FC<{ date: string; level: string; btype: string; have: string[]; onAdd: (r: { id: string; name: string }) => void }> = ({ date, level, btype, have, onAdd }) => {
   const month = date.slice(0, 7);
   const { data } = useEngine(() => engine.effective(month), [month]);
+  const types = useBatchTypes();
   const [q, setQ] = useState('');
   const list = useMemo(() => {
     if (!data) return [];
     const busy = new Set((data.scheduled_classes || []).filter((c) => c.date === date).flatMap((c) => c.student_ids || []));
     const lvl = level.toLowerCase();
-    const type = String(btype || '').toUpperCase().charAt(0);
+    const type = types.find(btype)?.code;
     const needle = q.trim().toLowerCase();
     const taken = new Set(have);
     return ((data.student_schedules || []) as any[])
@@ -304,12 +307,12 @@ const Candidates: React.FC<{ date: string; level: string; btype: string; have: s
         if (busy.has(s.student_id)) notes.push('has a class this day');
         if (!s.student_level || s.student_level === 'Unassigned') notes.push('level unknown');
         else if (lvl && String(s.student_level).toLowerCase() !== lvl) notes.push('different level');
-        if (['G', 'L', 'I'].includes(type) && String(s.batch_type || '').toUpperCase().charAt(0) !== type) notes.push('different batch type');
+        if (type && types.find(s.batch_type)?.code !== type) notes.push('different batch type');
         return { id: String(s.student_id), name: String(s.student_name || s.student_id), level: String(s.student_level || ''), type: String(s.batch_type || ''), missing, notes, onBreak };
       })
       .sort((a, b) => Number(a.onBreak) - Number(b.onBreak) || Number(b.missing > 0) - Number(a.missing > 0) || a.notes.length - b.notes.length || a.name.localeCompare(b.name))
       .slice(0, 30);
-  }, [data, date, level, btype, q, have]);
+  }, [data, date, level, btype, q, have, types]);
   if (!data) return null;
   return (
     <div className="rounded-md border border-border">
@@ -322,7 +325,7 @@ const Candidates: React.FC<{ date: string; level: string; btype: string; have: s
           {list.map((c) => (
             <li key={c.id} className="px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs">
               <StudentName code={c.id} className="font-medium text-fg">{displayStudentName(c.name)}</StudentName>
-              <span className="text-fg-muted">{c.id} · {c.level} · {batchLabel(c.type)}</span>
+              <span className="text-fg-muted">{c.id} · {c.level} · {types.name(c.type)}</span>
               {c.missing > 0 && <Badge tone="danger">missing {c.missing}</Badge>}
               {c.notes.map((n) => <Badge key={n} tone="warning">{n}</Badge>)}
               <Button size="sm" variant="ghost" className="ml-auto" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => onAdd({ id: c.id, name: c.name })}>Add</Button>

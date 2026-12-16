@@ -14,7 +14,8 @@ import assert from 'node:assert/strict';
 import { HttpError } from '../core/http';
 import type { RouteContext } from '../core/router';
 import { handoverRoutes, handoverDeps } from '../routes/handover';
-import { requestLine, scheduleRequestText } from '../../shared/handover';
+import { batchTypeNames, requestLine, scheduleRequestText } from '../../shared/handover';
+import { STANDARD_BATCH_TYPES } from '../../shared/academyConfig';
 
 const ORIG = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const COVER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -72,7 +73,7 @@ beforeEach(() => {
     },
     rpc: async () => ({ ok: true, id: BREAK }),
     profiles: async (ids: string[]) => new Map(ids.map((id) => [id, { name: id === COVER ? 'Coach Beta' : id === OTHER ? 'Coach Gamma' : 'Coach Alpha', active: true }])),
-    batchTypeNames: async () => ({ I: 'Individual', S: 'Squad', G: 'Group' }),
+    batchTypeNames: async () => batchTypeNames(STANDARD_BATCH_TYPES),
     breaks: async () => [],
     breakById: async (id: string) => (id === BREAK ? { id: BREAK, coach_id: ORIG, date_from: day(4), date_to: day(20), status: 'active' } : null),
     handovers: async () => [],
@@ -169,7 +170,7 @@ test('suggestions come back with Clevermate ids; Undo only for a coach handover 
 
 test('Copy Schedule Request: Date, Day, Time and Batch Type only — never a student', () => {
   const full = POOL.slice(0, 3).map((c) => ({ ...c, student_names: ['Secret Child Name'], student_ids: ['ZZSECRET1'], batch_name: 'Secret Batch', level: 'Level 9' }));
-  const txt = scheduleRequestText(full.map((c) => requestLine(c, { I: 'Individual' })), { coachName: 'Coach Beta' });
+  const txt = scheduleRequestText(full.map((c) => requestLine(c, batchTypeNames(STANDARD_BATCH_TYPES))), { coachName: 'Coach Beta' });
   assert.ok(!/Secret|ZZSECRET|Level 9|Made Up/.test(txt), txt);
   assert.match(txt, /1\. 4 Mar 2030 · Monday · 06:00 PM – 07:00 PM · Group/);
   assert.match(txt, /2\. 5 Mar 2030 · Tuesday · 06:00 PM – 07:00 PM · Individual \(1-to-1\)/);

@@ -16,6 +16,8 @@ from collections import Counter, defaultdict
 from datetime import date
 from typing import Any, Dict, List, Optional
 
+from app.engine.reason_text import type_words
+
 CHECK_SKIP = ("STUDENT_MONTHLY_COUNT", "PUBLISHED_MONTH", "PAST_CLASS")   # counted separately / the history is history
 MONTHS_NEEDED = 2                                                       # Q67
 
@@ -101,7 +103,7 @@ def _explain(v1: Dict[str, Any], v2: Dict[str, Any], changes: Dict[str, Any]) ->
         out.append(f"First-choice times {b} % against {a} % (students with ranked times).")
     if d("one_student_group_squad_classes"):
         out.append(f"{abs(d('one_student_group_squad_classes'))} {'more' if d('one_student_group_squad_classes') > 0 else 'fewer'} "
-                   f"Group / Squad classes with only one student ({v2.get('one_student_group_squad_classes')} against "
+                   f"{type_words('{shared_types}')} classes with only one student ({v2.get('one_student_group_squad_classes')} against "
                    f"{v1.get('one_student_group_squad_classes')}): joining existing classes is preferred.")
     if d("classes_without_backup"):
         out.append(f"{abs(d('classes_without_backup'))} {'more' if d('classes_without_backup') > 0 else 'fewer'} classes with no coach free to "

@@ -1,6 +1,6 @@
 from typing import List, Dict, Any
 from app.branding import ACADEMY_NAME
-from app.config import fallback_level
+from app.config import fallback_level, main_batch_type
 from datetime import datetime
 from app.models.schedule import ScheduleResult
 from app.utils.time_utils import parse_time_slot_sort_key
@@ -50,7 +50,7 @@ def format_student_schedules(result: ScheduleResult, master_students: List[Dict[
                 "student_id": sid,
                 "student_name": s.get("student_name", "").strip(),
                 "student_level": s.get("student_level", fallback_level("Basic 1")),
-                "batch_type": s.get("batch_type", "G")
+                "batch_type": s.get("batch_type", main_batch_type())
             }
 
     # Group classes by student_id
@@ -79,7 +79,7 @@ def format_student_schedules(result: ScheduleResult, master_students: List[Dict[
                     "student_id": sid,
                     "student_name": sname,
                     "student_level": cls.student_level or fallback_level("Basic 1"),
-                    "batch_type": cls.batch_type or "G"
+                    "batch_type": cls.batch_type or main_batch_type()
                 }
 
     # Gather all unique student IDs from master_students and scheduled classes
@@ -92,7 +92,7 @@ def format_student_schedules(result: ScheduleResult, master_students: List[Dict[
             "student_id": sid,
             "student_name": student_names_map.get(sid, sid),
             "student_level": fallback_level("Basic 1"),
-            "batch_type": "G"
+            "batch_type": main_batch_type()
         })
 
         classes = student_classes_map.get(sid, [])
@@ -173,7 +173,7 @@ def generate_student_ics(student_id_or_name: str, scheduled_classes: List[Dict[s
         time_slot = cls.get("time_slot", "05:00 PM - 06:00 PM")
         class_id = cls.get("class_id", "CLS_UNKNOWN")
         level = cls.get("student_level", fallback_level("Basic 1"))
-        batch_type = cls.get("batch_type", "G")
+        batch_type = cls.get("batch_type", main_batch_type())
         coach_name = cls.get("coach_name", "Assigned Coach")
 
         start_dt, end_dt = parse_time_slot(date_str, time_slot)

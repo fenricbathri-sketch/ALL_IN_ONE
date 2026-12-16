@@ -30,14 +30,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from app.config import batch_max_capacity, level_number, normalize_batch_type
+from app.config import batch_max_capacity, batch_type_config, batch_type_label, batch_type_rank, level_number, level_rule, main_batch_type, may_start_class, normalize_batch_type
 from app.engine.coach_selector import NewPlacementCoachRules
 from app.engine.dynamic_scheduler import PlacementState, weekly_partition
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, is_slot_in_preference, parse_time_to_minutes
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 PLAN_DAYS = WEEKDAYS[:6]           # Q78: the engine plans regular classes Monday–Saturday only
-TYPE_ORDER = {"G": 0, "L": 1, "I": 2}
 
 # Costs per class (positive = avoided). The labels and owner-editable values live in the engine policy (H2).
 DEFAULT_COSTS = {
@@ -100,6 +99,8 @@ class StudentIn:
     possible: int = 0
     reason: Optional[str] = None
     owed: int = 0                               # H9 upgrade 3: classes short in the last months (priority only, never extra classes)
+    type_rank: int = 0                          # whose batch type is placed first (config.batch_type_rank)
+    weight: float = 1.0                         # the batch type's distribution weight: what a class of this student is worth
 
 
 @dataclass
@@ -116,6 +117,7 @@ class Session:
     members_min: int = 0
     class_by_date: Dict[str, Any] = field(default_factory=dict)
     min_size: int = 0                           # the batch type's minimum (Academy Configuration)
+    blocked: bool = False                       # the batch type starts no new class under its minimum
     held: int = 0                               # golden Group class: seats held for strict students (H4)
     allowed_ns: Optional[int] = None            # join: seats the other students may take (free minus held)
     coach_cost: int = 0                         # H9 9: opening it, summed over its dates (fair golden / weekend share, compact days)
@@ -146,7 +148,7 @@ class MonthModel:
     costs: Dict[str, int]
     weeks: int
     notes: List[str] = field(default_factory=list)
-    mixed: bool = False                         # Mixed build: one level apart allowed when nothing else fits
+    level_apart: Set[str] = field(default_factory=set)  # students whose batch type lets levels share a class when nothing else fits
     duration: int = 60                          # class length in minutes (Academy Configuration)
     golden: Optional["GoldenContext"] = None    # H4: the golden-hour policy of this build (None = switched off)
     backup_of: Dict[int, List[str]] = field(default_factory=dict)   # H9 1: new session -> coaches who could cover it
@@ -199,11 +201,6 @@ def golden_only(s: "StudentIn", weekday: str, start: int) -> bool:
     return bool(s.strict) or s.starts_by_wd.get(weekday) == [start]
 
 
-def level_mixing_of(config: Any) -> bool:
-    """True for a Mixed build (the Build dialog's choice, or Academy Configuration's default)."""
-    return str(getattr(config, "level_mixing", "straight") or "straight").strip().lower() == "mixed"
-
-
 def _student_key(s: StudentIn) -> tuple:
     """
     Stable order from what the student is, not who: everything the model reads about the student comes first (dates
@@ -214,7 +211,7 @@ def _student_key(s: StudentIn) -> tuple:
     sig = tuple((wd, tuple(s.dates_by_wd.get(wd, [])), tuple(s.starts_by_wd.get(wd, []))) for wd in WEEKDAYS)
     day_prefs = tuple(str(s.model.get_day_preference(wd) or "") for wd in PLAN_DAYS)
     extra = tuple(sorted((d, tuple(v)) for d, v in s.extra_dates.items()))
-    return (TYPE_ORDER.get(s.btype, 3), s.lnum, 0 if s.strict else 1, sig, tuple(s.ranked), s.quota,
+    return (s.type_rank, s.lnum, 0 if s.strict else 1, sig, tuple(s.ranked), s.quota,
             tuple(sorted(s.preferred_days)), 1 if s.avoid_back_to_back else 0, day_prefs,
             str(getattr(s.model, "preferred_coach", "") or ""), extra, str(getattr(s.model, "start_date", "") or ""), s.sid)
 
@@ -250,8 +247,6 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     costs = {**DEFAULT_COSTS, **(costs or {})}
     backup = _backup_finder(state, rules, duration=int(getattr(state, "duration", 60) or 60)) if costs.get("no_backup") else None
     gstarts = golden.starts if golden is not None else {}
-    level_apart_ok = set(level_apart_ok or ())
-    mixed = level_mixing_of(config)
     duration = int(getattr(state, "duration", 60) or 60)
     dates = sorted(target_dates)
     today_iso = today.isoformat() if today else ""
@@ -313,13 +308,14 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                         rank_weight=(1.0 if confirmed else 0.5) if ranked else 0.0,
                         preferred_days=set(p.preferred_days) if p is not None else set(),
                         avoid_back_to_back=bool(p is not None and p.avoid_back_to_back), model=st, extra_dates=extra,
-                        kind=G.student_kind(strict, ranked, gstarts), owed=int((owed or {}).get(sid, 0) or 0))
+                        kind=G.student_kind(strict, ranked, gstarts), owed=int((owed or {}).get(sid, 0) or 0),
+                        type_rank=batch_type_rank(btype, config), weight=batch_type_config(btype, config).distribution_weight if btype else 1.0)
         if q <= 0:
             sin.reason = "QUOTA_NOT_GIVEN: No monthly class count was given for this student, so nothing was placed."
         elif lnum is None:
             sin.reason = f"LEVEL_UNKNOWN: Level '{st.student_level}' is not one of the academy's levels. Set the student's level first."
         elif not btype:
-            sin.reason = "BATCH_TYPE_UNKNOWN: The student has no batch type (Individual / Squad / Group), so no class can be matched."
+            sin.reason = f"BATCH_TYPE_UNKNOWN: The student has no batch type ({' / '.join(b.name for b in config.batch_types.values())}), so no class can be matched."
         elif not rules.qualified_coaches(st.student_level):
             sin.reason = (f"NO_QUALIFIED_COACH: No coach is listed for '{st.student_level}' (Settings → Engine rules → "
                           f"Trainer priority matrix).")
@@ -376,7 +372,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
         needs[(s.btype, s.level)].append(s)
     coach_day_cap: Dict[Tuple[str, str], int] = {}
     cap_cache: Dict[Tuple[str, str, int], int] = {}
-    for (bt, lvl) in sorted(needs, key=lambda k: (TYPE_ORDER.get(k[0], 3), level_number(k[1], config) or 99, k[0], k[1])):
+    for (bt, lvl) in sorted(needs, key=lambda k: (batch_type_rank(k[0], config), level_number(k[1], config) or 99, k[0], k[1])):
         studs = needs[(bt, lvl)]
         for coach in rules.qualified_coaches(lvl):
             for wd in PLAN_DAYS:
@@ -399,7 +395,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                     key = (coach, wd)
                     coach_day_cap[key] = min(coach_day_cap[key], left) if key in coach_day_cap else left
                     sess = Session(idx=len(sessions), kind="new", weekday=wd, start=t, coach=coach, btype=bt, level=lvl,
-                                   dates=free_dates, cap=batch_max_capacity(bt, config), min_size=_min_size(bt, config))
+                                   dates=free_dates, cap=batch_max_capacity(bt, config), min_size=_min_size(bt, config), blocked=not may_start_class(bt, 1, config))
                     if golden is not None:
                         held, _ = G.held_for(golden.policy, wd, t, bt, golden.month, gstarts)
                         # a new class: the hold opens when it would leave the batch under the minimum (release mode: none held)
@@ -444,9 +440,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                     comp, _ = cls.join_compatibility(s.level, s.btype, config)
                     if comp is None:
                         continue
-                    if comp == "adjacent":
-                        if not (mixed or s.sid in level_apart_ok):
-                            continue
+                    if comp == "adjacent":      # (the batch type's rule allows it: a Mixed build, or a rule of its own)
                         level_rank = 1
                     my_dates.append(d)
             if not my_dates:
@@ -496,12 +490,12 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     used = {o.sess for o in options}
     mm = MonthModel(students=sins, sessions=sessions, options=options, by_student=dict(by_student), by_session=dict(by_session),
                     coach_day_cap=coach_day_cap, coach_month_max=coach_month_max, coach_month_now=coach_month_now, costs=costs,
-                    weeks=weeks, notes=notes, mixed=mixed, duration=duration, golden=golden)
+                    weeks=weeks, notes=notes, level_apart=set(level_apart_ok or ()) | {s.sid for s in sins if level_rule(s.btype, config) != "same_level"}, duration=duration, golden=golden)
     coach_load_terms(mm, coaches, state, month, costs)
     if golden is not None:
         held_n = sum(1 for x in sessions if x.held and x.idx in used)
         mm.notes.append(f"golden hour: {sum(1 for x in active if x.kind == 'strict')} strict, "
-                        f"{sum(1 for x in active if x.kind == 'prefers_golden')} prefer it, {held_n} golden Group classes hold seats")
+                        f"{sum(1 for x in active if x.kind == 'prefers_golden')} prefer it, {held_n} golden {batch_type_label(main_batch_type(config), config)} classes hold seats")
     mm.notes.append(f"{len(active)} students to place, {sum(1 for x in sessions if x.kind == 'join')} existing weekly classes, "
                     f"{sum(1 for x in sessions if x.kind == 'new' and x.idx in used)} possible new weekly classes, {len(options)} options")
     if backup is not None:
@@ -514,8 +508,8 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
 
 
 def _min_size(bt: str, config: Any) -> int:
-    b = (getattr(config, "batch_types", None) or {}).get(bt)
-    return int(getattr(b, "min_capacity", 0) or 0) if b is not None else 0
+    b = batch_type_config(bt, config)
+    return b.min_capacity if b is not None else 0
 
 
 def _backup_finder(state: PlacementState, rules: NewPlacementCoachRules, duration: int = 60):
@@ -559,6 +553,10 @@ def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlaceme
     if s.preferred_days and sess.weekday not in s.preferred_days:
         parts["not_a_preferred_day"] = costs["preferred_day_miss"]
     parts["join_or_new"] = costs["join"] if sess.kind == "join" else costs["new_class"]
+    if sess.kind == "join" and sess.members_min:
+        b = batch_type_config(sess.btype, rules.config)
+        if b is not None and b.fill_order == "balance_sizes":    # the emptier class first (default: whatever else fits best)
+            parts["fuller_class"] = 2 * sess.members_min
     if level_rank:
         parts["one_level_apart"] = costs["one_level_apart"]
     preferred = getattr(s.model, "preferred_coach", None)

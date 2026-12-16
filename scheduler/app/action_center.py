@@ -21,10 +21,10 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from app.config import batch_max_capacity, level_number, normalize_batch_type
+from app.config import active_config, batch_max_capacity, batch_type_rank, level_number, normalize_batch_type, shares_class
 from app.engine import clock, plan_cache
 from app.engine.reason_text import (
-    batch_type_word, category_text, coach_label, friendly_date, friendly_time, friendly_when, join_words, weekly_pattern_text
+    batch_type_word, category_text, coach_label, friendly_date, friendly_time, friendly_when, join_words, type_words, weekly_pattern_text
 )
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
 from app.engine.time_utils import normalize_start_time
@@ -144,7 +144,7 @@ def _fix_label(o: Dict[str, Any], needed: int, batch_type: str) -> str:
         if new == 0 and len(coaches) == 1:
             label = f"Join {coach_label(coaches[0])}'s batch, {pattern}"
             first = next((it for it in items if not it.get("is_new_slot")), None)
-            if first and batch_type in ("G", "L"):
+            if first and shares_class(batch_type):
                 cap = batch_max_capacity(batch_type)
                 label += f" ({first.get('occupancy_before', 0)}/{cap} → {first.get('occupancy_after', 1)}/{cap})"
         elif joins == 0 and len(coaches) == 1:
@@ -251,7 +251,7 @@ def _issue_item(i: Dict[str, Any]) -> Dict[str, Any]:
 # Master-data problems of a student who is missing classes: shown as a fix on their card, not as a second card
 STUDENT_DATA_LEVERS = {
     "LEVEL_UNKNOWN": ("Set {name}'s level", "student_level"),
-    "BATCH_TYPE_UNKNOWN": ("Set {name}'s batch type (G / L / I)", "batch_type"),
+    "BATCH_TYPE_UNKNOWN": ("Set {name}'s batch type ({types})", "batch_type"),
     "QUOTA_NOT_GIVEN": ("Set {name}'s classes per month", "required_classes"),
 }
 
@@ -342,7 +342,7 @@ def _merge_items(eff: Dict[str, Any], month: str) -> List[Dict[str, Any]]:
             "id": f"MERGE-{coach}-{day}-{start}-{level}-{bt}".replace(" ", "_"), "kind": "merge_idea", "group": "fyi",
             "card": "info", "title": f"{join_words(names)} alone in {coach}'s {day} {friendly_time(start)} {level} "
                                      f"{batch_type_word(bt)} class ({len(rows)} date{'s' if len(rows) != 1 else ''})",
-            "why": "Merge small batches: a one-student Group/Limited class could join another batch of the same level next month.",
+            "why": type_words("Merge small batches: a one-student {shared} class could join another batch of the same level next month."),
             "coach": coach, "status": "ready", "can_resolve": True, "best_fix": None,
             "score": merge_idea_score(len(rows)), "sort": (5, -len(rows), coach or ""),
         })
@@ -410,10 +410,10 @@ def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool
             card = by_missing[sid]
             text, field = STUDENT_DATA_LEVERS[cat]
             from app.engine.option_builder import _first_name
-            name = _first_name({"student_name": card["student_name"]})
+            text = text.format(name=_first_name({"student_name": card["student_name"]}), types=" / ".join(sorted(active_config().batch_types, key=batch_type_rank)))
             if not any(l.get("action", {}).get("field") == field for l in card["levers"]):
-                card["levers"] = card["levers"] + [{"kind": f"set_{field}", "text": text.format(name=name), "fixes": card["needed"],
-                                                    "fixes_all": True, "label": text.format(name=name), "needs_ok": False,
+                card["levers"] = card["levers"] + [{"kind": f"set_{field}", "text": text, "fixes": card["needed"],
+                                                    "fixes_all": True, "label": text, "needs_ok": False,
                                                     "action": {"student_id": sid, "field": field}}]
             card.setdefault("issue_ids", []).append(i["id"])
             continue
@@ -783,7 +783,7 @@ def student_week_api(student_id: str, month: str = Query(...), week_start: Optio
                   if c.get("date") == d_str and student_id in (c.get("student_ids") or [])]
         seats = [{"time": friendly_time(normalize_start_time(c.get("time_slot"))), "coach": resolve_coach_canonical_name(c.get("coach_name", "")),
                   "taken": len(c.get("student_ids") or []), "capacity": cap} for c in classes
-                 if c.get("date") == d_str and not c.get("is_tournament") and bt in ("G", "L")
+                 if c.get("date") == d_str and not c.get("is_tournament") and shares_class(bt)
                  and normalize_batch_type(c.get("batch_type")) == bt and str(c.get("student_level")) == level
                  and len(c.get("student_ids") or []) < cap and student_id not in (c.get("student_ids") or [])]
         days.append({"date": d_str, "day": day, "label": friendly_date(d_str), "in_month": in_month,

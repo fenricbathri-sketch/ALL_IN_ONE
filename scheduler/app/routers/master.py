@@ -7,7 +7,8 @@ because main replaces those objects.
 from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
-from app.config import is_reference_academy
+from app.config import active_config, batch_type_rank, is_reference_academy, main_batch_type
+from app.engine.reason_text import join_words
 from app.models.student import student_rating
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
@@ -160,7 +161,7 @@ def save_master_batch(req: MasterBatchRequest):
         for n in range(1, 100):
             candidate = normalize_batch_name_to_subdivision(
                 b_dict["batch_name"],
-                default_btype=b_dict.get("batch_type", "G"),
+                default_btype=b_dict.get("batch_type", main_batch_type()),
                 default_level=b_dict.get("level", fallback_level("Beginner 1")),
                 subdivision_num=n
             )
@@ -168,10 +169,11 @@ def save_master_batch(req: MasterBatchRequest):
                 break
         b_dict["batch_name"] = candidate
     
-    # Hard limits from config: batch type G / L / I, capacity (Group 8, Limited 3, Individual 1), same batch type
+    # Hard limits from config: one of the academy's batch types, its capacity, only students of that type
     b_type = normalize_batch_type(b_dict.get("batch_type"))
-    if b_type not in ("G", "L", "I"):
-        raise HTTPException(status_code=400, detail=f"Batch type must be G, L or I (got '{b_dict.get('batch_type')}').")
+    if not b_type:
+        codes = join_words(sorted(active_config().batch_types, key=batch_type_rank), "or")
+        raise HTTPException(status_code=400, detail=f"Batch type must be {codes} (got '{b_dict.get('batch_type')}').")
     clash = next((b for b in _m.ACTIVE_DATA.get("batches", []) if b.get("batch_id") != b_dict.get("batch_id")
                   and str(b.get("batch_name") or "").strip().upper() == str(b_dict.get("batch_name") or "").strip().upper()), None)
     if clash:
@@ -231,7 +233,7 @@ def delete_master_batch(batch_id: str, scope: str = Query(default="remove_from_s
     existing_batch = next((b for b in _m.ACTIVE_DATA.get("batches", []) if b.get("batch_id") == batch_id), None)
     bname = existing_batch.get("batch_name", batch_id) if existing_batch else batch_id
     blevel = existing_batch.get("level", fallback_level("Basic 1")) if existing_batch else fallback_level("Basic 1")
-    btype = existing_batch.get("batch_type", "G") if existing_batch else "G"
+    btype = existing_batch.get("batch_type", main_batch_type()) if existing_batch else main_batch_type()
     coach = existing_batch.get("fixed_trainer", "") if existing_batch else ""
 
     # Calculate affected upcoming classes vs preserved historical classes
@@ -338,10 +340,10 @@ def save_master_student(req: MasterStudentRequest):
     if not s_dict.get("batch"):
         from app.constants.batch_naming import format_batch_subdivision_name
         s_dict["batch"] = format_batch_subdivision_name(
-            s_dict.get("batch_type", "G"),
+            s_dict.get("batch_type", main_batch_type()),
             s_dict.get("student_level", fallback_level("Beginner 1")),
             1
-        ) if is_reference_academy() else s_dict.get("batch_type", "G")
+        ) if is_reference_academy() else s_dict.get("batch_type", main_batch_type())
 
     # If editing, check for scheduling-relevant conversions
     if not is_new:
@@ -379,7 +381,7 @@ def save_master_student(req: MasterStudentRequest):
         from app.config import official_levels
         if s_dict.get("student_level") in official_levels() and s_dict.get("student_level") != prev_record.get("student_level"):
             s_dict["level_unresolved"] = False
-        if s_dict.get("batch_type") in ("G", "L", "I") and s_dict.get("batch_type") != prev_record.get("batch_type"):
+        if normalize_batch_type(s_dict.get("batch_type")) and s_dict.get("batch_type") != prev_record.get("batch_type"):
             s_dict["batch_type_unresolved"] = False
     elif is_new and not s_dict.get("start_date"):
         # Added mid-month: this month's count is pro-rated from today
@@ -413,7 +415,7 @@ def delete_master_student(student_id: str, scope: str = Query(default="remove_fr
     sname = existing_student.get("student_name", student_id) if existing_student else student_id
     sbatch = (existing_student.get("assigned_batch_id") if existing_student else None) or "Unassigned"
     slevel = existing_student.get("student_level", fallback_level("Basic 1")) if existing_student else fallback_level("Basic 1")
-    sbtype = existing_student.get("batch_type", "G") if existing_student else "G"
+    sbtype = existing_student.get("batch_type", main_batch_type()) if existing_student else main_batch_type()
 
     now = clock.now()
     today_str = now.strftime("%Y-%m-%d")

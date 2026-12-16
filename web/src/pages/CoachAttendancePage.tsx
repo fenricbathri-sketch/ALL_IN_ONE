@@ -22,6 +22,7 @@ import { refreshLiveVersion, useLiveVersion } from '../lib/useLiveVersion';
 import type { CoachProfile } from '../types';
 import { useCoaches, CoachOption } from '../features/schedule/lookups';
 import { MonthPicker } from '../features/schedule/shared';
+import { useBatchTypes } from '../features/academy/batchTypes';
 import { coachAtt, CoachAttRow, CoachOverview, CoachPeriod } from '../features/coachAttendance/api';
 import { ClassRows } from '../features/coachAttendance/ClassRows';
 import { BreakdownDrawer } from '../features/coachAttendance/BreakdownDrawer';
@@ -63,7 +64,7 @@ function useLoad<T>(key: string | null, fetcher: () => Promise<T>) {
 }
 
 /** The period with one class replaced, and its numbers worked out again (the same shared formulas as the server). */
-function withRecord(p: CoachPeriod, record: CoachAttRow): CoachPeriod {
+function withRecord(p: CoachPeriod, record: CoachAttRow, typeOrder: string[]): CoachPeriod {
   if (!p.rows.some((r) => r.id === record.id)) return p;
   const rows = p.rows.map((r) => (r.id === record.id ? { ...r, ...record } : r));
   return {
@@ -71,7 +72,7 @@ function withRecord(p: CoachPeriod, record: CoachAttRow): CoachPeriod {
     rows,
     summary: summarize(rows),
     weeks: p.period.month ? weekBreakdown(rows, p.period.month) : null,
-    distribution: classDistribution(rows),
+    distribution: classDistribution(rows, typeOrder),
   };
 }
 
@@ -178,6 +179,8 @@ const CoachView: React.FC<{
   week: { from: string; to: string };
   go: (p: { mode?: Mode; month?: string; week?: string }) => void;
 }> = ({ coachId, info, today, mode, month, week, go }) => {
+  const types = useBatchTypes();
+  const typeOrder = types.all.map((b) => b.code);
   const monthData = useLoad<CoachPeriod>(`${coachId}:${month}`, () => coachAtt.month(coachId, month));
   const weekData = useLoad<CoachPeriod>(mode === 'weekly' ? `${coachId}:${week.from}` : null, () => coachAtt.range(coachId, week.from, week.to));
   const months = useLoad<{ current: string; months: string[] }>(coachId, () => coachAtt.months(coachId));
@@ -192,8 +195,8 @@ const CoachView: React.FC<{
   }, [coachId]);
 
   const onVerified = (record: CoachAttRow) => {
-    monthData.patch((d) => withRecord(d, record));
-    weekData.patch((d) => withRecord(d, record));
+    monthData.patch((d) => withRecord(d, record, typeOrder));
+    weekData.patch((d) => withRecord(d, record, typeOrder));
     refreshLiveVersion();
   };
 
@@ -331,6 +334,8 @@ const History: React.FC<{ coachId: string; months: string[]; today: string; onVe
 };
 
 const HistoryMonth: React.FC<{ coachId: string; month: string; today: string; onVerified: (r: CoachAttRow) => void }> = ({ coachId, month, today, onVerified }) => {
+  const types = useBatchTypes();
+  const typeOrder = types.all.map((b) => b.code);
   const { data, error, reload, patch } = useLoad<CoachPeriod>(`${coachId}:${month}`, () => coachAtt.month(coachId, month));
   useLiveVersion(reload, ['coach_attendance']);
   const s = data?.summary;
@@ -342,7 +347,7 @@ const HistoryMonth: React.FC<{ coachId: string; month: string; today: string; on
       />
       {error && <ErrorBox message={error} retry={reload} />}
       {!data ? (!error && <Skeleton lines={3} />) : (
-        <ClassRows rows={data.rows} today={today} empty="No classes" onVerified={(r) => { patch((d) => withRecord(d, r)); onVerified(r); }} />
+        <ClassRows rows={data.rows} today={today} empty="No classes" onVerified={(r) => { patch((d) => withRecord(d, r, typeOrder)); onVerified(r); }} />
       )}
     </section>
   );

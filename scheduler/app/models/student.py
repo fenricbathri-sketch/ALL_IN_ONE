@@ -1,6 +1,8 @@
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
+from app.config import main_batch_type, normalize_batch_type
+
 
 def student_rating(record: Any, default: Any = None) -> Any:
     """The student's rating from a raw record (dict)."""
@@ -14,7 +16,7 @@ class StudentModel(BaseModel):
     student_id: str = Field(..., description="Unique Student ID")
     student_name: str = Field(..., description="Student Name")
     student_level: str = Field(..., description="Student Level (e.g. Basic 1)")
-    batch_type: str = Field("G", description="Batch Type: G, L, or I")
+    batch_type: str = Field(default_factory=main_batch_type, description="Batch type (the engine's code, app.config.normalize_batch_type)")
     batch: Optional[str] = Field(None, description="Full Batch Name/Identity (e.g. G Beginner1)")
     rating: Optional[float] = Field(None, description="Rating")
     assigned_batch_id: Optional[str] = Field(None, description="Assigned Master Batch ID")
@@ -53,7 +55,7 @@ class StudentModel(BaseModel):
     is_active: bool = Field(True, description="Active status")
     # Set by the uploaded-schedule import when level / batch type were not given; cleared when the admin sets them
     level_unresolved: bool = Field(False, description="Level not known yet")
-    batch_type_unresolved: bool = Field(False, description="Batch type (G/L/I) not known yet")
+    batch_type_unresolved: bool = Field(False, description="Batch type not known yet")
     # Clevermate (features/06 C2): a preference change "from next month" — that month's build places the student afresh
     replan_from: Optional[str] = Field(None, description="Month (YYYY-MM) from which the student is placed afresh")
 
@@ -80,7 +82,7 @@ class StudentModel(BaseModel):
     def normalize_batch_and_level(cls, values: Any) -> Any:
         if isinstance(values, dict):
             # Infer batch_type and batch
-            raw_batch = values.get("batch") or values.get("batch_type") or "G"
+            raw_batch = values.get("batch") or values.get("batch_type") or main_batch_type()
             raw_batch_str = str(raw_batch).strip()
             if not values.get("batch") and raw_batch_str:
                 values["batch"] = raw_batch_str
@@ -91,14 +93,9 @@ class StudentModel(BaseModel):
                 if tag:
                     values["source_tag"] = tag
             
-            # A stored batch_type (G/L/I) is authoritative; an old batch name (e.g. 'LEM1-01') must not override it.
-            # Only infer the type from the batch name's prefix when no valid batch_type is stored.
-            stored_type = str(values.get("batch_type") or "").strip().upper()
-            if stored_type in ("G", "L", "I"):
-                values["batch_type"] = stored_type
-            else:
-                prefix = raw_batch_str[:1].upper() if raw_batch_str else "G"
-                values["batch_type"] = prefix if prefix in ("G", "L", "I") else "G"
+            # A stored batch_type is authoritative; an old batch name (e.g. 'LEM1-01') must not override it.
+            # Only read the type from the batch name when no batch type of the academy is stored.
+            values["batch_type"] = normalize_batch_type(values.get("batch_type")) or normalize_batch_type(raw_batch_str) or main_batch_type()
 
             if values.get("rating") is not None:
                 try:

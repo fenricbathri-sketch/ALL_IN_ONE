@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from app.security import install_security, allowed_origins, read_excel_upload
 from app.engine.plan_cache import cached_option_sets
 
-from app.config import DEFAULT_CONFIG, SystemConfig, save_config, load_config, normalize_batch_type, batch_max_capacity, is_non_teaching_staff, fallback_level, official_levels
+from app.config import DEFAULT_CONFIG, SystemConfig, save_config, load_config, batch_type_label, is_one_on_one, main_batch_type, normalize_batch_type, shares_class, batch_max_capacity, is_non_teaching_staff, fallback_level, official_levels
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass
@@ -865,7 +865,7 @@ def coaches_with_qualified_levels(coaches: List[Dict[str, Any]]) -> List[Dict[st
 class MasterBatchRequest(BaseModel):
     batch_id: str
     batch_name: str
-    batch_type: str = "G"
+    batch_type: str = Field(default_factory=main_batch_type)
     level: str = Field(default_factory=lambda: fallback_level("Beginner 1"))
     capacity_min: Optional[int] = 1
     capacity_max: Optional[int] = 8
@@ -917,7 +917,7 @@ class MasterStudentRequest(BaseModel):
     student_id: str
     student_name: str
     student_level: str
-    batch_type: str = "G"
+    batch_type: str = Field(default_factory=main_batch_type)
     batch: Optional[str] = None
     required_classes: Optional[int] = 8
     region_timezone: Optional[str] = "IST"
@@ -1208,7 +1208,7 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
         same = next((c for c in scheduled_classes if c.get("date") == itm.get("date") and not c.get("is_tournament")
                      and normalize_start_time(c.get("time_slot", "")) == start
                      and resolve_coach_canonical_name(c.get("coach_name", "")) == coach), None)
-        if same and normalize_batch_type(same.get("batch_type")) == normalize_batch_type(s_obj.get("batch_type"))                 and normalize_batch_type(s_obj.get("batch_type")) in ("G", "L"):
+        if same and normalize_batch_type(same.get("batch_type")) == normalize_batch_type(s_obj.get("batch_type"))                 and shares_class(s_obj.get("batch_type")):
             itm["class_id"] = same.get("class_id")
 
     # Pre-validate all items before executing mutations
@@ -1231,10 +1231,10 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
             s_type = normalize_batch_type(s_obj.get("batch_type"))
             b_type = normalize_batch_type(target.get("batch_type")) or s_type
             curr_studs = list(target.get("student_ids", []))
-            if s_type == "I" and curr_studs:
+            if is_one_on_one(s_type) and curr_studs:
                 raise HTTPException(
                     status_code=409,
-                    detail=f"Individual student {s_obj.get('student_name', req.student_id)} cannot join an existing class; an I class is always 1-on-1."
+                    detail=f"{batch_type_label(s_type)} student {s_obj.get('student_name', req.student_id)} cannot join an existing class; {batch_type_label(s_type)} classes are always 1-on-1."
                 )
             if s_type and b_type != s_type:
                 raise HTTPException(
@@ -1313,7 +1313,7 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
                 "before": {},
                 "after": {
                     "student_level": s_obj.get("student_level", fallback_level("Beginner 1")),
-                    "batch_type": s_obj.get("batch_type", "G"),
+                    "batch_type": s_obj.get("batch_type", main_batch_type()),
                     "student_ids": [req.student_id],
                     "day": datetime.strptime(dt, "%Y-%m-%d").strftime("%A") if dt else "Monday"
                 },
@@ -1575,7 +1575,7 @@ class CreateClassForStudentRequest(BaseModel):
     date: str
     time_slot: str
     student_level: Optional[str] = None  # blank: see class_level
-    batch_type: Optional[str] = "G"
+    batch_type: Optional[str] = Field(default_factory=main_batch_type)
 
 
 class CreateClassGeneralRequest(BaseModel):
@@ -1583,7 +1583,7 @@ class CreateClassGeneralRequest(BaseModel):
     date: str
     time_slot: str
     student_level: Optional[str] = None  # blank: see class_level
-    batch_type: Optional[str] = "G"
+    batch_type: Optional[str] = Field(default_factory=main_batch_type)
     batch_name: Optional[str] = ""
     student_ids: Optional[List[str]] = []
 
@@ -1669,10 +1669,10 @@ def register_baseline_people(baseline: Dict[str, Any]) -> Dict[str, List[str]]:
         level, btype = s.get("student_level") or "", normalize_batch_type(s.get("batch_type"))
         save_single_student_db({
             "student_id": sid, "student_name": s.get("student_name") or sid, "student_level": level,
-            "batch_type": btype or "G", "batch": s.get("batch_name") or "", "rating": student_rating(s),
+            "batch_type": btype or main_batch_type(), "batch": s.get("batch_name") or "", "rating": student_rating(s),
             "required_classes": s.get("required_classes") or s.get("classes_scheduled_count") or 0,
             "additional_comments": s.get("note") or "", "start_date": f"{month}-01" if month else None,
-            "level_unresolved": level not in official_levels(), "batch_type_unresolved": btype not in ("G", "L", "I")
+            "level_unresolved": level not in official_levels(), "batch_type_unresolved": not btype
         })
         known_students.add(sid)
         added_students.append(sid)
@@ -1723,7 +1723,7 @@ class ValidateExceptionRequest(BaseModel):
     coach_name: str
     class_id: Optional[str] = None
     student_level: Optional[str] = None  # blank: see class_level
-    batch_type: Optional[str] = "G"
+    batch_type: Optional[str] = Field(default_factory=main_batch_type)
     student_ids: Optional[List[str]] = []
     action_type: Optional[str] = "edit"
     # A tournament only when the caller says so; a regular Sunday class is checked as a regular class

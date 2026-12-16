@@ -15,7 +15,7 @@ export type TopicStatus = 'done' | 'waiting' | 'continuing' | 'missed' | 'remain
 export interface AcademicHeader {
   id: string; full_name: string; name_keep_exact: boolean; student_code: string | null;
   level: number; level_name: string | null; level_unresolved: boolean;
-  batch_type: 'G' | 'L' | 'I' | null; batch: string | null; coach: string | null;
+  batch_type: string | null; batch: string | null; coach: string | null;
   status: 'current' | 'past'; left_on: string | null;
   chesscom_username: string | null; lichess_username: string | null; fide_id: string | null;
   fide: Record<'classical' | 'rapid' | 'blitz', { id: string | null; rating: number | null }>;

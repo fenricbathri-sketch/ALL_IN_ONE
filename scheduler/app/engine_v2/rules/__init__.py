@@ -32,8 +32,9 @@ def hard_violations(ctx: RuleContext, p: Placement) -> List[Violation]:
 
 def rule_table() -> List[Dict[str, str]]:
     """The rule book in plain words (docs, Settings, the API)."""
+    from app.engine.reason_text import type_words
     return [{"id": r.id, "name": r.name, "scope": r.scope, "kind": r.kind, "override": r.override, "applies_to": r.applies_to,
-             "modes": list(r.modes), "manual_kind": r.manual_kind or r.kind, "sentence": r.sentence} for r in RULES]
+             "modes": list(r.modes), "manual_kind": r.manual_kind or r.kind, "sentence": type_words(r.sentence)} for r in RULES]
 
 
 def context_for_month(config: Any, classes: List[Dict[str, Any]], students: Iterable[Dict[str, Any]], coaches: Iterable[Any],

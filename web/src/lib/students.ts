@@ -1,4 +1,5 @@
 import { getSupabase } from './supabase';
+import { MAX_LEVEL } from '../../shared/levels';
 import type { CoachDirectoryEntry, Student, StudentStatus } from '../types';
 import { STUDENT_COLUMNS, STUDENT_PICKER_COLUMNS } from '../../shared/readColumns';
 import { shared } from './sharedCache';
@@ -52,7 +53,7 @@ function friendlyError(error: { message: string; code?: string }): Error {
   if (/students_chesscom_username_check/.test(msg)) return new Error('The chess.com ID can only contain letters, numbers, "_" and "-".');
   if (/students_lichess_username_check/.test(msg)) return new Error('The lichess ID can only contain letters, numbers, "_" and "-".');
   if (/students_full_name_check/.test(msg)) return new Error('Please enter the student’s name (up to 120 characters).');
-  if (/students_level_check/.test(msg)) return new Error('Level must be between 1 and 10.');
+  if (/students_level_check/.test(msg)) return new Error(`Level must be between 1 and ${MAX_LEVEL}.`);
   if (/relation .*students.* does not exist|Could not find the table/i.test(msg))
     return new Error('The Students feature has not been set up in the database yet.');
   return new Error(msg || 'Something went wrong.');

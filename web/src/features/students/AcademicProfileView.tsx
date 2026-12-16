@@ -11,6 +11,7 @@ import type { BadgeTone } from '../../components/ui/Badge';
 import { apiFetch } from '../../lib/api';
 import { invalidateShared } from '../../lib/sharedCache';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { BatchTypeName } from '../academy/batchTypes';
 import { displayStudentName } from '../../../shared/names';
 import { AcademicMonth, AcademicProfile, ClassStatus, SyllabusMark, Timeline, TopicStatus, fetchAcademicMonth, fetchAcademicProfile, fetchTimeline } from './academicProfile';
 import { MarkDialog } from './SyllabusCard';
@@ -24,7 +25,6 @@ const shiftMonth = (m: string, by: number) => {
   const d = new Date(Date.UTC(y, mo - 1 + by, 15));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
-const BT: Record<string, string> = { G: 'Group', L: 'Squad', I: 'Individual' };
 const CLASS: Record<ClassStatus, { label: string; tone: BadgeTone }> = {
   present: { label: 'Present', tone: 'success' },
   absent: { label: 'Absent', tone: 'danger' },
@@ -180,7 +180,7 @@ const HeaderCard: React.FC<{ h: NonNullable<AcademicProfile['header']> }> = ({ h
         <span className="text-base font-semibold text-fg">{displayStudentName(h.full_name, h.name_keep_exact)}</span>
         {h.student_code && <span className="font-mono text-xs text-fg-muted">{h.student_code}</span>}
         <Badge tone="primary">Level {h.level}{h.level_name ? ` · ${h.level_name}` : ''}{h.level_unresolved ? ' (to confirm)' : ''}</Badge>
-        {h.batch_type && <Badge>{BT[h.batch_type]}{h.batch ? ` · ${h.batch}` : ''}</Badge>}
+        {h.batch_type && <Badge><BatchTypeName code={h.batch_type} />{h.batch ? ` · ${h.batch}` : ''}</Badge>}
         <Badge tone={h.status === 'current' ? 'success' : 'neutral'}>{h.status === 'current' ? 'Current' : `Past${h.left_on ? ` · left ${dmy(h.left_on)}` : ''}`}</Badge>
       </div>
       <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">

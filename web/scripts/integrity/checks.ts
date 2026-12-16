@@ -32,21 +32,24 @@ const TODAY = `(now() at time zone 'Asia/Kolkata')::date`;
 const END = (a: string) => `coalesce(${a}.end_time, ${a}.start_time + make_interval(mins => (select class_minutes from public.academy_settings where id = 1)))`;
 /** NULL-safe: a class without a marker is NOT an exception (plain `not (x = 'changed')` would drop it as NULL). */
 const EXC = (a: string) => `(coalesce(${a}.change_marker, '') = 'changed')`;
+/** How many levels lie between the student's (a) and the class's (b), in the academy's own order (a hidden level keeps its place). */
+const PLACE = (l: string) => `(select count(*) from public.curriculum_levels o where (coalesce(o.sort_order, o.level_number), o.level_number) <= (coalesce(${l}.sort_order, ${l}.level_number), ${l}.level_number))`;
+const APART = `abs(${PLACE('a')} - ${PLACE('b')})`;
 
 export const CHECKS: Check[] = [
   // ───────────────────────────── Hard scheduling rules on the published schedule ─────────────────────────────
   {
     id: 'capacity', area: 'Schedule rules', severity: 'violation',
-    title: 'A class holds more students than its batch type allows (Group 8, Squad 4, Individual 1 — Academy Configuration)',
+    title: 'A class holds more students than its batch type allows (Academy Configuration)',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || s.batch_type || ' · ' || count(x.student_id) || ' of max ' || bt.max_size as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
-          join public.academy_batch_types bt on s.batch_type in (bt.code, bt.engine_code)  -- published as I / S / G (engine L = S)
+          join public.academy_batch_types bt on s.batch_type in (bt.code, bt.engine_code)  -- published with the academy's code
           where s.status = 'scheduled' and s.kind <> 'tournament'
           group by s.id, s.session_key, s.class_date, s.batch_type, bt.max_size having count(x.student_id) > bt.max_size`,
   },
   {
     id: 'tournament_size', area: 'Schedule rules', severity: 'violation',
-    title: 'A tournament has more players than the configured maximum (2–20)',
+    title: 'A tournament has more players than the configured maximum',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || count(x.student_id) || ' players' as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
           where s.status = 'scheduled' and s.kind = 'tournament'
@@ -54,7 +57,7 @@ export const CHECKS: Check[] = [
   },
   {
     id: 'batch_type_mix', area: 'Schedule rules', severity: 'violation',
-    title: 'Batch types mixed: a student sits in a class of another batch type (G with G, S with S, I with I)',
+    title: 'Batch types mixed: a student sits in a class of another batch type',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || coalesce(st.student_code, st.id::text) || ' is ' || st.batch_type || ', class is ' || s.batch_type as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
           join public.students st on st.id = x.student_id
@@ -64,14 +67,16 @@ export const CHECKS: Check[] = [
   },
   {
     id: 'level_mix', area: 'Schedule rules', severity: 'violation',
-    title: 'Levels mixed beyond the rules: an isolated level (1–2) shares a class, or levels more than one apart',
+    title: 'Levels mixed beyond the rules: an isolated level shares a class, or levels more than one apart (in the academy\'s order)',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || coalesce(st.student_code, st.id::text) || ' Level ' || st.level || ' in a Level ' || s.level || ' class' as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
           join public.students st on st.id = x.student_id
           left join public.curriculum_levels a on a.level_number = st.level
           left join public.curriculum_levels b on b.level_number = s.level
           where s.status = 'scheduled' and s.kind <> 'tournament' and s.level is not null and s.class_date >= ${TODAY}
-            and st.level <> s.level and (coalesce(a.isolated, false) or coalesce(b.isolated, false) or abs(st.level - s.level) > 1)
+            and st.level <> s.level and (coalesce(a.isolated, false) or coalesce(b.isolated, false) or ${APART} > 1)
+            and (coalesce(a.isolated, false) or coalesce(b.isolated, false)
+                 or coalesce((select t.level_mixing from public.academy_batch_types t where s.batch_type in (t.code, t.engine_code)), '') <> 'any')
             and not ${EXC('s')}`,
   },
   {
@@ -83,7 +88,7 @@ export const CHECKS: Check[] = [
           left join public.curriculum_levels a on a.level_number = st.level
           left join public.curriculum_levels b on b.level_number = s.level
           where s.status = 'scheduled' and s.kind <> 'tournament' and s.level is not null and s.class_date >= ${TODAY}
-            and abs(st.level - s.level) = 1 and not coalesce(a.isolated, false) and not coalesce(b.isolated, false)`,
+            and ${APART} = 1 and not coalesce(a.isolated, false) and not coalesce(b.isolated, false)`,
   },
   {
     id: 'coach_unqualified', area: 'Schedule rules', severity: 'violation',
@@ -218,9 +223,11 @@ export const CHECKS: Check[] = [
   },
   {
     id: 'student_id_format', area: 'People & IDs', severity: 'notice',
-    title: 'A Clevermate ID not in the CM + batch letter + level + 3 digits format (e.g. a code kept from an Excel import)',
-    sql: `select student_code as row from public.students
-          where student_code is not null and student_code !~ '^CM[ISG](10|[1-9])[0-9]{3}$'`,
+    title: 'A Clevermate ID not in the CM + batch type + level + 3 digits format (e.g. a code kept from an Excel import)',
+    sql: `select s.student_code as row from public.students s
+          where s.student_code is not null and not exists (
+            select 1 from public.academy_batch_types t, public.curriculum_levels l
+            where s.student_code ~ ('^' || coalesce(t.student_id_prefix, 'CM' || t.code) || l.level_number || '[0-9]{3}$'))`,
   },
   {
     id: 'student_id_duplicate', area: 'People & IDs', severity: 'violation',

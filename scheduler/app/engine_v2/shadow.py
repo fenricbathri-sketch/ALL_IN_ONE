@@ -20,6 +20,8 @@ import time
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
+from app.config import normalize_batch_type, shares_class
+
 KEEP_PER_MONTH = 5
 KEEP_MONTHS_BACK = 2
 DEBOUNCE_SECONDS = 60.0
@@ -82,8 +84,8 @@ def month_kpis(res: Dict[str, Any], students: List[Any], config: Any, coaches: L
             if sid in ranked:
                 first_total += 1
                 first_hits += 1 if start == ranked[sid] else 0
-        bt = str(c.get("batch_type") or "").upper()
-        if bt in ("G", "L"):
+        bt = normalize_batch_type(c.get("batch_type"), config)
+        if shares_class(bt, config):
             if len(ids) == 1:
                 one_student += 1
             if mins.get(bt, 0) > 1 and len(ids) < mins[bt]:

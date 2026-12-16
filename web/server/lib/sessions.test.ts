@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mapEngineClasses, parseClock, parseTimeSlot } from './sessions';
+import { STANDARD_BATCH_TYPES } from '../../shared/academyConfig';
 
 test('parseClock handles 12- and 24-hour times', () => {
   assert.equal(parseClock('7:00 PM'), '19:00:00');
@@ -30,6 +31,7 @@ test('mapEngineClasses links coaches and students, reports what it could not mat
       coachIdByName: new Map([['coachx', 'p1']]),
       studentIdByCode: new Map([['MKS00001', 's1'], ['MKS00002', 's2']]),
       levelByName: new Map([['beginner 1', 3]]),
+      batchTypes: STANDARD_BATCH_TYPES,
     }
   );
   assert.equal(r.sessions.length, 2, 'duplicate class ids collapse, bad time skipped');
@@ -49,7 +51,7 @@ test('mapEngineClasses: engine class type "L" is published as Squad (S); a class
       { class_id: 'Q2', date: '2026-12-02', time_slot: '06:00 PM', coach_name: 'MORA', student_level: 'Level 3', batch_type: 'G', student_ids: [],
         exception_metadata: { exception_id: 'EXC_9', subtype: 'manual' } },
     ],
-    { coachIdByName: new Map([['mora', 'p3']]), studentIdByCode: new Map(), levelByName: new Map([['level 3', 3]]) }
+    { coachIdByName: new Map([['mora', 'p3']]), studentIdByCode: new Map(), levelByName: new Map([['level 3', 3]]), batchTypes: STANDARD_BATCH_TYPES }
   );
   assert.equal(r.sessions[0].batch_type, 'S');
   assert.equal(r.sessions[0].change_marker, null);
@@ -67,7 +69,7 @@ test('mapEngineClasses: C per student (engine codes → Clevermate ids), tournam
         tournament: { kind: 'grand', label: 'Grand', duration_minutes: 90 } },
       { class_id: 'K3', date: '2027-01-09', time_slot: '05:00 PM', coach_name: 'MORA', batch_name: 'Tournament practice', student_ids: [] },
     ],
-    { coachIdByName: new Map([['mora', 'p3']]), studentIdByCode: new Map([['CM00001', 's1'], ['CM00002', 's2']]), levelByName: new Map() }
+    { coachIdByName: new Map([['mora', 'p3']]), studentIdByCode: new Map([['CM00001', 's1'], ['CM00002', 's2']]), levelByName: new Map(), batchTypes: STANDARD_BATCH_TYPES }
   );
   assert.deepEqual(r.sessions[0].compensation_for, { s2: { case_id: 'case-1', kind: 'absence' } }, 'only students in the class, by Clevermate id');
   assert.equal(r.sessions[0].kind, 'regular');
@@ -81,6 +83,7 @@ test('mapEngineClasses: a deleted coach\'s class or a class of only deleted stud
     coachIdByName: new Map([['coachx', 'p1']]),
     studentIdByCode: new Map([['ZZS00001', 's1']]),
     levelByName: new Map<string, number | null>(),
+    batchTypes: STANDARD_BATCH_TYPES,
     forgottenCoaches: new Set(['GONECOACH', 'COACHX']),
     forgottenStudents: new Set(['ZZS00009']),
   };

@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import re
 from typing import Dict, List, Any, Optional, Tuple
 from pydantic import BaseModel, Field, model_validator
 
@@ -114,14 +115,15 @@ class BatchConfig(BaseModel):
     name: str
     min_capacity: int
     max_capacity: int
-    # The type's own rules (docs/features/14 §2.3; None = the academy's). Followed from build steps 2 (weight, order,
-    # levels, quota, length) and 3 (parallel) of docs/PLAN_DYNAMIC_ACADEMY.md on.
+    # The type's own rules (docs/features/14 §2.3; None = the academy's). can_run_parallel is followed from build step 3 of
+    # docs/PLAN_DYNAMIC_ACADEMY.md on, class_minutes from step 4; monthly_quota reaches the engine with each student.
     monthly_quota: Optional[int] = BATCH_TYPE_RULES["monthly_quota"]
     class_minutes: Optional[int] = BATCH_TYPE_RULES["class_minutes"]
     level_mixing: Optional[str] = BATCH_TYPE_RULES["level_mixing"]
     can_run_parallel: bool = BATCH_TYPE_RULES["can_run_parallel"]
     distribution_weight: float = BATCH_TYPE_RULES["distribution_weight"]
     fill_order: str = BATCH_TYPE_RULES["fill_order"]
+    under_size_policy: str = BATCH_TYPE_RULES["under_size_policy"]  # flag | block | allow: a class under the minimum size
 
 class CoachRules(BaseModel):
     """May a coach have several classes at the same time (docs/features/14 §2.5)? Followed from build step 3 on."""
@@ -294,10 +296,9 @@ def is_isolated_level(level: Optional[str], config: Optional["SystemConfig"] = N
 
 def batch_type_label(code: Optional[str], config: Optional["SystemConfig"] = None) -> str:
     """Display name of a batch type code (Clevermate: L = Squad)."""
-    cfg = config if config is not None else globals().get("CURRENT_CONFIG")
-    labels = getattr(cfg, "batch_type_labels", None) if cfg is not None else None
-    c = normalize_batch_type(code)
-    return (labels or {"G": "Group", "L": "Limited", "I": "Individual"}).get(c, c or str(code or ""))
+    cfg = config or active_config()
+    c = normalize_batch_type(code, cfg)
+    return cfg.batch_type_labels.get(c, c or str(code or ""))
 
 def level_step_distance(level_a: Optional[str], level_b: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[int]:
     """Absolute number of level steps between two levels, None if either is unknown."""
@@ -315,10 +316,17 @@ def active_config() -> "SystemConfig":
     return globals().get("CURRENT_CONFIG") or DEFAULT_CONFIG
 
 
-def level_compatibility(student_level: Optional[str], class_level: Optional[str], config: Optional["SystemConfig"] = None) -> str:
+def level_rule(batch_type: Optional[str] = None, config: Optional["SystemConfig"] = None) -> str:
+    """Who may share a class of this batch type: 'same_level', 'neighbour_levels' or 'any'. The type's own rule, or the academy's."""
+    cfg = config or active_config()
+    b = batch_type_config(batch_type, cfg) if batch_type else None
+    return (b.level_mixing if b else None) or ("same_level" if cfg.level_mixing == "straight" else "neighbour_levels")
+
+def level_compatibility(student_level: Optional[str], class_level: Optional[str], config: Optional["SystemConfig"] = None,
+                        batch_type: Optional[str] = None) -> str:
     """
-    'exact' (same level), 'adjacent' (one level above or below; a fallback only when no exact option exists)
-    or 'incompatible' (2+ levels apart, unknown level, or an isolated level with any other level).
+    'exact' (same level), 'adjacent' (another level the batch type's rule allows, normally one above or below; a fallback only
+    when no exact option exists) or 'incompatible' (not allowed, unknown level, or an isolated level with any other level).
     Engine mode "straight" (Clevermate default): students are only ever combined with their own level.
     """
     dist = level_step_distance(student_level, class_level, config)
@@ -328,54 +336,142 @@ def level_compatibility(student_level: Optional[str], class_level: Optional[str]
         return "exact"
     if is_isolated_level(student_level, config) or is_isolated_level(class_level, config):
         return "incompatible"
-    cfg = config if config is not None else globals().get("CURRENT_CONFIG")
-    if getattr(cfg, "level_mixing", "mixed") == "straight":
-        return "incompatible"
-    return "adjacent" if dist == 1 else "incompatible"
+    rule = level_rule(batch_type, config)
+    return "adjacent" if rule == "any" or (rule == "neighbour_levels" and dist == 1) else "incompatible"
 
-def are_levels_compatible(levels: List[str], allow_adjacent: bool = True, config: Optional["SystemConfig"] = None) -> bool:
-    """True if every pair of levels in one class may share it (Basic 1 isolated, never 2+ steps apart)."""
+def are_levels_compatible(levels: List[str], allow_adjacent: bool = True, config: Optional["SystemConfig"] = None,
+                          batch_type: Optional[str] = None) -> bool:
+    """True if every pair of levels in one class of this batch type may share it (see level_compatibility)."""
     distinct = sorted(set(str(l).strip() for l in levels if l))
     for i, a in enumerate(distinct):
         for b in distinct[i + 1:]:
-            comp = level_compatibility(a, b, config)
+            comp = level_compatibility(a, b, config, batch_type)
             if comp == "incompatible" or (comp == "adjacent" and not allow_adjacent):
                 return False
     return all(level_number(l, config) is not None for l in distinct)
 
-def normalize_batch_type(batch_type: Optional[str]) -> str:
-    """'G', 'L' or 'I' from a batch type or batch name ('G Beginner1' -> 'G'); empty when unknown."""
-    prefix = str(batch_type or "").strip()[:1].upper()
-    return prefix if prefix in ["G", "L", "I"] else ""
+# ─────────────────────────────────────────────────────────────────────────────
+# Batch types: everything the engine asks about one. The types themselves are the academy's (any number, any code);
+# no other file may compare a batch type with a fixed letter (tests/test_fixed_values.py counts them).
+# ─────────────────────────────────────────────────────────────────────────────
+
+# What a class can be labelled with although it is not a batch type. An academy can't use these as codes.
+NO_BATCH_TYPE = frozenset({"", "MIXED", "TOURNAMENT", "UNASSIGNED", "NONE", "NAN"})
+
+def batch_type_words(config: Optional["SystemConfig"] = None) -> Dict[str, str]:
+    """Every code, other spelling and name of the academy's batch types (upper case) -> the engine's code."""
+    cfg = config or active_config()
+    types = {**cfg.hidden_batch_types, **cfg.batch_types}   # when a name is used twice, the type in use wins over a hidden one
+    words: Dict[str, str] = {}
+    for code, b in types.items():
+        words.update({b.name: code, cfg.batch_type_labels.get(code, code): code})
+    words = {" ".join(w.upper().split()): code for w, code in {**words, **cfg.batch_type_words}.items()}
+    return {**words, **{code.upper(): code for code in types}}
+
+def normalize_batch_type(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> str:
+    """
+    The engine's code of the batch type in a code, name or batch name ('Squad' -> 'L', 'G Level 3' -> 'G'); empty when there
+    is none. Looked up as a whole, then by the first word, then by the longest code the text starts with ('POD3-01' is POD, not P).
+    """
+    cfg = config or active_config()
+    if batch_type in cfg.batch_types:
+        return batch_type
+    text = " ".join(str(batch_type or "").upper().split())
+    if text in NO_BATCH_TYPE:
+        return ""
+    words = batch_type_words(cfg)
+    known = words.get(text) or words.get(re.split(r"[\W_]+", text)[0])
+    if known:
+        return known
+    starts = [c for c in (*cfg.batch_types, *cfg.hidden_batch_types) if text.startswith(c.upper())]
+    return max(starts, key=len, default="")
+
+def batch_type_in(text: Optional[str], config: Optional["SystemConfig"] = None) -> str:
+    """The batch type of a batch's name in an uploaded file: as normalize_batch_type, or a type's name anywhere in it ('Beginner 1 Limited')."""
+    cfg = config or active_config()
+    words = {**{type_name_in_checks(c, cfg).upper(): c for c in cfg.batch_types}, **batch_type_words(cfg)}
+    return normalize_batch_type(text, cfg) or next((words[w] for w in re.split(r"[\W_\d]+", str(text or "").upper()) if len(w) > 2 and w in words), "")
+
+def batch_type_config(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[BatchConfig]:
+    """The settings of a batch type (also of a hidden one: older classes still have it); None for an unknown type."""
+    cfg = config or active_config()
+    code = normalize_batch_type(batch_type, cfg)
+    return cfg.batch_types.get(code) or cfg.hidden_batch_types.get(code)
+
+def is_one_on_one(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> bool:
+    """One student per class, never shared (Clevermate: Individual). The database keeps 'one-on-one' and 'at most 1' the same."""
+    b = batch_type_config(batch_type, config)
+    return b is not None and b.max_capacity == 1
+
+def shares_class(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> bool:
+    """A known type whose classes take more than one student (Clevermate: Squad and Group)."""
+    b = batch_type_config(batch_type, config)
+    return b is not None and b.max_capacity > 1
+
+def main_batch_type(config: Optional["SystemConfig"] = None) -> str:
+    """The academy's biggest shared type (Clevermate: Group): the type of a class without one, and of golden hour. Empty without types."""
+    types = (config or active_config()).batch_types
+    return max(types, key=lambda c: (types[c].max_capacity, types[c].min_capacity, list(types).index(c)), default="")
+
+def batch_type_rank(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> int:
+    """
+    Whose students are placed first (0 = first): the type with the highest distribution weight, then the biggest classes,
+    one-on-one last (Clevermate: Group, Squad, Individual). An unknown type comes after all of them.
+    """
+    cfg = config or active_config()
+    types, listed = cfg.batch_types, list(cfg.batch_types)
+    order = sorted(listed, key=lambda c: (-types[c].distribution_weight, types[c].max_capacity == 1, -types[c].max_capacity, -listed.index(c)))
+    code = normalize_batch_type(batch_type, cfg)
+    return order.index(code) if code in types else len(order)
+
+def may_start_class(batch_type: Optional[str], students: int, config: Optional["SystemConfig"] = None) -> bool:
+    """False when the type's under_size_policy is 'block' and a new class would start under the minimum. People may still make one by hand."""
+    b = batch_type_config(batch_type, config)
+    return b is None or b.under_size_policy != "block" or students >= b.min_capacity
+
+def type_name_in_checks(code: Optional[str], config: Optional["SystemConfig"] = None) -> str:
+    """
+    A batch type's name in the sentences of the month checks: the academy's own name, except that the Clevermate standard's Squad is
+    still called "Limited" there, as it always was. Correcting the word changes what Clevermate shows, so it waits for the owner
+    (docs/OPEN_QUESTIONS.md); then this function becomes batch_type_label.
+    """
+    cfg = config or active_config()
+    c = normalize_batch_type(code, cfg)
+    name, standard = batch_type_label(c, cfg), {b["engine_code"]: b["name"] for b in STANDARD["batch_types"]}
+    return DEFAULT_CONFIG.batch_type_labels[c] if name == standard.get(c) else name
+
+def batch_type_names(config: Optional["SystemConfig"] = None, codes: bool = False) -> List[str]:
+    """The names of the academy's batch types in the order of batch_type_rank, for a sentence of the checks; codes: 'Group (G)'."""
+    cfg = config or active_config()
+    order = sorted(cfg.batch_types, key=lambda c: batch_type_rank(c, cfg))
+    return [type_name_in_checks(c, cfg) + (f" ({c})" if codes else "") for c in order]
 
 def batch_types_compatible(student_batch_type: Optional[str], class_batch_type: Optional[str], class_size: int = 0) -> bool:
     """
-    Strict batch type rule: G only with G, L only with L, I only with I. An Individual student never
-    shares, so an I class is only open while it has no student (class_size = students already in it).
+    Strict batch type rule: a student joins only classes of their own type. A one-on-one student never shares,
+    so a one-on-one class is only open while it has no student (class_size = students already in it).
     """
     s_type, c_type = normalize_batch_type(student_batch_type), normalize_batch_type(class_batch_type)
     if not s_type or s_type != c_type:
         return False
-    if s_type == "I":
-        return class_size == 0
-    return True
+    return class_size == 0 if is_one_on_one(s_type) else True
 
 def batch_max_capacity(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> int:
-    """Hard max students per class for a batch type (G 8, L 3, I 1)."""
-    cfg = config or active_config()
-    b = cfg.batch_types.get(normalize_batch_type(batch_type))
+    """Hard max students per class for a batch type; 0 for an unknown type."""
+    b = batch_type_config(batch_type, config)
     return b.max_capacity if b else 0
 
 def tournament_eligibility(level: Optional[str], batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> Tuple[bool, Optional[str], str]:
     """
     Returns (eligible, tournament_day, reason). tournament_day is 'Sunday' or 'Friday' when eligible.
-    Only G and L students play; Basic 1 never; Intermediate 2 plays the Friday tournament only.
+    Only the batch types and levels the academy lets play (reference academy: not Individual, not Basic 1; Intermediate 2 on Friday).
     """
-    rules = (config or DEFAULT_CONFIG).tournament_rules
+    cfg = config or DEFAULT_CONFIG
+    rules = cfg.tournament_rules
     lvl = str(level or "").strip()
-    b_type = normalize_batch_type(batch_type)
+    b_type = normalize_batch_type(batch_type, cfg)
     if b_type not in rules.eligible_batch_types:
-        return False, None, "Individual batch students never participate in tournaments" if b_type == "I" \
+        return False, None, f"{batch_type_label(b_type, cfg)} batch students never participate in tournaments" if is_one_on_one(b_type, cfg) \
             else f"Batch type '{batch_type}' is not eligible for tournaments"
     if lvl in rules.friday_levels:
         return True, "Friday", f"{lvl} plays the Friday {rules.friday_slot} tournament"
@@ -627,6 +723,11 @@ class SystemConfig(BaseModel):
     # Display names of the batch type codes and the under-size wording ("Squad short by 1")
     batch_type_labels: Dict[str, str] = Field(default_factory=lambda: {"G": "Group", "L": "Limited", "I": "Individual"})
     short_by_wording: bool = False
+    # Batch types the academy doesn't use any more: never for a new class, but older classes keep their name and size
+    hidden_batch_types: Dict[str, BatchConfig] = Field(default_factory=dict)
+    # The academy's own codes and other spellings -> the engine's code (Clevermate: S -> L). Only for reading a text, so not a
+    # setting that could make a built month out of date: never in a dump.
+    batch_type_words: Dict[str, str] = Field(default_factory=dict, exclude=True)
     # Clevermate (Group D): declared holidays / coach leave the engine never plans on
     # ([{"date": "YYYY-MM-DD", "scope": "academy" | "coaches", "coaches": [KEY], "holiday_id", "name"}]), and the
     # engine-built Sunday tournaments ("automatic" mode, from the month tournaments_auto_from on; None = never).
@@ -795,17 +896,11 @@ class SystemConfig(BaseModel):
         """
         for r in self.rules_registry:
             if r.rule_id == "RULE_BATCH_CAPACITY" and r.params:
-                g_min = r.params.get("g_min", self.batch_types["G"].min_capacity)
-                g_max = r.params.get("g_max", self.batch_types["G"].max_capacity)
-                l_min = r.params.get("l_min", self.batch_types["L"].min_capacity)
-                l_max = r.params.get("l_max", self.batch_types["L"].max_capacity)
-                i_min = r.params.get("i_min", self.batch_types["I"].min_capacity)
-                i_max = r.params.get("i_max", self.batch_types["I"].max_capacity)
-
-                for code, name, lo, hi in (("G", "Group Batch", g_min, g_max), ("L", "Limited Students Batch", l_min, l_max),
-                                           ("I", "Individual Batch", i_min, i_max)):
-                    sizes = {"symbol": code, "name": name, "min_capacity": lo, "max_capacity": hi}
-                    self.batch_types[code] = BatchConfig(**{**self.batch_types[code].model_dump(), **sizes})  # keeps the type's own rules
+                # (the type's own rules stay; its name is the built-in one until the academy's configuration is read again)
+                built_in = type(self).model_fields["batch_types"].default
+                for code, b in list(self.batch_types.items()):
+                    sizes = {end: r.params.get(f"{code.lower()}_{short}", getattr(b, end)) for short, end in (("min", "min_capacity"), ("max", "max_capacity"))}
+                    self.batch_types[code] = BatchConfig(**{**b.model_dump(), **sizes, "name": built_in.get(code, b).name})
 
             elif r.rule_id == "RULE_SUNDAY_TOURNAMENT" and r.params:
                 max_end = r.params.get("max_end_time", self.sunday_rules.max_end_time)
@@ -880,12 +975,8 @@ class SystemConfig(BaseModel):
 
         if "RULE_BATCH_CAPACITY" in registry_map:
             registry_map["RULE_BATCH_CAPACITY"].params = {
-                "g_min": self.batch_types["G"].min_capacity,
-                "g_max": self.batch_types["G"].max_capacity,
-                "l_min": self.batch_types["L"].min_capacity,
-                "l_max": self.batch_types["L"].max_capacity,
-                "i_min": self.batch_types["I"].min_capacity,
-                "i_max": self.batch_types["I"].max_capacity
+                f"{code.lower()}_{end}": size for code, b in self.batch_types.items()
+                for end, size in (("min", b.min_capacity), ("max", b.max_capacity))
             }
 
         if "RULE_SUNDAY_TOURNAMENT" in registry_map:

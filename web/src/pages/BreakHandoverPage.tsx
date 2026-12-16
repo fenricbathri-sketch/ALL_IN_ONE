@@ -13,6 +13,7 @@ import { ArrowLeft, CalendarOff, CalendarPlus, Plane } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, RefreshButton, Select, Skeleton, Tabs, toast } from '../components/ui';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { useCoaches } from '../features/schedule/lookups';
+import { useBatchTypes } from '../features/academy/batchTypes';
 import { displayCoachName } from '../../shared/names';
 import { LEAVE_LABEL, LeaveType, shortDate, SHORT_LEAVE_MAX_DAYS } from '../../shared/handover';
 import { BreakRow, handoverApi, Pool } from '../features/handover/api';
@@ -34,6 +35,7 @@ const addDays = (ymd: string, n: number) => {
 };
 
 export const BreakHandoverPage: React.FC = () => {
+  const { labels } = useBatchTypes();
   const [params, setParams] = useSearchParams();
   const mode: LeaveType = params.get('mode') === 'short' ? 'short_leave' : 'break';
   const coaches = useCoaches();
@@ -157,7 +159,7 @@ export const BreakHandoverPage: React.FC = () => {
             ) : pool ? (
               <Workspace pool={pool} leave={mode} breakId={openBreak?.id || null} originalId={coachId} originalName={nameOf(coachId)} coaches={coaches} onChanged={changed} />
             ) : null}
-            <HandoverHistory coachId={coachId} breakId={mode === 'break' ? openBreak?.id : null} names={pool?.batch_type_names || {}} version={version} onUndone={changed} />
+            <HandoverHistory coachId={coachId} breakId={mode === 'break' ? openBreak?.id : null} names={labels} version={version} onUndone={changed} />
           </>
         )}
       </div>

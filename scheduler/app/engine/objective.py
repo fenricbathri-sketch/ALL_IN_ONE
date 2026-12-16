@@ -19,6 +19,8 @@ Weights are editable in Settings (engine settings key "objective_weights"); labe
 from dataclasses import dataclass, field, asdict
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from app.config import main_batch_type, shares_class
+
 DEFAULT_WEIGHTS: Dict[str, float] = {
     "classes_covered": 1000.0,
     "joins_batch": 60.0,
@@ -41,7 +43,7 @@ WEIGHT_LABELS: Dict[str, str] = {
     "classes_covered": "Each missing class covered",
     "joins_batch": "Each class that joins an existing batch",
     "new_class": "Each new class opened",
-    "solo_new_class": "Each new Group/Limited class that starts with one student",
+    "solo_new_class": "Each new {shared} class that starts with one student",
     "level_apart": "Each class one level apart",
     "one_off_class": "Each class at a one-off time (not the same weekday, time and coach every week)",
     "one_off_hours": "Each hour a one-off class is away from the usual time",
@@ -54,6 +56,12 @@ WEIGHT_LABELS: Dict[str, str] = {
     "coach_load": "Each class for a coach above their monthly number",
     "finish_day": "Each day later the plan finishes",
 }
+
+
+def weight_labels() -> Dict[str, str]:
+    """WEIGHT_LABELS with the academy's batch types in the words."""
+    from app.engine.reason_text import type_words
+    return {k: type_words(v) for k, v in WEIGHT_LABELS.items()}
 
 
 def get_weights(settings: Optional[Dict[str, Any]] = None) -> Dict[str, float]:
@@ -72,7 +80,7 @@ def get_weights(settings: Optional[Dict[str, Any]] = None) -> Dict[str, float]:
 @dataclass
 class StudentView:
     """What the objective needs to know about the student and the coaches."""
-    batch_type: str = "G"
+    batch_type: str = field(default_factory=main_batch_type)
     current_coach: Optional[str] = None
     routine: Set[Tuple[str, str]] = field(default_factory=set)       # {(weekday, start)} they usually attend
     preferred_days: Set[str] = field(default_factory=set)
@@ -125,7 +133,7 @@ def plan_facts(items: Iterable[Dict[str, Any]], sv: StudentView, weekly_slots: O
         slots.add((it.get("day"), _start(it), coach))
         if it.get("is_new_slot"):
             f.new_classes += 1
-            if sv.batch_type in ("G", "L") and not it.get("can_share_with"):
+            if shares_class(sv.batch_type) and not it.get("can_share_with"):
                 f.solo_new += 1
         else:
             f.joins += 1

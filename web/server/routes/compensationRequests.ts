@@ -30,8 +30,10 @@ import { getAdmin, rpc } from '../core/supabase';
 import { applyChangeSet, discardChangeSet, enginePost, engineClock, hhmm, identity, optionOp, previewChangeSet } from '../core/changeSets';
 import type { EngineOp } from '../core/changeSets';
 import { queueResync } from '../core/resync';
+import { getAcademyConfig } from '../core/config';
+import { academyBatchCode } from '../../shared/academyConfig';
 import {
-  CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, clevermateBatchType, istToday, liveState, monthLabel,
+  CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, istToday, liveState, monthLabel,
 } from '../lib/compensation';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -80,7 +82,7 @@ async function studentCoachDb(student: string): Promise<{ assigned_coach_id: str
 export const compensationDeps = {
   today: () => istToday(),
   loadRequestRow, coachNames: coachNamesDb, studentCoach: studentCoachDb,
-  identity, enginePost, rpc, previewChangeSet, applyChangeSet, discardChangeSet, queueResync,
+  identity, enginePost, rpc, previewChangeSet, applyChangeSet, discardChangeSet, queueResync, getAcademyConfig,
 };
 const deps = compensationDeps;
 const coachNames = (ids: (string | null | undefined)[]) => deps.coachNames(ids);
@@ -101,17 +103,17 @@ function paramsOf(r: any, who: Who, count: number): ScanParams {
 
 /** The engine's dry run (read-only). Suggestions get the coach's Clevermate id and name for the screen. */
 async function engineScan(actor: Actor, p: ScanParams, who: Who, extra: { release_class_ids?: string[]; include_keys?: string[] } = {}) {
-  const res = await deps.enginePost<any>('/api/plans/compensation-request', {
+  const [res, config] = await Promise.all([deps.enginePost<any>('/api/plans/compensation-request', {
     student_id: p.code, month: p.month, count: p.count, windows: p.windows, sunday_override: p.sunday,
     existing_coach: p.coachKey, release_class_ids: extra.release_class_ids || [], include_keys: extra.include_keys || [],
-  }, actor, 'find compensation classes', 60_000);
+  }, actor, 'find compensation classes', 60_000), deps.getAcademyConfig()]);
   const ids = (res.suggestions || []).map((s: any) => who.coachId(s.coach));
   const names = await coachNames([...ids, who.coachId(res.student?.existing_coach)]);
   for (const s of res.suggestions || []) {
     const id = who.coachId(s.coach);
     s.coach_id = id;
     s.coach_name = (id && names.get(id)) || s.coach;
-    s.batch_type_code = clevermateBatchType(s.batch_type);
+    s.batch_type_code = academyBatchCode(config, s.batch_type);   // (the engine has its own code for some types)
   }
   if (res.student) {
     const id = who.coachId(res.student.existing_coach);
@@ -159,7 +161,7 @@ function slotRecord(s: any, slotId: string, opIndex: number) {
   return {
     slot_id: slotId, op_index: opIndex, date: s.date, start_time: hhmm(s.start_time), coach_key: s.coach, coach_id: s.coach_id || null,
     coach_name: s.coach_name || s.coach, class_id: s.origin === 'existing_vacant' ? s.class_id : null, origin: s.origin,
-    coach_role: s.coach_role, tier: s.tier, level: s.level, batch_type: clevermateBatchType(s.batch_type),
+    coach_role: s.coach_role, tier: s.tier, level: s.level, batch_type: s.batch_type_code ?? null,
   };
 }
 

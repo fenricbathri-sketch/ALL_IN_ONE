@@ -25,6 +25,7 @@ import { useLockStatus } from '../features/locks/api';
 import { AcademicProfileView, AttendanceTrend } from '../features/students/AcademicProfileView';
 import { Meter } from '../components/charts';
 import { useLiveVersion } from '../lib/useLiveVersion';
+import { BatchTypeName } from '../features/academy/batchTypes';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,7 +39,6 @@ interface Profile {
   fide_classical_id: string | null; fide_classical: number | null; fide_rapid_id: string | null; fide_rapid: number | null;
   fide_blitz_id: string | null; fide_blitz: number | null;
 }
-const BT: Record<string, string> = { G: 'Group', L: 'Squad', S: 'Squad', I: 'Individual' };
 
 /** Student Profile 360° (NAVIGATION.md). Locked tabs show the PIN screen inline; their data loads only after unlock. */
 export const StudentProfilePage: React.FC = () => {
@@ -103,7 +103,7 @@ export const StudentProfilePage: React.FC = () => {
           <span className="w-14 h-14 rounded-full bg-surface-muted flex items-center justify-center text-fg-subtle" aria-hidden><User className="w-6 h-6" /></span>
         )}
         <Badge tone="primary">Level {p.level}{p.level_unresolved ? ' (to confirm)' : ''}</Badge>
-        {p.batch_type && <Badge>{BT[p.batch_type]}</Badge>}
+        {p.batch_type && <Badge><BatchTypeName code={p.batch_type} /></Badge>}
         <Badge tone={p.status === 'current' ? 'success' : 'neutral'}>{p.status === 'current' ? 'Current' : `Past · left ${niceDate(p.left_on)}`}</Badge>
         <LifecycleBadge status={life?.status || null} fallback={p.status} />
         <div className="flex-1 min-w-56">

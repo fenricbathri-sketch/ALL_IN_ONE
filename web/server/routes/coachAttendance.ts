@@ -15,6 +15,8 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
+import { getAcademyConfig } from '../core/config';
+import { allBatchTypes } from '../../shared/academyConfig';
 import {
   academyToday, attendanceMetrics, classDistribution, CoachAttendanceRow, COACH_ATT_STATUSES, coverKey, isMonth, isYmd, monthRange, monthsBetween,
   summarize, weekBreakdown,
@@ -46,6 +48,8 @@ export interface VerifiedRow extends CoachAttendanceRow {
 
 /** I/O behind the routes (replaced by fakes in server/lib/coachAttendanceRoutes.test.ts). */
 export const coachAttDeps = {
+  /** The codes of the academy's batch types in its own order, for the class distribution. */
+  typeOrder: async () => allBatchTypes(await getAcademyConfig()).map((b) => b.code),
   today: () => academyToday(),
   sync: (actorId: string, month: string, coachId: string | null) =>
     rpc<{ ok: boolean; frozen: boolean }>('coach_attendance_sync', { p_actor: actorId, p_month: month, p_coach: coachId }),
@@ -162,7 +166,7 @@ export const coachAttendanceRoutes: RouteDef[] = [
       const frozen = await syncMonths(ctx.actor.id, monthsBetween(p.from, p.to), coachId);
       const rows = await withVerifierNames(await coachAttDeps.loadRows(p.from, p.to, coachId));
       const covers = await coachAttDeps.covers(p.from, p.to, coachId);
-      const names = await coachAttDeps.names([coachId, ...covers.map((c) => c.original_coach_id || '')]);
+      const [names, typeOrder] = await Promise.all([coachAttDeps.names([coachId, ...covers.map((c) => c.original_coach_id || '')]), coachAttDeps.typeOrder()]);
       // the 1st-of-month baseline only means something for a whole month
       const baseline = p.month ? (await coachAttDeps.baselines(p.month)).get(coachId) ?? null : null;
       const keys = new Set(covers.map((c) => coverKey(c.session_key, c.class_date)));
@@ -182,7 +186,7 @@ export const coachAttendanceRoutes: RouteDef[] = [
                    covered_for: (c.original_coach_id && names.get(c.original_coach_id)) || c.original_coach_key, status: r?.status || 'PENDING' };
         }),
         weeks: p.month ? weekBreakdown(rows, p.month) : null,
-        distribution: classDistribution(rows),
+        distribution: classDistribution(rows, typeOrder),
       });
     },
   },

@@ -4,8 +4,9 @@ Plain-words explanations for Engine v2 (Group H, H3 — ported from the earlier 
 explain_placement  the routine a student got, in words, and up to two next-best choices of a different kind (another
                    time, another coach), with what each would have cost ("8 PM with the same coach: 2nd choice time").
 explain_gap        why classes are missing, coach by coach, e.g. "Tue and Thu at 7 PM: A and B already teach then; C is
-                   at the daily limit; D does not work then". Three kinds: no coach at those hours / classes full / the
-                   student's days and times are too narrow — plus the smallest changes that would open a class (levers).
+                   at the daily limit; D does not work then". Four kinds: no coach at those hours / classes full / the
+                   student's days and times are too narrow / too few students for a class (a batch type that starts none
+                   under its minimum) — plus the smallest changes that would open a class (levers).
 
 Nothing names a coach or a student in code; everything comes from the data. Sundays are tournaments (Q78), so no
 regular Sunday class is ever suggested.
@@ -14,6 +15,8 @@ from collections import Counter, defaultdict
 from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.config import may_start_class
+from app.engine.reason_text import class_too_small_text
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -111,7 +114,7 @@ def _blocker(coach: str, wd: str, t: int, d: str, s, state, rules, config) -> st
     ok, why = rules.check_new_class(coach, wd, t, classes_that_day=state.coach_classes_on(coach, d),
                                     classes_this_month=state.coach_classes_in_month(coach, d[:7]), sunday_tournament=False)
     if ok:
-        return "free"
+        return "free" if may_start_class(s.btype, 1, config) else "too few students"
     w = (why or "").lower()
     if "already has" in w or "daily" in w:
         return "daily limit"
@@ -126,10 +129,12 @@ def _blocker(coach: str, wd: str, t: int, d: str, s, state, rules, config) -> st
 
 WORDS = {"teaches then": "already teach then", "daily limit": "are at their daily limit", "monthly limit": "are at their monthly limit",
          "does not work then": "do not work then", "full": "have a full class then", "on leave": "are on leave",
-         "other class": "teach a class of another level or batch type then", "tournament only": "take tournaments only"}
+         "other class": "teach a class of another level or batch type then", "tournament only": "take tournaments only",
+         "too few students": "are free then, but too few students can come for a new class"}
 WORDS_ONE = {"teaches then": "already teaches then", "daily limit": "is at the daily limit", "monthly limit": "is at the monthly limit",
              "does not work then": "does not work then", "full": "has a full class then", "on leave": "is on leave",
-             "other class": "teaches a class of another level or batch type then", "tournament only": "takes tournaments only"}
+             "other class": "teaches a class of another level or batch type then", "tournament only": "takes tournaments only",
+             "too few students": "is free then, but too few students can come for a new class"}
 
 
 def explain_gap(s, mm, state, rules, config, got) -> Dict[str, Any]:
@@ -169,7 +174,9 @@ def explain_gap(s, mm, state, rules, config, got) -> Dict[str, Any]:
             else:
                 bits.append(f"{_names(names)} {(WORDS if len(names) > 1 else WORDS_ONE).get(why, why)}")
         sentences.append(f"{days_text(days)} at {short_time(t)}: " + "; ".join(bits))
-    if kinds["full"] + kinds["free seat"] + kinds["free"] > kinds["does not work then"] + kinds["teaches then"] + kinds["daily limit"]:
+    if kinds["too few students"]:
+        kind = "too few students"
+    elif kinds["full"] + kinds["free seat"] + kinds["free"] > kinds["does not work then"] + kinds["teaches then"] + kinds["daily limit"]:
         kind = "classes full"
     elif len(s.dates_by_wd) <= 1 or sum(len(v) for v in s.starts_by_wd.values()) <= 2:
         kind = "window too narrow"
@@ -177,7 +184,8 @@ def explain_gap(s, mm, state, rules, config, got) -> Dict[str, Any]:
         kind = "no coach at those hours"
     head = {"no coach at those hours": f"No coach is free for {s.level} at the student's times.",
             "classes full": f"The {s.level} classes at the student's times are full.",
-            "window too narrow": f"The student's days and times are narrow ({days_text(list(s.dates_by_wd))})."}[kind]
+            "window too narrow": f"The student's days and times are narrow ({days_text(list(s.dates_by_wd))}).",
+            "too few students": class_too_small_text(s.btype, config) if kind == "too few students" else ""}[kind]
     levers, seen = [], set()
     for (wd, t), reasons in sorted(per_slot.items(), key=lambda kv: (WEEKDAYS.index(kv[0][0]), kv[0][1])):
         for coach, why in sorted(reasons.items()):

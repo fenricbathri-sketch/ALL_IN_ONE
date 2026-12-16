@@ -7,7 +7,7 @@ from collections import defaultdict
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult
-from app.config import SystemConfig
+from app.config import SystemConfig, main_batch_type
 from app.models.student import student_rating
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -326,7 +326,7 @@ def replay_protected_classes(
             members=members,
             batch_name=cls.get("batch_name"),
             student_level=cls.get("student_level") or "MIXED",
-            batch_type=cls.get("batch_type") or "G",
+            batch_type=cls.get("batch_type") or main_batch_type(),
             protected=True,
             origin="absolute",
             warnings=list(cls.get("warnings") or []),
@@ -432,8 +432,8 @@ def generate_reference_schedule(
                     student_id=sid,
                     student_name=info.get("student_name") or sid,
                     student_level=info.get("student_level") or "Unassigned",
-                    batch_type=info.get("batch_type") or "G",
-                    batch=info.get("batch_type") or "G",
+                    batch_type=info.get("batch_type") or main_batch_type(),
+                    batch=info.get("batch_type") or main_batch_type(),
                     required_classes=int(info.get("required_classes") or 0),
                     rating=student_rating(info)
                 ))

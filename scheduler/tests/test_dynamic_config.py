@@ -107,7 +107,8 @@ def own(cm):
     cm["scheduling"].update(max_classes_per_student_per_day=2, regular_classes_on_sunday=False)
     cm["tournaments"].update(enabled=False, sunday_enabled=False, per_student_per_month=2)
     next(b for b in cm["batch_types"] if b["code"] == "S").update(monthly_quota=8, class_minutes=90, level_mixing="any", can_run_parallel=True,
-                                                                  distribution_weight=1.5, fill_order="balance_sizes")
+                                                                  distribution_weight=1.5, fill_order="balance_sizes",
+                                                                                  under_size_policy="block")
 
 
 def test_the_academys_own_settings_reach_the_engine():
@@ -148,7 +149,7 @@ def test_every_changed_setting_counts(fingerprint):
     changes = [(p, lambda cm, p=p: cm[p[0]].update({p[1]: after[p[0]][p[1]]})) for p in changed]
     squad = next(b for b in after["batch_types"] if b["code"] == "S")
     changes += [(("batch_types", k), lambda cm, k=k: cm["batch_types"][1].update({k: squad[k]})) for k in BATCH_TYPE_RULES]
-    assert len(changes) == 4 + 2 + 2 + 3 + 6
+    assert len(changes) == 4 + 2 + 2 + 3 + len(BATCH_TYPE_RULES)
     seen = {standard}
     for place, change in changes:
         one = fingerprint(build_clevermate_config(document("current", change), coaches()))

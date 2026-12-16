@@ -236,7 +236,7 @@ def learn(decisions: Optional[List[Dict[str, Any]]] = None, offers: Optional[Lis
           today: Optional[date] = None) -> Dict[str, Any]:
     from app import main as m
     from app.engine import clock
-    from app.engine.objective import DEFAULT_WEIGHTS, WEIGHT_LABELS, get_weights
+    from app.engine.objective import DEFAULT_WEIGHTS, get_weights, weight_labels
     from app.engine.suggestion_engine import ENGINE_SETTINGS
     today = today or clock.today()
     since = (today - timedelta(days=WINDOW_DAYS)).isoformat()
@@ -251,7 +251,7 @@ def learn(decisions: Optional[List[Dict[str, Any]]] = None, offers: Optional[Lis
         k = by_kind.setdefault(str(d.get("kind")), {"accepted": 0, "rejected": 0})
         k[o] += 1
     current = get_weights(ENGINE_SETTINGS)
-    weights = weight_suggestions(decisions, current, DEFAULT_WEIGHTS, WEIGHT_LABELS)
+    weights = weight_suggestions(decisions, current, DEFAULT_WEIGHTS, weight_labels())
     strict = strictness_suggestions(decisions, offers, students)
     accepted = sum(1 for _, o in decided if o == "accepted")
     return {

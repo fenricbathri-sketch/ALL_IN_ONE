@@ -550,7 +550,7 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
     so an earlier break repeats here; nothing is changed, it is reported for the admin to fix.
     One issue per weekly slot (weekday, start, coach) and rule, naming the dates it happens on.
     """
-    from app.config import active_config, batch_max_capacity, is_isolated_level
+    from app.config import active_config, batch_max_capacity, batch_type_config, is_isolated_level, level_rule, shares_class
     from app.engine.time_utils import is_approved_slot_exception
     cfg = config or active_config()
     label = month_label(month)
@@ -601,7 +601,7 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
         if len(types) > 1:
             note("BATCH_TYPE_MIXED", "info", cls, f"the class mixes batch types {', '.join(types)}")
         nums = sorted({level_number(student_map[s].get("student_level"), cfg) for s in sids if s in student_map} - {None})
-        if nums and nums[-1] - nums[0] >= 2:
+        if nums and nums[-1] - nums[0] >= 2 and level_rule(types[0] if len(types) == 1 else None, cfg) != "any":
             note("LEVEL_GAP", "info", cls, "the class puts levels two or more apart together")
         iso = sorted({student_map[s].get("student_level") for s in sids if s in student_map and is_isolated_level(student_map[s].get("student_level"), cfg)})
         if iso and len(nums) > 1:
@@ -617,9 +617,9 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
                 note("COACH_NOT_QUALIFIED", "info", cls,
                      f"{coach} is not listed for {', '.join(unlisted)} in Coaches → Coach priority; the class is kept with {coach}")
                 unlisted_slots[("COACH_NOT_QUALIFIED", weekday, str(cls.get("time_slot", "")).split("-")[0].strip(), coach)].append(cls)
-        if getattr(cfg, "short_by_wording", False) and len(types) == 1 and types[0] in cfg.batch_types and types[0] != "I":
-            b_cfg = cfg.batch_types[types[0]]
-            if 0 < len(sids) < b_cfg.min_capacity:
+        if cfg.short_by_wording and len(types) == 1 and shares_class(types[0], cfg):
+            b_cfg = batch_type_config(types[0], cfg)
+            if 0 < len(sids) < b_cfg.min_capacity and b_cfg.under_size_policy != "allow":
                 note("UNDER_MIN_SIZE", "info", cls, f"{b_cfg.name} short by {b_cfg.min_capacity - len(sids)} ({len(sids)} of {b_cfg.min_capacity}–{b_cfg.max_capacity})")
 
     for (coach, c_date), day_classes in by_coach_day.items():

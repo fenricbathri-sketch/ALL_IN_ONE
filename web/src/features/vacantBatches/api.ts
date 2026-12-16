@@ -41,7 +41,7 @@ export interface VacantBatch {
   coach_name: string;
   coach_active: boolean;
   level: string;
-  batch_type: 'G' | 'L';
+  batch_type: string;
   batch_type_name: string;
   capacity: number;
   students: number;

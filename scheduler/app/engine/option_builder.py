@@ -25,10 +25,10 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.engine.coach_ranking import priority_order
 from app.config import batch_max_capacity, level_compatibility, level_number, normalize_batch_type
-from app.config import is_isolated_level
+from app.config import batch_type_rank, is_isolated_level, is_one_on_one, main_batch_type, may_start_class, shares_class
 from app.engine import objective
 from app.engine.reason_text import (
-    batch_type_word, coach_label, explain_rejections, friendly_date, friendly_time, friendly_when, join_words, short_day,
+    batch_type_word, class_too_small_text, coach_label, explain_rejections, friendly_date, friendly_time, friendly_when, join_words, short_day,
     weekly_pattern_text
 )
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
@@ -91,7 +91,7 @@ def student_view(ctx: _PlanContext, ideal_weekly_slots: int = 1) -> objective.St
         if norm:
             pref_times.add(norm)
     return objective.StudentView(
-        batch_type=ctx.btype or "G", current_coach=ctx.existing_coach, routine=routine,
+        batch_type=ctx.btype or main_batch_type(ctx.cfg), current_coach=ctx.existing_coach, routine=routine,
         preferred_days=pref_days, preferred_times=pref_times, ideal_weekly_slots=max(1, ideal_weekly_slots),
         coach_rank=ctx.coach_rank, coach_over_monthly=ctx.over_monthly_max)
 
@@ -119,16 +119,20 @@ def _new_unit(ctx: _PlanContext, coach: str, d_str: str, day: str, start: str) -
 
 
 def gather_units(ctx: _PlanContext, settings: Dict[str, Any], rejections: Dict[str, int],
-                 attempts: Optional[Dict[str, List[Tuple[str, str, str, str]]]] = None) -> List[Dict[str, Any]]:
+                 attempts: Optional[Dict[str, List[Tuple[str, str, str, str]]]] = None, group_size: int = 1) -> List[Dict[str, Any]]:
     """
     Every single class the student could take (joins and new classes) after the hard rules, the 'no solo class
     while a seat is free' rule and the 'one level apart only as a fallback' rule.
     attempts collects refused new-class tries by code: (coach, date, weekday, start), used for the levers.
+    group_size: how many students a new class would start with (a batch type can refuse to start one under its minimum).
     """
     from app.engine.closures import coach_closed
     existing = _collect_existing_options(ctx.student, ctx, settings, rejections)
     new = []
-    for coach in ctx.eligible_coaches():
+    opens = may_start_class(ctx.btype, group_size, ctx.cfg)
+    if not opens:
+        rejections["class_too_small"] += 1
+    for coach in ctx.eligible_coaches() if opens else []:
         for d_str, day in ctx.dates:
             if coach_closed(d_str, coach, ctx.cfg):
                 rejections["holiday"] += 1  # a declared holiday or the coach's leave that day
@@ -145,7 +149,7 @@ def gather_units(ctx: _PlanContext, settings: Dict[str, Any], rejections: Dict[s
                         attempts[code].append((coach, d_str, day, start))
 
     exact_joins = [o for o in existing if not o.get("requires_confirmation")]
-    if ctx.btype in ("G", "L"):
+    if shares_class(ctx.btype, ctx.cfg):
         seat_dates = {o["date"] for o in exact_joins}
         dropped = [o for o in new if o["date"] in seat_dates]
         if dropped:
@@ -525,7 +529,7 @@ def explain_and_levers(ctx: _PlanContext, needed: int, best_covered: int, units:
         reasons.append((100, "No class days left this month for them (past dates, start date or a break)"))
     elif not days:
         reasons.append((95, f"{name} already has a class on every free day left, or has no free times"))
-    if bt in ("G", "L") and days:
+    if shares_class(bt, ctx.cfg) and days:
         cap_bt = batch_max_capacity(bt, ctx.cfg)
         seats = [c for c in ctx.classes if not c.get("is_tournament") and normalize_batch_type(c.get("batch_type")) == bt
                  and str(c.get("student_level") or "") == level and len(c.get("student_ids") or []) < cap_bt
@@ -533,6 +537,9 @@ def explain_and_levers(ctx: _PlanContext, needed: int, best_covered: int, units:
         if not seats:
             reasons.append((80, f"No {level} {batch_type_word(bt)} class has a free seat on {'/'.join(short_day(d) for d in days)}"))
     eligible = ctx.eligible_coaches()
+    opens = may_start_class(bt, 1, ctx.cfg)   # False: one more free hour of a coach gives this student no class
+    if not opens:
+        reasons.append((75, class_too_small_text(bt, ctx.cfg).rstrip(".")))
     if not eligible:
         reasons.append((90, f"No coach is listed for {level}"))
     else:
@@ -593,7 +600,7 @@ def explain_and_levers(ctx: _PlanContext, needed: int, best_covered: int, units:
     # b) A permission-only start time is allowed for the student
     perm = []
     student = ctx.student
-    for day in WEEKDAY_ORDER:
+    for day in WEEKDAY_ORDER if opens else []:
         if _day_preference(student, day).lower() in _NOT_AVAILABLE or not any(d == day for _, d in ctx.dates):
             continue
         allowed = set(ctx.day_starts(day))
@@ -644,10 +651,10 @@ def explain_and_levers(ctx: _PlanContext, needed: int, best_covered: int, units:
             ctx.student, ctx._starts_cache = saved_student, saved_cache
 
     # d) A one-level-apart class with a coach who teaches the next level
-    if level_number(level, ctx.cfg) is not None and not is_isolated_level(level, ctx.cfg):
+    if opens and level_number(level, ctx.cfg) is not None and not is_isolated_level(level, ctx.cfg):
         neighbours = []
         for other in ctx.cfg.coach_priority:
-            if other != level and not is_isolated_level(other, ctx.cfg) and level_compatibility(level, other, ctx.cfg) == "adjacent":
+            if other != level and not is_isolated_level(other, ctx.cfg) and level_compatibility(level, other, ctx.cfg, ctx.btype) == "adjacent":
                 neighbours.append(other)
         tried = set()
         saved_level = ctx.level
@@ -686,7 +693,8 @@ def data_levers(student: Dict[str, Any], ctx: _PlanContext, needed: int) -> Tupl
                 [{"kind": "set_level", "text": f"Set {name}'s level", "fixes": needed, "fixes_all": True,
                   "label": f"Set {name}'s level → fixes all {needed}", "needs_ok": False,
                   "action": {"student_id": ctx.sid, "field": "student_level"}}])
-    return ([f"{name}'s batch type (G / L / I) is not set"],
+    codes = " / ".join(sorted(ctx.cfg.batch_types, key=lambda c: batch_type_rank(c, ctx.cfg)))
+    return ([f"{name}'s batch type ({codes}) is not set"],
             [{"kind": "set_batch_type", "text": f"Set {name}'s batch type", "fixes": needed, "fixes_all": True,
               "label": f"Set {name}'s batch type → fixes all {needed}", "needs_ok": False,
               "action": {"student_id": ctx.sid, "field": "batch_type"}}])
@@ -741,9 +749,9 @@ def build_option_sets(student: Dict[str, Any], needed: int, all_classes: List[Di
     weights = objective.get_weights(settings)
     sv = student_view(ctx, k)
 
-    # New Group/Limited classes other waiting students of the same level and type could share
+    # New shared classes other waiting students of the same level and type could share
     sharers = _share_candidates(ctx, waiting_students or [])
-    if sharers and ctx.btype in ("G", "L"):
+    if sharers and shares_class(ctx.btype, ctx.cfg):
         for u in units:
             if not u.get("is_new_slot"):
                 continue
@@ -762,7 +770,7 @@ def build_option_sets(student: Dict[str, Any], needed: int, all_classes: List[Di
     for u in units:
         units_by_week[u["_week"]].append(u)
     slots = _build_slots(units, ctx)
-    individual = ctx.btype == "I"
+    individual = is_one_on_one(ctx.btype, ctx.cfg)
     max_coaches_b = 1 if individual else 2
     eligible = ctx.eligible_coaches()
     coach_order = ([ctx.existing_coach] if ctx.existing_coach in eligible else []) + [c for c in eligible if c != ctx.existing_coach]

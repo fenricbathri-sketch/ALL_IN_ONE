@@ -3,10 +3,12 @@ import json
 import os
 import uuid
 import hashlib
+from collections import Counter
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Sequence
 
 from app.academy_defaults import original_form
+from app.config import active_config, main_batch_type, type_name_in_checks
 
 # Local SQLite Database Path inside backend/data/. realpath, not abspath: the project root's `app` is a symlink
 # to backend/app, and when the app is started from the root (old local launcher) abspath would point at
@@ -704,7 +706,7 @@ def save_single_student_db(s: Dict[str, Any], db_path: Optional[str] = None):
         s.get("student_id", ""),
         s.get("student_name", ""),
         s.get("student_level", "Basic 1"),
-        s.get("batch_type", "G"),
+        s.get("batch_type", main_batch_type()),
         s.get("region_timezone", "IST"),
         s.get("required_classes", 8),
         json.dumps(s)
@@ -872,17 +874,13 @@ def get_master_statistics_db(db_path: Optional[str] = None) -> Dict[str, int]:
     total_students = sum(1 for row in _student_rows(conn) if is_student_active(json.loads(row["data_json"])))
     cursor.execute("SELECT COUNT(*) FROM coaches")
     total_coaches = cursor.fetchone()[0]
-    group_batches = sum(1 for b in listed if b.get("batch_type") == "G")
-    limited_batches = sum(1 for b in listed if b.get("batch_type") == "L")
-    individual_batches = sum(1 for b in listed if b.get("batch_type") == "I")
+    per_type = Counter(b.get("batch_type") for b in listed)
     conn.close()
     return {
         "total_batches": total_batches,
         "total_students": total_students,
         "total_coaches": total_coaches,
-        "group_batches": group_batches,
-        "limited_batches": limited_batches,
-        "individual_batches": individual_batches
+        **{f"{type_name_in_checks(code).lower().replace(' ', '_')}_batches": per_type[code] for code in active_config().batch_types}
     }
 
 
@@ -899,7 +897,7 @@ def save_single_batch_db(b: Dict[str, Any], db_path: Optional[str] = None):
         b["batch_id"],
         b.get("batch_name", b["batch_id"]),
         b.get("level", "Beginner 1"),
-        b.get("batch_type", "G"),
+        b.get("batch_type", main_batch_type()),
         b.get("fixed_trainer", "Unassigned"),
         b.get("schedule_timings", ""),
         json.dumps(b.get("student_ids", [])),
@@ -940,7 +938,7 @@ def save_all_master_batches_db(batches: List[Dict[str, Any]], db_path: Optional[
             b["batch_id"],
             b.get("batch_name", b["batch_id"]),
             b.get("level", "Beginner 1"),
-            b.get("batch_type", "G"),
+            b.get("batch_type", main_batch_type()),
             b.get("fixed_trainer", "Unassigned"),
             b.get("schedule_timings", ""),
             json.dumps(b.get("student_ids", [])),

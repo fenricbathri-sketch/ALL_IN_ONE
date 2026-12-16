@@ -19,7 +19,7 @@ import { PastStudent, StudentStatus as LifeStatus, lifecycle } from '../../featu
 import { FIDE_FORMATS, FIDE_LABELS, formatFideRating } from '../../../shared/fide';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentName } from '../../features/students/StudentPanel';
-import { batchTypeName } from '../../../shared/academyConfig';
+import { useBatchTypes } from '../../features/academy/batchTypes';
 import { StudentInsights } from '../../features/students/StudentInsights';
 import { fetchLevelNames } from '../../lib/curriculum';
 import { RebuildMonthButton } from '../../features/schedule/RebuildMonthButton';
@@ -119,6 +119,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   const [coaches, setCoaches] = useState<CoachDirectoryEntry[]>([]);
   // Level names come from the General Curriculum (e.g. Level 3 – Tactics Starter).
   const [levelNames, setLevelNames] = useState<Record<number, string>>({});
+  const types = useBatchTypes();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -197,12 +198,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   /** The trash icon: a delete that can be undone; the permanent one only while the database update is missing. */
   const askDelete = (rows: Student[]) => (trash.ready ? setToSoftDelete(rows) : setToDelete(rows));
 
+  const levels = useMemo(() => levelList(levelNames, students.map((s) => s.level)), [levelNames, students]);
+  // the types in use, and a hidden one that (past) students still have
+  const typeOptions = useMemo(() => {
+    const used = new Set(students.map((s) => types.find(s.batch_type)?.code));
+    return types.all.filter((b) => b.active !== false || used.has(b.code));
+  }, [types, students]);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const rows = students.filter((s) => {
       if (s.status !== tab) return false;
       if (levelFilter !== 'all' && String(s.level) !== levelFilter) return false;
-      if (typeFilter !== 'all' && (s.batch_type === 'L' ? 'S' : s.batch_type) !== typeFilter) return false;
+      if (typeFilter !== 'all' && types.find(s.batch_type)?.code !== typeFilter) return false;
       if (missingOnly && missingDetails(s).length === 0) return false;
       if (coachFilter === 'mine' && s.assigned_coach_id !== profile.id) return false;
       if (coachFilter === 'none' && s.assigned_coach_id) return false;
@@ -312,11 +320,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           </div>
           <select id="students-level-filter" aria-label="Level" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} className={filterSel}>
             <option value="all">All levels</option>
-            {levelList(levelNames).map((l) => <option key={l} value={String(l)}>Level {l}{levelNames[l] ? ` · ${levelNames[l]}` : ''}</option>)}
+            {levels.map((l) => <option key={l} value={String(l)}>Level {l}{levelNames[l] ? ` · ${levelNames[l]}` : ''}</option>)}
           </select>
           <select id="students-type-filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={filterSel} aria-label="Batch type">
             <option value="all">All batch types</option>
-            <option value="I">Individual</option><option value="S">Squad</option><option value="G">Group</option>
+            {typeOptions.map((b) => <option key={b.code} value={b.code}>{b.name}</option>)}
           </select>
           <label className="inline-flex items-center gap-1.5 text-xs text-neutral-600"><input type="checkbox" checked={missingOnly} onChange={(e) => setMissingOnly(e.target.checked)} /> Missing details ({missingCount})</label>
           <select id="students-coach-filter" aria-label="Coach" value={coachFilter} onChange={(e) => setCoachFilter(e.target.value)} className={filterSel}>
@@ -326,7 +334,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             {coaches.map((c) => <option key={c.user_id} value={c.user_id}>{c.full_name}</option>)}
           </select>
           <select id="students-sort" aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as any)} className={filterSel}>
-            <option value="level">Sort: Level 1 → 10</option>
+            <option value="level">Sort: Level{levels.length > 1 ? ` ${levels[0]} → ${levels[levels.length - 1]}` : ''}</option>
             <option value="name">Sort: Name A–Z</option>
             <option value="joined">Sort: Newest joined</option>
           </select>
@@ -401,7 +409,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                       <div className="mt-0.5"><LifecycleBadge status={statuses.get(s.id)} fallback={s.status} /></div>
                     </td>
                     <td className="px-3 py-2">
-                      {s.batch_type ? batchTypeName(null, s.batch_type) : <span className="text-neutral-400">—</span>}
+                      {s.batch_type ? types.name(s.batch_type) : <span className="text-neutral-400">—</span>}
                       {s.batch_id && <div className="text-xs text-neutral-500 whitespace-nowrap">{batchNames.get(s.batch_id) || s.batch_id}</div>}
                     </td>
                     <td className="px-3 py-2"><AvailLetters a={s.availability} /></td>
@@ -471,7 +479,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                   <span className="text-neutral-500">chess.com</span><ChessId site="chesscom" username={s.chesscom_username} />
                   <span className="text-neutral-500">lichess</span><ChessId site="lichess" username={s.lichess_username} />
                   <span className="text-neutral-500">Coach</span><span>{coachName(s.assigned_coach_id) ? displayCoachName(coachName(s.assigned_coach_id)) : <span className="text-neutral-400">Not assigned</span>}</span>
-                  <span className="text-neutral-500">Batch</span><span>{s.batch_type ? batchTypeName(null, s.batch_type) : '—'}{s.batch_id ? ` · ${batchNames.get(s.batch_id) || s.batch_id}` : ''}</span>
+                  <span className="text-neutral-500">Batch</span><span>{s.batch_type ? types.name(s.batch_type) : '—'}{s.batch_id ? ` · ${batchNames.get(s.batch_id) || s.batch_id}` : ''}</span>
                   <span className="text-neutral-500">Free days</span><AvailLetters a={s.availability} />
                   <span className="text-neutral-500">FIDE</span><FideCell s={s} />
                 </div>

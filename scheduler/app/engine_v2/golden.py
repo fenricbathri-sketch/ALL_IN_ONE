@@ -20,6 +20,7 @@ Nothing here names a coach or a student, and every time comes from the policy.
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Set
 
+from app.config import main_batch_type
 from app.engine_v2.prefs.models import WEEKDAYS, to_minutes
 
 ORDER_COSTS = [0, 10, 25]
@@ -142,7 +143,7 @@ def release_mode(policy: Any, weekday: str, month: str) -> Optional[str]:
 
 def held_for(policy: Any, weekday: str, start: int, btype: str, month: str, golden: Dict[str, Set[int]]):
     """(seats held for strict students in a class at this time, why none are held when release mode opened them)."""
-    if btype != "G" or not is_golden(golden, weekday, start):
+    if btype != main_batch_type() or not is_golden(golden, weekday, start):
         return 0, None
     held = int(getattr(policy, "held_seats_per_golden_group_batch", 0) or 0)
     if held <= 0:

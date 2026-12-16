@@ -25,9 +25,9 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.config import canonical_coach_name, normalize_batch_type
+from app.config import active_config, canonical_coach_name, main_batch_type, normalize_batch_type
 from app.engine import clock
 from app.engine.compensation import holiday_plan, next_month, single_class_options, tournament_options, tournament_plan
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
@@ -89,7 +89,7 @@ class TournamentPlanRequest(BaseModel):
     date: str
     levels: List[str] = []
     groups: Optional[List[List[str]]] = None
-    batch_types: List[str] = ["I", "S", "G"]
+    batch_types: List[str] = Field(default_factory=lambda: list(active_config().batch_types))
     start_time: str
     duration_minutes: int = 60
     coaches: List[str] = []
@@ -106,7 +106,7 @@ def tournament_plan_api(req: TournamentPlanRequest):
     if not 30 <= req.duration_minutes <= 240:
         raise HTTPException(status_code=400, detail="A tournament lasts 30 minutes to 4 hours.")
     _m().ensure_active_data(max_age_s=5.0)
-    bts = [{"S": "L"}.get(b, b) for b in req.batch_types]
+    bts = [normalize_batch_type(b) or b for b in req.batch_types]
     return tournament_plan(req.date, req.levels, bts, req.start_time, req.duration_minutes, req.coaches, req.kind,
                            req.groups, req.add_without_class, req.label)
 
@@ -277,7 +277,7 @@ def student_replan_api(req: StudentReplanRequest):
     student["start_date"] = max(str(student.get("start_date") or "")[:10], frm)   # new classes from the date only
     ov = dict(req.overrides or {})
     if ov.get("batch_type"):
-        student["batch_type"] = normalize_batch_type({"S": "L"}.get(str(ov["batch_type"]).upper(), ov["batch_type"]))
+        student["batch_type"] = normalize_batch_type(ov["batch_type"])
         student["batch"] = f"{student['batch_type']} {student.get('student_level')}"
         student["batch_mate_ids"] = []
     for k in ("availability", "time_preference", "is_morning_available") + _PREF_KEYS:
@@ -355,7 +355,7 @@ def _build(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[Dict[
         first = _student(sids[0])
         rec = _base_rec(d_str[:7], d_str, start, coach, "add", sids, tag, op, user)
         after = {"student_level": op.get("level") or first.get("student_level") or "Unassigned",
-                 "batch_type": normalize_batch_type(op.get("batch_type") or first.get("batch_type")) or "G",
+                 "batch_type": normalize_batch_type(op.get("batch_type") or first.get("batch_type")) or main_batch_type(),
                  "student_ids": sids, "day": datetime.strptime(d_str, "%Y-%m-%d").strftime("%A")}
         for k in ("tournament", "compensation_for", "batch_name"):
             if op.get(k):
@@ -451,7 +451,7 @@ def _build_move(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[
     first = _student(sids[0])
     add = _base_rec(to_date[:7], to_date, to_start, to_coach, "add", sids, tag, op, user)
     add["after"] = {"student_level": cls.get("student_level") or first.get("student_level") or "Unassigned",
-                    "batch_type": normalize_batch_type(cls.get("batch_type") or first.get("batch_type")) or "G",
+                    "batch_type": normalize_batch_type(cls.get("batch_type") or first.get("batch_type")) or main_batch_type(),
                     "student_ids": sids, "day": datetime.strptime(to_date, "%Y-%m-%d").strftime("%A"),
                     "moved_from": cls["date"], "change_set": dict(tag or {})}
     if cls.get("batch_name"):

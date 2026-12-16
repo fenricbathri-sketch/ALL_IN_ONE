@@ -42,7 +42,7 @@ touches what the engine reads from the database: the scheduler tests on Postgres
 |---|---|---|---|
 | 0 ✅ | Safety net | Golden snapshot tool and its recorded result | Two runs give the same result |
 | 1 ✅ (live database: waiting for the owner) | Configuration model and reader (Parts 1, 2, 7) | New columns and tables, all with `academy_id`; current settings saved as Clevermate standard; one reader for web, database and engine; the engine records the version it used | No behaviour change; dry run and before/after counts match |
-| 2 | Levels and batch types (3.1, 3.2) | Any number of levels; codes of 1–4 letters looked up in the configuration instead of reading the first letter; database rules check the configuration | Golden snapshot equal; a made-up academy with 12 levels and 5 types builds a month |
+| 2 ✅ (live database: waiting for the owner) | Levels and batch types (3.1, 3.2) | Any number of levels; codes of 1–4 letters looked up in the configuration instead of reading the first letter; database rules check the configuration | Golden snapshot equal; a made-up academy with 12 levels and 5 types builds a month |
 | 3 | Coach capacity switch (3.3) | One check used by both engines, manual edits, Reschedule, handover, vacant batches, compensation and the integrity check | ON = today; OFF = 3 allowed, 4th refused, one-on-one never doubled |
 | 4 | Hours, tournaments, engine rules (3.4–3.6, 3.8) | Named windows per day; weekly days off; "Regular classes on Sunday"; the three tournament switches; manual tournament class; one store for engine rules | Golden snapshot equal; nothing planned outside the windows |
 | 5 | Timetable style (3.7) | Build / Follow / Mixed; stricter Excel import | Locked classes never move |
@@ -96,43 +96,42 @@ The numbers every later step is compared with:
 | Scheduler tests | 739 passed, 1 skipped, 0 failed |
 | KPI gate | 3 of 3 scenarios pass (v1, v2, v2 with coach limits) |
 
-## 7. Where it stands (2026-12-16): step 1 done, step 2 next
+## 7. Where it stands (2026-12-16): steps 1 and 2 done, step 3 next
 
 Read before continuing: the prompt, `docs/features/14_dynamic_academy_config.md` (the model) and `docs/reference/MAP_dynamic_config.md`
-(where every fixed value is).
+(where every fixed value is, and section 4: every place where a class is started).
 
 **Step 1, built:** migration `20261231180000_dynamic_config_model.sql`; the template file; types in `web/shared/academyConfig.ts`; the
-engine's defaults file and new settings (stored and passed on, **not used by any engine code yet**); `config_version` in every build;
-`npm run db:migrate:dry`. No new page or route: the new settings get their pages in step 6.
+engine's defaults file and new settings; `config_version` in every build; `npm run db:migrate:dry`. No new page or route: the new settings
+get their pages in step 6.
 
-**Results of step 1** (compare with section 6; the next step is compared with these):
+**Step 2, built:** migration `20261231190000_dynamic_levels_and_types.sql`. Levels (1 to 50, any order) and batch types (codes of 1 to 4
+letters) come from the configuration in the database, the engine and every screen. A type is found by one function on each side, never by its
+first letter. Hidden levels and types stay readable on old records and are not offered for anything new. `under_size_policy` works in both
+engines: `flag` (Clevermate), `allow`, and `block` (the engine starts no class under the minimum, on every path). Two guards count the fixed
+values that are left: `web/server/lib/fixedValues.test.ts` and `scheduler/tests/test_fixed_values.py`.
+
+**Results of step 2** (the next step is compared with these; step 1's in brackets):
 
 | Check | Result |
 |---|---|
-| Golden snapshot | 547 of 547 identical for both configurations, also with the new configuration and the old engine |
-| Scheduler tests on SQLite | 764 passed, 1 skipped (739 + 4 of step 0 + 21 new) |
-| Scheduler tests on Postgres | 749 passed, 16 skipped (they use SQLite files of their own) |
-| KPI gate | 3 of 3 pass, baseline not changed |
-| Web lint; offline security; unit tests | clean; 54 passed; 226 passed |
-| Database tests | 381 passed (366 + 1 of step 0 + 7 configuration + 7 dry run) |
+| Golden snapshot, run alone | 547 of 547 identical for both configurations |
+| Scheduler tests on SQLite | 827 passed, 2 skipped (764, 1) |
+| Scheduler tests on Postgres | 815 passed, 14 skipped (749, 16) |
+| KPI gate | passes, baseline not changed |
+| Web lint; offline security; unit tests | clean; 54 passed; 237 passed (226) |
+| Database tests | 388 passed (381) |
+| Browser, made-up academy (12 levels, 5 types) and the standard, computer and phone, owner and coach | 20 checks and 23 pages. Two leftovers found and fixed: the word "Group" on the engine rules page, no "Hidden" mark on a hidden type |
 
-After these complete runs three tests were added for Postgres (the engine reads the new settings through the database view; both engines
-record the version). They passed with their own file and four related ones. So the next complete runs should give 764 passed and 2 skipped on
-SQLite, 752 passed and 14 skipped on Postgres, plus the tests of the next step.
+Run the golden snapshot with nothing else running: engine v2 stops at a wall-clock limit, so a busy machine shows false differences.
 
-**Waiting for the owner:** the dry run and the migration on the live database. Both were rehearsed on throw-away databases only. Order and
-what a correct report looks like: `docs/DEPLOYMENT.md`, "Dynamic academy, step 1".
+**Waiting for the owner:** the dry run and the migrations of steps 1 and 2 on the live database. Both were rehearsed on throw-away databases
+only. Order and what a correct report looks like: `docs/DEPLOYMENT.md`, "Dynamic academy, step 1" and "step 2". Also
+`docs/OPEN_QUESTIONS.md` 115: the month checks still call Squad "Limited".
 
-**Step 2, levels and batch types, in this order:**
-
-1. Own migration file: the CHECKs on levels 1–10 and on the letters I / S / G (lists in the map, section 2) follow the configuration;
-   `academy_config_save` can add and hide levels and types. Never edit the file of step 1.
-2. Engine: one function finds a batch type (rule below) and replaces reading the first letter; `G` / `L` / `I` in `config.py`,
-   `clevermate_config.py`, the models, `scheduler.py` and `main.py` come from the configuration. Hidden types are left out of the engine's
-   list. `under_size_policy` starts to work, with the new value `allow`.
-3. Web: `BatchCode`, `ACADEMY_LEVELS` and `web/shared/levels.ts` follow the configuration.
-4. The guard that counts the remaining fixed values.
-5. A made-up academy with 12 levels and 5 types builds a month in both engines.
+**Step 3, coach capacity switch, is next.** Read prompt 3.3 first. One check has to be used by both engines, manual edits, Reschedule,
+handover, vacant batches, compensation and the integrity check. ON (one class at a time) = today. OFF = up to 3 classes at the same time, the
+4th refused, a one-on-one class never doubled. What is there already and what is missing: the design rules below, "Step 3".
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 

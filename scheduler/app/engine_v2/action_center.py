@@ -30,7 +30,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.config import batch_max_capacity, normalize_batch_type
+from app.config import batch_max_capacity, batch_type_config, batch_type_label, may_start_class, normalize_batch_type, shares_class
 from app.engine import clock
 from app.engine.reason_text import coach_label, friendly_date, friendly_time, join_words, weekly_pattern_text
 from app.engine.time_utils import normalize_start_time
@@ -432,6 +432,7 @@ def _ops_for(student: Dict[str, Any], slots: List[Dict[str, Any]], eff: Dict[str
     """
     One op per class: join the class that exists now at that date, time and coach (seat left, same batch type), else open
     a new one. Decided here, against the schedule as it is NOW, so a class another fix opened a moment ago is joined.
+    FixError(409) when the batch type starts no class with one student (under_size_policy 'block').
     """
     sid, name = student["student_id"], student.get("student_name") or student["student_id"]
     bt = normalize_batch_type(student.get("batch_type"))
@@ -443,13 +444,17 @@ def _ops_for(student: Dict[str, Any], slots: List[Dict[str, Any]], eff: Dict[str
         if cls is None and s.get("class_id"):
             cls = next((c for c in eff.get("scheduled_classes", []) if c.get("class_id") == s["class_id"]), None)
         label_when = f"{friendly_date(d)} – {friendly_time(slot)}"
-        if cls is not None and normalize_batch_type(cls.get("batch_type")) == bt and bt in ("G", "L") and sid not in (cls.get("student_ids") or []) \
+        if cls is not None and normalize_batch_type(cls.get("batch_type")) == bt and shares_class(bt) and sid not in (cls.get("student_ids") or []) \
                 and len(cls.get("student_ids") or []) < cap_of(cls):
             n, cap = len(cls.get("student_ids") or []), cap_of(cls)
             ops.append({"op": "add_student", "class_id": cls["class_id"], "month": d[:7], "date": d, "student_ids": [sid],
                         "subtype": "normal_assignment", "reason": reason, "label": f"{name} joins {coach_label(coach)}'s class, {label_when}"})
             changes.append({"action": "join", "date": d, "when": label_when, "coach": coach, "size_before": n, "size_after": n + 1, "capacity": cap,
                             "classmates": [c for c in cls.get("student_names") or []][:8]})
+        elif not may_start_class(bt, 1):
+            raise FixError(409, f"A new {batch_type_label(bt)} class starts only with {batch_type_config(bt).min_capacity} or more students, so the class on "
+                                f"{label_when} can't be opened for {name} alone. Use Fix all safe ones (it opens the class for everybody planned into "
+                                f"it), or open the class by hand.")
         else:
             ops.append({"op": "add_class", "date": d, "start_time": slot, "coach": coach, "student_ids": [sid], "level": student.get("student_level"),
                         "batch_type": bt or None, "subtype": "normal_assignment", "reason": reason,
@@ -580,14 +585,14 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
             cls = index.get(key)
             if cls is not None:
                 cap = batch_max_capacity(normalize_batch_type(cls.get("batch_type")) or bt)
-                if normalize_batch_type(cls.get("batch_type")) != bt or bt not in ("G", "L") \
+                if normalize_batch_type(cls.get("batch_type")) != bt or not shares_class(bt) \
                         or len(cls.get("student_ids") or []) + seats_taken[cls["class_id"]] + 1 > cap:
                     ok = False
                     break
                 mine.append(("join", cls, key))
             elif key in opened:
                 op = opened[key]
-                if op["batch_type"] != bt or bt not in ("G", "L") or len(op["student_ids"]) + 1 > batch_max_capacity(bt):
+                if op["batch_type"] != bt or not shares_class(bt) or len(op["student_ids"]) + 1 > batch_max_capacity(bt):
                     ok = False
                     break
                 mine.append(("share", op, key))
@@ -616,6 +621,11 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
                 ops.append(op)
         total += len(slots)
         done.append({"student_id": sid, "student_name": name, "classes": len(slots), "label": c["recommended"]["label"]})
+    ops, alone = _without_small_classes(ops)
+    if alone:
+        skipped += [d["student_id"] for d in done if d["student_id"] in alone]
+        done = [d for d in done if d["student_id"] not in alone]
+        total = sum(d["classes"] for d in done)
     for op in ops:
         op.pop("_names", None)
     if not ops:
@@ -630,6 +640,29 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
             "messages": messages,
             "summary": f"Fix {len(done)} safe one{'s' if len(done) != 1 else ''}: {total} class{'es' if total != 1 else ''} "
                        f"({sum(1 for o in ops if o['op'] == 'add_class')} new, {sum(1 for o in ops if o['op'] == 'add_student')} joins)"}
+
+
+def _without_small_classes(ops: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], set]:
+    """
+    The ops without the students whose new class would start under the minimum of a type with under_size_policy 'block'. All their
+    classes are left out (a fix is taken whole), which can make another new class too small: repeated until none is. (ops, who left)
+    """
+    alone: set = set()
+    while True:
+        small = {sid for op in ops if op["op"] == "add_class" and not may_start_class(op["batch_type"], len(op["student_ids"])) for sid in op["student_ids"]}
+        if not small:
+            return ops, alone
+        alone |= small
+        kept = []
+        for op in ops:
+            ids = [sid for sid in op["student_ids"] if sid not in small]
+            if not ids:
+                continue
+            if len(ids) < len(op["student_ids"]):   # (only a new class holds several students)
+                names = [n for sid, n in zip(op["student_ids"], op["_names"]) if sid not in small]
+                op = {**op, "student_ids": ids, "_names": names, "label": op["label"].split(" for ")[0] + " for " + ", ".join(names)}
+            kept.append(op)
+        ops = kept
 
 
 def _slots_of(month: str, card: Dict[str, Any], student: Optional[Dict[str, Any]], eff: Dict[str, Any]) -> List[Dict[str, Any]]:

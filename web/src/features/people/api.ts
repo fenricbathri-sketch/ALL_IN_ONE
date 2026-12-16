@@ -44,7 +44,7 @@ export async function lookupPeople(kind: 'student' | 'coach', ids: string[]): Pr
 export interface StudentFields {
   full_name?: string;
   level?: number;
-  batch_type?: 'I' | 'S' | 'G';
+  batch_type?: string;
   availability?: Availability | null;
   time_preference?: 'evening' | 'morning' | 'sunday' | 'none';
   preferred_coach_id?: string | null;

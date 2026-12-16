@@ -11,7 +11,7 @@ openpyxl = LazyModule("openpyxl")
 
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
-from app.config import DEFAULT_CONFIG, SystemConfig, canonical_coach_name
+from app.config import DEFAULT_CONFIG, SystemConfig, batch_type_config, batch_type_in, batch_type_words, canonical_coach_name, main_batch_type
 from app.storage.database import load_master_data_db, save_all_master_batches_db
 
 class ExcelParsingError:
@@ -104,16 +104,16 @@ def normalize_student_level(raw_level: str, config: SystemConfig) -> str:
     """
     Official level for a sheet value, or UNKNOWN_LEVEL when it cannot be read with certainty.
     Exact names are matched first, so "Intermediate 1" is never read as "Early Intermediate 1".
-    A batch prefix (G / L / I) and short forms such as "EI1", "Early Int 2" or "Beg 2" are understood;
+    The batch type in front ("G Beginner 2", "Squad Level 3") and short forms such as "EI1", "Early Int 2" or "Beg 2" are understood;
     a level word without its number ("Beginner"), "Advanced" or a blank is not guessed.
     """
     if not raw_level or str(raw_level).strip().lower() in ("nan", "none", "null", "na", "n/a", "-"):
         return UNKNOWN_LEVEL
     raw_clean = re.sub(r"[\s_\-.]+", "", str(raw_level).strip().lower())
     official = {re.sub(r"[\s_\-]+", "", lvl.lower()): lvl for lvl in config.student_levels}
-    candidates = [raw_clean]
-    if raw_clean[:1] in ("g", "l", "i") and len(raw_clean) > 1:
-        candidates.append(raw_clean[1:])  # "GBeginner2" / "I Intermediate1" written as a batch name
+    types = {re.sub(r"[\s_\-.]+", "", w.lower()) for w in batch_type_words(config)} - {""}
+    # "GBeginner2" / "I Intermediate1" written as a batch name; the shortest word first
+    candidates = [raw_clean] + [raw_clean[len(w):] for w in sorted(types, key=lambda w: (len(w), w)) if raw_clean.startswith(w) and raw_clean != w]
     for cand in candidates:
         if cand in official:
             return official[cand]
@@ -218,7 +218,7 @@ def parse_monthly_schedule_workbook(
     # Batch recurring patterns tracking
     batch_slots = defaultdict(lambda: {
         "level": "Beginner 1",
-        "batch_type": "G",
+        "batch_type": main_batch_type(config),
         "slots": Counter(),
         "coaches": Counter(),
         "students": set()
@@ -244,9 +244,8 @@ def parse_monthly_schedule_workbook(
         s_level = normalize_student_level(s_level_raw, config)
         if s_level == UNKNOWN_LEVEL:
             s_level = normalize_student_level(s_batch_raw, config)
-        prefix = s_batch_raw[:1].upper() if s_batch_raw else ""
-        type_known = prefix in ["G", "L", "I"]
-        b_type = prefix if type_known else "G"
+        type_known = bool(batch_type_in(s_batch_raw, config))
+        b_type = batch_type_in(s_batch_raw, config) or main_batch_type(config)
         if s_level == UNKNOWN_LEVEL or not type_known:
             errors.append(ExcelParsingError(ws.title, r, "Level / Batch",
                                             f"{s_name} ({s_id}): level '{s_level_raw or 'blank'}' / batch '{s_batch_raw or 'blank'}' not readable; flagged for the admin, not guessed", "WARNING"))
@@ -329,16 +328,15 @@ def parse_monthly_schedule_workbook(
 
         b_type = b_info["batch_type"]
         lvl = b_info["level"]
-        cap_min = 1 if b_type == "I" else (1 if b_type == "L" else 4)
-        cap_max = 1 if b_type == "I" else (3 if b_type == "L" else 8)
+        size = batch_type_config(b_type, config)
 
         discovered_batches.append({
             "batch_id": f"MKB{str(batch_counter).zfill(3)}",
             "batch_name": b_name,
             "batch_type": b_type,
             "level": lvl,
-            "capacity_min": cap_min,
-            "capacity_max": cap_max,
+            "capacity_min": size.min_capacity if size else 1,
+            "capacity_max": size.max_capacity if size else 1,
             "fixed_trainer": fixed_trainer,
             "schedule_timings": " / ".join(top_slots[:4]),
             "weekly_slots": top_slots,
@@ -508,7 +506,7 @@ def parse_excel_file(
                 s_id = str(row.get(col_map.get("student_id", ""), "")).strip()
                 s_name = str(row.get(col_map.get("student_name", ""), "")).strip()
                 s_level = str(row.get(col_map.get("student_level", ""), "")).strip()
-                s_batch_raw = str(row.get(col_map.get("batch_type", ""), "G")).strip()
+                s_batch_raw = str(row.get(col_map.get("batch_type", ""), main_batch_type(config))).strip()
 
                 if not s_id or s_id.lower() == "nan":
                     s_id = f"STU_{idx+1:03d}"
@@ -520,9 +518,8 @@ def parse_excel_file(
                 matched_level = normalize_student_level(s_level, config)
                 if matched_level == UNKNOWN_LEVEL:
                     matched_level = normalize_student_level(s_batch_raw, config)
-                prefix = s_batch_raw[:1].upper() if s_batch_raw and s_batch_raw.lower() != "nan" else ""
-                type_known = prefix in ["G", "L", "I"]
-                b_type = prefix if type_known else "G"
+                type_known = bool(batch_type_in(s_batch_raw, config))
+                b_type = batch_type_in(s_batch_raw, config) or main_batch_type(config)
                 if matched_level == UNKNOWN_LEVEL or not type_known:
                     errors.append(ExcelParsingError(student_sheet_name, row_num, "Level / Batch",
                                                     f"{s_name} ({s_id}): level '{s_level or 'blank'}' / batch type '{s_batch_raw or 'blank'}' not readable; flagged for the admin, not guessed", "WARNING"))

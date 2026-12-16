@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { HttpError } from '../core/http';
 import type { RouteContext } from '../core/router';
 import { compensationDeps, compensationRequestRoutes } from '../routes/compensationRequests';
+import { STANDARD_BATCH_TYPES } from '../../shared/academyConfig';
 
 const REQ = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const STUDENT = '11111111-1111-4111-8111-111111111111';
@@ -44,6 +45,7 @@ beforeEach(() => {
   live = [{ slot_id: SLOT, class_id: 'CLS_OLD', date: '2030-03-04', start_time: '06:00 PM', coach: 'COACH ALPHA', student_count: 1 }];
   Object.assign(compensationDeps, {
     today: () => '2030-03-01',
+    getAcademyConfig: async () => ({ batch_types: STANDARD_BATCH_TYPES }),
     loadRequestRow: async (id: string) => (id === REQ ? request : null),
     coachNames: async () => new Map([[COACH, 'Coach Alpha']]),
     studentCoach: async () => ({ assigned_coach_id: COACH }),

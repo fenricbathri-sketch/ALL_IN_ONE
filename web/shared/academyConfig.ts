@@ -6,7 +6,8 @@
  * one means the Clevermate standard (shared/academyTemplates/clevermate_standard.json).
  */
 
-export type BatchCode = 'I' | 'S' | 'G';
+/** 1–4 capital letters, chosen by the academy (the Clevermate standard: I, S and G). */
+export type BatchCode = string;
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 = Monday … 6 = Sunday
 
 export interface BatchTypeConfig {
@@ -15,9 +16,11 @@ export interface BatchTypeConfig {
   min_size: number;
   max_size: number;
   one_on_one: boolean;
-  under_size_policy: 'flag' | 'block';
+  /** A class under min_size: shown in the Action Center, never started by the engine, or fine. */
+  under_size_policy: 'flag' | 'block' | 'allow';
   aliases: string[];
-  engine_code: 'I' | 'L' | 'G';
+  /** The code the engine and every built schedule use. The same as `code`, except for the standard's Squad (S → L). */
+  engine_code: string;
   sort_order: number;
   /** null = the academy's number of classes a month. */
   monthly_quota?: number | null;
@@ -309,11 +312,71 @@ export function availabilityProblems(config: AcademyConfig, a: Availability, all
   return errs;
 }
 
-export function batchTypeName(config: AcademyConfig | null | undefined, code: string | null | undefined): string {
-  if (!code) return '';
-  const c = code === 'L' ? 'S' : code;
-  return config?.batch_types.find((b) => b.code === c)?.name || ({ I: 'Individual', S: 'Squad', G: 'Group' } as Record<string, string>)[c] || c;
+// ───────────────────────────── Batch types ─────────────────────────────
+// Any number of types with any code (docs/features/14 §2.3). Everything that asks something about one uses these functions;
+// nothing compares a batch type with a fixed letter (server/lib/fixedValues.test.ts counts them).
+
+/** What the functions below need of a type; the pages of a coach read only this much (src/features/academy/batchTypes.tsx). */
+export type BatchTypeRef = Pick<BatchTypeConfig, 'code' | 'engine_code' | 'name' | 'min_size' | 'max_size' | 'one_on_one' | 'sort_order'>
+  & Partial<Pick<BatchTypeConfig, 'aliases' | 'active'>>;
+/** The configuration, or just its batch types; nothing = the Clevermate standard (before the academy's own have loaded). */
+export type HasBatchTypes = { batch_types: BatchTypeRef[] } | null | undefined;
+
+/** The batch types of the Clevermate standard (the same as in academyTemplates/clevermate_standard.json; a test compares them). */
+export const STANDARD_BATCH_TYPES: BatchTypeRef[] = [
+  { code: 'I', engine_code: 'I', name: 'Individual', min_size: 1, max_size: 1, one_on_one: true, sort_order: 1, aliases: [], active: true },
+  { code: 'S', engine_code: 'L', name: 'Squad', min_size: 4, max_size: 4, one_on_one: false, sort_order: 2, aliases: ['L'], active: true },
+  { code: 'G', engine_code: 'G', name: 'Group', min_size: 7, max_size: 8, one_on_one: false, sort_order: 3, aliases: [], active: true },
+];
+
+/** Every type in the academy's order, the hidden ones too. */
+export const allBatchTypes = (from: HasBatchTypes): BatchTypeRef[] =>
+  [...(from?.batch_types?.length ? from.batch_types : STANDARD_BATCH_TYPES)].sort((a, b) => a.sort_order - b.sort_order || a.code.localeCompare(b.code));
+
+/** The types a person can choose, in the academy's order (without the hidden ones). */
+export const usableBatchTypes = (from: HasBatchTypes): BatchTypeRef[] => allBatchTypes(from).filter((b) => b.active !== false);
+
+/**
+ * The type a text means: its code, the engine's code for it, another spelling or its name, in small or capital letters (as
+ * public.batch_type_code). A hidden type is found too: old classes and past students keep theirs.
+ */
+export function findBatchType(from: HasBatchTypes, text: unknown): BatchTypeRef | null {
+  const word = String(text ?? '').trim().toUpperCase();
+  if (!word) return null;
+  const types = allBatchTypes(from);
+  return types.find((b) => b.code === word)
+    ?? types.find((b) => [b.engine_code, b.name, ...(b.aliases || [])].some((w) => w.trim().toUpperCase() === word)) ?? null;
 }
+
+/** The academy's code of a type the engine names ("L" → "S"); null for none or an unknown one. */
+export const academyBatchCode = (from: HasBatchTypes, text: unknown): BatchCode | null => findBatchType(from, text)?.code ?? null;
+
+/** The engine's code of one of the academy's types ("S" → "L"); null for none or an unknown one. */
+export const engineBatchCode = (from: HasBatchTypes, text: unknown): string | null => findBatchType(from, text)?.engine_code ?? null;
+
+/** The name of a type; an unknown code stays as it is. */
+export const batchTypeName = (from: HasBatchTypes, code: string | null | undefined): string => (code ? findBatchType(from, code)?.name ?? code : '');
+
+/** The type that is meant when nothing says which one: the biggest shared one (the standard: Group), as app_private.main_batch_type. */
+export const mainBatchType = (from: HasBatchTypes): BatchTypeRef =>
+  [...allBatchTypes(from)].sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || Number(a.one_on_one) - Number(b.one_on_one)
+    || b.max_size - a.max_size || b.min_size - a.min_size || b.sort_order - a.sort_order || a.code.localeCompare(b.code))[0];
+
+/** "Individual, Squad or Group" for a sentence. */
+export const batchTypeChoice = (types: Pick<BatchTypeRef, 'name'>[]): string => nameList(types, 'or');
+
+/** "Group and Squad". */
+export function nameList(types: Pick<BatchTypeRef, 'name'>[], word: 'and' | 'or'): string {
+  const names = types.map((b) => b.name);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}` : names.join('');
+}
+
+/** The types whose classes take more than one student, the biggest first (the standard: Group, Squad). */
+export const sharedBatchTypes = (from: HasBatchTypes): BatchTypeRef[] =>
+  usableBatchTypes(from).filter((b) => !b.one_on_one).sort((a, b) => b.max_size - a.max_size || b.sort_order - a.sort_order);
+
+/** "4" or "7–8": the students of a class of this type. */
+export const batchSizeText = (b: Pick<BatchTypeRef, 'min_size' | 'max_size'>): string => (b.min_size === b.max_size ? String(b.max_size) : `${b.min_size}–${b.max_size}`);
 
 /** "Days available" summary, e.g. "Mon, Wed, Sat". */
 export function availabilitySummary(a: Availability | null | undefined): string {

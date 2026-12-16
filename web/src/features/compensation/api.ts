@@ -25,7 +25,7 @@ export interface GivenClass {
   origin: 'existing_vacant' | 'new_slot';
   coach_role: 'existing' | 'alternative';
   level: string;
-  batch_type: 'I' | 'S' | 'G' | null;
+  batch_type: string | null;
   live?: { date: string; start_time: string; coach: string; student_count: number; capacity: number | null } | null;
   live_state?: LiveState | null;
 }
@@ -37,7 +37,7 @@ export interface CompensationRequest {
   student_name: string;
   student_code: string | null;
   level: number | null;
-  batch_type: 'I' | 'S' | 'G' | null;
+  batch_type: string | null;
   existing_coach_id: string | null;
   existing_coach_name: string | null;
   requested_count: number;
@@ -70,7 +70,7 @@ export interface Suggestion {
   over_monthly: boolean;
   level: string;
   batch_type: string;
-  batch_type_code: 'I' | 'S' | 'G' | null;
+  batch_type_code: string | null;
   batch_type_name: string;
   capacity: number;
   occupancy_before: number;

@@ -7,15 +7,16 @@ import time
 import asyncio
 from datetime import datetime, date
 from app.engine import clock
+from app.engine.reason_text import type_words
 from typing import Dict, Any, List, Optional, Set
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from app.storage.database import (
     get_active_baseline_db, get_exception_records_db, get_deleted_records_db,
     load_master_data_db, get_db_path
 )
 from app.config import canonical_coach_name, is_non_teaching_staff, tournament_eligibility, normalize_batch_type
-from app.config import fallback_level, is_isolated_level, is_reference_academy
+from app.config import active_config, batch_type_label, fallback_level, is_isolated_level, is_one_on_one, is_reference_academy, main_batch_type
 from app.engine.student_status import adjusted_quota, is_blocked_on, is_left, left_before, student_breaks, timetable_lifecycle
 from app.engine.rule_engine import (
     get_active_config, get_coach_reference, is_coach_qualified,
@@ -398,9 +399,9 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                     "student_ids": exc.get("affected_student_ids", []),
                     "student_names": [student_name_map.get(sid, sid) for sid in exc.get("affected_student_ids", [])],
                     "student_level": exc.get("after", {}).get("student_level", fallback_level("Beginner 1")),
-                    "batch_type": exc.get("after", {}).get("batch_type", "G"),
+                    "batch_type": exc.get("after", {}).get("batch_type", main_batch_type()),
                     "batch_name": default_class_batch_name(
-                        exc.get("after", {}).get("batch_type", "G"),
+                        exc.get("after", {}).get("batch_type", main_batch_type()),
                         exc.get("after", {}).get("student_level", fallback_level("Beginner 1"))
                     ),
                     "warnings": []
@@ -441,7 +442,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             s_ids = exc.get("affected_student_ids") or after_fields.get("student_ids", [])
             s_names = [student_name_map.get(sid, sid) for sid in s_ids]
             lvl = after_fields.get("student_level", fallback_level("Beginner 1"))
-            b_type = after_fields.get("batch_type", "G")
+            b_type = after_fields.get("batch_type", main_batch_type())
             is_comp = (exc.get("subtype") != "normal_assignment")
             new_cls = {
                 "class_id": f"CLS_{exc['id']}",
@@ -640,13 +641,13 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 reason = f"Partially scheduled ({sch}/{req} classes). Shortfall of {rem} class session(s)."
 
             s_lvl = s.get("student_level", fallback_level("Beginner 1"))
-            s_btype = s.get("batch_type", "G")
+            s_btype = s.get("batch_type", main_batch_type())
             is_tourn_el, tourn_reason = check_tournament_eligibility(s_lvl, s_btype, "Sunday", cfg)
             _, tourn_day, _ = tournament_eligibility(s_lvl, s_btype, cfg)
             if is_tourn_el:
-                tourn_req = "Sunday Tournament Required (Eligible Group Session)"
-            elif normalize_batch_type(s_btype) == "I":
-                tourn_req = "Sunday Tournament Excluded (Individual Batch - Regular Class Only)"
+                tourn_req = type_words("Sunday Tournament Required (Eligible {main} Session)", cfg)
+            elif is_one_on_one(s_btype, cfg):
+                tourn_req = f"Sunday Tournament Excluded ({batch_type_label(s_btype, cfg)} Batch - Regular Class Only)"
             elif is_isolated_level(s_lvl, cfg):
                 tourn_req = f"Sunday Tournament Excluded ({s_lvl} - Regular Class Only)"
             elif tourn_day == "Friday":
@@ -803,7 +804,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 student_map.get(sid, {}).get("student_level") for sid in c.get("student_ids", [])
                 if student_map.get(sid, {}).get("student_level")
             }) or [lvl]
-            b_type = c.get("batch_type", "G")
+            b_type = c.get("batch_type", main_batch_type())
             c["pending_coach_reassignment"] = True
             c["deleted_coach_name"] = c_coach
 
@@ -1003,7 +1004,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             "student_id": sid,
             "student_name": s.get("student_name", sid),
             "student_level": s.get("student_level", fallback_level("Beginner 1")),
-            "batch_type": s.get("batch_type", "G"),
+            "batch_type": s.get("batch_type", main_batch_type()),
             "required_classes": s.get("required_classes", 12),
             "scheduled_classes_count": len(s_cls),
             "scheduled_classes": len(s_cls),
@@ -1031,18 +1032,14 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
 
     batches_data = master_data.get("batches", [])
     total_batches = len(batches_data) if batches_data else len(set(c.get("batch_name", "") for c in effective_classes))
-    g_batches = sum(1 for b in batches_data if b.get("batch_type") == "G")
-    l_batches = sum(1 for b in batches_data if b.get("batch_type") == "L")
-    i_batches = sum(1 for b in batches_data if b.get("batch_type") == "I")
+    per_type = Counter(b.get("batch_type") for b in batches_data)
 
     return {
         "month": month,
         "version": ScheduleEventBus._version_counter,
         "total_classes": total_classes,
         "total_batches": total_batches,
-        "g_batches": g_batches,
-        "l_batches": l_batches,
-        "i_batches": i_batches,
+        **{f"{code.lower()}_batches": per_type[code] for code in active_config().batch_types},
         "student_seats": total_student_seats,
         "quotas_completed": quotas_completed,
         "need_attention": need_attention,

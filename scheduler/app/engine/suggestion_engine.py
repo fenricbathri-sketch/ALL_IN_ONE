@@ -24,7 +24,7 @@ from app.engine import clock
 from typing import Dict, Any, List, Tuple, Optional
 from collections import defaultdict
 
-from app.config import is_isolated_level
+from app.config import batch_type_config, batch_type_label, is_isolated_level, is_one_on_one, main_batch_type, may_start_class, shares_class
 from app.config import (
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility,
     normalize_batch_type, batch_types_compatible, batch_max_capacity, tournament_eligibility
@@ -45,9 +45,7 @@ def _default_engine_settings() -> Dict[str, Any]:
     return {
         # Informational: hard capacities are always read from config.batch_types / tournament_rules
         "capacities": {
-            "G": {"min": cfg.batch_types["G"].min_capacity, "max": cfg.batch_types["G"].max_capacity},
-            "L": {"min": cfg.batch_types["L"].min_capacity, "max": cfg.batch_types["L"].max_capacity},
-            "I": {"min": cfg.batch_types["I"].min_capacity, "max": cfg.batch_types["I"].max_capacity},
+            **{code: {"min": b.min_capacity, "max": b.max_capacity} for code, b in cfg.batch_types.items()},
             "Tournament": {"min": rules.min_size, "max": rules.max_size}
         },
         "weights": {
@@ -80,8 +78,8 @@ def _default_engine_settings() -> Dict[str, Any]:
 
 
 def _objective_defaults():
-    from app.engine.objective import DEFAULT_WEIGHTS, WEIGHT_LABELS
-    return DEFAULT_WEIGHTS, WEIGHT_LABELS
+    from app.engine.objective import DEFAULT_WEIGHTS, weight_labels
+    return DEFAULT_WEIGHTS, weight_labels()
 
 # Engine Settings Defaults (Configurable). Capacities, slots, hours and coach limits always come from config.
 ENGINE_SETTINGS = _default_engine_settings()
@@ -469,7 +467,7 @@ def build_vacancy_index(
     vacancies = []
 
     for cls in all_classes:
-        b_type = cls.get("batch_type", "G")
+        b_type = cls.get("batch_type", main_batch_type())
         is_tourn = cls.get("is_tournament", False)
         curr_students = cls.get("student_ids", [])
         curr_count = len(curr_students)
@@ -554,7 +552,7 @@ def evaluate_hard_feasibility(
         return False, "sunday_tournament_student"
 
     # Rule 1: Strict Batch Type Compatibility (Mandatory Hard Constraint — Zero Exceptions)
-    if s_btype == "I" and normalize_batch_type(candidate.get("batch_type")) == "I" and occupancy > 0:
+    if is_one_on_one(s_btype, cfg) and normalize_batch_type(candidate.get("batch_type")) == s_btype and occupancy > 0:
         return False, "individual_alone"
     if not batch_types_compatible(s_btype, candidate.get("batch_type"), occupancy):
         return False, "batch_type_mismatch"
@@ -562,7 +560,7 @@ def evaluate_hard_feasibility(
     # Level: exact or one step (Basic 1 isolated); the caller ranks exact first
     if level_number(s_lvl, cfg) is None:
         return False, "level_unknown"
-    comp = level_compatibility(s_lvl, candidate.get("student_level"), cfg)
+    comp = level_compatibility(s_lvl, candidate.get("student_level"), cfg, s_btype)
     if comp == "incompatible":
         if is_isolated_level(s_lvl, cfg) or is_isolated_level(str(candidate.get("student_level") or "").strip(), cfg):
             return False, "basic1_isolation"
@@ -577,7 +575,7 @@ def evaluate_hard_feasibility(
             if c.get("date") == c_date and sid in c.get("student_ids", []) and c.get("class_id") != candidate.get("class_id"):
                 return False, "class_already_that_day"
 
-    # Batch capacity check (config: G 8, L 3, I 1)
+    # Batch capacity check (the batch type's most students)
     if occupancy >= batch_max_capacity(candidate.get("batch_type"), cfg):
         return False, "full"
 
@@ -705,7 +703,7 @@ def calculate_tier_score(
             from app.engine.option_builder import student_view
             sv = ctx._student_view = student_view(ctx)
     else:
-        sv = objective.StudentView(batch_type=normalize_batch_type(student.get("batch_type")) or "G")
+        sv = objective.StudentView(batch_type=normalize_batch_type(student.get("batch_type")) or main_batch_type())
     start = normalize_start_time(candidate.get("time_slot", "") or candidate.get("start_time", "")) or ""
     d_str = candidate.get("date") or ""
     day = candidate.get("day") or (datetime.strptime(d_str, "%Y-%m-%d").strftime("%A") if d_str else "")
@@ -866,6 +864,10 @@ def generate_new_slot_candidates(
     ctx = ctx or _PlanContext(student, all_classes, target_month)
     if level_number(ctx.level, ctx.cfg) is None or not ctx.btype:
         return []
+    if not may_start_class(ctx.btype, 1, ctx.cfg):      # a class for one student would start under the type's minimum
+        if rejection_reasons is not None:
+            rejection_reasons["class_too_small"] += 1
+        return []
     duration = ctx.cfg.class_duration_minutes
     candidates = []
 
@@ -891,8 +893,10 @@ def generate_new_slot_candidates(
                 relaxations = []
                 if ctx.over_monthly_max(c_canon):
                     relaxations.append(f"{c_canon} is already at their monthly number of classes (a rough target, not a limit)")
-                if ctx.btype == "G":
-                    relaxations.append(f"New Group class starts with 1 student (Group minimum {ctx.cfg.batch_types['G'].min_capacity} is a soft target)")
+                if ctx.btype == main_batch_type(ctx.cfg):
+                    b = batch_type_config(ctx.btype, ctx.cfg)
+                    name = batch_type_label(ctx.btype, ctx.cfg)
+                    relaxations.append(f"New {name} class starts with 1 student ({name} minimum {b.min_capacity} is a soft target)")
                 candidates.append({
                     "class_id": None, # New slot
                     "date": d_str,
@@ -972,7 +976,7 @@ def generate_smart_batch_opportunities(
             continue
         b_type = normalize_batch_type(s_obj.get("batch_type"))
         lvl = str(s_obj.get("student_level") or "").strip()
-        if b_type in ["G", "L"] and level_number(lvl, cfg) is not None:
+        if shares_class(b_type, cfg) and level_number(lvl, cfg) is not None:
             seen.add(sid)
             buckets[(lvl, b_type)].append(s_obj)
 
@@ -982,7 +986,7 @@ def generate_smart_batch_opportunities(
     # If any level has 2 or more waiting students, test if they share available slots
     for (lvl, b_type), waiting in sorted(buckets.items(), key=lambda kv: (level_number(kv[0][0], cfg), kv[0][1])):
         waiting = sorted(waiting, key=lambda s: s["student_id"])[:batch_max_capacity(b_type, cfg)]
-        if len(waiting) < 2:
+        if len(waiting) < 2 or not may_start_class(b_type, len(waiting), cfg):
             continue
 
         # Qualified coaches in config priority order (coordinators never)
@@ -1054,8 +1058,8 @@ def generate_consolidation_advisory(
     for cls in all_classes:
         if not cls.get("date", "").startswith(target_month) or cls.get("is_tournament"):
             continue
-        b_type = normalize_batch_type(cls.get("batch_type", "G"))
-        if b_type in ["G", "L"]:
+        b_type = normalize_batch_type(cls.get("batch_type", main_batch_type()))
+        if shares_class(b_type):
             s_ids = cls.get("student_ids", [])
             if len(s_ids) == 1:
                 underfilled.append({

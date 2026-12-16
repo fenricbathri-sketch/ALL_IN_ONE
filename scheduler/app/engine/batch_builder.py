@@ -1,70 +1,10 @@
 from app.config import active_config
-import math
 from typing import List, Dict, Any, Tuple, Optional
-from app.models.student import StudentModel
 from app.models.schedule import ScheduledClass
 from app.config import (
-    SystemConfig, BatchConfig, DEFAULT_CONFIG, canonical_coach_name, normalize_batch_type,
+    SystemConfig, canonical_coach_name, normalize_batch_type, batch_type_config, main_batch_type, shares_class,
     batch_types_compatible, batch_max_capacity, level_compatibility, are_levels_compatible, level_number
 )
-
-class BatchGroup:
-    def __init__(self, level: str, batch_type: str, config: BatchConfig):
-        self.level = level
-        self.batch_type = batch_type
-        self.config = config
-        self.students: List[StudentModel] = []
-
-    def can_add_student(self, student: StudentModel) -> bool:
-        if student.student_level != self.level or student.batch_type != self.batch_type:
-            return False
-        # An Individual student never shares a class
-        if normalize_batch_type(self.batch_type) == "I" and self.students:
-            return False
-        return len(self.students) < self.config.max_capacity
-
-    def add_student(self, student: StudentModel) -> bool:
-        if self.can_add_student(student):
-            self.students.append(student)
-            return True
-        return False
-
-    def is_valid(self) -> bool:
-        if self.batch_type == "G":
-            return len(self.students) >= self.config.min_capacity and len(self.students) <= self.config.max_capacity
-        return len(self.students) > 0 and len(self.students) <= self.config.max_capacity
-
-    def get_warnings(self) -> List[str]:
-        warnings = []
-        if self.batch_type == "G" and len(self.students) < self.config.min_capacity:
-            warnings.append(f"Group batch size ({len(self.students)}) below target minimum ({self.config.min_capacity})")
-        return warnings
-
-def group_students_for_slot(
-    candidate_students: List[StudentModel],
-    level: str,
-    batch_type: str,
-    config: SystemConfig
-) -> List[BatchGroup]:
-    """
-    Groups candidate students of the same level and batch_type into balanced BatchGroup instances.
-    Uses balanced partitioning so groups are spread evenly across capacity bounds.
-    """
-    if not candidate_students:
-        return []
-
-    batch_cfg = config.batch_types.get(batch_type, config.batch_types["G"])
-    max_cap = batch_cfg.max_capacity
-    total = len(candidate_students)
-
-    num_groups = max(1, math.ceil(total / max_cap))
-
-    groups: List[BatchGroup] = [BatchGroup(level, batch_type, batch_cfg) for _ in range(num_groups)]
-    for i, student in enumerate(candidate_students):
-        group_idx = i % num_groups
-        groups[group_idx].add_student(student)
-
-    return [g for g in groups if len(g.students) > 0]
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ENGINE CLASS: one class occurrence (date + start + coach) while a month is being built
@@ -138,8 +78,8 @@ class EngineClass:
     def join_compatibility(self, level: str, batch_type: str, config: Optional[SystemConfig] = None) -> Tuple[Optional[str], str]:
         """
         Whether a student of this level and batch type may join. Returns ('exact' | 'adjacent' | None, reason).
-        Batch type is strict (an I class is never shared), capacity is G 8 / L 3 / I 1, levels may be at most one
-        step apart from every member and Basic 1 never mixes.
+        Batch type is strict (a one-on-one class is never shared), capacity is the type's maximum, levels must fit the
+        type's rule with every member (normally at most one step apart) and an isolated level never mixes.
         """
         config = config if config is not None else active_config()
         s_type = normalize_batch_type(batch_type)
@@ -157,11 +97,11 @@ class EngineClass:
         levels = [m.level for m in self.members]
         if any(level_number(l, config) is None for l in levels) or level_number(level, config) is None:
             return None, "Level unknown for the student or a class member"
-        if not are_levels_compatible(levels + [level], allow_adjacent=True, config=config):
+        if not are_levels_compatible(levels + [level], allow_adjacent=True, config=config, batch_type=s_type):
             return None, "Levels would be more than one step apart (or mix a kept-apart level)"
         worst = "exact"
         for l in set(levels):
-            if level_compatibility(level, l, config) == "adjacent":
+            if level_compatibility(level, l, config, s_type) == "adjacent":
                 worst = "adjacent"
         return worst, "Compatible class"
 
@@ -183,7 +123,7 @@ class EngineClass:
         levels = self.distinct_levels()
         types = [t for t in self.distinct_batch_types() if t]
         level_label = levels[0] if len(levels) == 1 else ("MIXED" if levels else "Unassigned")
-        type_label = types[0] if len(types) == 1 else ("MIXED" if types else "G")
+        type_label = types[0] if len(types) == 1 else ("MIXED" if types else main_batch_type())
         return level_label, type_label, level_label
 
     def to_scheduled_class(self, visible_ids: Optional[set] = None, config: Optional[SystemConfig] = None) -> Optional[ScheduledClass]:
@@ -200,16 +140,16 @@ class EngineClass:
         else:
             level_label, type_label, batch_label = self.derived_labels()
         warnings = list(self.warnings)
-        b_cfg = config.batch_types.get(type_label) if type_label in ("G", "L") else None
-        if b_cfg is not None and not self.protected and len(self.members) < b_cfg.min_capacity:
-            if getattr(config, "short_by_wording", False):
+        b_cfg = batch_type_config(type_label, config) if shares_class(type_label, config) else None
+        if b_cfg is not None and not self.protected and len(self.members) < b_cfg.min_capacity and b_cfg.under_size_policy != "allow":
+            if config.short_by_wording:
                 warnings.append(
                     f"Soft notice: {b_cfg.name} short by {b_cfg.min_capacity - len(self.members)} ({len(self.members)} of "
                     f"{b_cfg.min_capacity}–{b_cfg.max_capacity}). Scheduled to preserve student quota."
                 )
-            elif type_label == "G":
+            elif type_label == main_batch_type(config):
                 warnings.append(
-                    f"Soft notice: Group Batch size is {len(self.members)} (recommended min {config.batch_types['G'].min_capacity}). Scheduled to preserve student quota."
+                    f"Soft notice: {b_cfg.name} size is {len(self.members)} (recommended min {b_cfg.min_capacity}). Scheduled to preserve student quota."
                 )
         return ScheduledClass(
             class_id=self.class_id,
@@ -219,7 +159,7 @@ class EngineClass:
             coach_name=self.coach_name,
             batch_name=batch_label or level_label,
             student_level=level_label or "Unassigned",
-            batch_type=type_label or "G",
+            batch_type=type_label or main_batch_type(config),
             student_ids=[m.student_id for m in shown],
             student_names=[m.student_name for m in shown],
             warnings=warnings,

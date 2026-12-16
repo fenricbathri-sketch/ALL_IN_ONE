@@ -11,6 +11,7 @@ import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
 import { Availability, availabilitySummary, normalizeAvailability } from '../../../shared/academyConfig';
 import { displayStudentName } from '../../../shared/names';
 import { useAcademyConfig } from '../academy/api';
+import { useBatchTypes } from '../academy/batchTypes';
 import type { PlanOption } from '../schedule/engineApi';
 import { PLAN_TABS } from '../schedule/actionCenter/OptionSets';
 import { ConvertPreview, EngineBreak, LIFECYCLE_LABEL, Lifecycle, SaveOptions, StudentLifecycleInfo, StudentStatus, addDaysISO, istToday, lifecycle, newRequestId, niceDate, resyncNote } from './lifecycle';
@@ -51,7 +52,6 @@ export interface ActionStudent {
 /** The later of two ISO dates (an empty one is ignored). */
 const later = (a: string, b?: string | null) => (b && b > a ? b : a);
 
-const BT_NAME: Record<string, string> = { I: 'Individual', S: 'Squad', L: 'Squad', G: 'Group' };
 const TIME_PREFS = [['none', 'No preference'], ['evening', 'Evening'], ['morning', 'Morning'], ['sunday', 'Sunday']] as const;
 type Open = null | { kind: 'convert'; to: string } | { kind: 'preference' } | { kind: 'break' } | { kind: 'leave' } | { kind: 'reactivate' };
 
@@ -94,7 +94,9 @@ export const StudentActions: React.FC<{
       {icon}{!compact && <span>{label}</span>}
     </button>
   );
-  const others = ['I', 'S', 'G'].filter((b) => b !== (student.batch_type === 'L' ? 'S' : student.batch_type));
+  const types = useBatchTypes();
+  const own = types.find(student.batch_type)?.code;
+  const others = types.list.filter((b) => b.code !== own);
 
   return (
     <>
@@ -106,11 +108,11 @@ export const StudentActions: React.FC<{
           </>
         ) : (
           <>
-            <select value="" disabled={onBreak} aria-label="Convert batch type" title={onBreak ? 'Convert — resume first' : 'Convert batch type (Individual / Squad / Group)'}
+            <select value="" disabled={onBreak} aria-label="Convert batch type" title={onBreak ? 'Convert — resume first' : `Convert batch type (${types.list.map((b) => b.name).join(' / ')})`}
               onChange={(e) => e.target.value && setOpen({ kind: 'convert', to: e.target.value })}
               className="rounded-md border border-warning-200 bg-surface text-warning-800 text-xs font-medium px-1.5 py-1.5 disabled:opacity-40 max-w-[7.5rem]">
               <option value="">Convert…</option>
-              {others.map((b) => <option key={b} value={b}>→ {BT_NAME[b]}</option>)}
+              {others.map((b) => <option key={b.code} value={b.code}>→ {b.name}</option>)}
             </select>
             {onEdit && btn('Edit', <Edit3 className="w-3.5 h-3.5" />, onEdit)}
             {btn('Change preference time', <Clock className="w-3.5 h-3.5" />, () => setOpen({ kind: 'preference' }), { disabled: onBreak, why: 'resume first' })}
@@ -171,6 +173,7 @@ export const PlanChooser: React.FC<{ plans: PlanOption[]; recommended: string | 
 
 // ───────────────────────────── C1 Convert ─────────────────────────────
 const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () => void; onDone: (m: string) => void }> = ({ student, to, onClose, onDone }) => {
+  const types = useBatchTypes();
   const firstDay = later(istToday(), student.joining_date);
   const [eff, setEff] = useState(firstDay);
   const [prev, setPrev] = useState<ConvertPreview | null>(null);
@@ -195,7 +198,7 @@ const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () 
     setErr('');
     try {
       const r = await lifecycle.convert(student.id, { to, effective_date: eff, batch_id: batch || null, plan_items: chosen?.items || [] }, safe.opts('convert'));
-      onDone(`${safe.saved('convert', r)}${name(student)} is now ${BT_NAME[to]}. ${r.released} class${r.released === 1 ? '' : 'es'} released from ${niceDate(eff)}.`
+      onDone(`${safe.saved('convert', r)}${name(student)} is now ${types.name(to)}. ${r.released} class${r.released === 1 ? '' : 'es'} released from ${niceDate(eff)}.`
         + (r.placed ? ' New classes booked.' : ' Conversion pending in the Action Center.')
         + (r.batch_warning ? ` Batch not assigned: ${r.batch_warning}` : '') + (r.plan_error ? ` Plan not booked: ${r.plan_error}` : '') + resyncNote(r));
     } catch (e: any) {
@@ -206,7 +209,7 @@ const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () 
     }
   };
   return (
-    <Modal open onClose={onClose} size="lg" title={`Convert ${name(student)} (${student.student_code})`} description={`${BT_NAME[student.batch_type || 'G']} → ${BT_NAME[to]}. The old seat is released at once; past classes stay as they were.`}
+    <Modal open onClose={onClose} size="lg" title={`Convert ${name(student)} (${student.student_code})`} description={`${types.name(student.batch_type) || 'No batch type'} → ${types.name(to)}. The old seat is released at once; past classes stay as they were.`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!prev} onClick={confirm}>Confirm conversion</Button></>}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-end gap-2">
@@ -219,10 +222,10 @@ const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () 
         {prev && (
           <>
             <Alert tone="neutral">
-              <b>{prev.released.length}</b> class{prev.released.length === 1 ? '' : 'es'} leave{prev.released.length === 1 ? 's' : ''} the old {BT_NAME[prev.from || 'G']} batch from {niceDate(prev.effective_date)}
+              <b>{prev.released.length}</b> class{prev.released.length === 1 ? '' : 'es'} leave{prev.released.length === 1 ? 's' : ''} the old {types.name(prev.from)} batch from {niceDate(prev.effective_date)}
               {prev.current_batch ? <> and one seat is freed in <b>{prev.current_batch.batch_name}</b></> : null}. The monthly quota stays the same.
             </Alert>
-            {to !== 'I' && (
+            {!types.find(to)?.one_on_one && (
               <Field label="New batch" htmlFor="cv-batch" hint={prev.batches.length ? 'Batches of this type and level with a free seat' : 'No batch of this type and level has a free seat'}>
                 <Select id="cv-batch" value={batch} onChange={(e) => setBatch(e.target.value)}>
                   <option value="">Let the engine place them</option>

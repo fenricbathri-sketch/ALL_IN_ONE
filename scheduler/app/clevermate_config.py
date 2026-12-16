@@ -7,8 +7,9 @@ by the existing test-suite. In production the database provides Clevermate's Aca
 (`scheduler.clevermate_config`, built by public.engine_config_json()) and the coach accounts (`scheduler.coaches`);
 this module turns them into the engine's SystemConfig:
 
-  * levels "Level 1" … "Level 10" (stable keys; names live in the curriculum), isolated levels, engine mode
-  * batch types with the academy's sizes (Squad = the engine's small fixed-size class "L")
+  * any number of levels "Level 1", "Level 2", … (stable keys; names live in the curriculum), isolated levels, engine mode
+  * any number of batch types with the academy's sizes; the engine keeps its own code per type (Squad = "L"), hidden types
+    only so older classes keep their name and size
   * the slot table generated from the academy hours (+ morning starts, permission-only, for Morning students)
   * coach qualification / priority, windows, daily and monthly limits, preferred timing from the coach accounts
   * tournament rules (each level its own Sunday tournament), coordinator / exclusions from settings (empty by default)
@@ -55,26 +56,39 @@ def _starts(opens: int, closes: int, duration: int, step: int) -> List[int]:
     return out
 
 
+def engine_code(batch_type: Dict[str, Any]) -> str:
+    """The engine's code of one of the academy's batch types. It never changes, so classes already stored stay right."""
+    standard = {b["code"]: b["engine_code"] for b in STANDARD["batch_types"]}
+    return batch_type.get("engine_code") or standard.get(batch_type["code"], batch_type["code"])
+
+
 def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], base: Optional[SystemConfig] = None) -> SystemConfig:
     """The engine configuration for Clevermate's academy. `base` keeps the admin's rule switches (enabled / hard / soft)."""
     cm = with_standard(cm)
     duration = int(cm["class_minutes"])
     step = int(cm["slot_step_minutes"])
 
-    levels = sorted([l for l in cm.get("levels", []) if l.get("active", True)], key=lambda l: (l.get("sort_order") or l["number"], l["number"]))
-    names = [f"Level {l['number']}" for l in levels]
-    level_groups = {f"Level {l['number']}": int(l["number"]) for l in levels}
+    # A level's place in the academy's order says which levels are neighbours. A hidden level keeps its place, so hiding Level 2
+    # never makes Levels 1 and 3 neighbours. While the order is 1, 2, 3, … the place is the level's number.
+    in_order = sorted(cm.get("levels", []), key=lambda l: (l.get("sort_order") or l["number"], l["number"]))
+    by_number = [l["number"] for l in in_order] == sorted(l["number"] for l in in_order)
+    level_groups = {f"Level {l['number']}": int(l["number"]) if by_number else place for place, l in enumerate(in_order, 1) if l.get("active", True)}
+    levels = [l for l in in_order if l.get("active", True)]
+    names = list(level_groups)
     isolated = [f"Level {l['number']}" for l in levels if l.get("isolated")]
 
-    # Batch types (engine codes G / L / I)
+    # Batch types, under the engine's code for them
     batch_types: Dict[str, BatchConfig] = {}
+    hidden_types: Dict[str, BatchConfig] = {}
     labels: Dict[str, str] = {}
-    listed = {b["code"] for b in cm["batch_types"]}
-    for b in cm["batch_types"] + [x for x in STANDARD["batch_types"] if x["code"] not in listed]:  # (always all three until build step 2)
-        code = b.get("engine_code") or {"S": "L"}.get(b["code"], b["code"])
-        batch_types[code] = BatchConfig(symbol=code, name=b["name"], min_capacity=int(b["min_size"]), max_capacity=int(b["max_size"]),
-                                        **{k: b[k] for k in BATCH_TYPE_RULES})
+    spellings: Dict[str, str] = {}
+    codes: Dict[str, str] = {}              # the academy's code -> the engine's
+    for b in cm["batch_types"] or STANDARD["batch_types"]:
+        code = codes[b["code"]] = engine_code(b)
+        (batch_types if b.get("active", True) else hidden_types)[code] = BatchConfig(
+            symbol=code, name=b["name"], min_capacity=int(b["min_size"]), max_capacity=int(b["max_size"]), **{k: b[k] for k in BATCH_TYPE_RULES})
         labels[code] = b["name"]
+        spellings.update({word: code for word in (b["code"], *(b.get("aliases") or []))})
 
     # Hours → slot table (+ morning starts, permission-only, granted to Morning students)
     hours = {int(h["weekday"]): h for h in cm.get("hours", [])}
@@ -148,7 +162,6 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         if l.get("tournament_day") == "sunday":
             gid = f"T{l.get('tournament_group') or l['number']}"
             groups.setdefault(gid, []).append(f"Level {l['number']}")
-    bt_codes = [{"S": "L"}.get(b, b) for b in t["batch_types"]]
     coordinator = (cm.get("coordinator_key") or "").strip().upper()
     excluded = [str(k).upper() for k in cm.get("tournament_excluded_keys") or []]
     lowest = [str(k).upper() for k in cm.get("tournament_lowest_keys") or []]
@@ -158,7 +171,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         sunday_enabled=t["sunday_enabled"],
         per_student_per_month=t["per_student_per_month"],
         eligible_levels=[f"Level {l['number']}" for l in levels if l.get("tournament_day") == "sunday"],
-        eligible_batch_types=bt_codes,
+        eligible_batch_types=[codes.get(b, b) for b in t["batch_types"]],
         groups=[TournamentGroup(group_id=g, levels=v) for g, v in groups.items()],
         sunday_slots=[_clock(_minutes(x)) for x in t["sunday_slots"]],
         hard_cutoff=sunday.get("closes") or usual_sunday["closes"],  # (a closed Sunday has no hours)
@@ -201,6 +214,8 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         quota_mode="dynamic" if sch["quota_mode"] == "usual_weekdays" else "fixed",
         pattern_source="latest_locked",
         batch_type_labels=labels,
+        hidden_batch_types=hidden_types,
+        batch_type_words=spellings,
         short_by_wording=True,
         coach_priority=coach_priority,
         batch_types=batch_types,
@@ -252,21 +267,29 @@ def _registry(base: Optional[SystemConfig]):
 
 def _describe_rules(cfg: SystemConfig, cm: Dict[str, Any]):
     """Rule texts that describe THIS academy (the reference academy's texts name its people and levels)."""
-    bt = cfg.batch_types
+    types = list(cfg.batch_types.values())[::-1]            # (an academy lists its smallest classes first)
+    shared = [b for b in types if b.max_capacity > 1]
+    sizes = ", ".join(f"{b.name} {b.min_capacity}–{b.max_capacity}" if b in shared else f"{b.name} 1" for b in types)
+    most = ", ".join(f"{b.name} max {b.max_capacity}" if b in shared else f"{b.name} 1" for b in types)
+    example = min(shared, key=lambda b: b.max_capacity, default=None)
+    under = "fewer than the minimum is allowed and flagged" + (f" (\"{example.name} short by 1\")" if example else "")
+    policy = {"block": "{} classes under their minimum are never started by the engine", "allow": "{} classes under their minimum are fine and not flagged"}
+    exceptions = "".join(f" {text.format(' and '.join(names))}." for p, text in policy.items()
+                         if (names := [b.name for b in shared if b.under_size_policy == p]))
+    own_quota = ", ".join(f"{b.name} {b.monthly_quota}" for b in types if b.monthly_quota)
     sun = next((h for h in cm.get("hours", []) if int(h["weekday"]) == 6), {}) or {}
     mon = next((h for h in cm.get("hours", []) if int(h["weekday"]) == 0), {}) or {}
     quota = cm["scheduling"]["monthly_quota"]
     hrs = lambda h: f"{h.get('opens')}–{h.get('closes')}" if h.get("is_open") else "closed"
     texts = {
-        "RULE_BATCH_CAPACITY": f"Students per class by batch type: {bt['G'].name} {bt['G'].min_capacity}–{bt['G'].max_capacity}, "
-                               f"{bt['L'].name} {bt['L'].min_capacity}–{bt['L'].max_capacity}, {bt['I'].name} 1. Over the maximum is never allowed.",
+        "RULE_BATCH_CAPACITY": f"Students per class by batch type: {sizes}. Over the maximum is never allowed.",
         "RULE_SUNDAY_TOURNAMENT": f"Sunday classes run {hrs(sun)}. Tournaments only for the levels marked in Academy Configuration.",
         "RULE_COACH_PRIORITY": "Each level is taught only by the coaches listed for it (Coaches), tried in that order.",
         "RULE_OPERATING_TIME_SLOTS": f"Classes start inside the academy hours (Monday {hrs(mon)}, Sunday {hrs(sun)}, as configured per day) "
                                      f"and end by closing time. Morning starts only for students who prefer Morning.",
-        "RULE_STUDENT_MONTHLY_QUOTA": f"Every student gets {quota} classes a month (tournaments included), spread evenly over the weeks.",
-        "RULE_BATCH_CAPACITY_POOLS": f"{bt['G'].name} max {bt['G'].max_capacity}, {bt['L'].name} max {bt['L'].max_capacity}, {bt['I'].name} 1 are hard "
-                                     f"limits; fewer than the minimum is allowed and flagged (\"{bt['L'].name} short by 1\").",
+        "RULE_STUDENT_MONTHLY_QUOTA": f"Every student gets {quota} classes a month (tournaments included), spread evenly over the weeks."
+                                      + (f" Own number: {own_quota}." if own_quota else ""),
+        "RULE_BATCH_CAPACITY_POOLS": f"{most} are hard limits; {under}.{exceptions}",
         "RULE_SLOT_PERMISSION_GATE": "New placements use only the academy's start times. Morning starts are permission-only: given to students "
                                      "whose time preference is Morning (or a standing exception). Classes never end after closing time.",
         "RULE_COACH_WINDOWS_CAPS": "New placements respect each coach's availability windows (preferred timing first), daily class limit and "

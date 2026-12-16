@@ -138,11 +138,13 @@ class Weight(BaseModel):
 
 def default_weights() -> Dict[str, Weight]:
     """The solver's costs with plain labels (the objective of today's engine plus the v2 time ranks)."""
-    from app.engine.objective import DEFAULT_WEIGHTS, WEIGHT_LABELS
-    out = {k: Weight(value=float(v), label=WEIGHT_LABELS.get(k, k)) for k, v in DEFAULT_WEIGHTS.items()}
+    from app.engine.objective import DEFAULT_WEIGHTS, weight_labels
+    from app.engine.reason_text import type_words
+    labels = weight_labels()
+    out = {k: Weight(value=float(v), label=labels.get(k, k)) for k, v in DEFAULT_WEIGHTS.items()}
     out["rank_2nd"] = Weight(value=-10, label="Each class at the student's 2nd choice time")
     out["rank_3rd"] = Weight(value=-25, label="Each class at the student's 3rd choice time")
-    out["group_under_min"] = Weight(value=-20, label="Each student a Group class is short of its minimum")
+    out["group_under_min"] = Weight(value=-20, label=type_words("Each student a {main} class is short of its minimum"))
     return out
 
 

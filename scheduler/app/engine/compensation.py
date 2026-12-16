@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from app.config import batch_max_capacity, canonical_coach_name, normalize_batch_type
+from app.config import active_config, batch_max_capacity, canonical_coach_name, main_batch_type, normalize_batch_type, shares_class
 from app.engine.closures import coach_closed
 from app.engine.reason_text import coach_label, explain_rejections, friendly_when
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
@@ -41,7 +41,7 @@ def _unit_option(u: Dict[str, Any], month: str) -> Dict[str, Any]:
     start = normalize_start_time(u.get("start_time")) or u.get("start_time")
     new = bool(u.get("is_new_slot"))
     coach = resolve_coach_canonical_name(u.get("coach_id") or "")
-    cap = batch_max_capacity(normalize_batch_type(u.get("batch_type")) or "G")
+    cap = batch_max_capacity(normalize_batch_type(u.get("batch_type")) or main_batch_type())
     text = (f"New class with {coach_label(coach)} on {friendly_when(u['date'], start)}" if new else
             f"Join {coach_label(coach)}'s class on {friendly_when(u['date'], start)} ({u.get('occupancy_before', 0)}/{cap} → {u.get('occupancy_after', 1)}/{cap})")
     return {
@@ -66,7 +66,7 @@ def _rank(o: Dict[str, Any], missed: Dict[str, Any], btype: str) -> Tuple:
         0 if canonical_coach_name(o["coach"]) == m_coach else 1,
         1 if o.get("needs_ok") else 0,
         o["date"],
-        0 if (btype in ("G", "L") and not o["is_new_slot"]) else 1,
+        0 if (shares_class(btype) and not o["is_new_slot"]) else 1,
         0 if o.get("day") == m_day else 1,
         abs(o_start - m_start),
     )
@@ -119,7 +119,7 @@ def single_class_options(student_id: str, missed: Dict[str, Any], months: List[s
             if o["is_new_slot"] and (o["coach"], o["date"], o["start_time"]) in reserved["new"]:
                 continue
             if not o["is_new_slot"] and o["class_id"]:
-                cap = batch_max_capacity(btype or "G")
+                cap = batch_max_capacity(btype or main_batch_type())
                 if o["occupancy_before"] + reserved["seats"].get(o["class_id"], 0) >= cap:
                     continue
             options.append(o)
@@ -223,7 +223,7 @@ def _whole_class_makeup(c: Dict[str, Any], students: List[str], months: List[str
         slots = set()
         for month in months:
             ctx = _PlanContext(s_obj, effs[month].get("scheduled_classes", []), month)
-            for u in gather_units(ctx, ENGINE_SETTINGS, defaultdict(int)):
+            for u in gather_units(ctx, ENGINE_SETTINGS, defaultdict(int), group_size=len(students)):
                 if u.get("is_new_slot") and canonical_coach_name(u.get("coach_id")) == coach \
                         and not coach_closed(u["date"], coach, ctx.cfg, closed):
                     slots.add((u["date"], normalize_start_time(u["start_time"]), u.get("day")))
@@ -234,7 +234,7 @@ def _whole_class_makeup(c: Dict[str, Any], students: List[str], months: List[str
     if not common:
         return None
     missed = {"date": c.get("date"), "time_slot": c.get("time_slot"), "coach": coach}
-    best = min(common, key=lambda s: _rank({"coach": coach, "date": s[0], "day": s[2], "start_time": s[1], "is_new_slot": True}, missed, "G"))
+    best = min(common, key=lambda s: _rank({"coach": coach, "date": s[0], "day": s[2], "start_time": s[1], "is_new_slot": True}, missed, main_batch_type()))
     d_str, start, day = best
     return {"kind": "new", "month": _month_of(d_str), "date": d_str, "day": day, "start_time": start, "coach": coach,
             "class_id": None, "is_new_slot": True, "whole_class": True, "occupancy_before": 0, "occupancy_after": len(students),
@@ -259,9 +259,9 @@ def holiday_plan(dates: List[str], scope: str, coach_keys: List[str], name: str 
         months = [month]
         effs.setdefault(month, _m().get_effective_schedule(month))
         sids = list(c.get("student_ids") or [])
-        btype = normalize_batch_type(c.get("batch_type")) or "G"
+        btype = normalize_batch_type(c.get("batch_type")) or main_batch_type()
         group = None
-        if btype in ("G", "L") and len(sids) > 1 and not c.get("tournament"):
+        if shares_class(btype) and len(sids) > 1 and not c.get("tournament"):
             group = _whole_class_makeup(c, sids, months, closed, reserved, effs)
             if group:
                 reserved["new"].add((group["coach"], group["date"], group["start_time"]))
@@ -320,7 +320,7 @@ def tournament_plan(d_str: str, levels: List[str], batch_types: List[str], start
     start = normalize_start_time(start) or start
     s_min = parse_time_to_minutes(start) or 0
     groups = [list(g) for g in (groups or [levels]) if g]
-    want_bt = {normalize_batch_type(b) for b in (batch_types or ["I", "L", "G"])}
+    want_bt = {normalize_batch_type(b) for b in (batch_types or active_config().batch_types)}
     students = [s for s in m.ACTIVE_DATA.get("students", []) if s.get("student_level") in {l for g in groups for l in g}
                 and normalize_batch_type(s.get("batch_type")) in want_bt]
     today = clock.today().isoformat()

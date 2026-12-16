@@ -7,6 +7,8 @@
  * only — never `new Date('YYYY-MM-DD')` in local time (the ±1 day drift the brief warns about in India).
  */
 
+import { STANDARD_BATCH_TYPES } from './academyConfig';
+
 export type CoachAttStatus = 'PRESENT' | 'ABSENT' | 'PENDING' | 'CANCELLED';
 export type CoachAttSource = 'SCHEDULE_SYNC' | 'STUDENT_INFERRED' | 'ADMIN_VERIFIED';
 export type ClassOrigin = 'REGULAR' | 'EXTRA';
@@ -32,7 +34,7 @@ export interface CoachAttendanceRow {
   end_time: string | null;
   coach_name_snapshot: string;
   class_type_snapshot: string | null;
-  class_type_code: 'I' | 'S' | 'G' | null;
+  class_type_code: string | null;
   level_snapshot: string | null;
   level_number: number | null;
   batch_or_student_snapshot: { title?: string | null; batch_label?: string | null; students?: CoachAttStudent[] };
@@ -301,8 +303,9 @@ function bucketize(rows: CoachAttendanceRow[], keyOf: (r: CoachAttendanceRow) =>
 /**
  * Class distribution (brief 1.6 C): by class type — the academy's own names, as captured with each class (never
  * hard-coded here) — and by level. Tournaments are their own bucket. Cancelled classes are left out.
+ * typeOrder: the codes of the academy's batch types in its own order (none given = the Clevermate standard's).
  */
-export function classDistribution(rows: CoachAttendanceRow[], typeOrder: string[] = ['I', 'S', 'G']): { byType: DistributionBucket[]; byLevel: DistributionBucket[] } {
+export function classDistribution(rows: CoachAttendanceRow[], typeOrder: string[] = STANDARD_BATCH_TYPES.map((b) => b.code)): { byType: DistributionBucket[]; byLevel: DistributionBucket[] } {
   return {
     byType: bucketize(rows, (r) => {
       if (r.is_tournament) return { key: 'tournament', label: 'Tournament', order: 90 };

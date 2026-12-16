@@ -1,4 +1,5 @@
 from typing import List, Dict, Any
+from app.config import batch_max_capacity, main_batch_type
 from app.models.schedule import ScheduleResult, UnscheduledRecord
 from app.utils.time_utils import parse_time_slot_sort_key
 
@@ -11,9 +12,6 @@ def format_attention_report(result: ScheduleResult, master_students: List[Dict[s
     """
     report_rows = []
     
-    # Capacity maps per batch type
-    batch_max_capacities = {"G": 8, "L": 3, "I": 1}
-
     # Pre-calculate daily class counts per coach
     coach_daily_counts = {}
     # Track dates student is already scheduled on (to avoid daily conflict)
@@ -38,7 +36,7 @@ def format_attention_report(result: ScheduleResult, master_students: List[Dict[s
         recommendations = []
 
         rec_level_clean = (rec.student_level or "").strip().lower()
-        rec_btype_clean = (rec.batch_type or "G").strip().upper()
+        rec_btype_clean = (rec.batch_type or main_batch_type()).strip().upper()
         rec_pref_days = (rec.preferred_days or "").lower()
         s_obj = student_model_map.get(rec.student_id)
 
@@ -67,11 +65,11 @@ def format_attention_report(result: ScheduleResult, master_students: List[Dict[s
                     continue
             
             # Check batch type match
-            b_type = (cls.batch_type or "G").strip().upper()
+            b_type = (cls.batch_type or main_batch_type()).strip().upper()
             if b_type != rec_btype_clean:
                 continue
 
-            max_cap = batch_max_capacities.get(b_type, 10)
+            max_cap = batch_max_capacity(b_type) or 10
             current_cnt = len(cls.student_ids)
             c_day_count = coach_daily_counts.get(((cls.coach_name or "").strip().lower(), cls.date), 0)
 

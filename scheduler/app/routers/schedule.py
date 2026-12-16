@@ -10,6 +10,7 @@ from fastapi import APIRouter
 
 from app.storage.database import data_epoch_db, load_clevermate_config_db, read_only_request
 from app import main as _m
+from app.config import main_batch_type
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
 globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__") and k not in ("ACTIVE_DATA", "CURRENT_CONFIG")})
@@ -213,7 +214,7 @@ def get_active_or_latest_schedule(month: Optional[str] = Query(default=None)):
         # Today's Month health needs only this count: before, it downloaded the whole month (~2 MB) to work it out
         "one_student_groups": sum(
             1 for c in eff.get("scheduled_classes") or []
-            if str(c.get("batch_type") or "").upper() == "G" and not c.get("is_tournament") and not c.get("tournament")
+            if str(c.get("batch_type") or "").upper() == main_batch_type() and not c.get("is_tournament") and not c.get("tournament")
             and len(c.get("student_ids") or []) == 1
         ),
     }
@@ -714,7 +715,7 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
     # The protected month is changed through exception records even without a stored schedule document
     if month_needs_exception_flow(res_dict, req.date):
         return create_class_via_exception(req.date, req.time_slot, req.coach_name, level,
-                                          req.batch_type or "G", [req.student_id],
+                                          req.batch_type or main_batch_type(), [req.student_id],
                                           f"{level} - {req.coach_name.strip()}",
                                           f"Created class for student {req.student_id}")
     if not res_dict:
@@ -740,7 +741,7 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
             "time_slot": req.time_slot,
             "coach_name": req.coach_name.strip(),
             "student_level": level,
-            "batch_type": req.batch_type or "G",
+            "batch_type": req.batch_type or main_batch_type(),
             "batch_name": f"{level} - {req.coach_name.strip()}",
             "student_ids": [req.student_id],
             "student_names": [s_name],
@@ -771,7 +772,7 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
         "before": {},
         "after": {
             "student_level": level,
-            "batch_type": req.batch_type or "G",
+            "batch_type": req.batch_type or main_batch_type(),
             "student_ids": [req.student_id],
             "day": datetime.strptime(req.date, "%Y-%m-%d").strftime("%A") if req.date else "Monday"
         },
@@ -801,7 +802,7 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
     # The protected month is changed through exception records even without a stored schedule document
     if month_needs_exception_flow(res_dict, req.date):
         return create_class_via_exception(req.date, req.time_slot, req.coach_name, level,
-                                          req.batch_type or "G", list(req.student_ids or []),
+                                          req.batch_type or main_batch_type(), list(req.student_ids or []),
                                           req.batch_name or f"{level} - {req.coach_name.strip()}",
                                           "New class added by hand")
     if not res_dict:
@@ -829,7 +830,7 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
             "time_slot": req.time_slot,
             "coach_name": req.coach_name.strip(),
             "student_level": level,
-            "batch_type": req.batch_type or "G",
+            "batch_type": req.batch_type or main_batch_type(),
             "batch_name": req.batch_name or f"{level} - {req.coach_name.strip()}",
             "student_ids": req.student_ids or [],
             "student_names": s_names,
@@ -861,7 +862,7 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
         "before": {},
         "after": {
             "student_level": level,
-            "batch_type": req.batch_type or "G",
+            "batch_type": req.batch_type or main_batch_type(),
             "student_ids": req.student_ids or [],
             "day": datetime.strptime(req.date, "%Y-%m-%d").strftime("%A") if req.date else "Monday"
         },
@@ -980,7 +981,7 @@ def validate_exception_api(req: ValidateExceptionRequest):
         "time_slot": req.time_slot,
         "coach_name": req.coach_name,
         "student_level": class_level(req.student_level, req.student_ids, "Beginner 1"),
-        "batch_type": req.batch_type or "G",
+        "batch_type": req.batch_type or main_batch_type(),
         "student_ids": req.student_ids or []
     }
 

@@ -7,7 +7,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 
 from app.config import (batch_max_capacity, canonical_coach_name, get_coach_schedule_limits, is_isolated_level,
-                        is_non_teaching_staff, tournament_eligibility)
+                        is_non_teaching_staff, level_rule, tournament_eligibility)
 from app.engine.time_utils import (check_student_start_slot, ends_within_operating_hours, format_minutes_to_slot_time,
                                    is_approved_slot_exception, parse_window_list)
 from app.engine_v2.rules.base import Rule, btype, level_num, type_word
@@ -86,15 +86,17 @@ def _level_mix(ctx, p):
     if len(lv) < 2 or any(is_isolated_level(l, ctx.config) for l in lv):
         return None  # isolated levels: LEVEL_ISOLATED says it
     nums = [level_num(l, ctx.config) for l in lv]
-    if getattr(ctx.config, "level_mixing", "straight") == "straight":
-        return {"levels": lv, "why": "the academy runs one level per class (Straight mode)"}
-    if nums[-1] - nums[0] > 1:
+    rule = level_rule(p.batch_type or p.members[0].batch_type, ctx.config)
+    if rule == "same_level":
+        return {"levels": lv, "why": "the academy runs one level per class (Straight mode)" if ctx.config.level_mixing == "straight"
+                else "this batch type takes one level per class"}
+    if rule != "any" and nums[-1] - nums[0] > 1:
         return {"levels": lv, "why": "two or more levels apart"}
     return None
 
 
 def _one_apart(ctx, p):
-    if p.is_tournament or getattr(ctx.config, "level_mixing", "straight") == "straight":
+    if p.is_tournament or not p.members or level_rule(p.batch_type or p.members[0].batch_type, ctx.config) != "neighbour_levels":
         return None
     lv = _levels(ctx, p)
     nums = [level_num(l, ctx.config) for l in lv]
@@ -437,10 +439,10 @@ RULES: List[Rule] = [
     # batch
     Rule("BATCH_TYPE_REQUIRED", "A class has a batch type", "class", "hard", WITH_REASON, _type_required,
          lambda f: "This class has no batch type, so its size can't be checked; set it first.",
-         sentence="Every class is Individual, Squad or Group (the academy's batch types)."),
+         sentence="Every class is {types_or} (the academy's batch types)."),
     Rule("BATCH_TYPE_MATCH", "Batch types never mix", "class", "hard", NEVER, _type_match,
          lambda f: f"A {f['student_type']} student can't be in a {f['class_type']} class.",
-         applies_to="regular", sentence="Individual, Squad and Group students never share a class."),
+         applies_to="regular", sentence="{types_and} students never share a class."),
     Rule("CLASS_SIZE", "Class size limit", "class", "hard", WITH_REASON, _size,
          lambda f: f"The {f['what']} would have {f['size']} students; the most allowed is {f['cap']}.",
          sentence="No class goes over its batch type's maximum (tournaments: their size). An admin may go over it by hand, with a reason."),

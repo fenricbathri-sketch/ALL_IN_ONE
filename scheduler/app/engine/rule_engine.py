@@ -6,7 +6,7 @@ from datetime import datetime, date, time
 from app.config import (
     DEFAULT_CONFIG, LEVEL_NUMBERS, NON_TEACHING_STAFF, COACH_NAME_ALIASES, WEEKDAY_NAMES,
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility, is_isolated_level,
-    normalize_batch_type, batch_max_capacity, tournament_eligibility, get_coach_schedule_limits,
+    normalize_batch_type, batch_max_capacity, batch_type_label, batch_type_names, type_name_in_checks, is_one_on_one, level_rule, main_batch_type, tournament_eligibility, get_coach_schedule_limits,
     is_reference_academy, fallback_level
 )
 from app.engine.time_utils import (
@@ -349,15 +349,15 @@ def is_morning_class(day_name: str, start_min: int) -> bool:
 
 def check_tournament_eligibility(level: str, batch_type: str, day_name: str, config=None) -> Tuple[bool, str]:
     """
-    Checks tournament eligibility (config.tournament_rules): only G and L students play; Basic 1 never;
-    Basic 2 to Intermediate 1 play on Sunday; Intermediate 2 plays the Friday tournament only.
+    Checks tournament eligibility (config.tournament_rules): only the batch types and levels the academy lets play, on the
+    day of their level (reference academy: not Individual, not Basic 1; Intermediate 2 on Friday only).
     """
     cfg = config or get_active_config()
     lvl = str(level or "").strip()
     eligible, t_day, reason = tournament_eligibility(lvl, batch_type, cfg)
     if not eligible:
-        if normalize_batch_type(batch_type) == "I":
-            return False, "Individual batch students are never eligible for tournaments."
+        if is_one_on_one(batch_type, cfg):
+            return False, f"{batch_type_label(batch_type, cfg)} batch students are never eligible for tournaments."
         if lvl == "Basic 1":
             return False, "Basic 1 students are never eligible for Sunday tournaments (must attend regular class)."
         return False, f"{reason}."
@@ -389,13 +389,14 @@ def check_tournament_grouping(levels: List[str], day_name: str, config=None) -> 
     allowed = "; ".join(f"{g.group_id}: {', '.join(g.levels)}" for g in rules.groups)
     return False, f"Strict tournament grouping violation: Tournament contains incompatible mixed levels: {sorted(lvl_set)}. Allowed groups: {allowed}."
 
-def check_regular_level_compatibility(levels: List[str], config=None) -> Tuple[bool, str, str]:
+def check_regular_level_compatibility(levels: List[str], config=None, batch_type: Optional[str] = None) -> Tuple[bool, str, str]:
     """
     Level compatibility inside one regular class (Rule 1):
     - Preferred: exact same level
     - Basic 1 Absolute Exception: Basic 1 students must attend Basic 1 batches ONLY and can NEVER be mixed with any other level.
     - Controlled Adjacent-Level Fallback: (±1 step, non-Basic 1) within exact same batch type is permitted as flexible fallback with soft confirmation.
     - NEVER: 2 or more levels apart.
+    A batch type with a rule of its own (batch_type given): own level only, one level apart, or any levels together.
     Returns (is_valid, reason, severity: 'hard'|'soft'|'ok')
     """
     cfg = config or get_active_config()
@@ -412,11 +413,17 @@ def check_regular_level_compatibility(levels: List[str], config=None) -> Tuple[b
     nums = [level_number(l, cfg) for l in distinct]
     min_num, max_num = min(nums), max(nums)
     by_num = {v: k for k, v in (cfg.level_groups or LEVEL_MAP).items()}
+    rule = level_rule(batch_type, cfg)
+    if rule == "any":
+        return True, f"Different levels together ({', '.join(distinct)}): this batch type allows it, as a fallback when no exact-level option exists.", "soft"
     if max_num - min_num >= 2:
         return False, f"Level compatibility violation (Hard): Levels are 2 or more steps apart ({by_num.get(min_num)} vs {by_num.get(max_num)}). Combining non-adjacent levels is strictly prohibited (Rule 1).", "hard"
 
+    # The batch type takes one level only
+    if rule == "same_level" and cfg.level_mixing != "straight":
+        return False, f"Level compatibility violation (Hard): a {batch_type_label(batch_type, cfg)} class has one level only (found {', '.join(distinct)}).", "hard"
     # Straight mode (Clevermate default): only ever the student's own level
-    if getattr(cfg, "level_mixing", "mixed") == "straight":
+    if rule == "same_level":
         return False, f"Level compatibility violation (Hard): the engine runs in Straight mode, so a class has one level only (found {', '.join(distinct)}).", "hard"
 
     # One level apart: allowed only as a fallback when no exact-level option exists
@@ -439,8 +446,8 @@ def classify_tournament(
 ) -> Tuple[bool, str]:
     """
     Whether a class is a tournament (config.tournament_rules). Returns (is_tournament, label).
-    - Sunday: a non-Individual class with at least one Sunday-eligible student (G/L, Basic 2 to Intermediate 1).
-    - Friday: a non-Individual class at the Friday tournament slot with a Friday-level student (Intermediate 2).
+    - Sunday: a shared class with at least one Sunday-eligible student.
+    - Friday: a shared class at the Friday tournament slot with a Friday-level student (Intermediate 2).
     Without student records, the class's own level and batch type decide.
     """
     cfg = config or get_active_config()
@@ -455,7 +462,7 @@ def classify_tournament(
     day_name = _class_day_name(cls_dict)
     if day_name not in ["Sunday", "Friday"]:
         return False, ""
-    if normalize_batch_type(cls_dict.get("batch_type")) == "I":
+    if is_one_on_one(cls_dict.get("batch_type"), cfg):
         return False, ""
 
     pairs = []
@@ -530,7 +537,7 @@ def validate_all_rules_for_occurrence(
     start_min = parse_time_to_minutes(t_slot)
     start_str = format_minutes_to_slot_time(start_min) if start_min is not None else ""
     coach_name = resolve_coach_canonical_name(cls_dict.get("coach_name", ""))
-    batch_type = cls_dict.get("batch_type", "G")
+    batch_type = cls_dict.get("batch_type", main_batch_type(cfg))
     student_ids = cls_dict.get("student_ids", [])
     is_new_class = not any(
         oc.get("class_id") == cls_dict.get("class_id") for oc in all_classes_in_month
@@ -622,26 +629,20 @@ def validate_all_rules_for_occurrence(
             })
     else:
         b_norm = normalize_batch_type(batch_type)
-        cap = batch_max_capacity(b_norm, cfg) if b_norm else 0
-        if b_norm == "G" and seat_count > cap:
+        cap = batch_max_capacity(b_norm, cfg)
+        b_name = type_name_in_checks(b_norm, cfg)
+        if is_one_on_one(b_norm, cfg) and seat_count > cap:
             violations.append({
-                "rule_name": f"Group Batch Capacity (Max {cap})",
-                "reason": f"Group batch capacity {cap} exceeded with {seat_count} students.",
-                "exact_values": f"Group capacity {cap} exceeded: {seat_count} students",
+                "rule_name": f"{b_name} Batch Single Student Rule",
+                "reason": f"{b_name} batch must have exactly 1 student. Never combine another student.",
+                "exact_values": f"{b_name} capacity exceeded: {seat_count} students",
                 "severity": "hard"
             })
-        elif b_norm == "L" and seat_count > cap:
+        elif b_norm and seat_count > cap:
             violations.append({
-                "rule_name": f"Limited Batch Capacity (Max {cap})",
-                "reason": f"Limited batch capacity {cap} exceeded with {seat_count} students.",
-                "exact_values": f"Limited capacity {cap} exceeded: {seat_count} students",
-                "severity": "hard"
-            })
-        elif b_norm == "I" and seat_count > cap:
-            violations.append({
-                "rule_name": "Individual Batch Single Student Rule",
-                "reason": f"Individual batch must have exactly 1 student. Never combine another student.",
-                "exact_values": f"Individual capacity exceeded: {seat_count} students",
+                "rule_name": f"{b_name} Batch Capacity (Max {cap})",
+                "reason": f"{b_name} batch capacity {cap} exceeded with {seat_count} students.",
+                "exact_values": f"{b_name} capacity {cap} exceeded: {seat_count} students",
                 "severity": "hard"
             })
 
@@ -664,10 +665,9 @@ def validate_all_rules_for_occurrence(
         })
 
     # Rule 1: Strict Batch Type Compatibility (Mandatory Hard Constraint — Zero Exceptions)
-    # Group (G) students in G only, Limited (L) in L only, Individual (I) in I only.
     distinct_btypes = []
     class_btype = normalize_batch_type(batch_type)
-    # A Clevermate tournament brings the level's Individual, Squad and Group students together on purpose
+    # A Clevermate tournament brings the level's students of every batch type together on purpose
     for sid in ([] if t_info else student_ids):
         s_obj = student_master_map.get(sid, {})
         s_btype = normalize_batch_type(s_obj.get("batch_type", batch_type))
@@ -682,9 +682,10 @@ def validate_all_rules_for_occurrence(
                 "severity": "hard"
             })
     if len(distinct_btypes) > 1:
+        *first_types, last_type = batch_type_names(cfg, codes=True)
         violations.append({
             "rule_name": "Batch Type Incompatibility",
-            "reason": f"Batch type violation (Hard): Class contains mixed student batch types ({', '.join(sorted(distinct_btypes))}). Group (G), Limited (L), and Individual (I) students must never be mixed (Rule 1).",
+            "reason": f"Batch type violation (Hard): Class contains mixed student batch types ({', '.join(sorted(distinct_btypes))}). {', '.join(first_types)}, and {last_type} students must never be mixed (Rule 1).",
             "exact_values": f"Batch types in class: {sorted(distinct_btypes)}",
             "severity": "hard"
         })
@@ -732,7 +733,7 @@ def validate_all_rules_for_occurrence(
             })
     else:
         # Regular class level compatibility
-        comp_ok, comp_msg, comp_sev = check_regular_level_compatibility(student_levels, cfg)
+        comp_ok, comp_msg, comp_sev = check_regular_level_compatibility(student_levels, cfg, class_btype)
         if not comp_ok:
             violations.append({
                 "rule_name": "Level Compatibility",
@@ -757,7 +758,7 @@ def validate_all_rules_for_occurrence(
                         "exact_values": f"Student Level: {s_lvl}, Class Level: {class_lvl}",
                         "severity": "hard"
                     })
-                elif level_compatibility(s_lvl, class_lvl, cfg) == "incompatible":
+                elif level_compatibility(s_lvl, class_lvl, cfg, class_btype) == "incompatible":
                     violations.append({
                         "rule_name": "Level Incompatibility",
                         "reason": f"Level compatibility violation (Hard): Student {s_name} ({s_lvl}) is non-adjacent (>=2 steps) to class level {class_lvl}. Combining non-adjacent levels is strictly prohibited (Rule 1).",

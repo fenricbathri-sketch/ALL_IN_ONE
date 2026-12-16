@@ -26,9 +26,13 @@ let calls: Calls;
 let student: any;
 let begin: any;
 const original = { ...lifecycleDeps };
+/** The academy of these tests: the Clevermate standard, unless a test changes it. */
+const standard = () => JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../shared/academyTemplates/clevermate_standard.json'), 'utf8'));
+let academy: any = standard();
 
 function fakeDeps() {
   Object.assign(lifecycleDeps, {
+    getAcademyConfig: async () => academy,
     today: () => TODAY,
     rpc: async (fn: string, args: any) => {
       calls.rpc.push({ fn, args });
@@ -95,6 +99,7 @@ beforeEach(() => {
     batches: [{ batch_id: 'B-G3-1', batch_name: 'G Level 3 Batch 1', batch_type: 'G', level: 'Level 3' }],
   };
   begin = { state: 'new' };
+  academy = standard();
   fakeDeps();
 });
 
@@ -277,4 +282,18 @@ test('1.3: Extend and Resume are never before the break start', async () => {
       (e: any) => e instanceof HttpError && e.status === 400 && e.message === message, action);
     assert.deepEqual(calls.engine, []);
   }
+});
+
+test('Convert offers the academy’s own types: never the student’s own, a hidden or an unknown one; the engine gets its own code', async () => {
+  const convert = (to: string) => route('POST', '/api/students/:id/convert/apply').handler(ctx({ id: STUDENT }, { to, effective_date: '2026-11-25' }));
+  const refusedWith = (to: string, text: string) => assert.rejects(convert(to), (e: any) => e instanceof HttpError && e.status === 400 && e.message === text);
+  await refusedWith('G', 'Choose the new batch type: Individual or Squad.');
+  await refusedWith('POD', 'Choose the new batch type: Individual, Squad or Group.');
+  const like = academy.batch_types[0];
+  academy.batch_types.push({ ...like, code: 'POD', engine_code: 'POD', name: 'Pod', min_size: 3, max_size: 5, one_on_one: false, sort_order: 4 },
+                           { ...like, code: 'OLD', engine_code: 'OLD', name: 'Old type', min_size: 3, max_size: 5, one_on_one: false, sort_order: 5, active: false });
+  await refusedWith('OLD', 'Choose the new batch type: Individual, Squad, Group or Pod.');
+  assert.deepEqual(calls.engine, [], 'nothing reached the engine');
+  await convert('pod');
+  assert.equal(calls.engine.find((e) => e.path.endsWith('/convert-batch'))!.body.new_batch_type, 'POD');
 });

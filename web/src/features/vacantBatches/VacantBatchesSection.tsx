@@ -1,6 +1,6 @@
 /**
- * Action Center → Vacant batches (Group J, J4 — docs/features/09 Feature 2). Every Group / Squad batch with an open seat
- * this month (Individual never; a full batch never), the seats free on each date, and the students who SHOULD fill it —
+ * Action Center → Vacant batches (Group J, J4 — docs/features/09 Feature 2). Every batch of a shared type with an open seat
+ * this month (one-on-one never; a full batch never), the seats free on each date, and the students who SHOULD fill it —
  * only those who still need classes and fit (the engine's targeted list, never the whole roster).
  * Two ways to put a student in, kept apart on screen and in the records:
  *   Suggested       a student who still needs classes: their time from now on (owner Q95)
@@ -21,6 +21,8 @@ import { useLatest } from '../../lib/useLatest';
 import { ChartCard, SeatsDonut } from '../../components/charts';
 import { seatFigures, seatTotals } from '../../../shared/operational';
 import { monthLabel, todayISO } from '../schedule/shared';
+import { useBatchTypes } from '../academy/batchTypes';
+import { nameList } from '../../../shared/academyConfig';
 import { Assigned, Fill, Suggestion, VacantBatch, VacantBoard, vacantBatches } from './api';
 
 const refreshEverywhere = () => {
@@ -33,6 +35,9 @@ const seatsText = (b: VacantBatch) =>
     : `${b.open_seats_some_dates} seat${b.open_seats_some_dates === 1 ? '' : 's'} free on some dates`;
 
 export const VacantBatchesSection: React.FC<{ month: string; onCount?: (n: number) => void }> = ({ month, onCount }) => {
+  const types = useBatchTypes();
+  const shared = nameList(types.shared, 'and');
+  const oneOnOne = nameList(types.list.filter((b) => b.one_on_one), 'and');
   const [board, setBoard] = useState<VacantBoard | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [suggest, setSuggest] = useState<{ batch: VacantBatch; s: Suggestion } | null>(null);
@@ -107,8 +112,8 @@ export const VacantBatchesSection: React.FC<{ month: string; onCount?: (n: numbe
       <Card>
         <h2 className="text-sm font-semibold">Vacant batches — {monthLabel(month)}</h2>
         <p className="text-xs text-fg-muted">
-          Group and Squad batches with a free seat for the rest of the month. A student appears under a batch only if they still need classes and it fits them.
-          Individual classes are never listed. The list follows every change in the schedule at once.
+          {shared} batches with a free seat for the rest of the month. A student appears under a batch only if they still need classes and it fits them.
+          {oneOnOne && `${oneOnOne} classes are never listed. `}The list follows every change in the schedule at once.
         </p>
       </Card>
       {board.batches.length > 0 && (
@@ -127,7 +132,7 @@ export const VacantBatchesSection: React.FC<{ month: string; onCount?: (n: numbe
       {board.batches.length === 0 ? (
         <Card>
           <EmptyState icon={<CheckCircle2 className="w-5 h-5" />} title="No vacant batches"
-            message={board.month_built ? `Every Group and Squad batch is full for the rest of ${monthLabel(month)}. A seat shows up here the moment one is freed.` : undefined} />
+            message={board.month_built ? `Every ${shared} batch is full for the rest of ${monthLabel(month)}. A seat shows up here the moment one is freed.` : undefined} />
         </Card>
       ) : (
         <ul className="space-y-3">

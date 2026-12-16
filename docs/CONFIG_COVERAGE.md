@@ -11,6 +11,10 @@ The work is done when no row says `not checked`.
 Q quota · E engine rules · S timetable style and import · Z time zone. Found by scanning each row's own code; confirmed by hand when the row is checked.
 Every row that reads business data also depends on **the academy it belongs to** (Part 6), so that is not repeated.
 
+**Since step 2 (2026-12-16)** levels (L) and batch types (B) are read from the configuration everywhere. Two guards prove it and count what is
+left (`web/server/lib/fixedValues.test.ts`, `scheduler/tests/test_fixed_values.py`). So the numbers for L and B in the column "Hard-coded spots"
+are the state before step 2. The rows keep their status until step 7, because a row is done only when all its settings are checked.
+
 **Hard-coded spots** — lines that name a batch type, level, day, time or time zone (`B:4` = 4 lines). A scan, not a verdict: some are labels that may stay.
 
 | Part of the checklist | Rows | Not checked |
@@ -580,7 +584,7 @@ Every row that reads business data also depends on **the academy it belongs to**
 
 | # | Route | What | Who | Depends on | Status |
 |---|---|---|---|---|---|
-| W255 | `GET /api/vacant-batches` | Vacant batches (Group / Squad with an open seat), the students who still need classes and fit, and the … | staff | B C S Z | not checked |
+| W255 | `GET /api/vacant-batches` | Vacant batches (shared types with an open seat), the students who still need classes and fit, and the … | staff | B C S Z | not checked |
 | W256 | `POST /api/vacant-batches/assign` | Put one student into a vacant batch — suggested (still needs classes) or manual override (reason) — one … | staff | L B H C Q S Z | not checked |
 
 ### `waitingLists.ts` — 7 · hard-coded spots: H:1

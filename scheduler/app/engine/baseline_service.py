@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from app.lazy import LazyModule
 openpyxl = LazyModule("openpyxl")
 
-from app.config import WEEKDAY_NAMES, fallback_level, is_non_teaching_staff, level_number, normalize_batch_type, batch_max_capacity
+from app.config import WEEKDAY_NAMES, batch_type_in, batch_type_rank, fallback_level, is_non_teaching_staff, level_number, main_batch_type, normalize_batch_type, batch_max_capacity
 from app.engine.rule_engine import (
     LEVEL_MAP, get_active_config, get_coach_reference,
     resolve_coach_canonical_name, classify_tournament,
@@ -410,7 +410,7 @@ def parse_baseline_excel_file(
         seen_ids.add(stud_id)
 
         raw_lvl = str(ws.cell(r, col_map["level"]).value or "").strip()
-        batch_val = str(ws.cell(r, col_map["batch"]).value or "G").strip()
+        batch_val = str(ws.cell(r, col_map["batch"]).value or main_batch_type(cfg)).strip()
         # "Beginner" alone is not a level: the batch name ("L Beginner1") carries the exact one
         lvl_val = normalize_student_level(raw_lvl, cfg)
         if lvl_val == UNKNOWN_LEVEL:
@@ -422,11 +422,7 @@ def parse_baseline_excel_file(
             info_notes.append(f"Row {r} ({name_str}): level '{raw_lvl}' could not be read exactly; check it on the student's page.")
         
         # Determine batch type
-        b_type = "G"
-        if batch_val.startswith("L") or "limited" in batch_val.lower():
-            b_type = "L"
-        elif batch_val.startswith("I") or "individual" in batch_val.lower():
-            b_type = "I"
+        b_type = batch_type_in(batch_val, cfg) or main_batch_type(cfg)
 
         planned_val = ws.cell(r, col_map["planned"]).value
         try:
@@ -503,7 +499,7 @@ def parse_baseline_excel_file(
         distinct_lvls = sorted(list(c_data["levels"]))
         primary_lvl = distinct_lvls[0] if len(distinct_lvls) == 1 else "MIXED"
         b_types = c_data["batch_types"]
-        primary_btype = "G" if "G" in b_types else ("L" if "L" in b_types else "I")
+        primary_btype = min(b_types, key=batch_type_rank, default="")
 
         cls_id = f"CLS_{d_str.replace('-', '')}_{t_str.replace(' ', '').replace(':', '')}_{c_canon.replace(' ', '')}"
         seat_cnt = len(c_data["student_ids"])

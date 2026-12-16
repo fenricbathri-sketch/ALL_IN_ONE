@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { batchTypeName } from '../../../shared/academyConfig';
+import { useBatchTypes } from '../academy/batchTypes';
 import { levelList } from '../../types';
 import { BarChart, C, ChartCard, Donut, LineChart, slot } from '../../components/charts';
 
@@ -25,16 +25,17 @@ export const StudentInsights: React.FC<{
 }> = ({ students, tab, levelNames, onLevel, onType }) => {
   const list = useMemo(() => students.filter((s) => s.status === tab), [students, tab]);
   const levels = useMemo(
-    () => levelList(levelNames).map((l) => ({ label: `L${l}`, hint: `Level ${l}${levelNames?.[l] ? ` · ${levelNames[l]}` : ''}`, values: [list.filter((s) => s.level === l).length] })),
+    () => levelList(levelNames, list.map((s) => s.level)).map((l) => ({ level: l, label: `L${l}`, hint: `Level ${l}${levelNames?.[l] ? ` · ${levelNames[l]}` : ''}`, values: [list.filter((s) => s.level === l).length] })),
     [list, levelNames]
   );
+  const batchTypes = useBatchTypes();
   const types = useMemo(() => {
-    const code = (t?: string | null) => (t === 'L' ? 'S' : t || '');
-    const order = ['I', 'S', 'G'];
-    const parts = order.map((t, i) => ({ key: t, label: batchTypeName(null, t), value: list.filter((s) => code(s.batch_type) === t).length, color: slot(i) }));
-    const none = list.filter((s) => !order.includes(code(s.batch_type))).length;
+    const count = (code?: string) => list.filter((s) => batchTypes.find(s.batch_type)?.code === code).length;
+    const parts = batchTypes.all.map((b) => ({ b, value: count(b.code) })).filter(({ b, value }) => b.active !== false || value > 0)
+      .map(({ b, value }, i) => ({ key: b.code, label: b.name, value, color: slot(i) }));
+    const none = count(undefined);
     return none ? [...parts, { key: 'none', label: 'Not set', value: none, color: C.muted }] : parts;
-  }, [list]);
+  }, [list, batchTypes]);
   const joins = useMemo(() => {
     const now = new Date();
     const keys = Array.from({ length: 12 }, (_, i) => {
@@ -50,7 +51,7 @@ export const StudentInsights: React.FC<{
     <div className="grid lg:grid-cols-3 gap-3">
       <ChartCard title={`${tab === 'current' ? 'Current' : 'Past'} students by level`} subtitle="Click a bar to show that level" live={['students', 'accounts']}
         table={{ columns: ['Level', 'Students'], rows: levels.map((l) => [l.hint, l.values[0]]) }}>
-        <BarChart height={180} data={levels} series={[{ key: 'n', label: 'Students', color: C.accent }]} ariaLabel="Students by level" onSelect={onLevel ? (i) => onLevel(String(i + 1)) : undefined} />
+        <BarChart height={180} data={levels} series={[{ key: 'n', label: 'Students', color: C.accent }]} ariaLabel="Students by level" onSelect={onLevel ? (i) => onLevel(String(levels[i].level)) : undefined} />
       </ChartCard>
       <ChartCard title="By batch type" subtitle={`${list.length} ${tab} students`} live={['students']}
         table={{ columns: ['Batch type', 'Students'], rows: types.map((t) => [t.label, t.value]) }}>

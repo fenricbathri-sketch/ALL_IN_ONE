@@ -14,8 +14,9 @@ import { ApiError } from '../../lib/api';
 import { extractUsername, USERNAME_PATTERN } from '../../lib/students';
 import { getTodayString } from '../../lib/dateUtils';
 import type { Student } from '../../types';
-import { Availability, BatchCode, normalizeAvailability, tournamentEligibility } from '../../../shared/academyConfig';
+import { Availability, batchSizeText, batchTypeChoice, normalizeAvailability, tournamentEligibility } from '../../../shared/academyConfig';
 import { useAcademyConfig } from '../academy/api';
+import { useBatchTypes } from '../academy/batchTypes';
 import { createStudent, saveStudent, StudentFields } from '../people/api';
 import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors, formatFideRating } from '../../../shared/fide';
 import { lifecycle } from './lifecycle';
@@ -43,11 +44,12 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
   // Set once the first Save created the student (so a retry after a refused preferred-times save edits that record)
   const [createdId, setCreatedId] = useState<string | null>(null);
   const { config } = useAcademyConfig();
+  const types = useBatchTypes();
   const [f, setF] = useState(() => ({
     full_name: editing?.full_name || '',
     keep: Boolean(editing?.name_keep_exact),
     level: editing?.level ? String(editing.level) : '',
-    batch_type: (editing?.batch_type === 'L' ? 'S' : editing?.batch_type) || '',
+    batch_type: types.find(editing?.batch_type)?.code ?? editing?.batch_type ?? '',
     time_preference: editing?.time_preference || 'none',
     preferred_coach_id: editing?.preferred_coach_id || null,
     assigned_coach_id: editing?.assigned_coach_id || null,
@@ -111,6 +113,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
 
   const levels = useMemo(() => (config?.levels || []).filter((l) => l.active || String(l.number) === f.level), [config, f.level]);
   const morningOn = Boolean(config?.morning.enabled);
+  const oneOnOne = types.list.find((b) => b.one_on_one);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +124,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     const lichess = extractUsername(f.lichess, 'lichess');
     if (!name) local.full_name = 'Enter the student’s name.';
     if (!f.level) local.level = 'Choose the level.';
-    if (!f.batch_type) local.batch_type = 'Choose Individual, Squad or Group.';
+    if (!f.batch_type) local.batch_type = `Choose ${batchTypeChoice(types.list)}.`;
     if (!availability || !Object.values(availability).some((w: [string, string][]) => w.length > 0)) local.availability = 'Set at least one day with a time window.';
     if (chesscom && !USERNAME_PATTERN.test(chesscom)) local.chesscom_username = 'Letters, numbers, "_" and "-" (2–30).';
     if (lichess && !USERNAME_PATTERN.test(lichess)) local.lichess_username = 'Letters, numbers, "_" and "-" (2–30).';
@@ -136,7 +139,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       full_name: name,
       name_keep_exact: f.keep,
       level: Number(f.level),
-      batch_type: f.batch_type as 'I' | 'S' | 'G',
+      batch_type: f.batch_type,
       availability,
       time_preference: f.time_preference as StudentFields['time_preference'],
       preferred_coach_id: f.preferred_coach_id,
@@ -233,7 +236,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
           <Field label="Batch type" htmlFor="sf-bt" required error={errors.batch_type}>
             <Select id="sf-bt" value={f.batch_type} onChange={(e) => set('batch_type', e.target.value)} invalid={!!errors.batch_type}>
               <option value="">Choose a batch type</option>
-              {(config?.batch_types || []).map((b) => <option key={b.code} value={b.code}>{b.name} ({b.min_size === b.max_size ? b.max_size : `${b.min_size}–${b.max_size}`})</option>)}
+              {types.all.filter((b) => b.active !== false || b.code === f.batch_type).map((b) => <option key={b.code} value={b.code}>{b.name} ({batchSizeText(b)})</option>)}
             </Select>
           </Field>
           <Field label="Monthly classes" hint="Set for the whole academy in Academy Configuration">
@@ -241,7 +244,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
           </Field>
         </div>
         {(() => {
-          const t = tournamentEligibility(config, f.level ? Number(f.level) : null, (f.batch_type || '') as BatchCode | '');
+          const t = tournamentEligibility(config, f.level ? Number(f.level) : null, f.batch_type);
           return t ? <p className={`text-xs ${t.eligible ? 'text-success-700' : 'text-fg-muted'}`}>Tournaments: {t.text}</p> : null;
         })()}
         <Field label="Time preference" htmlFor="sf-tp" error={errors.time_preference}>
@@ -304,7 +307,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
             <Field label="Master batch" htmlFor="sf-batch" hint="Optional: the batch this student belongs to (the engine joins or creates classes if empty)">
               <Input id="sf-batch" value={f.batch_id} onChange={(e) => set('batch_id', e.target.value)} />
             </Field>
-            <Field label="Linked student" hint="Optional: shares a class with this student (a shared Individual)">
+            <Field label="Linked student" hint={`Optional: shares a class with this student${oneOnOne ? ` (a shared ${oneOnOne.name})` : ''}`}>
               <PersonPicker kind="student" value={f.linked} exclude={editing ? [editing.id] : []} onChange={(id) => set('linked', id)} placeholder="Nobody" />
             </Field>
           </div>

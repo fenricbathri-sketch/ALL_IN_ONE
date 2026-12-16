@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, clevermateBatchType, istToday, liveState, monthLabel,
+  CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, istToday, liveState, monthLabel,
 } from './compensation';
 
 const w = (start: string, end: string) => [{ start, end }];
@@ -54,8 +54,7 @@ test('ticked classes: 1..left different keys in the engine form', () => {
   assert.throws(() => checkPicks(['DROP TABLE'], 2), /not one the search offered/);
 });
 
-test('batch types and the live state of a given class', () => {
-  assert.deepEqual(['L', 'S', 'G', 'I', 'x', null].map(clevermateBatchType), ['S', 'S', 'G', 'I', null, null]);
+test('the live state of a given class', () => {
   const start = (t: string) => ({ '06:00 PM': '18:00', '07:00 PM': '19:00' } as Record<string, string>)[t] || null;
   const slot = { date: '2030-03-06', start_time: '18:00', coach_key: 'COACH ALPHA' };
   assert.equal(liveState(slot, { date: '2030-03-06', start_time: '06:00 PM', coach: 'COACH ALPHA' }, start), 'scheduled');

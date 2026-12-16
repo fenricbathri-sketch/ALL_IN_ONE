@@ -16,10 +16,12 @@ import { levelCode } from '../../../shared/levels';
 import type { AttendanceMetrics } from '../../../shared/coachAttendance';
 import { coachAtt, CoverClass } from './api';
 import { STATUS_TEXT, STATUS_TONE } from './ClassRows';
+import { useBatchTypes } from '../academy/batchTypes';
 
 const plural = (n: number, one: string, many = `${one}es`) => `${n} ${n === 1 ? one : many}`;
 
-export const MetricsPanel: React.FC<{ metrics: AttendanceMetrics; covers?: CoverClass[]; monthMode?: boolean; batchTypeNames?: Record<string, string> }> = ({ metrics: m, covers = [], monthMode = true, batchTypeNames = {} }) => {
+export const MetricsPanel: React.FC<{ metrics: AttendanceMetrics; covers?: CoverClass[]; monthMode?: boolean }> = ({ metrics: m, covers = [], monthMode = true }) => {
+  const { labels } = useBatchTypes();
   const [open, setOpen] = useState(false);
   const away = m.break_absent + m.leave_absent;
   return (
@@ -74,7 +76,7 @@ export const MetricsPanel: React.FC<{ metrics: AttendanceMetrics; covers?: Cover
                     <td className="px-3 py-2 whitespace-nowrap">{shortDate(c.date)}</td>
                     <td className="px-3 py-2">{weekdayOf(c.date)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{c.time_slot || '—'}</td>
-                    <td className="px-3 py-2">{batchTypeLabel(c.batch_type, batchTypeNames)}</td>
+                    <td className="px-3 py-2">{batchTypeLabel(c.batch_type, labels)}</td>
                     <td className="px-3 py-2 font-mono">{levelCode(c.level_number)}</td>
                     <td className="px-3 py-2">{c.covered_for} <span className="text-xs text-fg-muted">({c.leave_type === 'break' ? 'break' : 'leave'})</span></td>
                     <td className="px-3 py-2"><Badge tone={STATUS_TONE[c.status]}>{STATUS_TEXT[c.status]}</Badge></td>

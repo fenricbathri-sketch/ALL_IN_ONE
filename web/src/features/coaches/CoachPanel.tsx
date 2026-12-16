@@ -22,6 +22,7 @@ import { apiFetch } from '../../lib/api';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { todayISO } from '../schedule/shared';
 import { useAcademyConfig } from '../academy/api';
+import { useBatchTypes } from '../academy/batchTypes';
 import { AvailabilitySummary } from '../../components/people/AvailabilityEditor';
 import { Availability, clock12, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
 import { StudentNames } from '../students/StudentPanel';
@@ -66,7 +67,6 @@ interface SchedulingRow {
 const hasWindows = (a?: Availability | null) => !!a && Object.values(a).some((w: [string, string][]) => w.length > 0);
 type Tier = 'PRIMARY' | 'NORMAL' | 'LAST_RESORT';
 const TIER_LABEL: Record<Tier, string> = { PRIMARY: 'Primary', NORMAL: 'Normal', LAST_RESORT: 'Last resort' };
-const TYPE_LABEL: Record<string, string> = { G: 'Group', L: 'Squad', I: 'Individual' };
 interface ClassSlot {
   weekday: string; start_time: string; batch: string | null; batch_type: string | null; level: number | null; level_name: string | null;
   kind: string; dates: string[]; upcoming: number; students: { id: string; code: string | null; name: string }[];
@@ -76,6 +76,7 @@ interface ClassesAnswer { total: number; levels: { level: number; rank: number; 
 const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, onClose }) => {
   const coaches = useCoaches();
   const { config } = useAcademyConfig();
+  const types = useBatchTypes();
   const found = findCoach(coaches, coach);
   const month = todayISO().slice(0, 7);
   const [rules, setRules] = useState<(SchedulingRow & Partial<CoachRulesRow>) | null>(null);
@@ -210,9 +211,9 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
                 {classes.slots.map((c, i) => (
                   <li key={i} className="px-3 py-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                      <span className="font-medium text-fg">{c.weekday.slice(0, 3)} {clock12(c.start_time)} · {c.batch || (c.batch_type === 'I' ? 'Individual' : 'Class')}</span>
+                      <span className="font-medium text-fg">{c.weekday.slice(0, 3)} {clock12(c.start_time)} · {c.batch || (types.find(c.batch_type)?.one_on_one ? types.name(c.batch_type) : 'Class')}</span>
                       <span className="text-xs text-fg-muted">
-                        {[TYPE_LABEL[c.batch_type || ''] || null, levelName(c.level, c.level_name), c.kind !== 'regular' ? c.kind : null].filter(Boolean).join(' · ')}
+                        {[types.find(c.batch_type)?.name || null, levelName(c.level, c.level_name), c.kind !== 'regular' ? c.kind : null].filter(Boolean).join(' · ')}
                         {' · '}{c.dates.length} {c.dates.length === 1 ? 'date' : 'dates'}{c.upcoming ? `, ${c.upcoming} to come` : ''}
                       </span>
                     </div>

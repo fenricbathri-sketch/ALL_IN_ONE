@@ -27,7 +27,7 @@ import { applyChangeSet, discardChangeSet, enginePost, identity, previewChangeSe
 import type { EngineOp } from '../core/changeSets';
 import { queueResync } from '../core/resync';
 import { istToday } from '../lib/compensation';
-import { distinctDays, LeaveType, SHORT_LEAVE_MAX_DAYS } from '../../shared/handover';
+import { batchTypeNames, distinctDays, LeaveType, SHORT_LEAVE_MAX_DAYS } from '../../shared/handover';
 import { levelNumber } from '../../shared/levels';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -78,8 +78,8 @@ export const handoverDeps = {
     return new Map((data || []).map((p: any) => [p.id, { name: String(p.full_name || ''), active: p.account_status === 'active' }]));
   },
   async batchTypeNames(): Promise<Record<string, string>> {
-    const { data } = await getAdmin().from('academy_batch_types').select('code, name');
-    return Object.fromEntries((data || []).map((b: any) => [String(b.code).toUpperCase(), String(b.name)]));
+    const { data } = await getAdmin().from('academy_batch_types').select('code, engine_code, name, one_on_one');
+    return batchTypeNames((data || []) as Parameters<typeof batchTypeNames>[0]);
   },
   async breaks(): Promise<any[]> {
     const { data, error } = await getAdmin().from('coach_breaks').select('id, coach_id, date_from, date_to, note, status, created_at, cancelled_at, cancel_reason')

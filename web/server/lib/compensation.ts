@@ -82,12 +82,6 @@ export function monthLabel(month: string): string {
   return MONTHS[m - 1] ? `${MONTHS[m - 1]} ${y}` : month;
 }
 
-/** The engine's batch-type code → Clevermate's (the engine calls Squad "L"). */
-export function clevermateBatchType(code: unknown): 'I' | 'S' | 'G' | null {
-  const c = String(code ?? '').toUpperCase();
-  return c === 'L' || c === 'S' ? 'S' : c === 'I' ? 'I' : c === 'G' ? 'G' : null;
-}
-
 /**
  * The classes the Admin ticked: 1..`left` distinct suggestion keys ("YYYY-MM-DD|06:00 PM|COACH KEY"). The server books only
  * keys a fresh engine scan offers again, so a key is just a reference, never trusted as a class.

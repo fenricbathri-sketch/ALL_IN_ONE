@@ -23,6 +23,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { schedulerFetch } from '../core/scheduler';
 import { enginePost } from '../core/changeSets';
+import { MAX_LEVEL } from '../../shared/levels';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -62,7 +63,7 @@ function lever(body: any): Record<string, unknown> {
       return { type: t, ...(days.length ? { weekdays: days } : {}) };
     }
     case 'add_coach': {
-      const levels = Array.isArray(body?.levels) ? body.levels.map((x: unknown) => String(x).slice(0, 40)).filter(Boolean).slice(0, 10) : [];
+      const levels = Array.isArray(body?.levels) ? body.levels.map((x: unknown) => String(x).slice(0, 40)).filter(Boolean).slice(0, MAX_LEVEL) : [];
       if (!levels.length) throw new HttpError(400, 'Choose the levels the new coach would teach.');
       return { type: t, levels, daily_cap: Math.max(1, Math.min(8, Number(body?.daily_cap) || 4)) };
     }

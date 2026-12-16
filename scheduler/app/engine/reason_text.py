@@ -2,14 +2,14 @@
 Plain-words text for every internal code the scheduling engine uses, so the admin never sees a raw code.
 Codes stay in API responses (in "details" folds); these sentences are what the page shows.
 """
-from typing import Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 # Why a class could not be offered (rejection codes from the feasibility checks)
 REJECTION_TEXT: Dict[str, str] = {
     "tournament_rule": "Tournament classes are planned separately",
     "sunday_tournament_student": "Sunday is their tournament day",
     "batch_type_mismatch": "Different batch type (batch types never mix)",
-    "individual_alone": "Individual students always have their own class",
+    "individual_alone": "{one_on_one} students always have their own class",
     "level_mismatch": "Class is 2 or more levels away",
     "basic1_isolation": "This level never shares a class with another level",
     "level_unknown": "Level not set",
@@ -29,6 +29,7 @@ REJECTION_TEXT: Dict[str, str] = {
     "no_dates_left": "No class days left this month",
     "holiday": "A declared holiday or the coach's leave that day",
     "seat_free_that_day": "A batch has a free seat that day, so no new class is opened",
+    "class_too_small": "This batch type starts no class under its smallest size",
 }
 
 # Attention issue categories (app/outputs/attention_issues.py) as short titles
@@ -63,11 +64,27 @@ CATEGORY_TEXT: Dict[str, str] = {
     "BASELINE_EXCEPTION": "Note from the uploaded schedule",
 }
 
-BATCH_TYPE_WORD = {"G": "Group", "L": "Limited", "I": "Individual", "T": "Tournament"}
+
+def type_words(text: str, config: Optional[Any] = None) -> str:
+    """
+    A sentence of a fixed table with the academy's own batch types in it (the Clevermate standard in brackets):
+    {main} (Group), {one_on_one} (Individual), {shared} (Group/Limited, see config.type_name_in_checks), {shared_types} (Group / Squad),
+    {types_and} / {types_or} (Individual, Squad and / or Group).
+    """
+    if "{" not in text:
+        return text
+    from app.config import active_config, batch_type_label, batch_type_rank, is_one_on_one, main_batch_type, type_name_in_checks
+    cfg = config or active_config()
+    codes = sorted(cfg.batch_types, key=lambda c: batch_type_rank(c, cfg))
+    shared, names = [c for c in codes if not is_one_on_one(c, cfg)], [batch_type_label(c, cfg) for c in reversed(codes)]
+    return text.format(main=batch_type_label(main_batch_type(cfg), cfg),
+                       one_on_one=" / ".join(batch_type_label(c, cfg) for c in codes if c not in shared) or "One-on-one",
+                       shared="/".join(type_name_in_checks(c, cfg) for c in shared), shared_types=" / ".join(batch_type_label(c, cfg) for c in shared),
+                       types_and=join_words(names), types_or=join_words(names, "or"))
 
 
 def rejection_text(code: str) -> str:
-    return REJECTION_TEXT.get(code, code.replace("_", " ").capitalize())
+    return type_words(REJECTION_TEXT.get(code, code.replace("_", " ").capitalize()))
 
 
 def category_text(category: str) -> str:
@@ -75,12 +92,18 @@ def category_text(category: str) -> str:
 
 
 def batch_type_word(bt: str) -> str:
-    """The academy's own name for a batch type (settings), e.g. L -> "Squad"; T stays "Tournament"."""
-    code = str(bt or "").upper()
-    if code in ("G", "L", "I"):
-        from app.config import batch_type_label
-        return batch_type_label(code) or BATCH_TYPE_WORD[code]
-    return BATCH_TYPE_WORD.get(code, str(bt or ""))
+    """The academy's own name for a batch type (settings), e.g. L -> "Squad"; T is "Tournament" unless the academy has a type T."""
+    from app.config import batch_type_label, normalize_batch_type
+    if str(bt or "").upper() == "T" and not normalize_batch_type(bt):
+        return "Tournament"
+    return batch_type_label(bt)
+
+
+def class_too_small_text(bt: str, config: Optional[Any] = None) -> str:
+    """Why no class was opened for a student whose batch type starts none under its minimum (under_size_policy 'block')."""
+    from app.config import batch_type_config, batch_type_label
+    return (f"A new {batch_type_label(bt, config)} class starts only with {batch_type_config(bt, config).min_capacity} or more students, "
+            f"and not enough of them can come at the same time.")
 
 
 def explain_rejections(counts: Dict[str, int], top: int = 0) -> List[Dict[str, object]]:

@@ -263,7 +263,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/tournaments` | — | — | ✓ | ✓ | Tournaments of a month: the engine's Sunday tournaments and the academy's own (with Undo) |
 | `POST` | `/api/tournaments/plan` | — | — | ✓ | ✓ | Who a tournament on a date converts and who could be added (engine, nothing saved) |
 | `POST` | `/api/tournaments/preview` | — | — | ✓ | ✓ | Preview a tournament (conversion + chosen additions), checked by the engine — nothing saved |
-| `GET` | `/api/vacant-batches` | — | — | ✓ | ✓ | Vacant batches (Group / Squad with an open seat), the students who still need classes and fit, and the month's fills |
+| `GET` | `/api/vacant-batches` | — | — | ✓ | ✓ | Vacant batches (shared types with an open seat), the students who still need classes and fit, and the month's fills |
 | `POST` | `/api/vacant-batches/assign` | — | — | ✓ | ✓ | Put one student into a vacant batch — suggested (still needs classes) or manual override (reason) — one change set, Undo |
 | `GET` | `/api/waiting-lists` | — | — | ✓ | ✓ | Waiting lists: who waits for which weekday and time, in request order (open entries; ?all=1 adds the last 90 days) |
 | `POST` | `/api/waiting-lists` | — | — | ✓ | ✓ | Put a student on the waiting list for a weekday and start time (audited) |

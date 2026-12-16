@@ -8,6 +8,8 @@ outputs — so the month build writes exactly the records today's pages read (th
   1. Layer 1  one CP-SAT model for everybody at once (model.py + cpsat.py)
   2. Layer 2  routines → dates; dates the routine can't cover get a make-up (an existing class first, a one-off class
               second; at most one class with another coach, as today); a confirmed temporary change uses its own times
+              A batch type that starts no class under its minimum (under_size_policy 'block') opens no one-off class, and a
+              new class still under the minimum after the rescue is closed; its students may join classes that exist
   3. Rescue   a student still short tries every other qualified coach as their main coach, using only free seats and
               free coach hours (nobody else moves); the coach that gives the most classes wins, ties keep the first
               answer (H3: weekly routines alone left 14 of 200 synthetic students short whom another coach could take)
@@ -35,10 +37,11 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from app.engine.batch_builder import ClassMember, EngineClass
 from app.engine.coach_selector import NewPlacementCoachRules
+from app.config import may_start_class
 from app.engine.dynamic_scheduler import PlacementState
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name
 from app.engine_v2.solver.cpsat import class_weights, solve_month_model
-from app.engine_v2.solver.model import PLAN_DAYS, TYPE_ORDER, GoldenContext, StudentIn, build_month_model, costs_from_policy, golden_context
+from app.engine_v2.solver.model import PLAN_DAYS, GoldenContext, StudentIn, build_month_model, costs_from_policy, golden_context
 
 ENGINE_LABEL = "Engine v2"
 # The second (date-by-date) answer is worked out only for months up to this much work: students x their dates x their
@@ -174,14 +177,14 @@ class GoldenSeats:
         from app.engine_v2 import golden as G
         types = [t for t in cls.distinct_batch_types() if t]
         bt = types[0] if len(types) == 1 else None
-        if bt != "G":
+        if bt is None:
             return 0
         held, _ = G.held_for(self.g.policy, cls.day, cls.start_min, bt, cls.date[:7], self.g.starts)
         return held
 
     def _cap(self) -> int:
-        from app.config import batch_max_capacity
-        return batch_max_capacity("G", self.config)
+        from app.config import batch_max_capacity, main_batch_type
+        return batch_max_capacity(main_batch_type(self.config), self.config)   # (only classes of this type hold seats)
 
     def non_strict(self, cls: EngineClass) -> int:
         return sum(1 for m in cls.members if not self.entitled(m.student_id, cls.day, cls.start_min))
@@ -294,8 +297,9 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
 
     placed: Dict[str, List[Tuple[str, EngineClass]]] = defaultdict(list)
     new_by_key: Dict[Tuple[int, str], EngineClass] = {}
-    # Mixed build: the admin chose "one level apart when nothing else fits" for everybody in this build
-    level_ok: Set[str] = {s.sid for s in mm.students} if mm.mixed else set(level_apart_ok or ())
+    # Mixed build: the admin chose "one level apart when nothing else fits" for everybody in this build (or a batch type's own rule)
+    level_ok: Set[str] = mm.level_apart
+    before = {id(c) for c in state.classes}
 
     def add(s: StudentIn, d: str, cls: EngineClass):
         state.add_member(cls, ClassMember(s.sid, s.name, s.level, s.btype))
@@ -353,9 +357,10 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
         r = _rescue(s, placed, state, rules, config, add, level_ok, checks, seats)
         if r:
             info["rescued"].append(r)
+    _close_small(mm, placed, state, rules, config, level_ok, checks, before, seats)
 
     # ── Check every placement with the rule book ───────────────────────────────
-    info["removed_by_check"] = _verify(mm, placed, state, coaches, config, today, level_ok) + _held_check(mm, placed, state, seats)
+    info["removed_by_check"] = _checked(mm, placed, state, rules, coaches, config, today, level_ok, checks, before, seats)
 
     # ── A second answer, date by date, when a student is still below what they could get (small months) ──
     active = [s for s in mm.students if s.reason is None]
@@ -367,10 +372,10 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
         t_b = time.perf_counter()
         releases_a = list(gctx.releases) if gctx is not None else []
         seats_b = GoldenSeats(gctx, config, seats.strict, seats.only_start)
-        state_b, placed_b = _dated_answer(mm, base_classes, config, rules, today)
+        state_b, placed_b, before_b = _dated_answer(mm, base_classes, config, rules)
         if gctx is not None:
             gctx.releases[:] = [r for r in releases_a if r.get("where") == "existing class"]
-        removed_b = _verify(mm, placed_b, state_b, coaches, config, today, level_ok) + _held_check(mm, placed_b, state_b, seats_b)
+        removed_b = _checked(mm, placed_b, state_b, rules, coaches, config, today, level_ok, checks, before_b, seats_b)
         releases_b = list(gctx.releases) if gctx is not None else []
         info["scores"]["dated"] = _score(mm, placed_b)
         info["seconds_dated"] = round(time.perf_counter() - t_b, 2)
@@ -422,7 +427,7 @@ def _score(mm, placed) -> tuple:
         if s.reason is not None or s.quota <= 0:
             continue
         n = min(s.quota, len(placed.get(s.sid, [])))
-        fair += sum(class_weights(s.quota, s.possible)[:n])
+        fair += sum(class_weights(s.quota, s.possible, weight=s.weight)[:n])
         total += n
     return (fair, total)
 
@@ -438,21 +443,69 @@ def _dated_units(mm, rules) -> int:
     return n
 
 
-def _dated_answer(mm, base_classes: List[EngineClass], config, rules, today: Optional[date]):
+def _close_small(mm, placed, state: PlacementState, rules, config, level_ok: Set[str], checks: "_BuildChecks", before: Set[int],
+                 seats: Optional[GoldenSeats] = None, refill: bool = True) -> List[Dict[str, Any]]:
+    """
+    under_size_policy 'block': closes every new class (one whose id() is not in `before`) with fewer students than its batch type's
+    minimum, the smallest first. refill: after each one its students take free seats in classes that exist; that opens none (see _fill),
+    so this always ends. Returns what was taken out. Without a type that has this policy nothing is even looked at.
+    """
+    removed: List[Dict[str, Any]] = []
+    if all(b.under_size_policy != "block" for b in config.batch_types.values()):
+        return removed
+    by_id = {s.sid: s for s in mm.students}
+    closed: List[EngineClass] = []   # (kept, so that no id() is used again)
+
+    def add(s: StudentIn, d: str, cls: EngineClass):
+        state.add_member(cls, ClassMember(s.sid, s.name, s.level, s.btype))
+        placed[s.sid].append((d, cls))
+
+    while True:
+        small = [c for c in state.classes if id(c) not in before and c.members and not may_start_class(c.members[0].batch_type, len(c.members), config)]
+        if not small:
+            break
+        cls = min(small, key=lambda c: (len(c.members), c.date, c.start_min, c.coach_key, c.class_id))
+        ids = cls.member_ids()
+        for sid in ids:
+            state.remove_member(cls, sid)
+            placed[sid].remove((cls.date, cls))
+            removed.append({"student_id": sid, "date": cls.date, "class_id": cls.class_id, "rules": ["CLASS_TOO_SMALL"],
+                            "why": [f"only {len(ids)} student(s) were left in this new class, and its batch type starts none that small"]})
+        state.remove_class(cls)
+        closed.append(cls)
+        if refill:
+            for s in sorted((by_id[sid] for sid in ids), key=lambda s: s.idx):
+                _fill(s, placed, state, rules, config, add, level_ok, checks, seats=seats)
+    if removed and seats is not None and seats.g is not None:   # (a seat opened in a class that is gone is no release)
+        live = {(c.date, c.time_slot, c.coach_key) for c in state.classes}
+        seats.g.releases[:] = [r for r in seats.g.releases if (r["date"], r["start"], r["coach"]) in live]
+    return removed
+
+
+def _checked(mm, placed, state: PlacementState, rules, coaches, config, today: Optional[date], level_ok: Set[str], checks: "_BuildChecks",
+             before: Set[int], seats: GoldenSeats) -> List[Dict[str, Any]]:
+    """The rule book and the held seats for one answer; a class that this leaves too small is closed. Returns what was taken out."""
+    removed = _verify(mm, placed, state, coaches, config, today, level_ok) + _held_check(mm, placed, state, seats)
+    return removed + _close_small(mm, placed, state, rules, config, level_ok, checks, before, seats, refill=False)
+
+
+def _dated_answer(mm, base_classes: List[EngineClass], config, rules):
     """
     The second answer: today's engine's date-by-date method on its own copy of the month, with Engine v2's rules (the
     model's dates already leave out Sundays, the past, break days and dates before the start), a confirmed strict time
-    as the only start, in a fixed order by what the students are. Returns (state, placements per student).
+    as the only start, in a fixed order by what the students are. Returns (state, placements per student, the classes that were there).
     """
     from app.engine.dynamic_scheduler import NewStudentPlacer
     from app.engine_v2.prefs.models import to_hhmm
     state = PlacementState(_clone_classes(base_classes), config)
     before = {id(c): {m.student_id for m in c.members} for c in state.classes}
     placer = NewStudentPlacer(state, rules, config)
+    todo: List[Tuple[Any, int, List[date]]] = []
+    results: Dict[str, Dict[str, Any]] = {}
 
     def slots(s: StudentIn) -> int:
         return sum(len(v) * len(s.starts_by_wd.get(wd, [])) for wd, v in s.dates_by_wd.items())
-    for s in sorted((s for s in mm.students if s.reason is None and s.quota > 0), key=lambda s: (TYPE_ORDER.get(s.btype, 3), s.lnum, slots(s), -s.owed, s.idx)):
+    for s in sorted((s for s in mm.students if s.reason is None and s.quota > 0), key=lambda s: (s.type_rank, s.lnum, slots(s), -s.owed, s.idx)):
         dates = sorted({d for v in s.dates_by_wd.values() for d in v})
         if not dates:
             continue
@@ -460,7 +513,9 @@ def _dated_answer(mm, base_classes: List[EngineClass], config, rules, today: Opt
         if s.strict and s.ranked:
             a = s.ranked[0]
             model = model.model_copy(update={"availability": {wd: [f"{to_hhmm(a)}-{to_hhmm(a + mm.duration)}"] for wd in s.dates_by_wd}})
-        placer.place_student(model, s.quota, [date.fromisoformat(d) for d in dates])
+        todo.append((model, s.quota, [date.fromisoformat(d) for d in dates]))
+        results[model.student_id] = placer.place_student(*todo[-1])
+    placer.open_together(todo, results)
     ids = {s.sid for s in mm.students}
     placed: Dict[str, List[Tuple[str, EngineClass]]] = defaultdict(list)
     for cls in state.classes:
@@ -468,7 +523,7 @@ def _dated_answer(mm, base_classes: List[EngineClass], config, rules, today: Opt
         for m in cls.members:
             if m.student_id in ids and m.student_id not in was:
                 placed[m.student_id].append((cls.date, cls))
-    return state, placed
+    return state, placed, set(before)
 
 
 def _starts_on(s: StudentIn, d: str, wd: str) -> List[int]:
@@ -477,7 +532,8 @@ def _starts_on(s: StudentIn, d: str, wd: str) -> List[int]:
 
 def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level_ok: Set[str], checks: "_BuildChecks",
           primary_override: Optional[str] = None, seats: Optional[GoldenSeats] = None):
-    """Make-ups on the student's free dates: join a class first, open a one-off class second (never on a Sunday).
+    """Make-ups on the student's free dates: join a class first, open a one-off class second (never on a Sunday, and never when the
+    student's batch type starts no class with one student).
     primary_override: the main coach to build around (the rescue tries each qualified coach). A held golden seat only
     when a release rule opens it (logged)."""
     got = placed[s.sid]
@@ -487,6 +543,7 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
     candidates = rules.qualified_coaches(s.level)
     if primary in candidates:
         candidates = [primary] + [c for c in candidates if c != primary]
+    may_open = may_start_class(s.btype, 1, config)
     rank = {t: i for i, t in enumerate(s.ranked)}
     all_dates = sorted({d for wd in s.dates_by_wd for d in s.dates_by_wd[wd]} | set(s.extra_dates))
     for d in all_dates:
@@ -519,7 +576,7 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
             key = (0 if comp == "exact" else 2, 0, 1 if other else 0, rank.get(cls.start_min, 9), cls.start_min, rules.priority_rank(coach, s.level), 0, coach)
             if best_key is None or key < best_key:
                 best, best_key = ("join", cls, other, release), key
-        for coach in candidates:
+        for coach in candidates if may_open else []:
             other = primary is not None and coach != primary
             if (other and exception_used) or checks.closed(d, coach):
                 continue

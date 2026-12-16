@@ -35,7 +35,7 @@ from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass
 from app.config import (
     SystemConfig, DEFAULT_CONFIG, is_non_teaching_staff, normalize_batch_type, batch_max_capacity,
-    are_levels_compatible, tournament_eligibility, tournament_group_for_level, official_levels, is_reference_academy
+    are_levels_compatible, main_batch_type, tournament_eligibility, tournament_group_for_level, official_levels, is_reference_academy
 )
 from app.engine.time_utils import generate_date_range, check_student_start_slot
 from app.constants.levels import OFFICIAL_LEVELS
@@ -128,7 +128,7 @@ def validate_new_placements(classes: list, student_map: Dict[str, StudentModel],
             violations.append(f"{label}: new placement mixes batch types {types}")
         elif cls.size > batch_max_capacity(types[0], config):
             violations.append(f"{label}: {cls.size} students in a {types[0]} class (max {batch_max_capacity(types[0], config)})")
-        if not are_levels_compatible([m.level for m in cls.members], allow_adjacent=True, config=config):
+        if not are_levels_compatible([m.level for m in cls.members], allow_adjacent=True, config=config, batch_type=types[0] if types else None):
             violations.append(f"{label}: new placement mixes incompatible levels {cls.distinct_levels()}")
         if is_non_teaching_staff(cls.coach_key):
             violations.append(f"{label}: coordinator {cls.coach_key} was given a regular class")
@@ -317,10 +317,9 @@ def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_m
     return missing
 
 def _class_capacity(cls, config: SystemConfig) -> int:
-    """Capacity of a projected regular class: the batch type most of its members have (Group 8 / Limited 3 / Individual 1)."""
-    from app.config import batch_max_capacity
-    types = Counter(m.batch_type for m in cls.members if m.batch_type in ("G", "L", "I"))
-    b_type = types.most_common(1)[0][0] if types else "G"
+    """Capacity of a projected regular class: the most students of the batch type most of its members have."""
+    types = Counter(m.batch_type for m in cls.members if m.batch_type)
+    b_type = types.most_common(1)[0][0] if types else main_batch_type(config)
     return batch_max_capacity(b_type, config) or 8
 
 def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: SystemConfig,

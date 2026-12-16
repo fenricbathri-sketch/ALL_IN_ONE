@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.config import (
+    type_name_in_checks, batch_type_names,
     SystemConfig, DEFAULT_CONFIG, canonical_coach_name, is_non_teaching_staff, normalize_batch_type,
     batch_max_capacity, are_levels_compatible, level_number, is_reference_academy
 )
@@ -13,9 +14,9 @@ from app.engine.time_utils import (
     parse_slot_range, parse_time_to_minutes, check_student_start_slot, ends_within_operating_hours,
     is_approved_slot_exception, generate_date_range
 )
+from app.engine.reason_text import join_words
 from app.utils.time_utils import parse_time_slot_sort_key
 
-BATCH_TYPE_NAMES = {"G": "Group", "L": "Limited", "I": "Individual"}
 
 def _class_identity(cls: Dict[str, Any]) -> Tuple[str, Optional[int], str]:
     """(date, start minutes, canonical coach) — the same class whatever its id or time format."""
@@ -193,7 +194,7 @@ def collect_schedule_findings(
                         f"Coach Qualification Violation: '{c_name}' is not qualified to teach {check_lvl} ({label}).",
                         [idx], level_counts[check_lvl])
 
-        # 6. Strict batch type: G with G, L with L, I with I. A tournament the engine built (Clevermate: the class
+        # 6. Strict batch type: only students of the class's own type. A tournament the engine built (Clevermate: the class
         #    carries "tournament") may hold every batch type the academy lets play, up to the tournament size (R2c)
         member_types = {normalize_batch_type(student_model_map[sid].batch_type) for sid in member_ids if sid in student_model_map}
         member_types.discard("")
@@ -203,7 +204,7 @@ def collect_schedule_findings(
             allowed_types = {normalize_batch_type(b) for b in (t_rules.eligible_batch_types or [])}
             if allowed_types and not member_types <= allowed_types:
                 add("batch_type", identity,
-                    f"Batch Type Violation: tournament on {label} has {', '.join(BATCH_TYPE_NAMES.get(t, t) for t in sorted(member_types - allowed_types))} "
+                    f"Batch Type Violation: tournament on {label} has {', '.join(type_name_in_checks(t, config) for t in sorted(member_types - allowed_types))} "
                     f"students, who don't play tournaments.", [idx], size)
             if t_rules.max_size and size > t_rules.max_size:
                 add("capacity", identity,
@@ -211,22 +212,22 @@ def collect_schedule_findings(
                     [idx], size)
         elif len(member_types) > 1:
             add("batch_type", identity,
-                f"Batch Type Violation: class on {label} mixes {', '.join(BATCH_TYPE_NAMES.get(t, t) for t in sorted(member_types))} students. "
-                f"Group, Limited and Individual students never share a class.", [idx], size)
+                f"Batch Type Violation: class on {label} mixes {', '.join(type_name_in_checks(t, config) for t in sorted(member_types))} students. "
+                f"{join_words(batch_type_names(config))} students never share a class.", [idx], size)
 
-        # 7. Capacity: Group 8, Limited 3, Individual 1 (Group minimum 4 is only a soft recommendation)
+        # 7. Capacity: the batch type's most students (its minimum is only a recommendation)
         class_type = next(iter(member_types)) if len(member_types) == 1 else normalize_batch_type(cls.get("batch_type"))
         if class_type and not built_tournament:
             max_cap = batch_max_capacity(class_type, config)
             if max_cap and size > max_cap:
                 add("capacity", identity,
-                    f"Batch Capacity Violation: class on {label} has {size} students; a {BATCH_TYPE_NAMES.get(class_type, class_type)} class holds at most {max_cap}.",
+                    f"Batch Capacity Violation: class on {label} has {size} students; a {type_name_in_checks(class_type, config)} class holds at most {max_cap}.",
                     [idx], size)
 
-        # 8. Level compatibility: at most one level apart, Basic 1 never mixes
+        # 8. Level compatibility: the batch type's rule (normally at most one level apart), an isolated level never mixes
         member_levels = sorted({student_model_map[sid].student_level for sid in member_ids
                                 if sid in student_model_map and level_number(student_model_map[sid].student_level, config) is not None})
-        if len(member_levels) > 1 and not are_levels_compatible(member_levels, allow_adjacent=True, config=config):
+        if len(member_levels) > 1 and not are_levels_compatible(member_levels, allow_adjacent=True, config=config, batch_type=class_type):
             add("level_mix", identity,
                 f"Level Mix Violation: class on {label} mixes {', '.join(member_levels)}. Levels may be at most one step apart, and a kept-apart level never mixes.",
                 [idx], size)

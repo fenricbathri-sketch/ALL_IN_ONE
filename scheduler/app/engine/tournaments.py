@@ -20,7 +20,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.config import SystemConfig, canonical_coach_name, normalize_batch_type
+from app.config import SystemConfig, canonical_coach_name, main_batch_type, normalize_batch_type
 from app.engine.closures import academy_closed, coach_closed
 
 
@@ -153,7 +153,7 @@ def build_sunday_tournaments(students: List[Any], coaches: List[Any], m_dates: L
                     break
                 cls = EngineClass(class_id=f"TRN_{d_str}_{coach}_{start}", date=d_str, day="Sunday", start_min=start,
                                   time_slot=time_slot, coach_name=coach, batch_name=label,
-                                  student_level=levels[0] if len(levels) == 1 else "MIXED", batch_type="G",
+                                  student_level=levels[0] if len(levels) == 1 else "MIXED", batch_type=main_batch_type(config),
                                   protected=True, origin="tournament")
                 cls.tournament = {"kind": "sunday", "label": label, "levels": list(levels), "duration_minutes": duration}
                 for s in chunk:

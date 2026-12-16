@@ -14,6 +14,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { getAdmin } from '../core/supabase';
 import { getAcademyConfig } from '../core/config';
+import { findBatchType, mainBatchType, usableBatchTypes } from '../../shared/academyConfig';
 import { enginePost, engineClock, identity, monthOf, previewChangeSet } from '../core/changeSets';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,8 +38,8 @@ async function planInput(ctx: RouteContext) {
   if (!(await monthBuilt(monthOf(date)))) {
     throw new HttpError(409, `${monthOf(date)} has no schedule yet. Build it on Month plans first; then the tournament replaces that day's classes.`, 'not_built');
   }
-  const cfg: any = await getAcademyConfig();
-  const grand = cfg?.tournaments?.grand || {};
+  const cfg = await getAcademyConfig();
+  const grand: any = cfg.tournaments?.grand || {};
   const start = String(b.start_time || (kind === 'grand' ? grand.starts : '') || '');
   const end = String(b.end_time || (kind === 'grand' ? grand.ends : '') || '');
   if (!TIME.test(start) || !TIME.test(end) || end <= start) throw new HttpError(400, 'Give a start and end time (HH:MM), end after start.');
@@ -46,16 +47,19 @@ async function planInput(ctx: RouteContext) {
   let groups: number[][] = [];
   if (kind === 'grand') groups = (Array.isArray(b.groups) && b.groups.length ? b.groups : grand.groups || []).map((g: any[]) => g.map(Number));
   else groups = [Array.isArray(b.levels) ? b.levels.map(Number) : []];
-  groups = groups.map((g) => g.filter((n) => Number.isInteger(n) && n >= 1 && n <= 10)).filter((g) => g.length);
+  const levels = new Set(cfg.levels.filter((l) => l.active).map((l) => l.number));
+  groups = groups.map((g) => g.filter((n) => levels.has(n))).filter((g) => g.length);
   if (!groups.length) throw new HttpError(400, 'Choose the levels that play.');
-  const batchTypes = (Array.isArray(b.batch_types) && b.batch_types.length ? b.batch_types : ['I', 'S', 'G']).map(String).filter((x: string) => ['I', 'S', 'G'].includes(x));
+  const usable = usableBatchTypes(cfg);
+  const asked: string[] = Array.isArray(b.batch_types) && b.batch_types.length ? b.batch_types.map(String) : usable.map((t) => t.code);
+  const batchTypes = asked.filter((x) => usable.some((t) => t.code === x));
   const coachIds: string[] = Array.isArray(b.coach_ids) ? b.coach_ids.map(String) : [];
   if (coachIds.length < groups.length || coachIds.some((x) => !UUID.test(x))) throw new HttpError(400, `Choose a coach for ${groups.length === 1 ? 'the tournament' : 'each group'}.`);
   const who = await identity();
   const keys = coachIds.map((id) => who.coachKey(id));
   if (keys.some((k) => !k)) throw new HttpError(422, 'A chosen coach has no scheduling rules yet (Coaches → Scheduling rules).');
   const title = String(b.title || '').trim() || (kind === 'grand' ? 'Grand tournament' : 'Tournament');
-  return { kind, date, start, end, minutes, groups, batchTypes, coachIds, keys, title, who, addWithout: kind === 'grand' };
+  return { kind, date, start, end, minutes, groups, batchTypes, classType: mainBatchType(cfg).engine_code, coachIds, keys, title, who, addWithout: kind === 'grand' };
 }
 
 async function enginePlan(ctx: RouteContext, p: Awaited<ReturnType<typeof planInput>>) {
@@ -158,7 +162,7 @@ export const tournamentRoutes: RouteDef[] = [
         a.op_index = ops.length;
         const firstLevel = a.group.levels?.[0];
         ops.push({ op: 'add_class', date: p.date, start_time: engineClock(p.start), coach: a.group.coach,
-                   student_ids: a.players.map((x: any) => x.code), level: firstLevel, batch_type: 'G', batch_name: a.group.label,
+                   student_ids: a.players.map((x: any) => x.code), level: firstLevel, batch_type: p.classType, batch_name: a.group.label,
                    tournament: { kind: p.kind === 'grand' ? 'grand' : 'manual', label: a.group.label, levels: a.group.levels, duration_minutes: p.minutes },
                    compensation_for: Object.keys(a.comp).length ? a.comp : undefined, subtype: 'manual', reason: `${p.title} (${p.date})`, label: a.group.label });
         tGroups.push({ label: a.group.label, levels: a.group.levels, coach_name: a.group.coach, coach_id: p.coachIds[a.gi], op_index: a.op_index,

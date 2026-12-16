@@ -10,7 +10,8 @@ import { AlertTriangle, CheckCircle2, History, Info, Plus, RotateCcw, Save, X } 
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Spinner, StrictConfirm, Toggle, cx } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { ApiError } from '../../lib/api';
-import { AcademyConfig, availabilityPresets, BatchCode, ImpactItem, WEEKDAYS, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
+import { AcademyConfig, availabilityPresets, BatchTypeConfig, ImpactItem, WEEKDAYS, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
+import { levelSpan } from '../../../shared/levels';
 import { ConfigPreview, ConfigVersion, listConfigVersions, previewAcademyConfig, saveAcademyConfig, useAcademyConfig } from '../academy/api';
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -105,7 +106,7 @@ export const AcademyConfigSettings: React.FC = () => {
 
       {/* Batch types */}
       <Card>
-        <CardHeader title="Batch types" subtitle="Batch types never mix: Group with Group, Squad with Squad, Individual alone. Over the maximum is always blocked." />
+        <CardHeader title="Batch types" subtitle={`Batch types never mix: ${[...draft.batch_types].reverse().filter((b) => b.active !== false).map((b) => (b.one_on_one ? `${b.name} alone` : `${b.name} with ${b.name}`)).join(', ')}. Over the maximum is always blocked.`} />
         {err('batch_types') && <Alert tone="danger">{err('batch_types')}</Alert>}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -118,6 +119,7 @@ export const AcademyConfigSettings: React.FC = () => {
                   <td className="py-2 pr-2 font-mono">{b.code}</td>
                   <td className="py-2 pr-2">
                     <Input aria-label={`${b.code} name`} value={b.name} maxLength={40} onChange={(e) => up((d) => void (d.batch_types[i].name = e.target.value))} invalid={!!err(`batch_types.${b.code}.name`)} />
+                    {b.active === false && <Badge className="mt-1" title="Not offered for new students, batches or classes. Old records keep it.">Hidden</Badge>}
                   </td>
                   <td className="py-2 pr-2 w-20">
                     <Input aria-label={`${b.code} minimum`} type="number" min={1} max={50} value={b.min_size} disabled={b.one_on_one} onChange={(e) => up((d) => void (d.batch_types[i].min_size = num(e.target.value)))} />
@@ -129,8 +131,9 @@ export const AcademyConfigSettings: React.FC = () => {
                     {b.one_on_one ? (
                       <span className="text-xs text-fg-muted">Always exactly 1 student</span>
                     ) : (
-                      <Select aria-label={`${b.code} under-size policy`} value={b.under_size_policy} onChange={(e) => up((d) => void (d.batch_types[i].under_size_policy = e.target.value as 'flag' | 'block'))}>
+                      <Select aria-label={`${b.code} under-size policy`} value={b.under_size_policy} onChange={(e) => up((d) => void (d.batch_types[i].under_size_policy = e.target.value as BatchTypeConfig['under_size_policy']))}>
                         <option value="flag">Allowed, flagged in the Action Center ("{b.name} short by N")</option>
+                        <option value="allow">Allowed, never flagged</option>
                         <option value="block">Blocked</option>
                       </Select>
                     )}
@@ -266,11 +269,11 @@ export const AcademyConfigSettings: React.FC = () => {
           </Field>
           <Field label="Batch types that play" error={err('tournaments.batch_types')}>
             <div className="flex gap-3">
-              {draft.batch_types.map((b) => {
+              {draft.batch_types.filter((b) => b.active !== false).map((b) => {
                 const on = draft.tournaments.batch_types.includes(b.code);
                 return (
                   <label key={b.code} className="inline-flex items-center gap-1.5 text-sm">
-                    <input type="checkbox" checked={on} onChange={() => up((d) => void (d.tournaments.batch_types = on ? d.tournaments.batch_types.filter((x) => x !== b.code) : [...d.tournaments.batch_types, b.code as BatchCode]))} />
+                    <input type="checkbox" checked={on} onChange={() => up((d) => void (d.tournaments.batch_types = on ? d.tournaments.batch_types.filter((x) => x !== b.code) : [...d.tournaments.batch_types, b.code]))} />
                     {b.name}
                   </label>
                 );
@@ -283,7 +286,7 @@ export const AcademyConfigSettings: React.FC = () => {
         </div>
         <div className="mt-4 rounded-md border border-border p-3 space-y-2">
           <Toggle checked={draft.tournaments.grand.enabled} onChange={(v) => up((d) => void (d.tournaments.grand.enabled = v))} label="Grand tournament once a month"
-            description={`Levels ${draft.tournaments.grand.groups.map((g) => `${g[0]}–${g[g.length - 1]}`).join(' and ')} together; counts as one class of the quota; the date is set like an academy holiday.`} />
+            description={`Levels ${draft.tournaments.grand.groups.map(levelSpan).join(' and ')} together; counts as one class of the quota; the date is set like an academy holiday.`} />
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Starts" htmlFor="ac-g-from"><Input id="ac-g-from" type="time" step={900} className="w-28" value={draft.tournaments.grand.starts} onChange={(e) => up((d) => void (d.tournaments.grand.starts = e.target.value))} /></Field>
             <Field label="Ends" htmlFor="ac-g-to"><Input id="ac-g-to" type="time" step={900} className="w-28" value={draft.tournaments.grand.ends} onChange={(e) => up((d) => void (d.tournaments.grand.ends = e.target.value))} /></Field>

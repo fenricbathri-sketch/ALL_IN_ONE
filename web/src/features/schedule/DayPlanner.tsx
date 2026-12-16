@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Select, cx } from '../../components/ui';
 import { engine, EffectiveSchedule, EngineClass } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
-import { batchLabel, ClassChips, DatePicker, dayLabel, monthOf, slotMinutes, todayISO } from './shared';
+import { ClassChips, DatePicker, dayLabel, monthOf, slotMinutes, todayISO } from './shared';
 import { absences, ClassStatus } from '../absences/api';
 import { ClassEditor, EditorState } from './ClassEditor';
 import { RescheduleDialog } from './RescheduleDialog';
@@ -22,6 +22,7 @@ import { addStudentProposal, moveProposal, Proposal, removeStudentProposal } fro
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useUrlState } from '../../lib/navigation';
 import { useAcademyConfig } from '../academy/api';
+import { BatchTypeName, useBatchTypes } from '../academy/batchTypes';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentName } from '../students/StudentPanel';
 import { CoachName } from '../coaches/CoachPanel';
@@ -64,6 +65,7 @@ const DAY_STATUS: Record<string, { text: string; cls: string }> = {
 export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }> = ({ date, onDate }) => {
   const month = monthOf(date);
   const { config } = useAcademyConfig();
+  const types = useBatchTypes();
   const { state, reload } = useEngine<EffectiveSchedule>(() => engine.effective(month), [month]);
   const [coachFilter, setCoachFilter] = useUrlState('coach');
   const [q, setQ] = useUrlState('q');
@@ -154,7 +156,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
         const missing: any[] = (sched.attention_records || []).filter((r: any) => (r.remaining_classes || 0) > 0 && r.student_id && !r.pending_coach_reassignment);
         const isSunday = new Date(`${date}T12:00:00`).getDay() === 0;
         const sunday = config?.hours.find((h) => h.weekday === 6);
-        const capOf = (c: EngineClass) => config?.batch_types.find((b) => b.engine_code === c.batch_type)?.max_size ?? (c.batch_type === 'I' ? 1 : c.batch_type === 'L' ? 4 : 8);
+        const capOf = (c: EngineClass) => (types.find(c.batch_type) ?? types.main).max_size;
 
         return (
           <>
@@ -244,7 +246,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                             </div>
                             <div className="text-xs">
                               <span className="font-medium tabular-nums">{c.student_ids.length} / {cap}</span>{' '}
-                              {c.is_tournament ? null : seats <= 0 ? <Badge tone="neutral">{batchLabel(c.batch_type)} full</Badge> : <span className="text-fg-muted">{seats} seat{seats === 1 ? '' : 's'} open</span>}
+                              {c.is_tournament ? null : seats <= 0 ? <Badge tone="neutral"><BatchTypeName code={c.batch_type} /> full</Badge> : <span className="text-fg-muted">{seats} seat{seats === 1 ? '' : 's'} open</span>}
                             </div>
                             <ul className="flex flex-wrap gap-1">
                               {c.student_ids.map((id, i) => (

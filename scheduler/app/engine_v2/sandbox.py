@@ -20,6 +20,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from app.config import canonical_coach_name
+from app.engine.reason_text import type_words
 
 MAX_CHANGES = 5
 EXTRA = ("coach_away", "coach_limits")
@@ -28,7 +29,7 @@ KPIS = [  # (key, plain words, +1 when higher is better)
     ("students_fully_placed", "Students with every class", +1),
     ("students_with_0", "Students with no class", -1),
     ("first_choice_pct", "Classes at the 1st-choice time (%)", +1),
-    ("one_student_group_squad_classes", "Group / Squad classes with one student", -1),
+    ("one_student_group_squad_classes", "{shared_types} classes with one student", -1),
     ("classes_under_minimum", "Classes under their minimum size", -1),
     ("hard_rule_findings", "Hard-rule findings", -1),
 ]
@@ -135,7 +136,7 @@ def simulate(month: str, changes: List[Dict[str, Any]]) -> Dict[str, Any]:
     todo = [apply_change(t_cfg, t_coaches, t_records, ch) for ch in changes]
     trial = _build(month, t_cfg, t_coaches, t_records)
     v = verdict(base, trial)
-    rows = [{"key": key, "label": label, "now": base.get(key), "with_changes": trial.get(key),
+    rows = [{"key": key, "label": type_words(label), "now": base.get(key), "with_changes": trial.get(key),
              "better": None if base.get(key) is None or trial.get(key) is None or base.get(key) == trial.get(key)
              else (trial.get(key) - base.get(key)) * sign > 0} for key, label, sign in KPIS]
     words = {"better": "Better on every number that changed, and nothing got worse: worth making these changes, then build the month.",

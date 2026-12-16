@@ -26,7 +26,7 @@ import re
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from app.config import batch_max_capacity, batch_type_label, level_number, normalize_batch_type
+from app.config import batch_max_capacity, batch_type_label, batch_type_rank, is_one_on_one, level_number, normalize_batch_type
 from app.engine.compensation import _unit_option, candidate_units
 from app.engine.reason_text import explain_rejections
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
@@ -162,12 +162,13 @@ def scan(student: Dict[str, Any], month: str, count: Any, windows: Any, sunday_o
         result["reasons"] = ["The student's level is not set (Students → the student)."]
         return _finish(result, n, [])
     if not ctx.btype:
-        result["reasons"] = ["The student's batch type (Individual / Squad / Group) is not set (Students → the student)."]
+        names = " / ".join(batch_type_label(c, cfg) for c in sorted(cfg.batch_types, key=lambda c: batch_type_rank(c, cfg), reverse=True))
+        result["reasons"] = [f"The student's batch type ({names}) is not set (Students → the student)."]
         return _finish(result, n, [])
 
     rejections: Dict[str, int] = defaultdict(int)
     units = candidate_units(ctx, rejections)
-    individual = ctx.btype == "I"
+    individual = is_one_on_one(ctx.btype, cfg)
     excluded = {str(x) for x in exclude_class_ids or ()}
     cap = batch_max_capacity(ctx.btype, cfg)
     duration = cfg.class_duration_minutes

@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from app.config import (
     COACH_QUALIFICATION_MATRIX, BOTTOM_PRIORITY_COACHES, LEVEL_NUMBERS, fallback_level, canonical_coach_name, is_non_teaching_staff,
-    normalize_batch_type, batch_max_capacity
+    normalize_batch_type, batch_max_capacity, batch_type_names, is_one_on_one, main_batch_type, shares_class
 )
 from app.engine.rule_engine import (
     LEVEL_MAP, get_active_config, get_coach_reference, resolve_coach_canonical_name,
@@ -71,7 +71,8 @@ def validate_student_data(
         if lvl not in official_levels():
             errors.append(f"Level '{lvl}' is not one of the academy levels ({', '.join(official_levels())}).")
         if not normalize_batch_type(data.get("batch_type") or data.get("batch")):
-            errors.append("Batch type must be G (Group), L (Limited) or I (Individual).")
+            *first, last = batch_type_names() or [""]
+            errors.append(f"Batch type must be {', '.join(first)} or {last}." if first else f"Batch type must be {last}.")
 
     # Monthly count: the admin-given number, any whole number
     req = data.get("required_classes", 8)
@@ -429,12 +430,12 @@ def handle_batch_type_conversion(
     dry_run: bool = False
 ) -> Dict[str, Any]:
     """
-    Handles all 6 batch-type conversions: G->L, G->I, L->G, L->I, I->G, I->L.
+    Handles every batch-type conversion (the new type may be given as a code, another spelling or a name).
     Clevermate (features/06 C1): with effective_date only classes from that date are released (past classes stay as
     they were); dry_run changes nothing and returns the classes that would be released (the Convert preview).
     Full recalculation:
     - Removes obsolete assignments and releases seats in existing batches
-    - Conversion to Individual removes tournament assignments and turns Sunday attendance into regular Individual classes
+    - Conversion to a one-on-one type removes tournament assignments and turns Sunday attendance into regular classes of it
     - Persists accepted assignments, updates student record
     """
     month = month or current_month()
@@ -442,7 +443,11 @@ def handle_batch_type_conversion(
     if not s_obj:
         return {"status": "error", "message": f"Student {student_id} not found"}
 
-    old_batch_type = s_obj.get("batch_type", "G")
+    cfg = get_active_config()
+    new_batch_type = normalize_batch_type(new_batch_type, cfg) or new_batch_type
+    one_on_one = is_one_on_one(new_batch_type, cfg)
+    smaller = shares_class(new_batch_type, cfg) and new_batch_type != main_batch_type(cfg)
+    old_batch_type = s_obj.get("batch_type", main_batch_type(cfg))
     s_lvl = s_obj.get("student_level", fallback_level("Beginner 1"))
     s_name = s_obj.get("student_name", student_id)
 
@@ -467,14 +472,14 @@ def handle_batch_type_conversion(
         is_tourn = cls.get("is_tournament", False)
         removed = False
 
-        # Rule: Conversion to Individual removes tournament assignments
-        if new_batch_type == "I" and is_tourn:
+        # Rule: Conversion to a one-on-one type removes tournament assignments
+        if one_on_one and is_tourn:
             removed = True
-        # Rule: Conversion to Individual cannot remain in multi-student batch
-        elif new_batch_type == "I" and len(s_ids) > 1:
+        # Rule: Conversion to a one-on-one type cannot remain in multi-student batch
+        elif one_on_one and len(s_ids) > 1:
             removed = True
-        # Rule: Conversion to Limited cannot remain in batch exceeding Limited capacity (config: 3)
-        elif new_batch_type == "L" and len(s_ids) > batch_max_capacity("L", get_active_config()):
+        # Rule: Conversion to a smaller shared type cannot remain in a batch exceeding its capacity
+        elif smaller and len(s_ids) > batch_max_capacity(new_batch_type, cfg):
             removed = True
         # Rule: strict batch type - a regular class of another batch type is no longer compatible
         elif not is_tourn and normalize_batch_type(cls.get("batch_type")) not in ["", normalize_batch_type(new_batch_type)]:
@@ -561,7 +566,7 @@ def handle_student_level_change(
     })
     s_obj["level_history"] = history
     s_obj["student_level"] = new_level
-    s_obj["batch"] = f"{s_obj.get('batch_type', 'G')} {new_level}"
+    s_obj["batch"] = f"{s_obj.get('batch_type', main_batch_type())} {new_level}"
     save_single_student_db(s_obj)
 
     # Audit violations in currently scheduled classes
@@ -574,7 +579,7 @@ def handle_student_level_change(
         is_tourn = cls.get("is_tournament", False)
 
         if is_tourn:
-            el_ok, _ = check_tournament_eligibility(new_level, s_obj.get("batch_type", "G"), day_name, get_active_config())
+            el_ok, _ = check_tournament_eligibility(new_level, s_obj.get("batch_type", main_batch_type()), day_name, get_active_config())
             if not el_ok:
                 incompatible_classes.append({
                     "class_id": cls.get("class_id"),
@@ -584,7 +589,7 @@ def handle_student_level_change(
                 })
         else:
             other_lvls = [student_master_map.get(sid, {}).get("student_level", new_level) for sid in cls.get("student_ids", []) if sid != student_id]
-            comp_ok, msg, _ = check_regular_level_compatibility(other_lvls + [new_level], get_active_config())
+            comp_ok, msg, _ = check_regular_level_compatibility(other_lvls + [new_level], get_active_config(), s_obj.get("batch_type"))
             if not comp_ok:
                 incompatible_classes.append({
                     "class_id": cls.get("class_id"),

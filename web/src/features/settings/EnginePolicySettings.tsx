@@ -12,14 +12,16 @@ import { copyToClipboard } from '../../lib/reportUtils';
 import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
 import { screenMonth } from '../../lib/scheduleMonth';
 import { monthLabel } from '../schedule/shared';
+import { useBatchTypes } from '../academy/batchTypes';
 import { ENGINE_V2_APPLY, ENGINE_V2_SHADOW } from '../../../shared/features';
 import { StudentName } from '../students/StudentPanel';
 
 interface Weight { value: number; label: string }
 type Policy = Record<string, any> & { weights?: Record<string, Weight> };
 
-const NUMBERS: [string, string, string][] = [
-  ['held_seats_per_golden_group_batch', 'Seats held in each golden Group class', 'For students who can only come at the golden time'],
+/** The engine holds seats only in classes of the academy's main type (golden.py), so its name is in the first label. */
+const numbers = (mainType: string): [string, string, string][] => [
+  ['held_seats_per_golden_group_batch', `Seats held in each golden ${mainType} class`, 'For students who can only come at the golden time'],
   ['release_days_before', 'Release a held seat … days before the class', 'When nobody is waiting'],
   ['release_if_batch_below', 'Release a held seat when the class would be under', 'Students'],
   ['churn_moves_per_month', 'Moves of existing students a month (most)', 'Each move approved by an Admin (Q69)'],
@@ -39,6 +41,7 @@ export const EnginePolicySettings: React.FC = () => (
 );
 
 const PolicyEditor: React.FC = () => {
+  const { main } = useBatchTypes();
   const [defaults, setDefaults] = useState<Policy | null>(null);
   const [draft, setDraft] = useState<Policy | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +147,7 @@ const PolicyEditor: React.FC = () => {
             </div>
           </fieldset>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {NUMBERS.map(([k, l, h]) => (
+            {numbers(main.name).map(([k, l, h]) => (
               <Field key={k} label={l} htmlFor={`ep-${k}`} hint={h}>
                 <Input id={`ep-${k}`} inputMode="numeric" value={String(draft[k] ?? '')} onChange={(e) => set(k, e.target.value === '' ? 0 : Number(e.target.value.replace(/\D/g, '')))} />
               </Field>
@@ -170,10 +173,13 @@ const PolicyEditor: React.FC = () => {
   );
 };
 
-const KPI_ROWS: [string, string][] = [
+/** "Group / Squad": the academy's types whose classes take more than one student. */
+const useSharedTypes = () => useBatchTypes().shared.map((b) => b.name).join(' / ');
+
+const kpiRows = (shared: string): [string, string][] => [
   ['classes_placed', 'Classes placed'], ['placed_pct', '… of the classes needed (%)'], ['students_fully_placed', 'Students with all their classes'],
   ['students_with_0', 'Students with no class'], ['first_choice_pct', 'At their 1st choice time (%)'],
-  ['one_student_group_squad_classes', 'Group / Squad classes with one student'], ['classes_under_minimum', 'Classes under their minimum size'],
+  ['one_student_group_squad_classes', `${shared} classes with one student`], ['classes_under_minimum', 'Classes under their minimum size'],
   ['hard_rule_findings', 'Hard-rule problems'], ['seconds', 'Seconds to build'],
 ];
 
@@ -197,6 +203,7 @@ const copyText = async (text: string) => {
 };
 
 const CompareEngines: React.FC = () => {
+  const rows = kpiRows(useSharedTypes());
   const months = useMemo(() => {
     const now = screenMonth();
     return [now, nextMonth(now), nextMonth(nextMonth(now))];
@@ -315,7 +322,7 @@ const CompareEngines: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {KPI_ROWS.map(([k, l]) => (
+                {rows.map(([k, l]) => (
                   <tr key={k} className="border-t border-border">
                     <td className="py-1 pr-3">{l}</td><td className="pr-3 text-right tabular-nums">{fmt(last.v1?.[k])}</td>
                     <td className="pr-3 text-right tabular-nums">{fmt(last.v2?.[k])}</td><td className="text-right tabular-nums text-fg-muted">{delta(k)}</td>
@@ -389,12 +396,13 @@ const CompareEngines: React.FC = () => {
 
 /** H8: the switch-over check — per compared month v1 vs v2, every difference explained, v2's integrity check, the verdict. */
 const SwitchoverCheck: React.FC = () => {
+  const shared = useSharedTypes();
   const [data, setData] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = () => apiFetch<any>('/api/engine/switchover').then((r) => { setError(null); setData(r); }).catch((e) => setError(e.message));
   useEffect(() => { void load(); }, []);
   const cols: [string, string][] = [['classes_placed', 'Classes placed'], ['students_with_0', 'Students with no class'], ['students_fully_placed', 'Students with every class'],
-    ['first_choice_pct', 'First-choice times %'], ['one_student_group_squad_classes', 'One-student Group / Squad classes'], ['hard_rule_findings', 'Hard-rule findings'], ['classes_without_backup', 'Classes no coach could cover'], ['seconds', 'Run time (s)']];
+    ['first_choice_pct', 'First-choice times %'], ['one_student_group_squad_classes', `One-student ${shared} classes`], ['hard_rule_findings', 'Hard-rule findings'], ['classes_without_backup', 'Classes no coach could cover'], ['seconds', 'Run time (s)']];
   return (
     <Card>
       <CardHeader title="Switch-over check" subtitle="Two built months compared side by side (Q67). When both pass, switch Engine version to v2 above; v1 stays one click away."

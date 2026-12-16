@@ -11,6 +11,7 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { ResyncNotice } from './ResyncNotice';
 import { StudentName, StudentNames } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
+import { useBatchTypes } from '../academy/batchTypes';
 
 /**
  * Month plans: the protected (absolute) schedule of each month. Upload → draft → activate; generate next
@@ -303,6 +304,7 @@ const asText = (v: any): string => (typeof v === 'string' ? v : v?.message || v?
  * validation report (blocking errors, baseline exceptions, information notes).
  */
 const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }> = ({ month, baseline, isDraft }) => {
+  const types = useBatchTypes();
   const [view, setView] = useState<'students' | 'classes' | 'report'>('students');
   const [q, setQ] = useState('');
   const [level, setLevel] = useState('');
@@ -358,7 +360,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }>
                   <td className="pr-2 font-medium"><StudentName code={x.student_id}>{x.student_name}</StudentName></td>
                   <td className="pr-2">{x.student_id}</td>
                   <td className="pr-2">{x.student_level}</td>
-                  <td className="pr-2">{x.batch_type === 'L' ? 'S' : x.batch_type}</td>
+                  <td className="pr-2">{types.find(x.batch_type)?.code ?? x.batch_type}</td>
                   <td className="pr-2 tabular-nums">{x.required_classes ?? '—'}</td>
                   <td className="pr-2 tabular-nums">{scheduled[x.student_id] || 0}</td>
                   <td className="text-fg-muted">{x.note || x.batch_name || '—'}</td>
@@ -381,7 +383,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }>
                   <td className="pr-2 whitespace-nowrap">{c.time_slot}</td>
                   <td className="pr-2">{displayCoachName(c.coach_name || '')}</td>
                   <td className="pr-2">{c.batch_name || c.student_level}</td>
-                  <td className="pr-2">{c.batch_type === 'L' ? 'S' : c.batch_type}</td>
+                  <td className="pr-2">{types.find(c.batch_type)?.code ?? c.batch_type}</td>
                   <td className="text-xs"><StudentNames people={((c.student_names || []) as string[]).map((n, k) => ({ code: c.student_ids?.[k], label: n }))} empty="—" /></td>
                 </tr>
               ))}

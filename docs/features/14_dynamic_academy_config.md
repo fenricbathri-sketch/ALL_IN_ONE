@@ -63,7 +63,7 @@ The academy's name stays in Settings → Academy (`app_settings.academy_name`).
 | `name` | Shown name | |
 | `min_size`, `max_size` | Students per class | 1–1 / 4–4 / 7–8 |
 | `one_on_one` | The coach has only this student | yes / no / no |
-| `under_size_policy` | Fewer than `min_size`: `flag` (allowed, shown in the Action Center), `block` (the engine builds none), `allow` (not shown). Not used by the engine until step 2, which also adds `allow` | `flag` |
+| `under_size_policy` | Fewer than `min_size`: `flag` (allowed, shown in the Action Center), `block` (the engine starts none that small; staff still can, and a class that exists is never closed), `allow` (not shown) | `flag` |
 | `monthly_quota` | Classes a month for this type; empty = the academy's | empty |
 | `class_minutes` | Length for this type; empty = the window's or the academy's | empty |
 | `level_mixing` | `same_level`, `neighbour_levels`, `any`; empty = the academy's | empty |

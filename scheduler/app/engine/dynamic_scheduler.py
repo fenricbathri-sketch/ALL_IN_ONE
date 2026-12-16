@@ -8,7 +8,8 @@ from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass, CoachCommunicationSlot
 from app.config import (
-    SystemConfig, DEFAULT_CONFIG, canonical_coach_name, normalize_batch_type, level_number
+    SystemConfig, DEFAULT_CONFIG, WEEKDAY_NAMES, batch_max_capacity, batch_type_rank, canonical_coach_name, level_number, may_start_class,
+    normalize_batch_type
 )
 from app.engine.time_utils import (
     get_day_name, generate_date_range, is_slot_in_preference, parse_slot_range,
@@ -188,7 +189,8 @@ class NewStudentPlacer:
         preferred = canonical_coach_name(student.preferred_coach) if student.preferred_coach else ""
         return (0 if preferred and coach_key == preferred else 1, self.rules.priority_rank(coach_key, student.student_level), coach_key)
 
-    def _options_on(self, student: StudentModel, d_obj: date, coach_filter: List[str]) -> List[PlacementOption]:
+    def _options_on(self, student: StudentModel, d_obj: date, coach_filter: List[str], together: int = 1) -> List[PlacementOption]:
+        """together: how many students a new class would start with (a batch type can refuse to start one under its minimum)."""
         sid = student.student_id
         d_str = d_obj.strftime("%Y-%m-%d")
         day = get_day_name(d_obj)
@@ -221,7 +223,7 @@ class NewStudentPlacer:
                                            0 if comp == "exact" else 1, pref_miss(cls.start_min), cls))
 
         # 2. A new class of the student's own level (always an exact-level option)
-        for start_min in starts:
+        for start_min in starts if may_start_class(b_type, together, self.config) else []:
             for coach_key in coach_filter:
                 if self.state.coach_overlap(coach_key, d_str, start_min):
                     self.reject_reasons[sid][f"{coach_key} already teaches at that time"] += 1
@@ -394,9 +396,7 @@ class NewStudentPlacer:
             result["reason"] = "QUOTA_NOT_GIVEN: No monthly class count was given for this student, so nothing was placed."
             return result
 
-        usable = [d for d in dates if student.is_available_on_day(get_day_name(d))]
-        if student.start_date:
-            usable = [d for d in usable if d.strftime("%Y-%m-%d") >= str(student.start_date)[:10]]
+        usable = self._usable(student, dates)
         if not usable:
             avail_days = [d for d in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] if student.is_available_on_day(d)]
             result["reason"] = f"STUDENT_UNAVAILABLE: Available on {len(avail_days)} day(s) ({', '.join(avail_days) if avail_days else 'None'}) and none of them falls in this period."
@@ -422,9 +422,7 @@ class NewStudentPlacer:
             return result
 
         member = ClassMember(sid, student.student_name, student.student_level, student.batch_type)
-        usable_set = set(usable)
-        weeks = [[d for d in w if d in usable_set] for w in weekly_partition(dates)]
-        weeks = [w for w in weeks if w]
+        weeks = self._weeks(student, dates)
 
         # Try every qualified coach as the student's one coach. Best plan: most classes placed, then fewest
         # one-level-apart classes (exact level first), then the tie-breaks: preferred coach, no exception,
@@ -453,18 +451,7 @@ class NewStudentPlacer:
         ops, stats = self._plan(student, member, quota, weeks, best_primary, others)
         result["placed"] = stats["placed"]
         result["coach"] = best_primary
-
-        for kind, cls, opt in ops:
-            level_note = "exact level" if opt.level_rank == 0 else "one level apart (no exact-level option was free)"
-            if kind == "join":
-                how = f"joined the existing {cls.time_slot} class with {cls.coach_key} ({level_note})"
-            else:
-                how = f"new {normalize_batch_type(student.batch_type)} class with {cls.coach_key} at {cls.time_slot}"
-            if opt.is_exception:
-                how += f"; the one non-Sunday exception to {best_primary}"
-            elif cls.coach_key != best_primary:
-                how += f"; Sunday class (main coach {best_primary})"
-            cls.warnings.append(f"New placement: {student.student_name} ({sid}) {how}.")
+        self._note(student, ops, best_primary)
 
         if stats["placed"] < quota:
             top = [r for r, _ in self.reject_reasons[sid].most_common(2)]
@@ -475,10 +462,118 @@ class NewStudentPlacer:
             )
         return result
 
+    @staticmethod
+    def _usable(student: StudentModel, dates: List[date]) -> List[date]:
+        return [d for d in dates if student.is_available_on_day(get_day_name(d))
+                and (not student.start_date or d.strftime("%Y-%m-%d") >= str(student.start_date)[:10])]
+
+    def _weeks(self, student: StudentModel, dates: List[date]) -> List[List[date]]:
+        usable = set(self._usable(student, dates))
+        return [w for w in ([d for d in w if d in usable] for w in weekly_partition(dates)) if w]
+
+    def _note(self, student: StudentModel, ops: list, main_coach: str):
+        """Writes on every class how the student came into it."""
+        sid = student.student_id
+        for kind, cls, opt in ops:
+            level_note = "exact level" if opt.level_rank == 0 else "one level apart (no exact-level option was free)"
+            if kind == "join":
+                how = f"joined the existing {cls.time_slot} class with {cls.coach_key} ({level_note})"
+            else:
+                how = f"new {normalize_batch_type(student.batch_type)} class with {cls.coach_key} at {cls.time_slot}"
+            if opt.is_exception:
+                how += f"; the one non-Sunday exception to {main_coach}"
+            elif cls.coach_key != main_coach:
+                how += f"; Sunday class (main coach {main_coach})"
+            cls.warnings.append(f"New placement: {student.student_name} ({sid}) {how}.")
+
+    def open_together(self, todo: List[Tuple[StudentModel, int, List[date]]], results: Dict[str, Dict[str, Any]]):
+        """
+        The new classes of the batch types that start none under their minimum (under_size_policy 'block'): place_student opens none for
+        one student, so the students of one type and level who are still short get weekly times they share. The time that gives the most
+        classes comes first, on the dates when enough of them can come; each student keeps one coach (Sundays excepted). Then whoever is
+        still short takes a free seat. todo = (student, quota, dates); results is completed. Nothing to do without such a type.
+        """
+        from app.engine.reason_text import class_too_small_text
+        groups: Dict[Tuple[str, str], List[Tuple[StudentModel, int, List[date]]]] = defaultdict(list)
+        for student, quota, dates in todo:
+            if not may_start_class(student.batch_type, 1, self.config) and str(results[student.student_id]["reason"]).startswith("NO_VALID_SLOT"):
+                groups[(normalize_batch_type(student.batch_type), student.student_level)].append((student, quota, dates))
+        for (b_type, _), short in groups.items():
+            for student, _, _ in short:
+                if not results[student.student_id]["placed"]:
+                    results[student.student_id]["coach"] = None
+            while self._open_shared_time(b_type, short, results):
+                pass
+            for student, quota, dates in short:
+                result = results[student.student_id]
+                self._join_more(student, quota, dates, result)
+                result["reason"] = None if result["placed"] >= quota else (
+                    f"NO_VALID_SLOT: Placed {result['placed']} of {quota} classes. {class_too_small_text(b_type, self.config)}")
+
+    def _open_shared_time(self, b_type: str, short: List[Tuple[StudentModel, int, List[date]]], results: Dict[str, Dict[str, Any]]) -> bool:
+        """One weekly time (weekday, start, coach) for the students of open_together, on every date when enough can come. False when there is none."""
+        left = {st.student_id: quota - results[st.student_id]["placed"] for st, quota, _ in short}
+        coming: Dict[Tuple[str, int, str], Dict[str, list]] = defaultdict(lambda: defaultdict(list))
+        for student, _, dates in short:
+            sid = student.student_id
+            if left[sid] <= 0:
+                continue
+            main, qualified = results[sid]["coach"], self.rules.qualified_coaches(student.student_level)
+            for d_obj in self._usable(student, dates):
+                d_str, day = d_obj.strftime("%Y-%m-%d"), get_day_name(d_obj)
+                if self.state.student_busy(sid, d_str):
+                    continue
+                for opt in self._options_on(student, d_obj, qualified if main is None or day == "Sunday" else [main], together=len(short)):
+                    if opt.kind == "new":
+                        coming[(day, opt.start_min, opt.coach_key)][d_str].append((student, opt))
+        best, best_key = None, None
+        for (day, start_min, coach), by_date in coming.items():
+            need, plan = dict(left), []
+            for d_str in sorted(by_date):
+                who = sorted((x for x in by_date[d_str] if need[x[0].student_id] > 0), key=lambda x: (-need[x[0].student_id], x[0].student_id))
+                who = who[:batch_max_capacity(b_type, self.config)]
+                if who and may_start_class(b_type, len(who), self.config):
+                    plan.append(who)
+                    for student, _ in who:
+                        need[student.student_id] -= 1
+            if not plan:
+                continue
+            seats = [x for who in plan for x in who]
+            key = (-len(seats), sum(o.pref_miss for _, o in seats), self.rules.preferred_miss(coach, day, start_min),
+                   self.rules.priority_rank(coach, seats[0][0].student_level), sum(o.over_max for _, o in seats), WEEKDAY_NAMES.index(day), start_min, coach)
+            if best_key is None or key < best_key:
+                best, best_key = plan, key
+        for who in best or []:
+            cls = None
+            for student, opt in who:
+                member, ops = ClassMember(student.student_id, student.student_name, student.student_level, student.batch_type), []
+                if cls is not None:
+                    opt = PlacementOption("join", opt.date_str, opt.day, opt.start_min, opt.coach_key, 0, opt.pref_miss, cls)
+                self._apply(opt, member, ops)
+                cls = ops[0][1]
+                result = results[student.student_id]
+                result["placed"] += 1
+                result["coach"] = result["coach"] or opt.coach_key
+                self._note(student, ops, result["coach"])
+        return best is not None
+
+    def _join_more(self, student: StudentModel, quota: int, dates: List[date], result: Dict[str, Any]):
+        """Free seats for the classes a student is still short of: their main coach, or one other coach on one day as in place_student."""
+        if not result["placed"]:
+            result.update(self.place_student(student, quota, dates))
+            return
+        sid, main = student.student_id, result["coach"]
+        own = [c for d in dates for c in self.state.by_date.get(d.strftime("%Y-%m-%d"), []) if sid in c.placed_ids]
+        exception_used = any(c.coach_key != main and c.day != "Sunday" for c in own)
+        others = [] if exception_used else [c for c in self.rules.qualified_coaches(student.student_level) if c != main]
+        ops, _ = self._plan(student, ClassMember(sid, student.student_name, student.student_level, student.batch_type), quota - result["placed"],
+                            self._weeks(student, dates), main, others)
+        self._note(student, ops, main)
+        result["placed"] += len(ops)
+
 def placement_order_key(student: StudentModel) -> Tuple[int, int, str]:
-    """Deterministic order: Group, Limited, then Individual students; lower levels first; then student id."""
-    order = {"G": 0, "L": 1, "I": 2}
-    return (order.get(normalize_batch_type(student.batch_type), 3), level_number(student.student_level) or 99, student.student_id)
+    """Deterministic order: the batch types' own order (config.batch_type_rank); lower levels first; then student id."""
+    return (batch_type_rank(student.batch_type), level_number(student.student_level) or 99, student.student_id)
 
 def place_new_students(
     students: List[StudentModel],
@@ -501,12 +596,15 @@ def place_new_students(
     rules = NewPlacementCoachRules(coaches, config, derived_availability)
     placer = NewStudentPlacer(state, rules, config)
     results: Dict[str, Dict[str, Any]] = {}
+    todo: List[Tuple[StudentModel, int, List[date]]] = []
     for student in sorted(students, key=placement_order_key):
         quota = (quotas or {}).get(student.student_id, student.required_classes)
         dates = target_dates
         if allowed_dates is not None and student.student_id in allowed_dates:
             dates = [d for d in target_dates if d.strftime("%Y-%m-%d") in allowed_dates[student.student_id]]
         results[student.student_id] = placer.place_student(student, quota, dates)
+        todo.append((student, quota, dates))
+    placer.open_together(todo, results)
     return state, results
 
 def derive_all_coach_availability(classes: List[Dict[str, Any]], config: SystemConfig) -> Dict[str, dict]:

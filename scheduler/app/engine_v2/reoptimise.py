@@ -18,7 +18,7 @@ class a move touches; held golden seats stay held. Read-only. Nothing names a co
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from app.config import batch_max_capacity, normalize_batch_type
+from app.config import batch_max_capacity, normalize_batch_type, shares_class
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, parse_time_to_minutes
 
 KINDS = ("merge", "first_time")
@@ -105,7 +105,7 @@ def proposals(month: str, today: Optional[date] = None, pending_students: Iterab
     for (wd, t), cl in board.by_slot.items():
         for c in cl:
             bt = normalize_batch_type(c.get("batch_type"))
-            if bt in ("G", "L") and str(c["date"])[:7] == month:
+            if shares_class(bt) and str(c["date"])[:7] == month:
                 singles.setdefault((wd, t, _coach(c)), []).append(c)
     for (wd, t, coach), cl in sorted(singles.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2])):
         if not all(len(c.get("student_ids") or []) == 1 for c in cl):

@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
 import { Badge, Button, Input } from '../../components/ui';
 import type { EngineClass } from './engineApi';
+import { BatchTypeName } from '../academy/batchTypes';
 
 export const pad2 = (n: number) => String(n).padStart(2, '0');
 export const todayISO = () => {
@@ -41,11 +42,6 @@ export function slotMinutes(slot: string): number {
   return h * 60 + Number(m[2]);
 }
 
-/** Batch type names (the engine's "L" is Clevermate's Squad). Academy Configuration may rename them; see batchTypeName(). */
-export const BATCH_LABEL: Record<string, string> = { G: 'Group', L: 'Squad', S: 'Squad', I: 'Individual' };
-
-export const batchLabel = (code: string | null | undefined) => (code ? BATCH_LABEL[code] || code : '');
-
 export const MonthPicker: React.FC<{ value: string; onChange: (m: string) => void }> = ({ value, onChange }) => (
   <div className="inline-flex items-center gap-1">
     <Button size="icon" variant="ghost" aria-label="Previous month" onClick={() => onChange(addMonths(value, -1))}>
@@ -76,7 +72,7 @@ export const DatePicker: React.FC<{ value: string; onChange: (d: string) => void
 export const ClassChips: React.FC<{ c: EngineClass }> = ({ c }) => (
   <div className="flex flex-wrap gap-1">
     <Badge tone="primary">{c.student_level}</Badge>
-    <Badge>{BATCH_LABEL[c.batch_type] || c.batch_type}</Badge>
+    <Badge><BatchTypeName code={c.batch_type} /></Badge>
     {(c.is_tournament || c.tournament) && <Badge tone="warning"><Trophy className="w-3 h-3" aria-hidden /> {c.tournament?.label || 'Tournament'}</Badge>}
     {c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : null}
   </div>

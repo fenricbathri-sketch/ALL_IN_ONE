@@ -36,11 +36,15 @@ function per topic (`app_private.cfg_read_*`, `cfg_check_*`, `cfg_write_*`); `cf
 | `morning_*` | academy_config_impact / json / save, availability_errors, coach_scheduling_save, demo_remove, demo_seed, students_view_write |
 | `engine_policy` | engine_churn_check, engine_policy_get, engine_policy_save, view scheduler.engine_policy |
 
-**Levels fixed to 1–10** (CHECK): batch_topics, class_handovers, class_sessions, coach_attendance_records, compensation_requests,
+**Since step 2** (`20261231190000_dynamic_levels_and_types.sql`) the two lists below check only the form (levels 1–50, codes of 1–4 letters).
+Whether a level or type exists is checked where it is written. `public.batch_type_code(text)` finds a type; `academy_config_impact` blocks
+hiding one that is in use. The lists stay here to show which tables hold a level or a type.
+
+**Levels fixed to 1–10 before step 2** (CHECK): batch_topics, class_handovers, class_sessions, coach_attendance_records, compensation_requests,
 curriculum_levels, level_names, student_level_history, student_topic_marks, students (`student_id_counters` allows 1–99).
 In functions: level_history_backfill, students_level_history.
 
-**Batch letters I / S / G** (CHECK): academy_batch_types (`code`, `engine_code`), class_sessions (also L), coach_attendance_records,
+**Batch letters I / S / G before step 2** (CHECK): academy_batch_types (`code`, `engine_code`), class_sessions (also L), coach_attendance_records,
 compensation_requests, student_id_counters, students. In functions: academy_config_errors, academy_config_impact, coach_attendance_sync,
 demo_seed, next_clevermate_id (`'CM' || letter || level || 3 digits`), student_converted, student_save, students_before_write,
 scheduler.students_view_write.
@@ -61,10 +65,11 @@ and `curriculum_levels.level_number`. `default_academy()` gives the one academy'
 | The reader | `web/server/core/config.ts` (`getAcademyConfig()`) |
 | Routes | `web/server/routes/academyConfig.ts`: GET for staff (open while Settings is locked), preview, PUT and versions behind page lock `settings`. Unknown keys pass through |
 | A coach gets the whole configuration | `web/server/routes/accounts.ts:683`; split off a coach-safe part in step 6 |
-| Types and presets | `web/shared/academyConfig.ts`: `BatchCode = 'I' \| 'S' \| 'G'`, Monday–Saturday and Sunday presets, `batchTypeName`, `tournamentEligibility` (Friday removed in step 1). The new fields are optional |
+| Batch types (step 2) | Look-ups in `web/shared/academyConfig.ts` (`findBatchType`, `allBatchTypes`, `sharedBatchTypes`, `nameList`); screens use `useBatchTypes()` and `<BatchTypeName>` from `web/src/features/academy/batchTypes.tsx`. `STANDARD_BATCH_TYPES` is used only until the academy's own types have loaded |
+| Presets | `web/shared/academyConfig.ts`: Monday–Saturday and Sunday presets, `batchTypeName`, `tournamentEligibility` (Friday removed in step 1). The new fields are optional |
 | Template | `web/shared/academyTemplates/clevermate_standard.json`: the configuration of a migrated database, checked by a test |
 | Settings pages | `web/src/features/settings/`: `AcademyConfigSettings.tsx` (day Open / Closed switches exist; Friday removed in step 1), `EnginePolicySettings.tsx`, `EngineExplained.tsx` (hand-written, with "12"), `EngineSettings.tsx`, `LearningSuggestions.tsx` |
-| Levels 1–10 | `web/src/types.ts:219` `ACADEMY_LEVELS`, `web/shared/levels.ts` |
+| Levels (step 2) | `levelList(names, used)` in `web/src/types.ts` (the academy's levels and those students still have); `levelSpan`, `MAX_LEVEL` in `web/shared/levels.ts` |
 | Level names | Clevermate's levels have names, but pages show "Level N": setting `basics.level_display` |
 | Chart colours | 8 slots, `web/src/components/charts/core.ts:8` |
 | Tournaments | `web/server/routes/tournaments.ts:40-49` |
@@ -84,9 +89,19 @@ yet** (steps 2 to 5). Not sent on to the engine's configuration until a step nee
 
 ### Shown in Settings but never read by the engine
 
-`under_size_policy`, `every_sunday`, `tournaments_count_in_quota`, and the `weights` list of the engine policy.
+`every_sunday`, `tournaments_count_in_quota`, and the `weights` list of the engine policy. (`under_size_policy` works since step 2.)
 
 ### Levels, batch types and the old academy
+
+**Since step 2** everything about a type is asked in `config.py`: `normalize_batch_type`, `batch_type_config`, `is_one_on_one`, `shares_class`,
+`main_batch_type` (the biggest shared type: a class without one, golden hour), `batch_type_rank` (who is placed first), `may_start_class`
+(`under_size_policy`), `batch_type_label`, `batch_type_in` (uploaded files). Sentences with type names: `reason_text.type_words`.
+`tests/test_fixed_values.py` counts what is still fixed. The list below is how it was before.
+
+**Where a class is started** (each asks `may_start_class`): `dynamic_scheduler.py` `_options_on` and `open_together`; `solver/cpsat.py` (the model),
+`solver/place.py` `_fill` and `_close_small`; `option_builder.py` `gather_units` (suggestions, make-ups, Action Center);
+`suggestion_engine.py` `generate_new_slot_candidates` and `generate_smart_batch_opportunities`; `engine_v2/action_center.py` `_ops_for` and
+`_without_small_classes`.
 
 - `config.py` holds the old academy as defaults; its Sunday times 10:00 / 11:00 / 1:30 PM are at line 163, in the comment at
   `engine/rule_engine.py:558` and in `scheduler/tests/test_clevermate_profile.py:42`.
@@ -156,6 +171,10 @@ tells them apart.
 | `web/scripts/db/perfRls.test.ts` | every foreign key has an index; no bare `auth.*()` in an access rule |
 | `web/scripts/db/dynamicConfig.test.ts` | the new settings: read, saved, kept, refused, audited, rights; the template file; an academy with its own settings |
 | `web/scripts/db/dryRun.test.ts` | `npm run db:migrate:dry` says what the migration really does and keeps nothing |
+| `web/scripts/db/levelsAndTypes.test.ts` | step 2: same rows for the engine and same IDs as before; levels and types added, ordered, hidden; nothing in use is hidden |
+| `web/server/lib/levelsAndTypes.test.ts` | the look-ups and sentences with made-up types |
+| `web/server/lib/fixedValues.test.ts`, `scheduler/tests/test_fixed_values.py` | the guards: fixed values left in the code, may only go down |
+| `scheduler/tests/test_levels_and_types.py` (academy: `made_up_academy.py`) | 12 levels and 5 types build a month in both engines; the rule `block` |
 | `scheduler/tests/test_dynamic_config.py` | engine defaults = template; the fingerprint of built months stays the same; `config_version` |
 | `web/scripts/db/engineConfig.test.ts` | `scheduler/bench/golden/config_current.json` is up to date (`npm run db:engine-config`) |
 | `web/server/lib/shared.test.ts` | a made-up configuration, so new TypeScript fields are optional |

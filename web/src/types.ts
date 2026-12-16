@@ -173,7 +173,7 @@ export interface Student {
   chesscom_username: string | null;
   lichess_username: string | null;
   joining_date: string; // 'YYYY-MM-DD'
-  level: number; // 1–10
+  level: number; // the level's own number (1–50)
   assigned_coach_id: string | null;
   status: StudentStatus;
   left_at: string | null;
@@ -184,7 +184,8 @@ export interface Student {
   updated_at: string;
   // Scheduling fields (Step 1): the Clevermate ID and everything the engine needs
   student_code?: string | null;
-  batch_type?: 'I' | 'S' | 'G' | 'L' | null;
+  /** The code of one of the academy's batch types (features/academy/batchTypes.tsx finds its name). */
+  batch_type?: string | null;
   availability?: Record<string, [string, string][]> | null;
   time_preference?: 'evening' | 'morning' | 'sunday' | 'none';
   preferred_coach_id?: string | null;
@@ -215,10 +216,6 @@ export interface CoachDirectoryEntry {
   active: boolean;
 }
 
-/** Fallback only, before the levels have loaded; screens use levelList() with the levels from Settings (Part B1). */
-export const ACADEMY_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-/** The academy's levels (Settings → curriculum levels), in order; the fallback list until they have loaded. */
-export const levelList = (names: Record<number, string> | null | undefined): number[] => {
-  const keys = Object.keys(names || {}).map(Number).filter((n) => Number.isInteger(n)).sort((a, b) => a - b);
-  return keys.length ? keys : [...ACADEMY_LEVELS];
-};
+/** The academy's levels (Settings → curriculum levels), by number, with those the shown students have (also before the names have loaded). */
+export const levelList = (names: Record<number, string> | null | undefined, used: number[] = []): number[] =>
+  [...new Set([...Object.keys(names || {}).map(Number), ...used])].filter((n) => Number.isInteger(n)).sort((a, b) => a - b);

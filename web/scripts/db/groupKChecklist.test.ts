@@ -88,6 +88,7 @@ before(async () => {
   // the routes' database calls → this test database (the same functions the Supabase client calls)
   Object.assign(coachAttDeps, {
     today: () => today,
+    typeOrder: async () => (await t.service(`select code from public.academy_batch_types order by sort_order, code`)).map((b: any) => b.code),
     sync: (a: string, m: string, c: string | null) => rpc('coach_attendance_sync', [a, m, c]),
     verify: (a: string, id: string, s: string, n: string | null) => rpc('coach_attendance_verify', [a, id, s, n]),
     months: (a: string, c: string) => rpc('coach_attendance_months', [a, c]),

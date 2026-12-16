@@ -37,7 +37,7 @@ from collections import OrderedDict, defaultdict
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from app.config import batch_type_label, level_compatibility, normalize_batch_type
+from app.config import batch_type_label, level_compatibility, normalize_batch_type, shares_class
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name
 
 WEEK = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -92,10 +92,11 @@ class _Prep:
             self._starts[key] = {parse_time_to_minutes(t) for t in student_day_starts(self.board.students[sid], weekday, self.board.config)}
         return self._starts[key]
 
-    def levels(self, a: str, b: str) -> str:
-        if (a, b) not in self._levels:
-            self._levels[(a, b)] = level_compatibility(a, b, self.board.config)
-        return self._levels[(a, b)]
+    def levels(self, a: str, b: str, batch_type: str) -> str:
+        key = (a, b, batch_type)
+        if key not in self._levels:
+            self._levels[key] = level_compatibility(a, b, self.board.config, batch_type)
+        return self._levels[key]
 
 
 class FillError(ValueError):
@@ -128,8 +129,8 @@ def _batches(board) -> Dict[str, Dict[str, Any]]:
     for (wd, t), cl in board.by_slot.items():
         for c in cl:
             bt = normalize_batch_type(c.get("batch_type"))
-            if bt not in ("G", "L") or str(c["date"])[:7] != board.month:
-                continue                                  # Individual and other months are never vacant batches here
+            if not shares_class(bt, board.config) or str(c["date"])[:7] != board.month:
+                continue                                  # one-on-one classes and other months are never vacant batches here
             coach = _coach(c)
             b = out.setdefault(batch_key(wd, t, coach), {"weekday": wd, "start": t, "coach": coach, "classes": []})
             b["classes"].append(c)
@@ -238,7 +239,7 @@ def _compatible(board, sid: str, b: Dict[str, Any], waive_times: bool = False, p
     if bt != _batch_type_of(b):
         return f"a {batch_type_label(bt, board.config) or 'different'} student; batch types never mix"
     lvl = str(s.get("student_level") or "")
-    if prep.levels(lvl, _batch_level(b)) == "incompatible":
+    if prep.levels(lvl, _batch_level(b), bt) == "incompatible":
         return f"{lvl or 'level not set'}: the levels can't share a class"
     if not waive_times and b["start"] not in prep.starts(sid, b["weekday"]):
         return f"{format_minutes_to_slot_time(b['start'])} on {b['weekday']} is outside the student's times"

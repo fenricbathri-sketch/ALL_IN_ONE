@@ -1,7 +1,7 @@
 /**
  * Vacant Batch Management (Group J, phase J3 — docs/features/09 §2 Feature 2).
  *
- *   GET  /api/vacant-batches?month=YYYY-MM   every Group / Squad batch with an open seat (Individual never), the open seats,
+ *   GET  /api/vacant-batches?month=YYYY-MM   every batch of a shared type with an open seat (one-on-one never), the open seats,
  *                                           the students who still need classes and fit it, and the month's fills
  *                                           (suggested vs manual override) with their Undo
  *   POST /api/vacant-batches/assign         one student into one batch: "suggested" (only while the student still needs
@@ -86,7 +86,7 @@ export const vacantBatchRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/vacant-batches',
     auth: 'staff',
-    summary: 'Vacant batches (Group / Squad with an open seat), the students who still need classes and fit, and the month\'s fills',
+    summary: 'Vacant batches (shared types with an open seat), the students who still need classes and fit, and the month\'s fills',
     handler: async (ctx) => {
       const month = monthOf(ctx.query.get('month') || deps.today().slice(0, 7), deps.today(), true);
       const [board, fills, who] = await Promise.all([

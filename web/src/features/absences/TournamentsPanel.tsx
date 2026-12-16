@@ -14,6 +14,8 @@ import { PersonPicker } from '../../components/people/PersonPicker';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { monthLabel } from '../schedule/shared';
 import { useAcademyConfig } from '../academy/api';
+import { useBatchTypes } from '../academy/batchTypes';
+import { levelSpan } from '../../../shared/levels';
 import { TournamentInput, TournamentPlan, changeSets, clock12, shortDate, tournaments } from './api';
 import { StudentNames, StudentProfileButton } from '../students/StudentPanel';
 
@@ -128,7 +130,7 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
 };
 
 const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose: () => void; onDone: (text: string) => void }> = ({ kind, month, grand, onClose, onDone }) => {
-  const groups: number[][] = kind === 'grand' ? (grand?.groups || [[3, 4, 5, 6], [7, 8, 9, 10]]) : [];
+  const groups: number[][] = kind === 'grand' ? (grand?.groups || []) : [];
   const [title, setTitle] = useState(kind === 'grand' ? 'Grand tournament' : '');
   const [date, setDate] = useState(`${month}-15`);
   const [start, setStart] = useState(kind === 'grand' ? grand?.starts || '19:00' : '18:00');
@@ -137,7 +139,10 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
   // the academy's active levels (Settings), never a fixed 1–10 list
   const { config: academy } = useAcademyConfig();
   const activeLevels = (academy?.levels || []).filter((l) => l.active).map((l) => l.number).sort((x, y) => x - y);
-  const [types, setTypes] = useState<string[]>(['I', 'S', 'G']);
+  const others = activeLevels.filter((n) => !groups.some((g) => g.includes(n)));
+  const batchTypes = useBatchTypes();
+  const [pickedTypes, setTypes] = useState<string[] | null>(null);   // none picked yet = all of them
+  const types = pickedTypes ?? batchTypes.list.map((b) => b.code);
   const [coaches, setCoaches] = useState<(string | null)[]>(kind === 'grand' ? groups.map(() => null) : [null]);
   const [plan, setPlan] = useState<TournamentPlan | null>(null);
   const [add, setAdd] = useState<Set<string>>(new Set());
@@ -199,16 +204,16 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
             <Button key={n} size="sm" variant={levels.includes(n) ? 'primary' : 'secondary'} onClick={() => (setLevels(levels.includes(n) ? levels.filter((x) => x !== n) : [...levels, n].sort((a, b) => a - b)), setPlan(null))}>Level {n}</Button>
           ))}</div>
         </fieldset>
-      ) : <p className="text-sm text-fg-muted">Levels {groups.map((g) => `${g[0]}–${g[g.length - 1]}`).join(' and ')} play together (Academy Configuration). Levels 1–2 keep their classes.</p>}
+      ) : <p className="text-sm text-fg-muted">Levels {groups.map(levelSpan).join(' and ')} play together (Academy Configuration).{others.length > 0 && ` Level${others.length > 1 ? 's' : ''} ${levelSpan(others)} keep${others.length > 1 ? '' : 's'} their classes.`}</p>}
       <fieldset>
         <legend className="text-xs font-medium mb-1">Batch types</legend>
-        <div className="flex gap-1.5">{['I', 'S', 'G'].map((b) => (
-          <Button key={b} size="sm" variant={types.includes(b) ? 'primary' : 'secondary'} onClick={() => (setTypes(types.includes(b) ? types.filter((x) => x !== b) : [...types, b]), setPlan(null))}>{b === 'I' ? 'Individual' : b === 'S' ? 'Squad' : 'Group'}</Button>
+        <div className="flex gap-1.5">{batchTypes.list.map(({ code: b, name }) => (
+          <Button key={b} size="sm" variant={types.includes(b) ? 'primary' : 'secondary'} onClick={() => (setTypes(types.includes(b) ? types.filter((x) => x !== b) : [...types, b]), setPlan(null))}>{name}</Button>
         ))}</div>
       </fieldset>
       <div className="grid sm:grid-cols-2 gap-2">
         {coaches.map((c, i) => (
-          <Field key={i} label={kind === 'grand' ? `Coach — levels ${groups[i][0]}–${groups[i][groups[i].length - 1]}` : 'Coach'} htmlFor={`t-coach-${i}`}>
+          <Field key={i} label={kind === 'grand' ? `Coach — levels ${levelSpan(groups[i])}` : 'Coach'} htmlFor={`t-coach-${i}`}>
             <PersonPicker id={`t-coach-${i}`} kind="coach" value={c} onChange={(id) => (setCoaches(coaches.map((x, j) => (j === i ? id : x))), setPlan(null))} placeholder="Pick a coach" />
           </Field>
         ))}

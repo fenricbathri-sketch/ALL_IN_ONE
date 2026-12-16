@@ -6,6 +6,8 @@
  * codes, levels, contacts, batch names). server/lib/handover.test.ts proves it with classes full of names.
  */
 
+import { BatchTypeRef, STANDARD_BATCH_TYPES } from './academyConfig';
+
 export type LeaveType = 'break' | 'short_leave';
 
 export const LEAVE_LABEL: Record<LeaveType, string> = { break: 'Break', short_leave: 'Short leave (1–2 days)' };
@@ -13,14 +15,18 @@ export const LEAVE_LABEL: Record<LeaveType, string> = { break: 'Break', short_le
 /** A short leave covers at most this many different days; longer → a break. */
 export const SHORT_LEAVE_MAX_DAYS = 2;
 
-/** Engine batch type → the words the prompt asks for; the academy's own names win when given. */
-export function batchTypeLabel(code: string | null | undefined, academyNames: Record<string, string> = {}): string {
-  const c = String(code || '').trim().toUpperCase();
-  const key = c === 'L' ? 'S' : c;
-  if (academyNames[key]) {
-    return key === 'I' && !/1\s*-?\s*to\s*-?\s*1|one/i.test(academyNames[key]) ? `${academyNames[key]} (1-to-1)` : academyNames[key];
-  }
-  return key === 'I' ? 'Individual (1-to-1)' : key === 'S' ? 'Squad' : key === 'G' ? 'Group' : 'Class';
+/** The words for each batch type, by its code and by the engine's; a one-on-one type says so: "Individual (1-to-1)". */
+export const batchTypeNames = (types: Pick<BatchTypeRef, 'code' | 'engine_code' | 'name' | 'one_on_one'>[]): Record<string, string> =>
+  Object.fromEntries(types.flatMap((b) => {
+    const label = b.one_on_one && !/1\s*-?\s*to\s*-?\s*1|one/i.test(b.name) ? `${b.name} (1-to-1)` : b.name;
+    return [[b.engine_code, label], [b.code, label]];
+  }));
+
+const STANDARD_NAMES = batchTypeNames(STANDARD_BATCH_TYPES);
+
+/** Batch type → its words (names: batchTypeNames() of the academy's types; none given = the Clevermate standard's). */
+export function batchTypeLabel(code: string | null | undefined, names: Record<string, string> = {}): string {
+  return (Object.keys(names).length ? names : STANDARD_NAMES)[String(code || '').trim().toUpperCase()] || 'Class';
 }
 
 /** "Fri 20 Mar 2026" from 'YYYY-MM-DD' (no time zone shift: noon UTC). */

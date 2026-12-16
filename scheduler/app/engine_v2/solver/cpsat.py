@@ -64,9 +64,10 @@ def _status(code) -> str:
     return {cp_model.OPTIMAL: "optimal", cp_model.FEASIBLE: "feasible"}.get(code, "none")
 
 
-def class_weights(quota: int, possible: int, owed: int = 0) -> List[int]:
+def class_weights(quota: int, possible: int, owed: int = 0, weight: float = 1.0) -> List[int]:
     """
-    Value of a student's 1st, 2nd, ... class: 1,000 each plus a bonus shrinking as the student fills up.
+    Value of a student's 1st, 2nd, ... class: 1,000 each plus a bonus shrinking as the student fills up, times the
+    distribution weight of their batch type (1 for every type of the Clevermate standard).
     H9 upgrade 3 (fairness across months): `owed` = classes the student was short in the last months. Of two students
     with the same share of their classes this month, the one left short before takes the next seat — but a student
     further behind THIS month still goes first (the owed extra is under one step), and the bonus never exceeds
@@ -77,7 +78,8 @@ def class_weights(quota: int, possible: int, owed: int = 0) -> List[int]:
     o = max(0, min(int(owed or 0), p))
     step = FAIR_BONUS / p
     extra = step * (0.5 + 0.4 * o / p) if o else 0.0
-    return [1000 + int(round(min(FAIR_BONUS, FAIR_BONUS * (1 - (k / p)) + (extra if k else 0)))) if k < p else 1000 for k in range(quota)]
+    values = [1000 + int(round(min(FAIR_BONUS, FAIR_BONUS * (1 - (k / p)) + (extra if k else 0)))) if k < p else 1000 for k in range(quota)]
+    return values if weight == 1 else [max(1, int(round(v * weight))) for v in values]
 
 
 def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
@@ -206,11 +208,13 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
             m.add(ob <= members)
             if ns:  # golden Group class: the held seats are for students who can only come then
                 m.add(Sum(ns) <= non_strict_limit(sess) * ob)
-            if sess.btype in ("G", "L") and sess.cap > 1:
+            if sess.cap > 1:
                 one = var_bool(f"one{sess.idx}", g_open and g_members[sess.idx] == 1)
                 m.add(one >= 2 * ob - members)
                 cost(one, costs["one_student_class"] * n_dates)
-            if sess.min_size > 1 and sess.btype in ("G", "L"):
+            if sess.blocked:  # the batch type starts no class under its minimum
+                m.add(members >= sess.min_size * ob)
+            elif sess.min_size > 1:
                 under = var_int(0, sess.min_size, f"under{sess.idx}", (sess.min_size - g_members[sess.idx]) if g_open else 0)
                 m.add(under >= sess.min_size * ob - members)
                 cost(under, costs["group_under_min"] * n_dates)
@@ -218,7 +222,7 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
             m.add(members <= sess.cap)
             if ns:
                 m.add(Sum(ns) <= non_strict_limit(sess))
-            if sess.min_size > 1 and sess.btype in ("G", "L") and sess.members_min < sess.min_size:
+            if sess.min_size > 1 and sess.members_min < sess.min_size:
                 short = sess.min_size - sess.members_min
                 under = var_int(0, short, f"under{sess.idx}", short - g_members[sess.idx])
                 m.add(under >= short - members)
@@ -365,7 +369,7 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         for k in range(1, len(steps)):
             m.add_implication(steps[k], steps[k - 1])
         steps_all += steps
-        steps_w += class_weights(len(steps), s.possible, s.owed)
+        steps_w += class_weights(len(steps), s.possible, s.owed, s.weight)
         if s.strict:
             strict_steps += steps
         delivered[s.idx] = steps

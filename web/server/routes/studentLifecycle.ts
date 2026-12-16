@@ -27,6 +27,8 @@ import { getAdmin, rpc } from '../core/supabase';
 import { schedulerFetch } from '../core/scheduler';
 import { applyChangeSet, EngineOp, enginePost, engineClock, monthOf, previewChangeSet, undoChangeSet } from '../core/changeSets';
 import { queueResync } from '../core/resync';
+import { getAcademyConfig } from '../core/config';
+import { AcademyConfig, batchTypeChoice, usableBatchTypes } from '../../shared/academyConfig';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -47,6 +49,7 @@ export const lifecycleDeps = {
   enginePost: enginePost as <T = any>(path: string, body: unknown, actor: Actor, what: string, timeoutMs?: number) => Promise<T>,
   schedulerFetch,
   queueResync,
+  getAcademyConfig,
   previewChangeSet,
   applyChangeSet,
   undoChangeSet,
@@ -101,6 +104,14 @@ async function context(actor: Actor, id: string, needCode = true): Promise<Stude
   const c = await deps.rpc<StudentCtx>('student_action_context', { p_actor: actor.id, p_student: id });
   if (needCode && !c.student_code) throw new HttpError(422, 'This student has no Student ID yet (set the batch type first).');
   return { ...c, breaks: c.breaks || [], batches: c.batches || [], break_details: c.break_details || [] };
+}
+
+/** The batch type a student may be converted to: one the academy uses, and not the student's own. */
+function convertTo(config: AcademyConfig, from: string | null, value: unknown) {
+  const others = usableBatchTypes(config).filter((b) => b.code !== from);
+  const to = others.find((b) => b.code === String(value || '').trim().toUpperCase());
+  if (!to) throw new HttpError(400, others.length ? `Choose the new batch type: ${batchTypeChoice(others)}.` : 'The academy has no other batch type.');
+  return to;
 }
 
 async function seat(actor: Actor, batchId: string, change: { add?: string[]; remove?: string[] }) {
@@ -310,15 +321,13 @@ export const studentLifecycleRoutes: RouteDef[] = [
     auth: 'staff',
     summary: 'Convert preview: classes released from the effective date, batches of the new type with a free seat, the engine plans',
     handler: async (ctx) => {
-      const s = await context(ctx.actor, uuid(ctx.params.id));
+      const [s, config] = await Promise.all([context(ctx.actor, uuid(ctx.params.id)), deps.getAcademyConfig()]);
       if (s.lifecycle !== 'active') throw new HttpError(409, leftOrBreak(s));
-      const to = String(ctx.body?.to || '').toUpperCase();
-      if (!['I', 'S', 'G'].includes(to) || to === s.batch_type) throw new HttpError(400, 'Choose one of the other two batch types.');
+      const { code: to, engine_code: engineTo } = convertTo(config, s.batch_type, ctx.body?.to);
       const eff = date(ctx.body?.effective_date, 'The effective date', deps.today());
       if (eff < deps.today()) throw new HttpError(400, 'The effective date can’t be in the past.');
       notBeforeJoining(s, eff, 'The conversion can’t take effect');
       const month = eff.slice(0, 7);
-      const engineTo = to === 'S' ? 'L' : to;
       const [dry, batchesRes, plan] = await Promise.all([
         deps.enginePost<any>('/api/master/student/convert-batch', { student_id: s.student_code, new_batch_type: engineTo, month, effective_date: eff, dry_run: true }, ctx.actor, 'check the conversion'),
         deps.schedulerFetch('/api/master/batches'),
@@ -344,9 +353,9 @@ export const studentLifecycleRoutes: RouteDef[] = [
     auth: 'staff',
     summary: 'Convert: the old seat is released at once, the new batch assigned, the chosen plan booked (change set); no plan → Conversion pending',
     handler: async (ctx) => {
-      const s = await context(ctx.actor, uuid(ctx.params.id));
-      const to = String(ctx.body?.to || '').toUpperCase();
-      if (!['I', 'S', 'G'].includes(to)) throw new HttpError(400, 'Choose one of the other two batch types.');
+      const [s, config] = await Promise.all([context(ctx.actor, uuid(ctx.params.id)), deps.getAcademyConfig()]);
+      // (not compared with the student's type here: a request taken over after a cut-off finds the student already converted)
+      const { code: to, engine_code: engineTo } = convertTo(config, null, ctx.body?.to);
       const eff = date(ctx.body?.effective_date, 'The effective date', deps.today());
       notBeforeJoining(s, eff, 'The conversion can’t take effect');
       const newBatch = ctx.body?.batch_id ? String(ctx.body.batch_id).slice(0, 64) : null;
@@ -355,12 +364,11 @@ export const studentLifecycleRoutes: RouteDef[] = [
       if (replay) return ok({ success: true, replayed: true, ...replay });
       if (a.phase === 'begun') {
         if (s.lifecycle !== 'active') throw new HttpError(409, leftOrBreak(s));
-        if (to === s.batch_type) throw new HttpError(400, 'Choose one of the other two batch types.');
+        convertTo(config, s.batch_type, to);
         if (eff < deps.today()) throw new HttpError(400, 'The effective date can’t be in the past.');
       }
       const from = a.request?.from ?? s.batch_type;
       const month = eff.slice(0, 7);
-      const engineTo = to === 'S' ? 'L' : to;
       const code = s.student_code!;
       const oldBatch: string | null = a.request?.old_batch ?? s.batches[0]?.batch_id ?? null;
       // 1. The engine's conversion (classes released from the effective date only)

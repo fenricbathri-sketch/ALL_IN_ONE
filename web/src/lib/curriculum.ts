@@ -92,7 +92,7 @@ const db = () => {
 };
 
 // ───────────────────────────── Read ─────────────────────────────
-/** The official curriculum: levels 1–10 with their topics in the saved order. Always fresh. */
+/** The official curriculum: the academy's levels with their topics in the saved order. Always fresh. */
 export async function fetchCurriculum(): Promise<Curriculum> {
   const supabase = db();
   const [levels, topics, state] = await Promise.all([

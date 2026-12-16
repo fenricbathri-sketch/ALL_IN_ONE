@@ -21,7 +21,7 @@ from collections import defaultdict
 from app.models.student import student_rating
 
 # ------------------------------------------------------------------------------
-# 1. BATCH TYPES & STRICT CAPACITY LIMITS
+# 1. BATCH TYPES & STRICT CAPACITY LIMITS (of the built-in test academy; an academy with its own configuration has its own)
 # ------------------------------------------------------------------------------
 BATCH_TYPES = {
     "G": "Group Batch",
@@ -141,6 +141,12 @@ def academy_level_codes() -> Optional[Dict[str, str]]:
     return codes
 
 
+def subdivision_type_label(batch_type: str) -> str:
+    """The batch type in words, as it is shown with a batch."""
+    from app.config import batch_type_label
+    return BATCH_TYPES.get(batch_type) or f"{batch_type_label(batch_type)} Batch"
+
+
 def subdivision_capacity(batch_type: str) -> Dict[str, int]:
     """Smallest and largest batch of a type; an academy with its own configuration uses its own sizes."""
     base = SUBDIVISION_CAPACITIES.get(batch_type, {"min": 1, "max": 8})
@@ -188,9 +194,8 @@ def format_batch_subdivision_name(batch_type: str, level_name_or_code: str, subd
     Pattern: `[BatchType][LevelCode]-[SubdivisionNumber]`
     E.g.: format_batch_subdivision_name('G', 'Beginner 1', 1) -> 'GBN1-01'
     """
-    b_type = (batch_type or "G").strip()[:1].upper()
-    if b_type not in BATCH_TYPES:
-        b_type = "G"
+    from app.config import main_batch_type, normalize_batch_type
+    b_type = normalize_batch_type(batch_type) or main_batch_type()
 
     # Check if level_name_or_code is already a code (e.g. 'BN1') or full name
     code = level_name_or_code.strip().upper()
@@ -209,8 +214,11 @@ def parse_batch_subdivision_name(batch_name: str) -> Optional[Dict[str, Any]]:
     """
     if not batch_name:
         return None
+    from app.config import active_config
     s = str(batch_name).strip()
-    m = re.match(r'^([GLI])([A-Z0-9]+)-(\d{2,})$', s)
+    cfg = active_config()
+    codes = sorted([*cfg.batch_types, *cfg.hidden_batch_types], key=len, reverse=True)   # (the longest first: POD before P)
+    m = re.match(rf'^({"|".join(map(re.escape, codes))})([A-Z0-9]+)-(\d{{2,}})$', s) if codes else None
     if not m:
         return None
 
@@ -225,7 +233,7 @@ def parse_batch_subdivision_name(batch_name: str) -> Optional[Dict[str, Any]]:
     return {
         "batch_name": s,
         "batch_type": b_type,
-        "batch_type_label": BATCH_TYPES.get(b_type, "Group Batch"),
+        "batch_type_label": subdivision_type_label(b_type),
         "level_code": lvl_code,
         "level": official_level,
         "subdivision_number": sub_num,
@@ -293,6 +301,7 @@ def allocate_students_to_subdivisions(
     Returns:
       (subdivisions_list, conflict_warnings_list)
     """
+    from app.config import main_batch_type
     conflict_warnings: List[Dict[str, Any]] = []
     seen_student_ids: Dict[str, str] = {} # student_id -> batch_name
 
@@ -301,7 +310,7 @@ def allocate_students_to_subdivisions(
     for s in students:
         sid = s.get("student_id", "")
         sname = s.get("student_name", sid)
-        btype = s.get("batch_type", "G")
+        btype = s.get("batch_type") or main_batch_type()
         level = s.get("student_level") or ""
         lvl_code = resolve_level_code(level)
         bucket_key = (btype, lvl_code)
@@ -388,7 +397,7 @@ def allocate_students_to_subdivisions(
                 "batch_id": sub_id,
                 "batch_name": sub_name,
                 "batch_type": btype,
-                "batch_type_label": BATCH_TYPES[btype],
+                "batch_type_label": subdivision_type_label(btype),
                 "level": official_level,
                 "level_code": lvl_code,
                 "subdivision_number": sub_index,
