@@ -15,9 +15,10 @@ const statusOf = (err: unknown) => {
 };
 /**
  * For a page whose reload ended with an error: true = the data did not arrive, so what is on screen stays. False = the
- * server answered (no access any more, page locked, deleted), so the page clears what it shows.
+ * server answered (signed out, no access any more, page locked, deleted), so the page clears what it shows. A 401 still
+ * counts as a failed read for the Refresh button.
  */
-export const didNotArrive = (err: unknown) => isFailure(statusOf(err));
+export const didNotArrive = (err: unknown) => statusOf(err) !== 401 && isFailure(statusOf(err));
 export const readFailed = (status: number, message: string) => {
   if (failures && isFailure(status)) failures.push(message);
 };

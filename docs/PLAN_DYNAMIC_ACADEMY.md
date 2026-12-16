@@ -125,7 +125,8 @@ values that are left: `web/server/lib/fixedValues.test.ts` and `scheduler/tests/
 
 **Whole-app check after step 2** (every page, computer and phone, owner, admin and coach, on made-up data): 9 issues, none serious, all fixed
 in one commit of their own, with what was found while fixing them (`docs/DECISIONS.md`, 2026-12-16, "Whole-app check"). Web unit tests are
-240 since then and the scheduler tests on SQLite 828 passed, 2 skipped.
+240 since then and the scheduler tests on SQLite 828 passed, 2 skipped. The tests on Postgres were not repeated: the engine
+change is only wording (golden snapshot identical), so the number in the table is from before it.
 
 Run the golden snapshot with nothing else running: engine v2 stops at a wall-clock limit, so a busy machine shows false differences.
 

@@ -75,7 +75,7 @@ test('Refresh reports a failed read even when the screen handled the error quiet
 test('a page keeps its data only when the new data did not arrive, and clears it when the server refused', () => {
   for (const status of [0, 408, 429, 500, 503]) assert.equal(didNotArrive({ status, message: 'x' }), true, String(status));
   assert.equal(didNotArrive(new TypeError('Failed to fetch')), true); // no connection: no status at all
-  for (const status of [403, 404, 423]) assert.equal(didNotArrive({ status, message: 'x' }), false, String(status));
+  for (const status of [401, 403, 404, 423]) assert.equal(didNotArrive({ status, message: 'x' }), false, String(status));
 });
 
 test('Refresh gives up waiting on a server that never answers, and says so', async () => {
