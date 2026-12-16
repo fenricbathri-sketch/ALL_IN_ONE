@@ -1,0 +1,246 @@
+{
+ "batch_types": [
+  {
+   "aliases": [],
+   "code": "I",
+   "engine_code": "I",
+   "max_size": 1,
+   "min_size": 1,
+   "name": "Individual",
+   "one_on_one": true,
+   "sort_order": 1,
+   "under_size_policy": "flag"
+  },
+  {
+   "aliases": [
+    "L"
+   ],
+   "code": "S",
+   "engine_code": "L",
+   "max_size": 4,
+   "min_size": 4,
+   "name": "Squad",
+   "one_on_one": false,
+   "sort_order": 2,
+   "under_size_policy": "flag"
+  },
+  {
+   "aliases": [],
+   "code": "G",
+   "engine_code": "G",
+   "max_size": 8,
+   "min_size": 7,
+   "name": "Group",
+   "one_on_one": false,
+   "sort_order": 3,
+   "under_size_policy": "flag"
+  }
+ ],
+ "class_minutes": 60,
+ "closures": [],
+ "coordinator_key": null,
+ "hours": [
+  {
+   "closes": "21:00",
+   "is_open": true,
+   "opens": "17:00",
+   "weekday": 0
+  },
+  {
+   "closes": "21:00",
+   "is_open": true,
+   "opens": "17:00",
+   "weekday": 1
+  },
+  {
+   "closes": "21:00",
+   "is_open": true,
+   "opens": "17:00",
+   "weekday": 2
+  },
+  {
+   "closes": "21:00",
+   "is_open": true,
+   "opens": "17:00",
+   "weekday": 3
+  },
+  {
+   "closes": "21:00",
+   "is_open": true,
+   "opens": "17:00",
+   "weekday": 4
+  },
+  {
+   "closes": "21:00",
+   "is_open": true,
+   "opens": "17:00",
+   "weekday": 5
+  },
+  {
+   "closes": "15:00",
+   "is_open": true,
+   "opens": "09:00",
+   "weekday": 6
+  }
+ ],
+ "levels": [
+  {
+   "active": true,
+   "isolated": true,
+   "name": "Chess Explorer",
+   "number": 1,
+   "sort_order": 1,
+   "tournament_day": "none",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": true,
+   "name": "Piece Player",
+   "number": 2,
+   "sort_order": 2,
+   "tournament_day": "none",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": false,
+   "name": "Tactics Starter",
+   "number": 3,
+   "sort_order": 3,
+   "tournament_day": "sunday",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": false,
+   "name": "Tactics Builder",
+   "number": 4,
+   "sort_order": 4,
+   "tournament_day": "sunday",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": false,
+   "name": "Strategy Player",
+   "number": 5,
+   "sort_order": 5,
+   "tournament_day": "sunday",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": false,
+   "name": "Opening Explorer",
+   "number": 6,
+   "sort_order": 6,
+   "tournament_day": "sunday",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": false,
+   "name": "Opening & Tactics Player",
+   "number": 7,
+   "sort_order": 7,
+   "tournament_day": "sunday",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": false,
+   "name": "Endgame Developer",
+   "number": 8,
+   "sort_order": 8,
+   "tournament_day": "sunday",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": false,
+   "name": "All-Round Player",
+   "number": 9,
+   "sort_order": 9,
+   "tournament_day": "sunday",
+   "tournament_group": null
+  },
+  {
+   "active": true,
+   "isolated": false,
+   "name": "Competitive Player",
+   "number": 10,
+   "sort_order": 10,
+   "tournament_day": "sunday",
+   "tournament_group": null
+  }
+ ],
+ "morning": {
+  "closes": "08:00",
+  "days": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "enabled": false,
+  "opens": "06:00"
+ },
+ "profile": "clevermate",
+ "scheduling": {
+  "level_mixing": "straight",
+  "monthly_quota": 12,
+  "pattern_source": "latest_published",
+  "quota_mode": "fixed",
+  "tournaments_count_in_quota": true
+ },
+ "slot_step_minutes": 60,
+ "tournament_excluded_keys": [],
+ "tournament_lowest_keys": [],
+ "tournament_only_keys": [],
+ "tournaments": {
+  "auto_from": "2027-01",
+  "batch_types": [
+   "I",
+   "S",
+   "G"
+  ],
+  "coordinator_max_per_sunday": 3,
+  "coordinator_min_per_sunday": 2,
+  "coordinator_profile_id": null,
+  "every_sunday": true,
+  "excluded_profile_ids": [],
+  "grand": {
+   "enabled": true,
+   "ends": "20:30",
+   "groups": [
+    [
+     3,
+     4,
+     5,
+     6
+    ],
+    [
+     7,
+     8,
+     9,
+     10
+    ]
+   ],
+   "starts": "19:00"
+  },
+  "lowest_priority_profile_ids": [],
+  "max_size": 20,
+  "min_size": 2,
+  "mode": "automatic",
+  "sunday_slots": [
+   "09:00",
+   "10:00",
+   "11:00"
+  ]
+ },
+ "tournaments_auto_from": "2027-01",
+ "version": 2
+}

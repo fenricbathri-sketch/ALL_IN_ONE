@@ -21,6 +21,7 @@
     "check:contrast": "tsx scripts/check-contrast.ts",
     "migrate:legacy": "tsx ../scripts/migrate-legacy/import.ts",
     "db:test-server": "tsx scripts/db/serve.ts",
+    "db:engine-config": "tsx scripts/db/engineConfig.ts",
     "test:db": "tsx --test --test-concurrency=3 scripts/db/*.test.ts",
     "cost:estimate": "tsx scripts/cost-estimate.ts",
     "check:integrity": "tsx scripts/integrity-check.ts",
