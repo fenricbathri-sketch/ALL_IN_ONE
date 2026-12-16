@@ -73,14 +73,15 @@ def type_words(text: str, config: Optional[Any] = None) -> str:
     """
     if "{" not in text:
         return text
-    from app.config import active_config, batch_type_label, batch_type_rank, is_one_on_one, main_batch_type, type_name_in_checks
+    from app.config import active_config, batch_type_label, batch_type_rank, class_words, is_one_on_one, main_batch_type, type_name_in_checks
     cfg = config or active_config()
     codes = sorted(cfg.batch_types, key=lambda c: batch_type_rank(c, cfg))
     shared, names = [c for c in codes if not is_one_on_one(c, cfg)], [batch_type_label(c, cfg) for c in reversed(codes)]
-    return text.format(main=batch_type_label(main_batch_type(cfg), cfg),
+    return class_words(text.format(
+                       main=batch_type_label(main_batch_type(cfg), cfg),
                        one_on_one=" / ".join(batch_type_label(c, cfg) for c in codes if c not in shared) or "One-on-one",
                        shared="/".join(type_name_in_checks(c, cfg) for c in shared), shared_types=" / ".join(batch_type_label(c, cfg) for c in shared),
-                       types_and=join_words(names), types_or=join_words(names, "or"))
+                       types_and=join_words(names), types_or=join_words(names, "or")))
 
 
 def rejection_text(code: str) -> str:
@@ -101,9 +102,9 @@ def batch_type_word(bt: str) -> str:
 
 def class_too_small_text(bt: str, config: Optional[Any] = None) -> str:
     """Why no class was opened for a student whose batch type starts none under its minimum (under_size_policy 'block')."""
-    from app.config import batch_type_config, batch_type_label
-    return (f"A new {batch_type_label(bt, config)} class starts only with {batch_type_config(bt, config).min_capacity} or more students, "
-            f"and not enough of them can come at the same time.")
+    from app.config import batch_type_config, batch_type_label, class_words
+    return class_words(f"A new {batch_type_label(bt, config)} class starts only with {batch_type_config(bt, config).min_capacity} or more students, "
+                       f"and not enough of them can come at the same time.")
 
 
 def explain_rejections(counts: Dict[str, int], top: int = 0) -> List[Dict[str, object]]:

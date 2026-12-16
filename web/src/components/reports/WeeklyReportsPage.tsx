@@ -478,6 +478,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
             <input
               id="reports-search"
               type="search"
+              aria-label="Search a student's last class"
               list="reports-student-names"
               value={query}
               onChange={(e) => setQuery(e.target.value)}

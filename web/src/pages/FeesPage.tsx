@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { useSearchParams } from 'react-router-dom';
 import { displayStudentName } from '../../shared/names';
 import { BadgeIndianRupee, Check, ChevronLeft, ChevronRight, Pencil, Plus, Undo2 } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, FilterBar, Input, Modal, PageHeader, SearchInput, Select, Skeleton, StatCard, Textarea, cx } from '../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, FilterBar, Input, Modal, PageHeader, RefreshButton, SearchInput, Select, Skeleton, StatCard, Textarea, cx } from '../components/ui';
 import { useAuth } from '../app/AuthContext';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch } from '../lib/api';
+import { didNotArrive } from '../lib/reads';
 import { BarChart, C, ChartCard, Donut, KpiRow, StatTile, slot } from '../components/charts';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { todayISO } from '../features/schedule/shared';
@@ -51,7 +52,7 @@ export const FeesPage: React.FC = () => {
         title="Fees"
         icon={<BadgeIndianRupee className="w-5 h-5" />}
         description="Monthly fees per student: who has paid, what was collected, what is pending."
-        actions={<ForcePageButton page="fees" onDone={() => setGen((g) => g + 1)} what="Every fee plan and every payment goes for good, for every student and year. Fee settings stay." />}
+        actions={<><RefreshButton size="md" /><ForcePageButton page="fees" onDone={() => setGen((g) => g + 1)} what="Every fee plan and every payment goes for good, for every student and year. Fee settings stay." /></>}
       />
       <LockGate page="fees">
         <FeesBody key={gen} />
@@ -76,7 +77,10 @@ const FeesBody: React.FC = () => {
   const [editFee, setEditFee] = useState<GridRow | null>(null);
   const [history, setHistory] = useState<GridRow | null>(null);
 
+  /** The year and month of what is on screen: a failed reload keeps it, a failed change of year or month does not. */
+  const onScreen = useRef('');
   const load = useCallback(async () => {
+    const wanted = `${year}|${focusMonth}`;
     try {
       const [g, s, y] = await Promise.all([
         apiFetch<{ rows: GridRow[] }>(`/api/fees/grid?year=${year}`),
@@ -86,9 +90,14 @@ const FeesBody: React.FC = () => {
       setRows(g.rows);
       setSummary(s.summary);
       setYearSummary(y ? y.summary : s.summary);
+      onScreen.current = wanted;
+      setError('');
     } catch (e) {
       if (!handleLockError(e)) setError((e as Error).message);
+      if (onScreen.current === wanted && didNotArrive(e)) return;
       setRows([]);
+      setSummary(null);
+      setYearSummary(null);
     }
   }, [year, focusMonth, handleLockError]);
   useEffect(() => {

@@ -309,6 +309,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             <input
               id="students-search"
               type="search"
+              aria-label={`Search ${tab === 'current' ? 'current' : 'past'} students`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={`Search ${tab === 'current' ? 'current' : 'past'} students by name, chess.com or lichess ID, coach…`}

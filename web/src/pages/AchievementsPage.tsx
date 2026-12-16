@@ -4,10 +4,11 @@ import { formatFideRating } from '../../shared/fide';
 import { PersonPicker } from '../components/people/PersonPicker';
 import { useSearchParams } from 'react-router-dom';
 import { Award, ExternalLink, Medal, Plus, Trash2, Trophy } from 'lucide-react';
-import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, SearchInput, Select, Skeleton, Table, Tabs, Textarea, Toggle } from '../components/ui';
+import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, RefreshButton, SearchInput, Select, Skeleton, Table, Tabs, Textarea, Toggle } from '../components/ui';
 import type { Column } from '../components/ui';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch, ApiError } from '../lib/api';
+import { didNotArrive } from '../lib/reads';
 import { getSupabase } from '../lib/supabase';
 import { StudentName } from '../features/students/StudentPanel';
 import { BarChart, C, ChartCard, Donut, slot } from '../components/charts';
@@ -51,7 +52,7 @@ export const AchievementsPage: React.FC = () => {
         title="Achievements"
         icon={<Trophy className="w-5 h-5" />}
         description="Tournament participation and achievements of every student."
-        actions={<ForcePageButton page="achievements" onDone={() => setGen((g) => g + 1)} what="Every achievement and tournament record goes for good, for every student. FIDE IDs and ratings on the student profile stay." />}
+        actions={<><RefreshButton size="md" /><ForcePageButton page="achievements" onDone={() => setGen((g) => g + 1)} what="Every achievement and tournament record goes for good, for every student. FIDE IDs and ratings on the student profile stay." /></>}
       />
       <LockGate page="records">
         <RecordsPanel key={gen} />
@@ -87,7 +88,7 @@ export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }
       setError('');
     } catch (e) {
       if (!handleLockError(e)) setError((e as Error).message);
-      setRows((x) => x || []);
+      setRows((x) => (didNotArrive(e) && x) || []);
     }
   }, [studentId, handleLockError]);
   useEffect(() => {

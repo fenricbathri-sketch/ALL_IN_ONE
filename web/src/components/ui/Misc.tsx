@@ -20,7 +20,7 @@ export const Toggle: React.FC<{
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(
-        'relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
+        "relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:-inset-1.5 after:content-['']",
         checked ? 'bg-primary border-primary' : 'bg-neutral-300 border-neutral-300'
       )}
     >

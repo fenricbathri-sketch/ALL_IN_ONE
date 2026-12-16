@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fulfillBand, fulfillment, fulfillmentOf, pctText, recoveryOf, seatFigures, seatTotals, sharePct } from '../../shared/operational';
-import { readsOf, trackRead } from '../../src/lib/reads';
+import { didNotArrive, readsOf, trackRead } from '../../src/lib/reads';
 
 test('no figure ever becomes NaN% or Infinity%', () => {
   for (const bad of [0, -3, null, undefined, NaN, Infinity, 'x']) {
@@ -70,6 +70,12 @@ test('Refresh reports a failed read even when the screen handled the error quiet
   // and a failure outside a refresh is nobody's business here
   await trackRead(Promise.reject(fails(500, 'later'))).catch(() => undefined);
   assert.deepEqual(await readsOf(() => undefined, { quietMs: 20 }), []);
+});
+
+test('a page keeps its data only when the new data did not arrive, and clears it when the server refused', () => {
+  for (const status of [0, 408, 429, 500, 503]) assert.equal(didNotArrive({ status, message: 'x' }), true, String(status));
+  assert.equal(didNotArrive(new TypeError('Failed to fetch')), true); // no connection: no status at all
+  for (const status of [403, 404, 423]) assert.equal(didNotArrive({ status, message: 'x' }), false, String(status));
 });
 
 test('Refresh gives up waiting on a server that never answers, and says so', async () => {

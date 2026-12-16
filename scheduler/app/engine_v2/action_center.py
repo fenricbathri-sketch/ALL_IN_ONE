@@ -30,7 +30,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.config import batch_max_capacity, batch_type_config, batch_type_label, may_start_class, normalize_batch_type, shares_class
+from app.config import batch_max_capacity, batch_type_config, batch_type_label, class_words, may_start_class, normalize_batch_type, shares_class
 from app.engine import clock
 from app.engine.reason_text import coach_label, friendly_date, friendly_time, join_words, weekly_pattern_text
 from app.engine.time_utils import normalize_start_time
@@ -452,9 +452,9 @@ def _ops_for(student: Dict[str, Any], slots: List[Dict[str, Any]], eff: Dict[str
             changes.append({"action": "join", "date": d, "when": label_when, "coach": coach, "size_before": n, "size_after": n + 1, "capacity": cap,
                             "classmates": [c for c in cls.get("student_names") or []][:8]})
         elif not may_start_class(bt, 1):
-            raise FixError(409, f"A new {batch_type_label(bt)} class starts only with {batch_type_config(bt).min_capacity} or more students, so the class on "
+            raise FixError(409, class_words(f"A new {batch_type_label(bt)} class starts only with {batch_type_config(bt).min_capacity} or more students, so the class on "
                                 f"{label_when} can't be opened for {name} alone. Use Fix all safe ones (it opens the class for everybody planned into "
-                                f"it), or open the class by hand.")
+                                f"it), or open the class by hand."))
         else:
             ops.append({"op": "add_class", "date": d, "start_time": slot, "coach": coach, "student_ids": [sid], "level": student.get("student_level"),
                         "batch_type": bt or None, "subtype": "normal_assignment", "reason": reason,

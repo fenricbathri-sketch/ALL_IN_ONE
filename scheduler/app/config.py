@@ -300,6 +300,10 @@ def batch_type_label(code: Optional[str], config: Optional["SystemConfig"] = Non
     c = normalize_batch_type(code, cfg)
     return cfg.batch_type_labels.get(c, c or str(code or ""))
 
+def class_words(sentence: str) -> str:
+    """'Big class' + 'class' = 'Big class', not 'Big class class' (also 'Big classes'). For every sentence that puts a type's name before 'class'."""
+    return re.sub(r"\b(class) class(es)?\b", r"\1\2", sentence, flags=re.IGNORECASE)
+
 def level_step_distance(level_a: Optional[str], level_b: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[int]:
     """Absolute number of level steps between two levels, None if either is unknown."""
     a, b = level_number(level_a, config), level_number(level_b, config)

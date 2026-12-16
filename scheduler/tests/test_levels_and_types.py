@@ -212,6 +212,13 @@ def test_block_in_fix_all_leaves_a_student_out_whole(cm):  # noqa: F811
 
 # ─────────────────────────── the words ───────────────────────────
 
+def test_a_type_called_class_is_not_followed_by_class_again():
+    from app.config import class_words
+    assert class_words("New Big class class with Ann") == "New Big class with Ann"
+    assert class_words("Big class classes with one student") == "Big classes with one student"
+    assert class_words("Group classes, a Squad class") == "Group classes, a Squad class"
+
+
 def test_sentences_name_the_academys_types():
     from app.engine.reason_text import batch_type_word, type_words
     text = "{main}|{one_on_one}|{shared}|{shared_types}|{types_and}|{types_or}"

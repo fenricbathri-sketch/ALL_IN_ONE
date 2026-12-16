@@ -9,7 +9,7 @@ import { MIN_PASSWORD_LENGTH } from '../../../shared/accounts';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, creatableCombos, RoleCombo, ROLE_COMBOS, splitCombo } from '../../../shared/roles';
 import { useAcademyConfig } from '../../features/academy/api';
 import { resetCoachCache, useCoaches } from '../../features/schedule/lookups';
-import { toast } from '../ui';
+import { toast, useDialogFocus } from '../ui';
 import { levelCode, levelTitle } from '../../../shared/levels';
 import { CoachRuleForm } from '../../features/coaches/CoachRules';
 import { CoachTimes, CoachTimesSection } from '../../features/coaches/CoachTimes';
@@ -28,6 +28,7 @@ export const ModalShell: React.FC<{ title: string; icon?: React.ReactNode; onClo
   children,
   wide,
 }) => {
+  const ref = useDialogFocus(true);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -38,7 +39,7 @@ export const ModalShell: React.FC<{ title: string; icon?: React.ReactNode; onClo
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-overlay" onClick={onClose} />
-      <div className={`relative w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-[85vh] flex flex-col rounded-t-xl sm:rounded-xl bg-surface border border-border shadow-lg text-fg`}>
+      <div ref={ref} tabIndex={-1} className={`relative w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-[85vh] flex flex-col rounded-t-xl sm:rounded-xl bg-surface border border-border shadow-lg text-fg outline-none`}>
         <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3 border-b border-border">
           <div className="flex items-center gap-2 min-w-0">
             {icon}

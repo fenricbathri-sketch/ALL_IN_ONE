@@ -6,7 +6,7 @@ from datetime import datetime, date, time
 from app.config import (
     DEFAULT_CONFIG, LEVEL_NUMBERS, NON_TEACHING_STAFF, COACH_NAME_ALIASES, WEEKDAY_NAMES,
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility, is_isolated_level,
-    normalize_batch_type, batch_max_capacity, batch_type_label, batch_type_names, type_name_in_checks, is_one_on_one, level_rule, main_batch_type, tournament_eligibility, get_coach_schedule_limits,
+    class_words, normalize_batch_type, batch_max_capacity, batch_type_label, batch_type_names, type_name_in_checks, is_one_on_one, level_rule, main_batch_type, tournament_eligibility, get_coach_schedule_limits,
     is_reference_academy, fallback_level
 )
 from app.engine.time_utils import (
@@ -421,7 +421,7 @@ def check_regular_level_compatibility(levels: List[str], config=None, batch_type
 
     # The batch type takes one level only
     if rule == "same_level" and cfg.level_mixing != "straight":
-        return False, f"Level compatibility violation (Hard): a {batch_type_label(batch_type, cfg)} class has one level only (found {', '.join(distinct)}).", "hard"
+        return False, class_words(f"Level compatibility violation (Hard): a {batch_type_label(batch_type, cfg)} class has one level only (found {', '.join(distinct)})."), "hard"
     # Straight mode (Clevermate default): only ever the student's own level
     if rule == "same_level":
         return False, f"Level compatibility violation (Hard): the engine runs in Straight mode, so a class has one level only (found {', '.join(distinct)}).", "hard"

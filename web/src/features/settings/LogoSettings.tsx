@@ -103,6 +103,7 @@ export const LogoSettings: React.FC = () => {
         ref={input}
         id="logo-file"
         type="file"
+        aria-label="Logo picture"
         accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
         className="sr-only"
         onChange={(e) => choose(e.target.files?.[0])}

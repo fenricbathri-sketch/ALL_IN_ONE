@@ -4,7 +4,7 @@ export { RefreshButton } from './RefreshButton';
 export { Card, CardHeader, StatCard } from './Card';
 export { Badge, CountBadge } from './Badge';
 export type { BadgeTone } from './Badge';
-export { Modal, Drawer, ConfirmDialog } from './Modal';
+export { Modal, Drawer, ConfirmDialog, useDialogFocus } from './Modal';
 export { Field, Input, Select, Textarea, SearchInput, Alert } from './Field';
 export { Toggle, EmptyState, PageHeader, Skeleton, Spinner, Tabs, FilterBar, ProgressBar, PageBand, BandTab } from './Misc';
 export type { TabItem } from './Misc';

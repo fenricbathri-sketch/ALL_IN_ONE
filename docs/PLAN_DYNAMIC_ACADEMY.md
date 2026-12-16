@@ -123,6 +123,10 @@ values that are left: `web/server/lib/fixedValues.test.ts` and `scheduler/tests/
 | Database tests | 388 passed (381) |
 | Browser, made-up academy (12 levels, 5 types) and the standard, computer and phone, owner and coach | 20 checks and 23 pages. Two leftovers found and fixed: the word "Group" on the engine rules page, no "Hidden" mark on a hidden type |
 
+**Whole-app check after step 2** (every page, computer and phone, owner, admin and coach, on made-up data): 9 issues, none serious, all fixed
+in one commit of their own, with what was found while fixing them (`docs/DECISIONS.md`, 2026-12-16, "Whole-app check"). Web unit tests are
+240 since then and the scheduler tests on SQLite 828 passed, 2 skipped.
+
 Run the golden snapshot with nothing else running: engine v2 stops at a wall-clock limit, so a busy machine shows false differences.
 
 **Waiting for the owner:** the dry run and the migrations of steps 1 and 2 on the live database. Both were rehearsed on throw-away databases

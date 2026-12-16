@@ -6,7 +6,7 @@ and the coach accounts (SystemConfig); nothing here names a coach, a student or 
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from app.config import (batch_max_capacity, canonical_coach_name, get_coach_schedule_limits, is_isolated_level,
+from app.config import (batch_max_capacity, canonical_coach_name, class_words, get_coach_schedule_limits, is_isolated_level,
                         is_non_teaching_staff, level_rule, tournament_eligibility)
 from app.engine.time_utils import (check_student_start_slot, ends_within_operating_hours, format_minutes_to_slot_time,
                                    is_approved_slot_exception, parse_window_list)
@@ -52,7 +52,7 @@ def _size(ctx, p):
     if t is None:
         return None
     cap = batch_max_capacity(t, ctx.config)
-    return {"size": n, "cap": cap, "what": f"{type_word(t, ctx.config)} class"} if n > cap else None
+    return {"size": n, "cap": cap, "what": class_words(f"{type_word(t, ctx.config)} class")} if n > cap else None
 
 
 # ─── level ───

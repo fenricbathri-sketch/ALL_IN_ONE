@@ -68,7 +68,7 @@ export const ChartCard: React.FC<{
           </h3>
           {subtitle && <p className="text-xs text-fg-muted mt-0.5">{subtitle}</p>}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 [&>a.text-xs]:py-1.5 [&>a.text-xs]:-my-1.5">
           {live && <LiveDot kinds={live} />}
           {action}
           {table && (

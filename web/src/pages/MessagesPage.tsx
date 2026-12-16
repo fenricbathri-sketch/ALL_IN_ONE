@@ -66,7 +66,7 @@ const MessageBox: React.FC<{ text: string }> = ({ text }) => {
   const [copied, setCopied] = useState(false);
   return (
     <Card>
-      <div className="flex gap-2 mb-3">
+      <div className="flex flex-wrap gap-2 mb-3">
         <Button
           icon={<Copy className="w-4 h-4" />}
           onClick={async () => {
@@ -276,7 +276,7 @@ const ByDay: React.FC<{ month: string }> = ({ month }) => {
                 <StatCard label="Student seats" value={eff.student_seats ?? 0} />
                 <StatCard label="Need attention" value={eff.need_attention ?? 0} />
               </div>
-              <div className="flex gap-2 mb-3">
+              <div className="flex flex-wrap gap-2 mb-3">
                 <Button icon={<Copy className="w-4 h-4" />} onClick={() => copy('all', allDaysText(days, hide))}>{copied === 'all' ? 'Copied' : 'Copy the whole month'}</Button>
                 <Button variant="success" icon={<Send className="w-4 h-4" />} onClick={() => shareToWhatsApp(allDaysText(days, hide))}>Share to WhatsApp</Button>
               </div>

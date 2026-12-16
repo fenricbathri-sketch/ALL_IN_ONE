@@ -9,6 +9,15 @@ let failures: string[] | null = null;
 
 /** A read that says "the data did not arrive". A refusal (403), a locked page (423) or "not found" is an answer. */
 const isFailure = (status: number) => status === 0 || status === 401 || status === 408 || status === 429 || status >= 500;
+const statusOf = (err: unknown) => {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' ? status : 0;
+};
+/**
+ * For a page whose reload ended with an error: true = the data did not arrive, so what is on screen stays. False = the
+ * server answered (no access any more, page locked, deleted), so the page clears what it shows.
+ */
+export const didNotArrive = (err: unknown) => isFailure(statusOf(err));
 export const readFailed = (status: number, message: string) => {
   if (failures && isFailure(status)) failures.push(message);
 };
@@ -19,8 +28,7 @@ export async function trackRead<T>(read: Promise<T>): Promise<T> {
   try {
     return await read;
   } catch (e) {
-    const err = e as { status?: unknown; message?: unknown };
-    readFailed(typeof err?.status === 'number' ? err.status : 0, String(err?.message || 'The data did not load.'));
+    readFailed(statusOf(e), String((e as { message?: unknown } | null)?.message || 'The data did not load.'));
     throw e;
   } finally {
     open--;

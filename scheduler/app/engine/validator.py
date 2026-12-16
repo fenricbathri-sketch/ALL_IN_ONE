@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.config import (
-    type_name_in_checks, batch_type_names,
+    class_words, type_name_in_checks, batch_type_names,
     SystemConfig, DEFAULT_CONFIG, canonical_coach_name, is_non_teaching_staff, normalize_batch_type,
     batch_max_capacity, are_levels_compatible, level_number, is_reference_academy
 )
@@ -221,7 +221,7 @@ def collect_schedule_findings(
             max_cap = batch_max_capacity(class_type, config)
             if max_cap and size > max_cap:
                 add("capacity", identity,
-                    f"Batch Capacity Violation: class on {label} has {size} students; a {type_name_in_checks(class_type, config)} class holds at most {max_cap}.",
+                    class_words(f"Batch Capacity Violation: class on {label} has {size} students; a {type_name_in_checks(class_type, config)} class holds at most {max_cap}."),
                     [idx], size)
 
         # 8. Level compatibility: the batch type's rule (normally at most one level apart), an isolated level never mixes

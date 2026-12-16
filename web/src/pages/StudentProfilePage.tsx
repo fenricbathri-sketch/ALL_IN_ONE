@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, User, Trophy, Lock } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, ProgressBar, Skeleton, Tabs } from '../components/ui';
 import { apiFetch } from '../lib/api';
+import { didNotArrive } from '../lib/reads';
 import { displayStudentName } from '../../shared/names';
 import { useAuth } from '../app/AuthContext';
+import { NotFoundPage } from '../app/guards';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { StudentAttendancePanel } from './AttendancePage';
 import { RecordsPanel } from './AchievementsPage';
@@ -29,7 +31,8 @@ import { BatchTypeName } from '../features/academy/batchTypes';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type Tab = 'overview' | 'schedule' | 'breaks' | 'attendance' | 'progress' | 'achievements' | 'fees' | 'contact';
+const TAB_IDS = ['overview', 'schedule', 'breaks', 'attendance', 'progress', 'achievements', 'fees', 'contact'] as const;
+type Tab = (typeof TAB_IDS)[number];
 interface Profile {
   id: string; full_name: string; level: number; level_unresolved: boolean; batch_type: string | null; status: string; student_code: string | null;
   joining_date: string; left_at: string | null; chesscom_username: string | null; lichess_username: string | null; region_timezone: string | null;
@@ -68,17 +71,24 @@ export const StudentProfilePage: React.FC = () => {
   const [rev, setRev] = useState(0);
   const load = () => {
     setRev((n) => n + 1);
-    lifecycle.info(id).then(setLife).catch(() => setLife(null));
+    lifecycle.info(id).then(setLife).catch(() => undefined); // a failed reload keeps the status it had
     return apiFetch<{ student: Profile; quota: QuotaRow | null; month: string }>(`/api/students/${id}/profile`)
       .then((r) => {
         setP(r.student);
         setQuota(r.quota);
         setMonth(r.month);
+        setError('');
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (!didNotArrive(e)) setP(null);
+        setError(e.message);
+      });
   };
   useEffect(() => {
     if (byCode) return;
+    setP(null); // another student: never the one before under this address
+    setLife(null);
+    setError('');
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -87,7 +97,8 @@ export const StudentProfilePage: React.FC = () => {
   const photo = useHeaderPhoto(byCode ? '' : id);
 
   if (byCode) return codeError ? <Alert tone="danger">{codeError}</Alert> : <Card><Skeleton lines={3} /></Card>;
-  if (error) return <Alert tone="danger">{error}</Alert>;
+  if (!TAB_IDS.some((x) => x === tab)) return <NotFoundPage />;
+  if (error && !p) return <Alert tone="danger">{error}</Alert>;
   if (!p) return <Card><Skeleton lines={6} /></Card>;
   const t = tab as Tab;
   const actionStudent = { id: p.id, full_name: p.full_name, name_keep_exact: p.name_keep_exact, student_code: p.student_code, batch_type: p.batch_type,
@@ -117,6 +128,8 @@ export const StudentProfilePage: React.FC = () => {
           )}
         </div>
       </Card>
+      {/* A reload that failed: what was loaded before stays */}
+      {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
       {toast && <Alert tone="success" className="mb-3">{toast}</Alert>}
       <div className="mb-4 overflow-x-auto">
         <StudentActions student={actionStudent} status={life?.status || null} onChanged={(m) => { setToast(m); load(); }} />
@@ -190,6 +203,7 @@ const ScheduleTab: React.FC<{ id: string }> = ({ id }) => {
   const statusOf = new Map(statuses.map((x) => [x.session_key, x]));
   useEffect(() => {
     setRows(null);
+    setError('');
     sessionsApi.forStudent(id, month).then((r) => setRows(r.sessions)).catch((e) => { setError(e.message); setRows([]); });
   }, [id, month]);
   // Holiday-cancelled classes are not in the published list; the statuses carry them ("Holiday — <name>")

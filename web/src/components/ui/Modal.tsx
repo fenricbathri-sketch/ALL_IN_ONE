@@ -29,11 +29,53 @@ function useEscape(open: boolean, onClose: () => void) {
   }, [open, onClose]);
 }
 
-function useFocusOnOpen(open: boolean) {
+const CAN_FOCUS = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+/** What Tab reaches inside a box, in page order. In a group of radio buttons that is only the chosen one. */
+function tabStops(box: HTMLElement): HTMLElement[] {
+  const all = [...box.querySelectorAll<HTMLElement>(CAN_FOCUS)].filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length > 0);
+  const chosen = new Set(all.filter((el) => el.matches('input[type="radio"]:checked')).map((el) => (el as HTMLInputElement).name));
+  return all.filter((el) => !el.matches('input[type="radio"]:not(:checked)') || !chosen.has((el as HTMLInputElement).name));
+}
+
+/**
+ * The keyboard focus of a dialog: it goes into the dialog on opening, Tab stays inside while it is open, and on closing it
+ * goes back to what opened it. Put the returned ref on the dialog's box, with tabIndex={-1}. Every dialog of the app uses it.
+ */
+export function useDialogFocus(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
+  const inside = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  // Read while rendering: a field with autoFocus (e.g. the PIN) takes the focus before any effect runs
+  if (open && !wasOpen.current) opener.current = document.activeElement;
+  wasOpen.current = open;
   useEffect(() => {
-    // A field inside that took the focus itself (autoFocus, e.g. the PIN) keeps it
-    if (open && ref.current && !ref.current.contains(document.activeElement)) ref.current.focus();
+    const box = ref.current;
+    if (!open || !box) return;
+    if (!box.contains(document.activeElement)) {
+      // One dialog took the place of another: the first one has just handed the focus back to the button behind both
+      if (!opener.current?.isConnected && document.activeElement !== document.body) opener.current = document.activeElement;
+      (inside.current && box.contains(inside.current) ? inside.current : box).focus();
+    }
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const stops = tabStops(box);
+      const now = document.activeElement;
+      const edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
+      if (stops.length && now !== edge && !(e.shiftKey && now === box)) return;
+      e.preventDefault();
+      (e.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+    };
+    box.addEventListener('keydown', onTab);
+    return () => {
+      box.removeEventListener('keydown', onTab);
+      const now = document.activeElement;
+      inside.current = now instanceof HTMLElement && now !== box && box.contains(now) ? now : null;
+      const back = opener.current;
+      // Not when something else has the focus already (another dialog, a field the page chose)
+      if (back instanceof HTMLElement && back.isConnected && (!now || now === document.body || box.contains(now))) back.focus({ preventScroll: true });
+    };
   }, [open]);
   return ref;
 }
@@ -50,7 +92,7 @@ interface OverlayProps {
 
 export const Modal: React.FC<OverlayProps> = ({ open, onClose, title, description, footer, children, size = 'md' }) => {
   useEscape(open, onClose);
-  const ref = useFocusOnOpen(open);
+  const ref = useDialogFocus(open);
   if (!open) return null;
   const width = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' }[size];
   return (
@@ -71,7 +113,7 @@ export const Modal: React.FC<OverlayProps> = ({ open, onClose, title, descriptio
 
 export const Drawer: React.FC<OverlayProps> = ({ open, onClose, title, description, footer, children, size = 'md' }) => {
   useEscape(open, onClose);
-  const ref = useFocusOnOpen(open);
+  const ref = useDialogFocus(open);
   if (!open) return null;
   const width = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl' }[size];
   return (

@@ -4,7 +4,7 @@ import { ArrowRight, Lock, Search, User, UserCog, Zap } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext';
 import { COACH_MORE, COACH_NAV, STAFF_NAV } from '../../app/nav';
 import { getSupabase } from '../../lib/supabase';
-import { cx } from '../../components/ui';
+import { cx, useDialogFocus } from '../../components/ui';
 
 interface Hit {
   id: string;
@@ -27,6 +27,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
   const [people, setPeople] = useState<Hit[]>([]);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const boxRef = useDialogFocus(open);
 
   useEffect(() => {
     if (open) {
@@ -107,9 +108,9 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
     k === 'student' ? <User className="w-4 h-4" /> : k === 'coach' ? <UserCog className="w-4 h-4" /> : k === 'action' ? <Zap className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[10vh]" role="dialog" aria-modal="true" aria-label="Search">
+    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[10vh]" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <div className="absolute inset-0 bg-overlay" onClick={onClose} />
-      <div className="relative w-full max-w-xl bg-surface border border-border rounded-xl shadow-lg overflow-hidden">
+      <div ref={boxRef} tabIndex={-1} className="relative w-full max-w-xl bg-surface border border-border rounded-xl shadow-lg overflow-hidden outline-none">
         <div className="flex items-center gap-2 px-4 border-b border-border">
           <Search className="w-4 h-4 text-fg-muted" />
           <input
@@ -120,7 +121,6 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
               setActive(0);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') onClose();
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 setActive((a) => Math.min(a + 1, results.length - 1));
@@ -132,6 +132,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
               if (e.key === 'Enter' && results[active]) go(results[active]);
             }}
             placeholder="Type a student, coach, page or action"
+            aria-label="Search students, coaches, pages and actions"
             className="flex-1 h-12 bg-transparent text-fg text-sm outline-none placeholder:text-fg-subtle"
           />
         </div>

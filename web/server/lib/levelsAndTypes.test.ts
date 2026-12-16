@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  academyBatchCode, allBatchTypes, batchSizeText, batchTypeChoice, batchTypeName, BatchTypeRef, engineBatchCode, findBatchType, mainBatchType, nameList,
+  classWords, academyBatchCode, allBatchTypes, batchSizeText, batchTypeChoice, batchTypeName, BatchTypeRef, engineBatchCode, findBatchType, mainBatchType, nameList,
   sharedBatchTypes, STANDARD_BATCH_TYPES, usableBatchTypes,
 } from '../../shared/academyConfig';
+import { niceTicks } from '../../src/components/charts/core';
 import { batchTypeLabel, batchTypeNames } from '../../shared/handover';
 import { classDistribution } from '../../shared/coachAttendance';
 import { levelNumber, levelSpan, MAX_LEVEL } from '../../shared/levels';
@@ -59,6 +60,19 @@ test('published classes get the academy’s own code', () => {
   const codes = (types: BatchTypeRef[], list: string[]) => mapEngineClasses(list.map(cls), { ...maps, batchTypes: types }).sessions.map((s) => [s.batch_type, s.level]);
   assert.deepEqual(codes(madeUp.batch_types, ['POD', 'BIG', 'G']), [['POD', 12], ['BIG', 12], [null, 12]]);
   assert.deepEqual(codes(STANDARD_BATCH_TYPES, ['L', 'S', 'G', 'I', 'POD']).map(([c]) => c), ['S', 'S', 'G', 'I', null]);
+});
+
+test('a type called "Big class" is not followed by "class" again', () => {
+  assert.equal(classWords('Seats held in each golden Big class class'), 'Seats held in each golden Big class');
+  assert.equal(classWords('Big class classes with 1 student'), 'Big classes with 1 student');
+  assert.equal(classWords('Group classes with 1 student, a Squad class, the class has'), 'Group classes with 1 student, a Squad class, the class has');
+});
+
+test('chart axis: whole numbers only, never the same label twice', () => {
+  for (const max of [0, 0.5, 1, 2, 3, 4, 7, 10, 24, 99, 130, 19500]) {
+    const t = niceTicks(max);
+    assert.ok(t.every(Number.isInteger) && new Set(t).size === t.length && t[t.length - 1] >= max && t.length <= 6, `${max}: ${t}`);
+  }
 });
 
 test('class types are listed in the academy’s order', () => {

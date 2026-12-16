@@ -8,6 +8,7 @@ import { downloadApiFile } from '../../lib/download';
 import { StudentName } from '../../features/students/StudentPanel';
 import { BarChart, C, ChartCard } from '../../components/charts';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { didNotArrive } from '../../lib/reads';
 
 /** Coach: my published classes for a month, grouped by day, with a calendar (.ics) download. */
 export const MySchedulePage: React.FC = () => {
@@ -24,7 +25,7 @@ export const MySchedulePage: React.FC = () => {
       .then((r) => setRows(r.sessions))
       .catch((e) => {
         setError(e.message);
-        setRows([]);
+        setRows((x) => (didNotArrive(e) && x) || []);
       });
   }, [month, tick]);
   useEffect(() => setTick(0), [month]);

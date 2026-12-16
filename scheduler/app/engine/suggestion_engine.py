@@ -24,7 +24,7 @@ from app.engine import clock
 from typing import Dict, Any, List, Tuple, Optional
 from collections import defaultdict
 
-from app.config import batch_type_config, batch_type_label, is_isolated_level, is_one_on_one, main_batch_type, may_start_class, shares_class
+from app.config import batch_type_config, batch_type_label, class_words, is_isolated_level, is_one_on_one, main_batch_type, may_start_class, shares_class
 from app.config import (
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility,
     normalize_batch_type, batch_types_compatible, batch_max_capacity, tournament_eligibility
@@ -896,7 +896,7 @@ def generate_new_slot_candidates(
                 if ctx.btype == main_batch_type(ctx.cfg):
                     b = batch_type_config(ctx.btype, ctx.cfg)
                     name = batch_type_label(ctx.btype, ctx.cfg)
-                    relaxations.append(f"New {name} class starts with 1 student ({name} minimum {b.min_capacity} is a soft target)")
+                    relaxations.append(class_words(f"New {name} class starts with 1 student ({name} minimum {b.min_capacity} is a soft target)"))
                 candidates.append({
                     "class_id": None, # New slot
                     "date": d_str,

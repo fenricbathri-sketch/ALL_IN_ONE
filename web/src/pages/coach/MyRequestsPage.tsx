@@ -6,6 +6,7 @@ import { clock } from '../../features/sessions/api';
 import { StudentName } from '../../features/students/StudentPanel';
 import { BarChart, C, ChartCard, Donut, slot } from '../../components/charts';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { didNotArrive } from '../../lib/reads';
 import { todayISO } from '../../features/schedule/shared';
 
 const STATUS_COLOR: Record<string, string> = { pending: C.warning, approved: C.good, partially_approved: slot(0), rejected: C.critical, withdrawn: C.muted };
@@ -21,10 +22,13 @@ export const MyRequestsPage: React.FC = () => {
     if (quiet !== true) setRows(null);
     attendanceApi
       .requests({ status })
-      .then((r) => setRows(r.requests))
+      .then((r) => {
+        setRows(r.requests);
+        setError('');
+      })
       .catch((e) => {
         setError(e.message);
-        setRows([]);
+        setRows((x) => (didNotArrive(e) && x) || []);
       });
   }, [status]);
   useEffect(() => load(), [load]);

@@ -334,6 +334,9 @@ export const allBatchTypes = (from: HasBatchTypes): BatchTypeRef[] =>
   [...(from?.batch_types?.length ? from.batch_types : STANDARD_BATCH_TYPES)].sort((a, b) => a.sort_order - b.sort_order || a.code.localeCompare(b.code));
 
 /** The types a person can choose, in the academy's order (without the hidden ones). */
+/** "Big class" + "class" = "Big class", not "Big class class" (also "Big classes"). For every sentence that puts a type's name before "class". */
+export const classWords = (sentence: string): string => sentence.replace(/\b(class) class(es)?\b/gi, '$1$2');
+
 export const usableBatchTypes = (from: HasBatchTypes): BatchTypeRef[] => allBatchTypes(from).filter((b) => b.active !== false);
 
 /**

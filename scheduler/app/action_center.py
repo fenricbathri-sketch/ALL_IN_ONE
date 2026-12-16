@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from app.config import active_config, batch_max_capacity, batch_type_rank, level_number, normalize_batch_type, shares_class
+from app.config import active_config, batch_max_capacity, batch_type_rank, class_words, level_number, normalize_batch_type, shares_class
 from app.engine import clock, plan_cache
 from app.engine.reason_text import (
     batch_type_word, category_text, coach_label, friendly_date, friendly_time, friendly_when, join_words, type_words, weekly_pattern_text
@@ -341,7 +341,7 @@ def _merge_items(eff: Dict[str, Any], month: str) -> List[Dict[str, Any]]:
         out.append({
             "id": f"MERGE-{coach}-{day}-{start}-{level}-{bt}".replace(" ", "_"), "kind": "merge_idea", "group": "fyi",
             "card": "info", "title": f"{join_words(names)} alone in {coach}'s {day} {friendly_time(start)} {level} "
-                                     f"{batch_type_word(bt)} class ({len(rows)} date{'s' if len(rows) != 1 else ''})",
+                                     f"{class_words(batch_type_word(bt) + ' class')} ({len(rows)} date{'s' if len(rows) != 1 else ''})",
             "why": type_words("Merge small batches: a one-student {shared} class could join another batch of the same level next month."),
             "coach": coach, "status": "ready", "can_resolve": True, "best_fix": None,
             "score": merge_idea_score(len(rows)), "sort": (5, -len(rows), coach or ""),

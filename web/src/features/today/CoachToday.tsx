@@ -139,7 +139,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
         <StatTile label="Not submitted" value={sessions ? notSubmitted.length : null} icon={<AlertTriangle className="w-3.5 h-3.5" />} tone={notSubmitted.length ? 'critical' : 'neutral'} hint="Last 7 days" />
       </KpiRow>
 
-      <div className="grid lg:grid-cols-3 gap-4 mb-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         <ChartCard className="lg:col-span-2" icon={<BarChart3 className="w-4 h-4" />} title={`My ${monthName}, week by week`} subtitle="Finished, still to come, and ended without a request" live={['attendance', 'schedule']}
           table={{ columns: ['Week', 'Finished', 'To come', 'Not submitted'], rows: weeks.map((w) => [w.hint, ...w.values]) }} busy={sessions === null}>
           {sessions === null ? <Skeleton lines={5} /> : (
@@ -155,7 +155,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
         </ChartCard>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="lg:col-span-2">
           <CardHeader icon={<Clock className="w-4 h-4" />} title="My classes today" />
           {sessions === null ? (

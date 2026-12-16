@@ -27,7 +27,8 @@ export const CardHeader: React.FC<{ title: React.ReactNode; subtitle?: React.Rea
       </h3>
       {subtitle && <p className="text-xs text-fg-muted mt-0.5">{subtitle}</p>}
     </div>
-    {action && <div className="shrink-0 max-w-full">{action}</div>}
+    {/* A small text link gets a taller tap area; the negative margin keeps the header as high as before */}
+    {action && <div className="shrink-0 max-w-full [&>a.text-xs]:py-1.5 [&>a.text-xs]:-my-1.5">{action}</div>}
   </div>
 );
 

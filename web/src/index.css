@@ -134,6 +134,9 @@
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
   :focus-visible { outline: 2px solid var(--cm-focus-ring); outline-offset: 2px; }
+  /* A scrolling box holds everything inside it. Without this, text for screen readers (sr-only = absolute) escapes a wide
+     table and the whole page scrolls sideways. In the base layer: absolute / fixed / sticky on the box itself still win */
+  .overflow-auto, .overflow-x-auto, .overflow-y-auto { position: relative; }
   ::selection { background: var(--cm-primary-200); color: var(--cm-primary-950); }
 }
 
@@ -154,6 +157,9 @@
    text size, src/lib/display.ts). Unlayered + important so a page's own text-xs / text-sm on a field can't undo it. */
 @media (hover: none) and (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1rem) !important; }
+  /* Tick boxes are 13px by default. With a text beside them the text can be tapped too; alone (a table row) they need 24px */
+  input:is([type="checkbox"], [type="radio"]):not(.sr-only) { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+  input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(label *) { width: 1.5rem; height: 1.5rem; }
 }
 
 /* Menus and popovers enter with a short fade and rise (one curve, tokens.css) */

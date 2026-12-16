@@ -3,10 +3,11 @@ import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { useSearchParams } from 'react-router-dom';
 import { displayName } from '../../shared/names';
 import { Camera, Contact, Plus, Trash2, User } from 'lucide-react';
-import { Alert, Badge, Button, Card, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, SearchInput, Select, Skeleton, Table, Tabs, Toggle } from '../components/ui';
+import { Alert, Badge, Button, Card, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, RefreshButton, SearchInput, Select, Skeleton, Table, Tabs, Toggle } from '../components/ui';
 import type { Column } from '../components/ui';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch, ApiError } from '../lib/api';
+import { didNotArrive } from '../lib/reads';
 import { getSupabase } from '../lib/supabase';
 import { contactErrors, ContactKind, EmergencyContact, emailSuggestion, FIELD_LABELS, REQUIRED, resizeImage } from '../features/contacts/validation';
 import { StudentProfileButton } from '../features/students/StudentPanel';
@@ -24,7 +25,7 @@ export const ContactsPage: React.FC = () => {
         title="Contacts"
         icon={<Contact className="w-5 h-5" />}
         description="Contact details of students and coaches."
-        actions={<ForcePageButton page="contacts" onDone={() => setGen((g) => g + 1)} what="Every student and staff contact card goes for good (phones, e-mails, addresses, parents' details, photos on the card). Students and accounts stay; an account's own sign-in details stay." />}
+        actions={<><RefreshButton size="md" /><ForcePageButton page="contacts" onDone={() => setGen((g) => g + 1)} what="Every student and staff contact card goes for good (phones, e-mails, addresses, parents' details, photos on the card). Students and accounts stay; an account's own sign-in details stay." /></>}
       />
       <LockGate page="contacts">
         <ContactsBody key={gen} />
@@ -73,7 +74,7 @@ const ContactsBody: React.FC = () => {
       );
     } catch (e) {
       if (!handleLockError(e)) setError((e as Error).message);
-      setRows([]);
+      setRows((x) => (didNotArrive(e) && x) || []);
     }
   }, [tab, past, handleLockError]);
   useEffect(() => {

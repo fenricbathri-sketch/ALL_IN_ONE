@@ -24,7 +24,7 @@ from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.engine.coach_ranking import priority_order
-from app.config import batch_max_capacity, level_compatibility, level_number, normalize_batch_type
+from app.config import batch_max_capacity, class_words, level_compatibility, level_number, normalize_batch_type
 from app.config import batch_type_rank, is_isolated_level, is_one_on_one, main_batch_type, may_start_class, shares_class
 from app.engine import objective
 from app.engine.reason_text import (
@@ -114,7 +114,7 @@ def _new_unit(ctx: _PlanContext, coach: str, d_str: str, day: str, start: str) -
         "occupancy_before": 0, "occupancy_after": 1, "level_purity": 0, "pattern_match": 5,
         "relaxations": relaxations, "requires_confirmation": False, "confirmation_prompt": "",
         "is_new_slot": True, "is_tournament": False,
-        "reason": f"New {ctx.level} {batch_type_word(ctx.btype)} class with {coach_label(coach)} on {friendly_when(d_str, start)}",
+        "reason": class_words(f"New {ctx.level} {batch_type_word(ctx.btype)} class with {coach_label(coach)} on {friendly_when(d_str, start)}"),
     }
 
 
@@ -535,7 +535,7 @@ def explain_and_levers(ctx: _PlanContext, needed: int, best_covered: int, units:
                  and str(c.get("student_level") or "") == level and len(c.get("student_ids") or []) < cap_bt
                  and c.get("date", "") >= ctx.today and (c.get("day") in days)]
         if not seats:
-            reasons.append((80, f"No {level} {batch_type_word(bt)} class has a free seat on {'/'.join(short_day(d) for d in days)}"))
+            reasons.append((80, class_words(f"No {level} {batch_type_word(bt)} class has a free seat on {'/'.join(short_day(d) for d in days)}")))
     eligible = ctx.eligible_coaches()
     opens = may_start_class(bt, 1, ctx.cfg)   # False: one more free hour of a coach gives this student no class
     if not opens:

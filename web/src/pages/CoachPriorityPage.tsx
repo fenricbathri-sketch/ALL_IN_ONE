@@ -13,6 +13,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, ListOrdered, LogOut, Plus, X } from 'luc
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Skeleton } from '../components/ui';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch } from '../lib/api';
+import { didNotArrive } from '../lib/reads';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { displayCoachName } from '../../shared/names';
 import { levelTitle } from '../../shared/levels';
@@ -61,7 +62,7 @@ const PriorityBody: React.FC = () => {
       setError('');
     } catch (e) {
       if (!handleLockError(e)) setError((e as Error).message);
-      setLevels([]);
+      setLevels((x) => (didNotArrive(e) && x) || []);
     }
   }, [handleLockError]);
   useEffect(() => {

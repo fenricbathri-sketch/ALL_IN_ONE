@@ -15,6 +15,7 @@ import { addMonths, monthLabel, monthOf, todayISO } from '../schedule/shared';
 import { BuildScheduleDialog } from '../schedule/BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useBatchTypes } from '../academy/batchTypes';
+import { classWords } from '../../../shared/academyConfig';
 import { Gauge } from '../../components/charts';
 import { ResyncNotice } from '../schedule/ResyncNotice';
 
@@ -106,7 +107,7 @@ export const MonthHealthCards: React.FC = () => {
               <Stat label="Needs a fix" icon={<AlertCircle className="w-3.5 h-3.5" />} tone={counts.needs_fix ? 'danger' : 'success'} value={counts.needs_fix ?? 0} sub="Rule problems in the schedule" onClick={() => ac('&card=fix')} />
               <Stat label="Needs your OK" icon={<HelpCircle className="w-3.5 h-3.5" />} tone={counts.needs_ok ? 'warning' : 'success'} value={counts.needs_ok ?? 0} sub="Decisions only you make" onClick={() => ac('&card=ok')} />
               <Stat label="One-student groups" icon={<Users className="w-3.5 h-3.5" />} value={h.soloGroups ?? '—'}
-                sub={`${main.name} classes with 1 student (a ${main.name.toLowerCase()} is meant to have ${main.min_size}+) — notice only`} onClick={() => navigate(`/schedule/full?month=${month}`)} />
+                sub={classWords(`${main.name} classes with 1 student (a ${main.name.toLowerCase()} is meant to have ${main.min_size}+) — notice only`)} onClick={() => navigate(`/schedule/full?month=${month}`)} />
               <Stat label="Classes" icon={<Layers className="w-3.5 h-3.5" />} value={h.active?.total_classes ?? '—'} sub={`${h.active?.student_seats ?? 0} seats taken`} onClick={() => navigate(`/schedule/full?month=${month}`)} />
               <Stat label="Students with all classes" icon={<CheckCircle2 className="w-3.5 h-3.5" />} tone="success"
                 value={h.active ? h.active.successfully_scheduled_students ?? '—' : '—'} sub={h.active?.total_students_considered ? `of ${h.active.total_students_considered} students` : undefined}

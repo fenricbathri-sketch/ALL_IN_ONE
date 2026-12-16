@@ -8,6 +8,7 @@ import { MonthPicker, monthOf, todayISO } from '../../features/schedule/shared';
 import { StudentName } from '../../features/students/StudentPanel';
 import { BarChart, C, ChartCard, SegmentedBar, slot } from '../../components/charts';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { didNotArrive } from '../../lib/reads';
 
 /** Coach: my students — level, quota remaining this month, last class. No contacts, fees or records. */
 export const MyStudentsPage: React.FC = () => {
@@ -20,10 +21,13 @@ export const MyStudentsPage: React.FC = () => {
     if (tick === 0) setRows(null);
     attendanceApi
       .quota(month)
-      .then((r) => setRows(r.rows))
+      .then((r) => {
+        setRows(r.rows);
+        setError('');
+      })
       .catch((e) => {
         setError(e.message);
-        setRows([]);
+        setRows((x) => (didNotArrive(e) && x) || []);
       });
   }, [month, tick]);
   useEffect(() => setTick(0), [month]);

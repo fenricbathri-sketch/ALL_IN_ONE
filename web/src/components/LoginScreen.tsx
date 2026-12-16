@@ -186,7 +186,7 @@ export const ChangePasswordScreen: React.FC<{
       {error && <ErrorBox message={error} />}
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
-          <label className="block text-sm font-medium text-fg mb-1">
+          <label htmlFor="current-password-input" className="block text-sm font-medium text-fg mb-1">
             {forced ? 'Temporary password (from your Admin)' : 'Current password'}
           </label>
           <div className="relative">
@@ -195,7 +195,7 @@ export const ChangePasswordScreen: React.FC<{
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-fg mb-1">New password</label>
+          <label htmlFor="new-password-input" className="block text-sm font-medium text-fg mb-1">New password</label>
           <div className="relative">
             <KeyRound className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input id="new-password-input" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className={inputClass} />
@@ -203,7 +203,7 @@ export const ChangePasswordScreen: React.FC<{
           <p className="mt-1 text-xs text-neutral-500">At least {MIN_PASSWORD_LENGTH} characters, with a letter and a number.</p>
         </div>
         <div>
-          <label className="block text-sm font-medium text-fg mb-1">Confirm new password</label>
+          <label htmlFor="confirm-password-input" className="block text-sm font-medium text-fg mb-1">Confirm new password</label>
           <div className="relative">
             <Check className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input id="confirm-password-input" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} className={inputClass} />

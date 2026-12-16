@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from app.security import install_security, allowed_origins, read_excel_upload
 from app.engine.plan_cache import cached_option_sets
 
-from app.config import DEFAULT_CONFIG, SystemConfig, save_config, load_config, batch_type_label, is_one_on_one, main_batch_type, normalize_batch_type, shares_class, batch_max_capacity, is_non_teaching_staff, fallback_level, official_levels
+from app.config import DEFAULT_CONFIG, SystemConfig, save_config, load_config, batch_type_label, class_words, is_one_on_one, main_batch_type, normalize_batch_type, shares_class, batch_max_capacity, is_non_teaching_staff, fallback_level, official_levels
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass
@@ -1234,7 +1234,7 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
             if is_one_on_one(s_type) and curr_studs:
                 raise HTTPException(
                     status_code=409,
-                    detail=f"{batch_type_label(s_type)} student {s_obj.get('student_name', req.student_id)} cannot join an existing class; {batch_type_label(s_type)} classes are always 1-on-1."
+                    detail=class_words(f"{batch_type_label(s_type)} student {s_obj.get('student_name', req.student_id)} cannot join an existing class; {batch_type_label(s_type)} classes are always 1-on-1.")
                 )
             if s_type and b_type != s_type:
                 raise HTTPException(

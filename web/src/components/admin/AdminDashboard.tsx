@@ -39,6 +39,8 @@ interface AdminDashboardProps {
   visibleTabs?: AdminTab[];
   initialTab?: AdminTab;
   title?: string;
+  /** 2 when the list sits inside a page that has its own title (Settings → Users): a page has one main heading. */
+  titleLevel?: 1 | 2;
   description?: string;
   /** Extra buttons next to Refresh (the Coaches page links to Coach attendance). */
   headerActions?: React.ReactNode;
@@ -66,8 +68,9 @@ const StatusPill: React.FC<{ status: string }> = ({ status }) => (
   </span>
 );
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, settings, onSettingsChanged, onMyCoachProfileChanged, navbar = null, visibleTabs, initialTab, title = 'Admin Dashboard', description, headerActions, overviewExtra }) => {
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, settings, onSettingsChanged, onMyCoachProfileChanged, navbar = null, visibleTabs, initialTab, title = 'Admin Dashboard', titleLevel = 1, description, headerActions, overviewExtra }) => {
   const isSuper = profile.role === 'super_admin';
+  const Heading = titleLevel === 2 ? 'h2' : 'h1';
   const [tab, setTab] = useState<AdminTab>(initialTab || visibleTabs?.[0] || 'overview');
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [coachProfiles, setCoachProfiles] = useState<CoachProfile[]>([]);
@@ -480,7 +483,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
       <div className="w-full bg-surface border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-fg font-semibold text-lg">{title}</h1>
+            <Heading className="text-fg font-semibold text-lg">{title}</Heading>
             <p className="text-xs text-fg-muted">{description || `Signed in as ${profile.full_name} · ${COMBO_LABELS[comboOf(profile.role, coachingOn(profile))]}`}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

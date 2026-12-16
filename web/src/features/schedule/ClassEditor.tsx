@@ -16,6 +16,7 @@ import { useBatchTypes } from '../academy/batchTypes';
 import { levelNumber, useCoaches, useStartTimes } from './lookups';
 import { useAcademyConfig } from '../academy/api';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { classWords } from '../../../shared/academyConfig';
 import { StudentName } from '../students/StudentPanel';
 
 export type EditorMode = 'edit' | 'new' | 'add_student';
@@ -218,7 +219,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
                 setPickerIds([]);
               }}
             />
-            {over && <Alert tone="warning">That is more than the {cap} seats a {types.name(btype)} class has. The rule check will list it.</Alert>}
+            {over && <Alert tone="warning">{classWords(`That is more than the ${cap} seats a ${types.name(btype)} class has.`)} The rule check will list it.</Alert>}
             {date && (
               <Candidates date={date} level={level || cls?.student_level || ''} btype={btype} have={roster.map((r) => r.id)}
                 onAdd={(r) => setRoster((x) => (x.some((y) => y.id === r.id) ? x : [...x, r]))} />

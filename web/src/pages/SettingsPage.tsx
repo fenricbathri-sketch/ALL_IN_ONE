@@ -31,7 +31,7 @@ export const SettingsPage: React.FC = () => {
   const navigate = useNavigate();
   const t = tab as Tab;
   const superOnly: Tab[] = ['security', 'deletion'];
-  if (superOnly.includes(t) && !isSuperAdmin) return <NotFoundPage />;
+  if (!SETTINGS_TAB_LIST.some(([id]) => id === t) || (superOnly.includes(t) && !isSuperAdmin)) return <NotFoundPage />;
 
   return (
     <>
@@ -55,6 +55,7 @@ export const SettingsPage: React.FC = () => {
             visibleTabs={['admins', 'coaches', 'classes']}
             initialTab="admins"
             title="Users"
+            titleLevel={2}
             description="Accounts and their type: Coach, Admin, Admin + Coach, Super Admin, Super Admin + Coach. The owner's account (first Super Admin) is permanent."
           />
         </div>

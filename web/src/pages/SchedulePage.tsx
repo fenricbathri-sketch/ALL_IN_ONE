@@ -17,6 +17,7 @@ import { HolidaysPanel } from '../features/absences/HolidaysPanel';
 import { TournamentsPanel } from '../features/absences/TournamentsPanel';
 import { rememberedMonth } from '../lib/scheduleMonth';
 import { SCHEDULE_TAB_LIST } from '../lib/navigation';
+import { NotFoundPage } from '../app/guards';
 
 type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'waiting' | 'changes' | 'capacity' | 'tournaments' | 'holidays';
 
@@ -48,6 +49,7 @@ export const SchedulePage: React.FC = () => {
   const pickMonth = (m: string) => (dated ? setDate(m === monthOf(today) ? today : `${m}-01`) : setMonth(m));
   const go = (t: Tab, extra?: Record<string, string>) =>
     navigate({ pathname: `/schedule/${t}`, search: new URLSearchParams({ date, ...(params.get('month') ? { month } : {}), ...(extra || {}) }).toString() });
+  if (!SCHEDULE_TAB_LIST.some(([id]) => id === tab)) return <NotFoundPage />;
 
   return (
     <>

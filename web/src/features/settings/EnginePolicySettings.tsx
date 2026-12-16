@@ -13,6 +13,7 @@ import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
 import { screenMonth } from '../../lib/scheduleMonth';
 import { monthLabel } from '../schedule/shared';
 import { useBatchTypes } from '../academy/batchTypes';
+import { classWords } from '../../../shared/academyConfig';
 import { ENGINE_V2_APPLY, ENGINE_V2_SHADOW } from '../../../shared/features';
 import { StudentName } from '../students/StudentPanel';
 
@@ -21,7 +22,7 @@ type Policy = Record<string, any> & { weights?: Record<string, Weight> };
 
 /** The engine holds seats only in classes of the academy's main type (golden.py), so its name is in the first label. */
 const numbers = (mainType: string): [string, string, string][] => [
-  ['held_seats_per_golden_group_batch', `Seats held in each golden ${mainType} class`, 'For students who can only come at the golden time'],
+  ['held_seats_per_golden_group_batch', classWords(`Seats held in each golden ${mainType} class`), 'For students who can only come at the golden time'],
   ['release_days_before', 'Release a held seat … days before the class', 'When nobody is waiting'],
   ['release_if_batch_below', 'Release a held seat when the class would be under', 'Students'],
   ['churn_moves_per_month', 'Moves of existing students a month (most)', 'Each move approved by an Admin (Q69)'],

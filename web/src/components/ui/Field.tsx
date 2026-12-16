@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { cx } from './cx';
 
@@ -8,7 +8,7 @@ const controlBase =
   'focus:outline-none focus:ring-2 focus:ring-focus focus:border-primary-400 disabled:opacity-60';
 const control = (className?: string) => cx(controlBase, /(^|\s)!?w-/.test(className || '') ? '' : 'w-full');
 
-/** Label + control + hint/error. `missing` highlights a required field that is still empty. */
+/** Label + control + hint/error. Without `htmlFor` the label belongs to the single control inside, if there is just one. */
 export const Field: React.FC<{
   label: string;
   htmlFor?: string;
@@ -17,13 +17,20 @@ export const Field: React.FC<{
   error?: string | null;
   children: React.ReactNode;
   className?: string;
-}> = ({ label, htmlFor, required, hint, error, children, className }) => (
+}> = ({ label, htmlFor, required, hint, error, children, className }) => {
+  const ownId = useId();
+  let control = children;
+  if (!htmlFor && React.isValidElement<{ id?: string }>(children) && CONTROLS.includes(children.type)) {
+    htmlFor = children.props.id || ownId;
+    control = React.cloneElement(children, { id: htmlFor });
+  }
+  return (
   <div className={cx('space-y-1', className)}>
     <label htmlFor={htmlFor} className="block text-xs font-medium text-fg">
       {label}
       {required && <span className="text-danger-600 ml-0.5" aria-hidden>*</span>}
     </label>
-    {children}
+    {control}
     {error ? (
       <p className="text-xs text-danger-700 flex items-center gap-1" role="alert">
         <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {error}
@@ -32,7 +39,8 @@ export const Field: React.FC<{
       <p className="text-xs text-fg-muted">{hint}</p>
     ) : null}
   </div>
-);
+  );
+};
 
 type WithInvalid = { invalid?: boolean };
 
@@ -61,9 +69,13 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
   return <textarea ref={ref} aria-invalid={invalid || undefined} className={cx(control(className), invalid ? 'border-danger-500 bg-danger-50' : 'border-border', className)} {...rest} />;
 });
 
+/** The placeholder is also its name for screen readers, unless the page gives one (aria-label). */
 export const SearchInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => (
-  <Input type="search" placeholder="Search" {...props} className={cx('max-w-xs', props.className)} />
+  <Input type="search" placeholder="Search" aria-label={props.placeholder || 'Search'} {...props} className={cx('max-w-xs', props.className)} />
 );
+
+/** The controls a Field can link its label to by itself. */
+const CONTROLS: unknown[] = [Input, Select, Textarea, SearchInput, 'input', 'select', 'textarea'];
 
 /** Inline banner for form/page messages. */
 export const Alert: React.FC<{ tone?: 'info' | 'success' | 'warning' | 'danger'; children: React.ReactNode; className?: string }> = ({

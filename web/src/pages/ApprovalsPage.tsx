@@ -153,7 +153,7 @@ const Inbox: React.FC = () => {
             setError('');
             try {
               const r = await attendanceApi.approveMatching(matching.map((m) => m.id));
-              setNotice(`Approved ${r.approved.length} request${r.approved.length === 1 ? '' : 's'} that match the schedule exactly.${r.skipped.length ? ` ${r.skipped.length} need individual review.` : ''}`);
+              setNotice(`Approved ${r.approved.length} request${r.approved.length === 1 ? ' that matches' : 's that match'} the schedule exactly.${r.skipped.length ? ` ${r.skipped.length} need individual review.` : ''}`);
               load();
             } catch (e: any) {
               setError(e.message);
