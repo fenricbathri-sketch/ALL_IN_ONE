@@ -45,8 +45,10 @@ test('academy configuration: the owner defaults', async () => {
   assert.deepEqual(c.tournaments.sunday_slots, ['09:00', '10:00', '11:00']);
   assert.equal(c.tournaments.auto_from, '2027-01');
   const v = await t.service(`select version, reason from public.academy_config_versions order by version`);
-  assert.equal(v.length, 2);
+  assert.equal(v.length, 3);
   assert.match(v[1].reason, /Owner decision 2026-11-17/);
+  // Dynamic academy (2026-12-16): the new settings at the values used until then (dynamicConfig.test.ts)
+  assert.match(v[2].reason, /^Clevermate standard/);
 });
 
 test('academy configuration: staff only, stale versions refused, invalid values listed', async () => {
@@ -78,8 +80,8 @@ test('academy configuration: a saved change is versioned, audited with before â†
   assert.equal(a[0].metadata.module, 'academy_config');
   assert.equal(a[0].metadata.reason, 'Morning slots for the demo');
   const v = await t.service(`select version, reason from public.academy_config_versions order by version`);
-  assert.deepEqual(v.map((x) => Number(x.version)), [1, 2, 3]);
-  assert.equal(v[2].reason, 'Morning slots for the demo');
+  assert.deepEqual(v.map((x) => Number(x.version)), [1, 2, 3, 4]);
+  assert.equal(v[3].reason, 'Morning slots for the demo');
   await assert.rejects(t.service(`delete from public.academy_config_versions`), /append-only/);
   const eng = await t.service(`select config from scheduler.clevermate_config`);
   const ec = JSON.parse(eng[0].config);

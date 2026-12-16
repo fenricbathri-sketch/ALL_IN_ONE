@@ -49,3 +49,5 @@ class ScheduleResult(BaseModel):
     unscheduled_records: List[UnscheduledRecord]
     coach_schedule: List[CoachCommunicationSlot]
     created_at: str
+    # The version of the academy's configuration the run was made with (None: the built-in test academy has none)
+    config_version: Optional[int] = None

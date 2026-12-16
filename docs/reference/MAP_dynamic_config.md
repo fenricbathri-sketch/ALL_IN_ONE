@@ -1,0 +1,162 @@
+# Map: fixed values the dynamic configuration replaces
+
+Research for `docs/PLAN_DYNAMIC_ACADEMY.md`, done on 2026-12-16 at commit 168b228. Line numbers are from that commit; what step 1 changed is
+marked. Use it to find what a step has to change; the checklist of pages, routes and endpoints is `docs/CONFIG_COVERAGE.md`.
+
+## 1. How a setting travels
+
+`public.academy_config_json()` → `public.engine_config_json()` (adds the coaches' keys and the closures) → view
+`scheduler.clevermate_config` → `load_clevermate_config_db` → `build_clevermate_config(cm, coaches, base)` → `SystemConfig`.
+In SQLite (tests) the same document is in table `active_metadata`, key `clevermate_config`; the engine's rules are under `engine_policy`.
+
+`SystemConfig` has two profiles: `clevermate` (live) and `reference` (the old academy the early tests use). The academy's name is not part of
+it: `app_settings.academy_name`, saved by `update_academy_settings`.
+
+## 2. Database
+
+**Latest bodies** (copy from here when a function is created again):
+
+| Function | File |
+|---|---|
+| `academy_config_json` | `20261126000000_tournaments.sql:51` |
+| `engine_config_json` | `20261125000000_absences_holidays.sql:149` |
+| `academy_config_errors` / `_impact` / `_save` / `_preview` | `20261123000000_academy_config.sql:187` / `:373` / `:508` / `:613` |
+
+Since step 1 the latest bodies of `_json`, `_errors`, `_save` and `_preview` are in `20261231180000_dynamic_config_model.sql`, made of one
+function per topic (`app_private.cfg_read_*`, `cfg_check_*`, `cfg_write_*`); `cfg_complete` fills in what an older page leaves out.
+`_impact` and `engine_config_json` are still the ones in the table.
+
+**Rights.** `academy_config_errors` is for the server only since step 1 (it tells whether an account is active). `app_private` is closed to public, anon and authenticated, so a function that uses a helper there must be `security definer`.
+
+**Who reads a setting directly:**
+
+| Setting | Read by |
+|---|---|
+| `academy_hours` | academy_config_json / save, availability_errors, scheduler.students_view_write |
+| `morning_*` | academy_config_impact / json / save, availability_errors, coach_scheduling_save, demo_remove, demo_seed, students_view_write |
+| `engine_policy` | engine_churn_check, engine_policy_get, engine_policy_save, view scheduler.engine_policy |
+
+**Levels fixed to 1–10** (CHECK): batch_topics, class_handovers, class_sessions, coach_attendance_records, compensation_requests,
+curriculum_levels, level_names, student_level_history, student_topic_marks, students (`student_id_counters` allows 1–99).
+In functions: level_history_backfill, students_level_history.
+
+**Batch letters I / S / G** (CHECK): academy_batch_types (`code`, `engine_code`), class_sessions (also L), coach_attendance_records,
+compensation_requests, student_id_counters, students. In functions: academy_config_errors, academy_config_impact, coach_attendance_sync,
+demo_seed, next_clevermate_id (`'CM' || letter || level || 3 digits`), student_converted, student_save, students_before_write,
+scheduler.students_view_write.
+
+**Weekday 0–5 only** (CHECK): `engine_waiting_list`.
+
+**India time:** absence_case_list, academy_config_impact, att_today, attendance_review, coach_scheduling_save, contact_errors, demo_seed,
+fees_record_payment, ist_today, level_history_backfill, student_class_statuses, student_save, students_before_write, students_past_list,
+students_restore, and several views.
+
+**One academy:** `academy_settings` has one row (`id = 1`); keys without the academy are `academy_batch_types.code`, `academy_hours.weekday`
+and `curriculum_levels.level_number`. `default_academy()` gives the one academy's id.
+
+## 3. Web
+
+| What | Where |
+|---|---|
+| The reader | `web/server/core/config.ts` (`getAcademyConfig()`) |
+| Routes | `web/server/routes/academyConfig.ts`: GET for staff (open while Settings is locked), preview, PUT and versions behind page lock `settings`. Unknown keys pass through |
+| A coach gets the whole configuration | `web/server/routes/accounts.ts:683`; split off a coach-safe part in step 6 |
+| Types and presets | `web/shared/academyConfig.ts`: `BatchCode = 'I' \| 'S' \| 'G'`, Monday–Saturday and Sunday presets, `batchTypeName`, `tournamentEligibility` (Friday removed in step 1). The new fields are optional |
+| Template | `web/shared/academyTemplates/clevermate_standard.json`: the configuration of a migrated database, checked by a test |
+| Settings pages | `web/src/features/settings/`: `AcademyConfigSettings.tsx` (day Open / Closed switches exist; Friday removed in step 1), `EnginePolicySettings.tsx`, `EngineExplained.tsx` (hand-written, with "12"), `EngineSettings.tsx`, `LearningSuggestions.tsx` |
+| Levels 1–10 | `web/src/types.ts:219` `ACADEMY_LEVELS`, `web/shared/levels.ts` |
+| Level names | Clevermate's levels have names, but pages show "Level N": setting `basics.level_display` |
+| Chart colours | 8 slots, `web/src/components/charts/core.ts:8` |
+| Tournaments | `web/server/routes/tournaments.ts:40-49` |
+
+**India time in the web app:** `server/core/dates.ts:6`, `server/lib/compensation.ts:68`, `server/routes/` accounts:106, coachPriority:54,
+coachProfile:56, holidays:22, overview:17, studentLifecycle:38, tournaments:35; `src/lib/dateUtils.ts:16`,
+`src/features/students/lifecycle.ts:202`, `shared/coachAttendance.ts:148`; also StudentForm, AuditPage, RecentChanges, DispatchDialog,
+StudentProfilePage and the history in AcademyConfigSettings.
+
+## 4. Engine (`scheduler/app`)
+
+**Standard values** are in one file since step 1: `academy_defaults.py` (`STANDARD`, `BATCH_TYPE_RULES`, `with_standard`, `ADDED_SETTINGS`,
+`original_form`). `clevermate_config.py` starts with `with_standard(cm)`. `SystemConfig` has the new `coach_rules`, `timetable`,
+`max_classes_per_student_per_day`, `regular_classes_on_sunday`, the batch type rules and the tournament switches; **no engine code uses them
+yet** (steps 2 to 5). Not sent on to the engine's configuration until a step needs them: time zone and first weekday. Never: `mode`,
+`template_key`, `setup_done`, `level_display`, ratings, short names, the ID prefix.
+
+### Shown in Settings but never read by the engine
+
+`under_size_policy`, `every_sunday`, `tournaments_count_in_quota`, and the `weights` list of the engine policy.
+
+### Levels, batch types and the old academy
+
+- `config.py` holds the old academy as defaults; its Sunday times 10:00 / 11:00 / 1:30 PM are at line 163, in the comment at
+  `engine/rule_engine.py:558` and in `scheduler/tests/test_clevermate_profile.py:42`.
+- `clevermate_config.py` always adds G / L / I, turns S into L, and reads `tournament_day`, the Friday levels, the closures and the morning.
+- `normalize_batch_type` takes the first letter and accepts G, L and I only. `sync_from_rules_registry`, `to_rules_registry` and
+  `_describe_rules` use `batch_types["G"]`, `["L"]` and `["I"]`.
+- More fixed letters: `models/student.py` (validator, also Friday), `models/batch.py` `default_capacity`, `engine/scheduler.py`
+  (`_class_capacity`, `_is_tournament_class`, `_split_oversized_tournaments`), `main.py` (request defaults, `accept_suggestion`,
+  `register_baseline_people`), `routers/clevermate.py` TournamentPlanRequest, `routers/schedule.py` `one_student_groups`,
+  `action_center.py` `student_week_api`, `constants/levels.py`, `constants/batch_naming.py`.
+
+### Sunday
+
+`engine_v2/solver/model.py:39` `PLAN_DAYS`, `engine_v2/capacity.py:28`, `engine_v2/smallest.py:31`, rule `SUNDAY_TOURNAMENTS_ONLY`
+(`engine_v2/rules/families.py:379` and `:508`), `engine_v2/reschedule.py`, `engine_v2/switchover.py`, `engine/tournaments.py`.
+Engine v1 does place regular Sunday classes (27 of 619 in the recorded month); v2 never does (Q78).
+
+### "One class at a time" is written in all of these
+
+| File | Where |
+|---|---|
+| `engine/rule_engine.py` | `check_intervals_overlap` 298, the coach check from 838, `NON_OVERRIDABLE_RULE_PREFIXES` 496 |
+| `engine/dynamic_scheduler.py` | `coach_overlap` 133, used at 226 and 272 |
+| `engine/scheduler.py` | `validate_schedule_integrity`, `validate_new_placements` |
+| `engine/suggestion_engine.py` | 598–654 |
+| `engine/validator.py` | 251–268, text at 338 |
+| `engine/coach_availability_service.py`, `engine/coach_ranking.py` | 421–441; 355 |
+| `action_center.py`, `main.py`, `routers/clevermate.py` | 818 and `COACH_OVERLAP`; `check_exception_against_rules`; `_fast_check` |
+| `engine_v2/rules/families.py` | `_overlap`, `COACH_NO_OVERLAP` |
+| `engine_v2/solver/model.py`, `solver/place.py`, `explain/explain.py` | 394; 325 and 527; 103 |
+| Others | `engine/deleted_classes.py`, the rule lists of handover, reschedule and events, `web/scripts/integrity/checks.ts` |
+
+A class is identified by `date||start||coach` (exception `class_key`) and `CLS_<date>_<COACH>_<slot>`: two parallel classes need a key that
+tells them apart.
+
+### Engine rules (numbers in the code)
+
+| File | Values |
+|---|---|
+| `engine/objective.py` | `DEFAULT_WEIGHTS` (15), `WEIGHT_LABELS` |
+| `engine_v2/solver/model.py` | `DEFAULT_COSTS` |
+| `engine_v2/prefs/models.py` `EnginePolicy` | golden hour 19:00 Monday–Saturday, premiums 0 / 30 / 200 / 100, 1 seat held and released 7 days before or below 4, quiet time 60 × 0.5, waiting × 1.5, at most 3 moves and 3 students, fair across months off with a look-back of 2, make-up within the month, engine version v1 / shadow / v2 |
+| `engine_v2/golden.py` | `ORDER_COSTS` [0, 10, 25], `OTHER_TIME_COST` 40 |
+| `engine_v2/horizon.py` | `OWED_CAP` 8, `MAX_MONTHS` 3 |
+| `engine_v2/action_center.py` | `GLOBAL_MAX` 40, `GLOBAL_LIMIT` 6.0 |
+| `engine_v2/capacity.py` | `MAX_STUDENTS` 40, `SOLVE_LIMIT` 4.0 |
+| `engine_v2/events.py` | `SOLVE_LIMIT` 0.8, `TIME_TARGET` 1.5, `CAPACITY_BATCH` 6 |
+| `engine_v2/forecast.py`, `learning.py`, `solver/cpsat.py` | their own limits |
+
+### India time and one academy in memory
+
+`engine/clock.py:31`, `outputs/coach_ics.py:41`, `outputs/student_schedule.py:166`. One academy is kept in shared memory by `main.py`:
+`ACTIVE_DATA`, `CURRENT_CONFIG`, `set_current_config`, `ensure_active_data` (step 9).
+
+### Where a build's summary is kept
+
+`main.py:1897` `build_summary(res)` → web `schedule_month_record_build(p_summary)` → `schedule_months.build_summary` and the audit entry
+`schedule.built`. Since step 1 it has `config_version`. Shown by `BuildSummaryCard` (`MonthPlans.tsx`, `today/ScheduleCard.tsx`); engine v2's answer is in
+`web/server/routes/enginePrefs.ts:42` `applyResult`.
+
+## 5. Tests that depend on the configuration
+
+| Test | What it expects |
+|---|---|
+| `web/scripts/db/foundation.test.ts` | the configuration versions after migrating and after one save (lines 47 and 81), the error keys `batch_types.I.size`, `hours.0`, `scheduling.monthly_quota` |
+| `web/scripts/db/purge.test.ts:249` | every configuration table is in its KEEP list |
+| `web/scripts/db/perfRls.test.ts` | every foreign key has an index; no bare `auth.*()` in an access rule |
+| `web/scripts/db/dynamicConfig.test.ts` | the new settings: read, saved, kept, refused, audited, rights; the template file; an academy with its own settings |
+| `web/scripts/db/dryRun.test.ts` | `npm run db:migrate:dry` says what the migration really does and keeps nothing |
+| `scheduler/tests/test_dynamic_config.py` | engine defaults = template; the fingerprint of built months stays the same; `config_version` |
+| `web/scripts/db/engineConfig.test.ts` | `scheduler/bench/golden/config_current.json` is up to date (`npm run db:engine-config`) |
+| `web/server/lib/shared.test.ts` | a made-up configuration, so new TypeScript fields are optional |
+| `scheduler/tests/test_scratch_academy.py` | no October 2026 and no old-academy names in `scheduler/app` |

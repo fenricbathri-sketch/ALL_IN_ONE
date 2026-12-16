@@ -41,7 +41,7 @@ touches what the engine reads from the database: the scheduler tests on Postgres
 | # | Step | Main work | Done when |
 |---|---|---|---|
 | 0 ✅ | Safety net | Golden snapshot tool and its recorded result | Two runs give the same result |
-| 1 | Configuration model and reader (Parts 1, 2, 7) | New columns and tables, all with `academy_id`; current settings saved as Clevermate standard; one reader for web, database and engine; the engine records the version it used | No behaviour change; dry run and before/after counts match |
+| 1 ✅ (live database: waiting for the owner) | Configuration model and reader (Parts 1, 2, 7) | New columns and tables, all with `academy_id`; current settings saved as Clevermate standard; one reader for web, database and engine; the engine records the version it used | No behaviour change; dry run and before/after counts match |
 | 2 | Levels and batch types (3.1, 3.2) | Any number of levels; codes of 1–4 letters looked up in the configuration instead of reading the first letter; database rules check the configuration | Golden snapshot equal; a made-up academy with 12 levels and 5 types builds a month |
 | 3 | Coach capacity switch (3.3) | One check used by both engines, manual edits, Reschedule, handover, vacant batches, compensation and the integrity check | ON = today; OFF = 3 allowed, 4th refused, one-on-one never doubled |
 | 4 | Hours, tournaments, engine rules (3.4–3.6, 3.8) | Named windows per day; weekly days off; "Regular classes on Sunday"; the three tournament switches; manual tournament class; one store for engine rules | Golden snapshot equal; nothing planned outside the windows |
@@ -72,8 +72,8 @@ Answered by the owner on 2026-12-16 (`DECISIONS.md`):
 | D4 | Stop before step 9, which changes the keys of live tables? | **Still open**: the answer was about closing times. The build stops there and asks again |
 
 Correction to what this plan said before: only engine v2 leaves Sundays to tournaments. Engine v1 places regular classes on Sundays when
-the student and the coach are free then (27 of 619 in the recorded month). "OFF" therefore keeps each engine as it is today; "ON" lets both
-plan Sundays.
+the student and the coach are free then (27 of 619 in the recorded month). The button therefore has three states: **not pressed yet** = each
+engine as it is today (Clevermate now), **OFF** = no regular Sunday class in either engine, **ON** = both plan Sundays.
 
 Chosen already (safe and reversible; recorded in `DECISIONS.md`):
 
@@ -95,3 +95,77 @@ The numbers every later step is compared with:
 | Database tests | 366 passed, 0 failed |
 | Scheduler tests | 739 passed, 1 skipped, 0 failed |
 | KPI gate | 3 of 3 scenarios pass (v1, v2, v2 with coach limits) |
+
+## 7. Where it stands (2026-12-16): step 1 done, step 2 next
+
+Read before continuing: the prompt, `docs/features/14_dynamic_academy_config.md` (the model) and `docs/reference/MAP_dynamic_config.md`
+(where every fixed value is).
+
+**Step 1, built:** migration `20261231180000_dynamic_config_model.sql`; the template file; types in `web/shared/academyConfig.ts`; the
+engine's defaults file and new settings (stored and passed on, **not used by any engine code yet**); `config_version` in every build;
+`npm run db:migrate:dry`. No new page or route: the new settings get their pages in step 6.
+
+**Results of step 1** (compare with section 6; the next step is compared with these):
+
+| Check | Result |
+|---|---|
+| Golden snapshot | 547 of 547 identical for both configurations, also with the new configuration and the old engine |
+| Scheduler tests on SQLite | 764 passed, 2 skipped (739 + 4 of step 0 + 21 new; one new test runs on Postgres only) |
+| Scheduler tests on Postgres | 752 passed, 14 skipped (they use SQLite files of their own) |
+| KPI gate | 3 of 3 pass, baseline not changed |
+| Web lint; offline security; unit tests | clean; 54 passed; 226 passed |
+| Database tests | 381 passed (366 + 1 of step 0 + 7 configuration + 7 dry run) |
+
+The three Postgres tests added last (the engine reads the new settings through the database view; both engines record the version) were run
+with their own file and four related ones; the complete run before them had 749 passed and 16 skipped.
+
+**Waiting for the owner:** the dry run and the migration on the live database. Both were rehearsed on throw-away databases only. Order and
+what a correct report looks like: `docs/DEPLOYMENT.md`, "Dynamic academy, step 1".
+
+**Step 2, levels and batch types, in this order:**
+
+1. Own migration file: the CHECKs on levels 1–10 and on the letters I / S / G (lists in the map, section 2) follow the configuration;
+   `academy_config_save` can add and hide levels and types. Never edit the file of step 1.
+2. Engine: one function finds a batch type (rule below) and replaces reading the first letter; `G` / `L` / `I` in `config.py`,
+   `clevermate_config.py`, the models, `scheduler.py` and `main.py` come from the configuration. Hidden types are left out of the engine's
+   list. `under_size_policy` starts to work, with the new value `allow`.
+3. Web: `BatchCode`, `ACADEMY_LEVELS` and `web/shared/levels.ts` follow the configuration.
+4. The guard that counts the remaining fixed values.
+5. A made-up academy with 12 levels and 5 types builds a month in both engines.
+
+**Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
+
+| | Engine v1 | Engine v2 |
+|---|---|---|
+| Closed Sunday, no published month | nothing | nothing |
+| Closed Wednesday after a published month | 44 of 46 classes stay | all 52 classes stay |
+| Closed Sunday after a published month | all 8 regular classes stay, no tournament | no tournament (it has no regular Sunday class) |
+
+All classes that stay are exact repeats from the published month (same time, coach and students); nothing new is placed there. Step 4 has to
+stop them, which is a change of behaviour with its own test: the golden snapshot can't notice it, because the Clevermate standard has every
+day open.
+
+**For every step that takes a field out of the engine's configuration** (step 4: `friday_levels`, `friday_slot`): `original_form` must put
+the old value back, or every built month turns "Out of date".
+
+**Seen, not changed:** the fingerprint of a build is worked out when the build ends. A setting changed during the 10–30 seconds of a build
+makes the month look up to date although it was built with the earlier settings. This was so before; `config_version` now tells them apart.
+
+**Design rules agreed for this and the later steps:**
+
+- One place to write each setting at any time. `academy_hours` and the morning columns stay the source until step 4 brings named windows and
+  the engine rules table. The fixed lists (levels 1–10, I / S / G) are opened in step 2, not before.
+- Each step has its own migration file, named after the previous one: a migration runs once, by name, so a file that may already have run is
+  never edited. Going live is always database, then engine, then web. So keys are only added, and the engine must accept both
+  `config_before.json` and the new document.
+- One key per fact: `tournament_day` says whether a level plays, `tournaments.batch_types` which types play, the engine rule `makeup_policy`
+  how make-up classes work. The academy's name stays in `app_settings`.
+- New tables have `academy_id` in their unique keys from the start.
+- The template is a file checked by a test; configuration version 1 is never rewritten.
+- Step 2: a batch type is found by its exact code, engine code, other spelling or name, then by the first word, then by the longest code the
+  text starts with. Codes and spellings are unique across types. From step 2 on a guard counts the remaining fixed values, and the number may
+  only go down.
+- Step 3: the columns for a coach's own rule are already there (migration of step 1); the engine still needs a class key that tells two parallel
+  classes apart.
+- Step 6: undo merges an older version over the current one (keys it does not have keep their value; newer levels and types are hidden). A
+  coach gets only a safe part of the configuration; Settings use their own route.

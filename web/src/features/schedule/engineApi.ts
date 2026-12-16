@@ -253,6 +253,8 @@ export interface BuildSummary {
   students_short?: number;
   classes_missing?: number;
   level_mixing?: string;
+  /** Which version of the Academy Configuration the month was built with. */
+  config_version?: number;
 }
 export interface BuildResponse {
   done: boolean;

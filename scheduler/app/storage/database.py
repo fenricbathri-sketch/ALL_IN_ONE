@@ -6,6 +6,8 @@ import hashlib
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Sequence
 
+from app.academy_defaults import original_form
+
 # Local SQLite Database Path inside backend/data/. realpath, not abspath: the project root's `app` is a symlink
 # to backend/app, and when the app is started from the root (old local launcher) abspath would point at
 # the root's data/ folder instead of the real database
@@ -1017,6 +1019,8 @@ def compute_master_data_fingerprint(config_dict: Optional[Dict[str, Any]] = None
     Computes a deterministic SHA256 fingerprint representing the entire master data state:
     students, trainers, batches, and system configuration.
     Used for schedule cache invalidation and detecting stale finalized schedules.
+    A setting the engine got later counts only when it was changed (academy_defaults.original_form): an update of the
+    engine alone never makes a built month out of date.
     """
     target_path = db_path or get_db_path()
     init_db(target_path)
@@ -1049,7 +1053,7 @@ def compute_master_data_fingerprint(config_dict: Optional[Dict[str, Any]] = None
         "students": stu_repr,
         "coaches": coach_repr,
         "batches": batch_repr,
-        "config": cfg_val
+        "config": original_form(cfg_val)
     }, sort_keys=True)
 
     return hashlib.sha256(raw_payload.encode("utf-8")).hexdigest()

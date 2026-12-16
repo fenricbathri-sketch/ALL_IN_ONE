@@ -13,14 +13,17 @@ this module turns them into the engine's SystemConfig:
   * coach qualification / priority, windows, daily and monthly limits, preferred timing from the coach accounts
   * tournament rules (each level its own Sunday tournament), coordinator / exclusions from settings (empty by default)
   * the quota mode (fixed 12) and the pattern source (the latest locked month)
+  * the rules of docs/features/14_dynamic_academy_config.md: coach rules, timetable style, tournament switches, the rules
+    of each batch type; a setting the configuration does not have = the Clevermate standard (app/academy_defaults.py)
 """
 import hashlib
 import json
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.academy_defaults import BATCH_TYPE_RULES, STANDARD, with_standard
 from app.config import (
-    CONFIG_SCHEMA_VERSION, BatchConfig, CoachDayWindow, CoachScheduleLimits, SlotRule, SundayConfig, SystemConfig,
-    TournamentConfig, TournamentGroup, WEEKDAY_NAMES, canonical_coach_name, get_default_rules_registry
+    CONFIG_SCHEMA_VERSION, BatchConfig, CoachDayWindow, CoachRules, CoachScheduleLimits, SlotRule, SundayConfig, SystemConfig,
+    TimetableRules, TournamentConfig, TournamentGroup, WEEKDAY_NAMES, canonical_coach_name, get_default_rules_registry
 )
 
 MORNING_NOTE = "morning"
@@ -54,8 +57,9 @@ def _starts(opens: int, closes: int, duration: int, step: int) -> List[int]:
 
 def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], base: Optional[SystemConfig] = None) -> SystemConfig:
     """The engine configuration for Clevermate's academy. `base` keeps the admin's rule switches (enabled / hard / soft)."""
-    duration = int(cm.get("class_minutes") or 60)
-    step = int(cm.get("slot_step_minutes") or 60)
+    cm = with_standard(cm)
+    duration = int(cm["class_minutes"])
+    step = int(cm["slot_step_minutes"])
 
     levels = sorted([l for l in cm.get("levels", []) if l.get("active", True)], key=lambda l: (l.get("sort_order") or l["number"], l["number"]))
     names = [f"Level {l['number']}" for l in levels]
@@ -65,19 +69,18 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
     # Batch types (engine codes G / L / I)
     batch_types: Dict[str, BatchConfig] = {}
     labels: Dict[str, str] = {}
-    for b in cm.get("batch_types", []):
+    listed = {b["code"] for b in cm["batch_types"]}
+    for b in cm["batch_types"] + [x for x in STANDARD["batch_types"] if x["code"] not in listed]:  # (always all three until build step 2)
         code = b.get("engine_code") or {"S": "L"}.get(b["code"], b["code"])
-        batch_types[code] = BatchConfig(symbol=code, name=b["name"], min_capacity=int(b["min_size"]), max_capacity=int(b["max_size"]))
+        batch_types[code] = BatchConfig(symbol=code, name=b["name"], min_capacity=int(b["min_size"]), max_capacity=int(b["max_size"]),
+                                        **{k: b[k] for k in BATCH_TYPE_RULES})
         labels[code] = b["name"]
-    for code, (name, lo, hi) in {"G": ("Group", 7, 8), "L": ("Squad", 4, 4), "I": ("Individual", 1, 1)}.items():
-        batch_types.setdefault(code, BatchConfig(symbol=code, name=name, min_capacity=lo, max_capacity=hi))
-        labels.setdefault(code, name)
 
     # Hours → slot table (+ morning starts, permission-only, granted to Morning students)
     hours = {int(h["weekday"]): h for h in cm.get("hours", [])}
-    morning = cm.get("morning") or {}
-    m_days = set(int(d) for d in morning.get("days", [])) if morning.get("enabled") else set()
-    m_open, m_close = _minutes(morning.get("opens")), _minutes(morning.get("closes"))
+    morning = cm["morning"]
+    m_days = set(int(d) for d in morning["days"]) if morning["enabled"] else set()
+    m_open, m_close = _minutes(morning["opens"]), _minutes(morning["closes"])
     slot_table: Dict[str, List[SlotRule]] = {}
     latest_end: Dict[str, str] = {}
     weekday_labels: List[str] = []
@@ -91,7 +94,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
             rules += [SlotRule(start=_clock(t), standard=True) for t in _starts(_minutes(h["opens"]), _minutes(h["closes"]), duration, step)]
             latest_end[day] = h["closes"]
         elif wd in m_days and m_close is not None:
-            latest_end[day] = morning.get("closes")
+            latest_end[day] = morning["closes"]
         else:
             latest_end[day] = "00:00"
         slot_table[day] = rules
@@ -101,7 +104,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
             if lab not in target:
                 target.append(lab)
     sat = [_label(_minutes_from_clock(r.start), duration) for r in slot_table.get("Saturday", []) if r.standard]
-    sunday = hours.get(6) or {}
+    sunday, usual_sunday = hours.get(6) or {}, STANDARD["hours"][6]
 
     # Coaches: qualification / priority, windows, limits, preferred timing (accounts only; name-only Excel trainers
     # keep their master-data limits)
@@ -139,36 +142,39 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
     teaching = {k for ks in coach_priority.values() for k in ks}
 
     # Tournaments: each eligible level its own group unless the academy grouped levels
-    t = cm.get("tournaments") or {}
+    t = cm["tournaments"]
     groups: Dict[str, List[str]] = {}
     for l in levels:
         if l.get("tournament_day") == "sunday":
             gid = f"T{l.get('tournament_group') or l['number']}"
             groups.setdefault(gid, []).append(f"Level {l['number']}")
-    bt_codes = [{"S": "L"}.get(b, b) for b in t.get("batch_types", ["I", "S", "G"])]
+    bt_codes = [{"S": "L"}.get(b, b) for b in t["batch_types"]]
     coordinator = (cm.get("coordinator_key") or "").strip().upper()
     excluded = [str(k).upper() for k in cm.get("tournament_excluded_keys") or []]
     lowest = [str(k).upper() for k in cm.get("tournament_lowest_keys") or []]
     tournament_only = [str(k).upper() for k in cm.get("tournament_only_keys") or []]
     tournament_rules = TournamentConfig(
+        enabled=t["enabled"],
+        sunday_enabled=t["sunday_enabled"],
+        per_student_per_month=t["per_student_per_month"],
         eligible_levels=[f"Level {l['number']}" for l in levels if l.get("tournament_day") == "sunday"],
         eligible_batch_types=bt_codes,
         groups=[TournamentGroup(group_id=g, levels=v) for g, v in groups.items()],
-        sunday_slots=[_clock(_minutes(x)) for x in t.get("sunday_slots", [])],
-        hard_cutoff=sunday.get("closes") or "15:00",
-        min_size=int(t.get("min_size") or 2),
-        max_size=int(t.get("max_size") or 20),
+        sunday_slots=[_clock(_minutes(x)) for x in t["sunday_slots"]],
+        hard_cutoff=sunday.get("closes") or usual_sunday["closes"],  # (a closed Sunday has no hours)
+        min_size=int(t["min_size"]),
+        max_size=int(t["max_size"]),
         friday_levels=[f"Level {l['number']}" for l in levels if l.get("tournament_day") == "friday"],
         primary_coordinator=coordinator,
-        primary_coordinator_min_per_sunday=int(t.get("coordinator_min_per_sunday") or 0),
-        primary_coordinator_max_per_sunday=int(t.get("coordinator_max_per_sunday") or 0),
+        primary_coordinator_min_per_sunday=int(t["coordinator_min_per_sunday"]),
+        primary_coordinator_max_per_sunday=int(t["coordinator_max_per_sunday"]),
         level_coordinators={},
         lowest_priority_coaches=lowest,
         excluded_coaches=excluded,
     )
     non_teaching = list(tournament_only) + ([coordinator] if coordinator and coordinator not in teaching else [])
 
-    sch = cm.get("scheduling") or {}
+    sch = cm["scheduling"]
     # Holidays and coach leave (Group D): dates the engine never plans a class on (whole academy or some coaches)
     closures = []
     for x in cm.get("closures") or []:
@@ -181,13 +187,18 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
     cfg = SystemConfig(
         profile="clevermate",
         config_schema_version=CONFIG_SCHEMA_VERSION,
+        config_version=cm.get("version"),
+        coach_rules=CoachRules(**cm["coach_rules"]),
+        timetable=TimetableRules(**cm["timetable"]),
+        max_classes_per_student_per_day=sch["max_classes_per_student_per_day"],
+        regular_classes_on_sunday=sch["regular_classes_on_sunday"],
         student_levels=names,
         level_groups=level_groups,
         isolated_levels=isolated,
-        level_mixing=sch.get("level_mixing") or "straight",
+        level_mixing=sch["level_mixing"],
         non_teaching_staff=non_teaching,
         coach_name_aliases=aliases,
-        quota_mode="dynamic" if sch.get("quota_mode") == "usual_weekdays" else "fixed",
+        quota_mode="dynamic" if sch["quota_mode"] == "usual_weekdays" else "fixed",
         pattern_source="latest_locked",
         batch_type_labels=labels,
         short_by_wording=True,
@@ -197,8 +208,8 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         sunday_slots=sunday_labels,
         saturday_peak_slots=sat,
         sunday_rules=SundayConfig(
-            start_time=sunday.get("opens") or "09:00",
-            max_end_time=sunday.get("closes") or "15:00",
+            start_time=sunday.get("opens") or usual_sunday["opens"],
+            max_end_time=sunday.get("closes") or usual_sunday["closes"],
             excluded_tournament_coaches=excluded,
             excluded_tournament_levels=[f"Level {l['number']}" for l in levels if l.get("tournament_day") != "sunday"],
         ),
@@ -211,7 +222,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         absolute_schedule_derived_coaches=[],
         tournament_rules=tournament_rules,
         closures=closures,
-        tournament_mode="manual" if t.get("mode") == "manual" else "automatic",
+        tournament_mode="manual" if t["mode"] == "manual" else "automatic",
         tournaments_auto_from=auto_from,
         rules_registry=_registry(base),
     )
@@ -244,7 +255,7 @@ def _describe_rules(cfg: SystemConfig, cm: Dict[str, Any]):
     bt = cfg.batch_types
     sun = next((h for h in cm.get("hours", []) if int(h["weekday"]) == 6), {}) or {}
     mon = next((h for h in cm.get("hours", []) if int(h["weekday"]) == 0), {}) or {}
-    quota = (cm.get("scheduling") or {}).get("monthly_quota", 12)
+    quota = cm["scheduling"]["monthly_quota"]
     hrs = lambda h: f"{h.get('opens')}–{h.get('closes')}" if h.get("is_open") else "closed"
     texts = {
         "RULE_BATCH_CAPACITY": f"Students per class by batch type: {bt['G'].name} {bt['G'].min_capacity}–{bt['G'].max_capacity}, "

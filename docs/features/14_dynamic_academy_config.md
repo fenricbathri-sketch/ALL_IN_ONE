@@ -1,0 +1,141 @@
+# 14. Dynamic academy configuration
+
+Any academy describes how it works in Settings; the scheduling engine and every page run only from that description. Built from
+`prompts/DYNAMIC_ACADEMY_ENGINE_PROMPT.md`; plan and progress in `docs/PLAN_DYNAMIC_ACADEMY.md`; every page, route and endpoint in
+`docs/CONFIG_COVERAGE.md`. Our own academy is the saved template **Clevermate standard**.
+
+## 1. Rules of the model
+
+1. **One store, one document.** Settings live in the tables below. `public.academy_config_json()` turns them into one JSON document; the web
+   reads it through `server/core/config.ts`, the engine through `scheduler/app/clevermate_config.py`. Nobody reads a setting anywhere else.
+2. **One writer.** `public.academy_config_save()` checks, previews, versions and audits every change in one transaction.
+3. **Adding never breaks.** New keys are only added, so the database, the engine and the web can be updated one after the other.
+   - *Saving:* a new key that is missing keeps its value (`app_private.cfg_complete`). That covers the topics `basics`, `coach_rules` and
+     `timetable`, single keys of every topic, and single keys of a listed level, batch type or weekday. A topic that existed before, or a
+     level, batch type or weekday that is not listed at all, is still an error: it would mean a broken page, not an older one.
+   - *Reading:* a key that is missing means the Clevermate standard. For the engine these values are in one file,
+     `scheduler/app/academy_defaults.py`; a test compares them with `web/shared/academyTemplates/clevermate_standard.json`.
+4. **Nothing in use is deleted.** A level or batch type is hidden (`active = false`); the preview lists who must move first.
+5. **Undo** puts an older version through the same check, preview and save.
+6. **Every build names its version.** `config_version` is in the engine's answer and in `schedule_months.build_summary`. It is not a
+   setting: a new version with the same settings does not make a built month "Out of date".
+7. **A new setting does not make old months "Out of date".** The engine compares a built month with today's settings by a fingerprint. A
+   setting added after step 0 counts only when it differs from the standard (`ADDED_SETTINGS` and `original_form` in
+   `academy_defaults.py`). A step that takes a field away must put the old value back there.
+
+## 2. The document
+
+Value in the last column = Clevermate standard.
+
+### 2.1 `basics` (`academy_settings`)
+
+| Key | Meaning | Values | Standard |
+|---|---|---|---|
+| `mode` | How classes are held | `online`, `offline`, `hybrid` | `online` |
+| `timezone` | What "today" and every printed time follow | any IANA zone | `Asia/Kolkata` |
+| `week_starts_on` | First day of a week in week views and weekly limits | 0 Monday … 6 Sunday | 0 |
+| `level_display` | How a level is shown | `number` ("Level 3", "L3"), `name` ("Beginner") | `number` |
+| `template_key` | The template the academy started from | a template key | `clevermate_standard` |
+| `setup_done` | The setup wizard was finished or skipped | yes / no | yes |
+
+The academy's name stays in Settings → Academy (`app_settings.academy_name`).
+
+### 2.2 `levels` (`curriculum_levels`, 1 to 50)
+
+| Key | Meaning | Standard |
+|---|---|---|
+| `number` | Stable key, never changes | 1–10 |
+| `name`, `short_code` | Shown names ("Tactics Starter", "L3"). No two levels have the same short name; empty = `L` + number | the curriculum's names, `L1`–`L10` |
+| `sort_order` | Order in every list; also what "next level" means | 1–10 |
+| `rating_min`, `rating_max` | Suggests a level for a new student | empty |
+| `isolated` | Never shares a class with another level | 1 and 2 |
+| `tournament_day` | `sunday` = plays the regular tournaments, `none` = does not | 3–10 `sunday` |
+| `tournament_group` | Levels with the same number play together | empty (each its own) |
+| `active` | Hidden when off | all on |
+
+### 2.3 `batch_types` (`academy_batch_types`, any number)
+
+| Key | Meaning | Standard (Individual / Squad / Group) |
+|---|---|---|
+| `code` | 1–4 letters, never changes | `I` / `S` / `G` |
+| `engine_code` | The code stored in built schedules; equals `code` for new types | `I` / `L` / `G` |
+| `aliases` | Other spellings accepted in imports | – / `L` / – |
+| `name` | Shown name | |
+| `min_size`, `max_size` | Students per class | 1–1 / 4–4 / 7–8 |
+| `one_on_one` | The coach has only this student | yes / no / no |
+| `under_size_policy` | Fewer than `min_size`: `flag` (allowed, shown in the Action Center), `block` (the engine builds none), `allow` (not shown). Not used by the engine until step 2, which also adds `allow` | `flag` |
+| `monthly_quota` | Classes a month for this type; empty = the academy's | empty |
+| `class_minutes` | Length for this type; empty = the window's or the academy's | empty |
+| `level_mixing` | `same_level`, `neighbour_levels`, `any`; empty = the academy's | empty |
+| `can_run_parallel` | May run beside another class of the same coach | no |
+| `distribution_weight` | Above 1: these students are placed earlier | 1 |
+| `fill_order` | `fill_existing_first` or `balance_sizes` | `fill_existing_first` |
+| `student_id_prefix` | Start of new student IDs; empty = `CM` + code | empty |
+| `sort_order`, `active` | Order; hidden when off | 1 / 2 / 3, on |
+
+Batch types never mix. Which types play tournaments is `tournaments.batch_types` (one place only).
+
+### 2.4 `hours`, `morning` and `windows` (`academy_hours`, `academy_settings`; `academy_slot_windows` from build step 4)
+
+Until build step 4, `hours` (one opening and closing time per weekday) and `morning` are the only source, as today, and `windows` does not
+exist. The rest of this section describes step 4.
+
+`hours[].is_open` is the weekly day-off switch: nothing of any kind is to be planned on a closed weekday. **That is the target of step 4,
+not how it works today:** both engines place no new class and no automatic tournament on a closed weekday, but classes repeated from a
+published month stay there (measured in `docs/PLAN_DYNAMIC_ACADEMY.md`, section 7). `windows` is a list per weekday:
+
+| Key | Meaning |
+|---|---|
+| `weekday`, `name`, `opens`, `closes` | Any number per day: Morning, Afternoon, Evening or own names; they never overlap |
+| `kind` | `standard`, or `permission_only` (only students who prefer mornings or have an exception) |
+| `class_minutes`, `slot_step_minutes` | Empty = the academy's `class_minutes` and `slot_step_minutes` (60 and 60) |
+| `batch_types`, `levels` | Only these may use the window; empty = all |
+| `active` | Off = kept, but not used |
+
+Standard: Monday–Saturday 17:00–21:00, Sunday 09:00–15:00, and a switched-off permission-only Morning window 06:00–08:00
+Monday–Saturday. From step 4 on, `hours[].opens` / `closes` and `morning` are derived from the windows and stay in the document for older
+readers.
+
+### 2.5 `coach_rules` (`academy_settings`; per coach in `coach_scheduling`)
+
+| Key | Meaning | Standard |
+|---|---|---|
+| `one_class_at_a_time` | A coach teaches one class at a time | yes |
+| `max_parallel_classes` | Most classes at the same minute when it is off | 2 (2–6) |
+| `max_students_at_once` | Most students of those classes together; empty = no limit | empty |
+| `parallel_same_level_only` | Parallel classes have the same level | yes |
+
+Only types with `can_run_parallel` may be doubled; a `one_on_one` class always has the coach alone. A coach may have `parallel_mode`
+(`academy_default`, `one_only`, `parallel`) and own limits.
+
+### 2.6 `tournaments` (`academy_settings`)
+
+| Key | Meaning | Standard |
+|---|---|---|
+| `enabled` | Master switch; off = no tournaments anywhere | yes |
+| `sunday_enabled` | The regular tournaments, always on Sunday | yes |
+| `mode` | `automatic` (the engine builds them), `manual` | `automatic` |
+| `sunday_slots`, `min_size`, `max_size`, `batch_types` | Start times, players, who plays | 9:00, 10:00, 11:00; 2–20; all |
+| `every_sunday`, `per_student_per_month` | Every Sunday of the month, or at most this many a month for each student (empty = no limit) | yes, empty |
+| `coordinator_*`, `excluded_profile_ids`, `lowest_priority_profile_ids` | Who runs them | none |
+| `grand` | `enabled`, `groups`, `starts`, `ends`, `date_rule` (`by_hand` or e.g. last Saturday) | on, 3–6 and 7–10, 19:00–20:30, by hand |
+
+A class on any day can be marked "Tournament class" by hand while the master switch is on.
+
+### 2.7 `scheduling` and `timetable` (`academy_settings`)
+
+| Key | Meaning | Standard |
+|---|---|---|
+| `monthly_quota`, `quota_mode` | Classes a month; fixed or following the usual weekdays | 12, `fixed` |
+| `level_mixing` | `straight` (own level only) or `mixed` (one level apart when nothing else fits) | `straight` |
+| `tournaments_count_in_quota` | A tournament uses one class of the quota | yes |
+| `max_classes_per_student_per_day` | | 1 |
+| `regular_classes_on_sunday` | yes = both engines plan Sundays; no = neither does; empty = as each engine does today (v2 none, v1 a free Sunday hour) | empty |
+| `timetable.style` | `build`, `follow` (the uploaded timetable is locked and repeated), `mixed` (locked batches first) | `build` |
+| `timetable.new_students_policy` | `engine_places` or `fill_free_seats_first` | `engine_places` |
+
+### 2.8 `engine_rules` (`academy_engine_rules`, one row per rule; from build step 4)
+
+Until then the rules stay in `engine_policy` and in the engine's own settings. Each row holds the rule's key, group, name, plain meaning, kind, default, smallest and largest value, and the academy's value. The Settings
+page lists the rows; nothing is written by hand. The document carries `{key: value}`. The earlier `engine_policy` row and the engine's own
+"objective weights" move here.

@@ -79,11 +79,14 @@ export interface TestDb {
 
 export const MIGRATIONS_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../../supabase/migrations');
 
-export async function createTestDb(): Promise<TestDb> {
+/** before: run something just before one migration, e.g. to give an academy its own settings first (then the rest is applied). */
+export async function createTestDb(before?: { migration: string; run: (db: PGlite) => Promise<void> }): Promise<TestDb> {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(PLATFORM_STUBS);
   const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+  if (before && !files.includes(before.migration)) throw new Error(`There is no migration ${before.migration}.`);
   for (const f of files) {
+    if (f === before?.migration) await before.run(db);
     const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
     try {
       await db.exec(sql);

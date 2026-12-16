@@ -695,11 +695,13 @@ def run_scheduler(
             unscheduled_records=[],
             coach_schedule=[],
             created_at=datetime.datetime.now().isoformat(),
-            status="Empty"
+            status="Empty",
+            config_version=config.config_version
         )
 
     res = _run_engine(students, coaches, start_date, end_date, config, schedule_id, True, reschedule_student_ids,
                       engine=engine, collector=collector, owed=owed)
+    res.config_version = config.config_version
 
     violations = validate_schedule_integrity(students, coaches, res, config)
     if violations:

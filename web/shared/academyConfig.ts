@@ -2,6 +2,8 @@
  * Academy Configuration — types and pure helpers shared by web/server and the browser.
  * The data comes from public.academy_config_json(); presets and start times are DERIVED from the hours, so when the
  * academy changes its hours every availability preset changes with them (owner decision 2026-11-16).
+ * Every setting is described in docs/features/14_dynamic_academy_config.md. The ones marked "?" were added later: a missing
+ * one means the Clevermate standard (shared/academyTemplates/clevermate_standard.json).
  */
 
 export type BatchCode = 'I' | 'S' | 'G';
@@ -17,6 +19,18 @@ export interface BatchTypeConfig {
   aliases: string[];
   engine_code: 'I' | 'L' | 'G';
   sort_order: number;
+  /** null = the academy's number of classes a month. */
+  monthly_quota?: number | null;
+  /** null = the academy's class length. */
+  class_minutes?: number | null;
+  /** null = the academy's rule (scheduling.level_mixing). */
+  level_mixing?: 'same_level' | 'neighbour_levels' | 'any' | null;
+  can_run_parallel?: boolean;
+  distribution_weight?: number;
+  fill_order?: 'fill_existing_first' | 'balance_sizes';
+  /** null = CM + the code. */
+  student_id_prefix?: string | null;
+  active?: boolean;
 }
 
 export interface LevelConfig {
@@ -24,9 +38,13 @@ export interface LevelConfig {
   name: string;
   sort_order: number;
   isolated: boolean;
-  tournament_day: 'none' | 'sunday' | 'friday';
+  /** The regular tournaments are on Sunday (owner 2026-12-16); one on another day is added by hand. */
+  tournament_day: 'none' | 'sunday';
   tournament_group: number | null;
   active: boolean;
+  short_code?: string;
+  rating_min?: number | null;
+  rating_max?: number | null;
 }
 
 export interface DayHours {
@@ -44,19 +62,40 @@ export interface AcademyConfig {
   class_minutes: number;
   slot_step_minutes: number;
   morning: { enabled: boolean; days: number[]; opens: string; closes: string };
+  basics?: {
+    mode: 'online' | 'offline' | 'hybrid';
+    timezone: string;
+    /** 0 = Monday … 6 = Sunday */
+    week_starts_on: number;
+    level_display: 'number' | 'name';
+    template_key: string;
+    setup_done: boolean;
+  };
+  coach_rules?: {
+    one_class_at_a_time: boolean;
+    max_parallel_classes: number;
+    max_students_at_once: number | null;
+    parallel_same_level_only: boolean;
+  };
   tournaments: {
+    enabled?: boolean;
+    sunday_enabled?: boolean;
     mode: 'automatic' | 'manual';
     sunday_slots: string[];
     min_size: number;
     max_size: number;
     batch_types: BatchCode[];
     every_sunday: boolean;
+    per_student_per_month?: number | null;
     coordinator_profile_id: string | null;
     coordinator_min_per_sunday: number;
     coordinator_max_per_sunday: number;
     excluded_profile_ids: string[];
     lowest_priority_profile_ids: string[];
-    grand: { enabled: boolean; groups: number[][]; starts: string; ends: string };
+    /** The first month ("2027-01") the engine builds them for. */
+    auto_from?: string | null;
+    /** date_rule: "by_hand" or e.g. "last_saturday". */
+    grand: { enabled: boolean; groups: number[][]; starts: string; ends: string; date_rule?: string };
   };
   scheduling: {
     monthly_quota: number;
@@ -64,6 +103,13 @@ export interface AcademyConfig {
     level_mixing: 'straight' | 'mixed';
     pattern_source: 'latest_published';
     tournaments_count_in_quota: boolean;
+    max_classes_per_student_per_day?: number;
+    /** null = not chosen yet: each engine as it is today (docs/features/14 §2.7). */
+    regular_classes_on_sunday?: boolean | null;
+  };
+  timetable?: {
+    style: 'build' | 'follow' | 'mixed';
+    new_students_policy: 'engine_places' | 'fill_free_seats_first';
   };
   updated_at?: string;
 }
@@ -78,8 +124,7 @@ export function tournamentEligibility(config: AcademyConfig | null | undefined, 
   const typeName = batchTypeName(config, batchType);
   if (!rule || rule.tournament_day === 'none') return { eligible: false, text: `Level ${level} plays no tournaments.` };
   if (!config.tournaments.batch_types.includes(batchType)) return { eligible: false, text: `${typeName} students do not play the academy's tournaments.` };
-  const day = rule.tournament_day === 'friday' ? 'Friday' : 'Sunday';
-  return { eligible: true, text: `Plays the ${day} tournament${rule.tournament_group ? ` (group ${rule.tournament_group})` : ''}, own level only — inside the monthly classes.` };
+  return { eligible: true, text: `Plays the Sunday tournament${rule.tournament_group ? ` (group ${rule.tournament_group})` : ''}, own level only — inside the monthly classes.` };
 }
 
 export interface ImpactItem {

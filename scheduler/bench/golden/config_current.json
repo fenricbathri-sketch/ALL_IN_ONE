@@ -1,43 +1,81 @@
 {
+ "basics": {
+  "level_display": "number",
+  "mode": "online",
+  "setup_done": true,
+  "template_key": "clevermate_standard",
+  "timezone": "Asia/Kolkata",
+  "week_starts_on": 0
+ },
  "batch_types": [
   {
+   "active": true,
    "aliases": [],
+   "can_run_parallel": false,
+   "class_minutes": null,
    "code": "I",
+   "distribution_weight": 1,
    "engine_code": "I",
+   "fill_order": "fill_existing_first",
+   "level_mixing": null,
    "max_size": 1,
    "min_size": 1,
+   "monthly_quota": null,
    "name": "Individual",
    "one_on_one": true,
    "sort_order": 1,
+   "student_id_prefix": null,
    "under_size_policy": "flag"
   },
   {
+   "active": true,
    "aliases": [
     "L"
    ],
+   "can_run_parallel": false,
+   "class_minutes": null,
    "code": "S",
+   "distribution_weight": 1,
    "engine_code": "L",
+   "fill_order": "fill_existing_first",
+   "level_mixing": null,
    "max_size": 4,
    "min_size": 4,
+   "monthly_quota": null,
    "name": "Squad",
    "one_on_one": false,
    "sort_order": 2,
+   "student_id_prefix": null,
    "under_size_policy": "flag"
   },
   {
+   "active": true,
    "aliases": [],
+   "can_run_parallel": false,
+   "class_minutes": null,
    "code": "G",
+   "distribution_weight": 1,
    "engine_code": "G",
+   "fill_order": "fill_existing_first",
+   "level_mixing": null,
    "max_size": 8,
    "min_size": 7,
+   "monthly_quota": null,
    "name": "Group",
    "one_on_one": false,
    "sort_order": 3,
+   "student_id_prefix": null,
    "under_size_policy": "flag"
   }
  ],
  "class_minutes": 60,
  "closures": [],
+ "coach_rules": {
+  "max_parallel_classes": 2,
+  "max_students_at_once": null,
+  "one_class_at_a_time": true,
+  "parallel_same_level_only": true
+ },
  "coordinator_key": null,
  "hours": [
   {
@@ -89,6 +127,9 @@
    "isolated": true,
    "name": "Chess Explorer",
    "number": 1,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L1",
    "sort_order": 1,
    "tournament_day": "none",
    "tournament_group": null
@@ -98,6 +139,9 @@
    "isolated": true,
    "name": "Piece Player",
    "number": 2,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L2",
    "sort_order": 2,
    "tournament_day": "none",
    "tournament_group": null
@@ -107,6 +151,9 @@
    "isolated": false,
    "name": "Tactics Starter",
    "number": 3,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L3",
    "sort_order": 3,
    "tournament_day": "sunday",
    "tournament_group": null
@@ -116,6 +163,9 @@
    "isolated": false,
    "name": "Tactics Builder",
    "number": 4,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L4",
    "sort_order": 4,
    "tournament_day": "sunday",
    "tournament_group": null
@@ -125,6 +175,9 @@
    "isolated": false,
    "name": "Strategy Player",
    "number": 5,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L5",
    "sort_order": 5,
    "tournament_day": "sunday",
    "tournament_group": null
@@ -134,6 +187,9 @@
    "isolated": false,
    "name": "Opening Explorer",
    "number": 6,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L6",
    "sort_order": 6,
    "tournament_day": "sunday",
    "tournament_group": null
@@ -143,6 +199,9 @@
    "isolated": false,
    "name": "Opening & Tactics Player",
    "number": 7,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L7",
    "sort_order": 7,
    "tournament_day": "sunday",
    "tournament_group": null
@@ -152,6 +211,9 @@
    "isolated": false,
    "name": "Endgame Developer",
    "number": 8,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L8",
    "sort_order": 8,
    "tournament_day": "sunday",
    "tournament_group": null
@@ -161,6 +223,9 @@
    "isolated": false,
    "name": "All-Round Player",
    "number": 9,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L9",
    "sort_order": 9,
    "tournament_day": "sunday",
    "tournament_group": null
@@ -170,6 +235,9 @@
    "isolated": false,
    "name": "Competitive Player",
    "number": 10,
+   "rating_max": null,
+   "rating_min": null,
+   "short_code": "L10",
    "sort_order": 10,
    "tournament_day": "sunday",
    "tournament_group": null
@@ -191,12 +259,18 @@
  "profile": "clevermate",
  "scheduling": {
   "level_mixing": "straight",
+  "max_classes_per_student_per_day": 1,
   "monthly_quota": 12,
   "pattern_source": "latest_published",
   "quota_mode": "fixed",
+  "regular_classes_on_sunday": null,
   "tournaments_count_in_quota": true
  },
  "slot_step_minutes": 60,
+ "timetable": {
+  "new_students_policy": "engine_places",
+  "style": "build"
+ },
  "tournament_excluded_keys": [],
  "tournament_lowest_keys": [],
  "tournament_only_keys": [],
@@ -210,9 +284,11 @@
   "coordinator_max_per_sunday": 3,
   "coordinator_min_per_sunday": 2,
   "coordinator_profile_id": null,
+  "enabled": true,
   "every_sunday": true,
   "excluded_profile_ids": [],
   "grand": {
+   "date_rule": "by_hand",
    "enabled": true,
    "ends": "20:30",
    "groups": [
@@ -235,6 +311,8 @@
   "max_size": 20,
   "min_size": 2,
   "mode": "automatic",
+  "per_student_per_month": null,
+  "sunday_enabled": true,
   "sunday_slots": [
    "09:00",
    "10:00",
@@ -242,5 +320,5 @@
   ]
  },
  "tournaments_auto_from": "2027-01",
- "version": 2
+ "version": 3
 }

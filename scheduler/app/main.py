@@ -1903,8 +1903,11 @@ def build_summary(res: Dict[str, Any]) -> Dict[str, Any]:
     # Clevermate's Clear all as the build started (None = never cleared): public.schedule_month_record_build refuses a
     # build that started before the latest Clear all, so its old numbers never come back on Today
     epoch = {"data_epoch": res.get("data_epoch")} if "data_epoch" in res else {}
+    # The version of the academy's configuration this month was built with (Clevermate keeps it with the month)
+    config = {"config_version": res["config_version"]} if res.get("config_version") else {}
     return {
         **epoch,
+        **config,
         "protected": False,
         "schedule_id": res.get("schedule_id"),
         "classes": len(res.get("scheduled_classes", []) or []),

@@ -1,14 +1,19 @@
 /**
  * Applies supabase/migrations/*.sql to the NEW Supabase database, in order, once each.
  *   npm run db:migrate
+ *   npm run db:migrate:dry     what the ones not applied yet would change; nothing is saved (scripts/db/dryRun.ts)
  * Requires SUPABASE_DB_URL in .env (Project Settings → Database → Connection string).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import pg from 'pg';
+import { describe, dryRun } from './db/dryRun';
 
 dotenv.config();
+
+// `npm run db:migrate --dry-run` (without a lone --) reaches a script only as an npm setting; it must never run for real
+const DRY_RUN = process.argv.includes('--dry-run') || process.env.npm_config_dry_run === 'true';
 
 const ORIGINAL_PROJECT_GUARD = process.env.ORIGINAL_SUPABASE_PROJECT_REF?.trim();
 
@@ -29,9 +34,19 @@ async function main() {
   const dir = path.resolve('supabase/migrations');
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
 
-  const client = new pg.Client({ connectionString: dbUrl, ssl: { rejectUnauthorized: false } });
+  const local = /@(127\.0\.0\.1|localhost)[:/]/.test(dbUrl);   // a throw-away server (npm run db:test-server) has no SSL
+  const client = new pg.Client({ connectionString: dbUrl, ssl: local ? false : { rejectUnauthorized: false } });
   await client.connect();
   console.log(`Connected to project ${ref ?? '(unknown)'}.`);
+
+  if (DRY_RUN) {
+    try {
+      await showDryRun(client, dir, files);
+    } finally {
+      await client.end();
+    }
+    return;
+  }
 
   await client.query(`
     create schema if not exists app_private;
@@ -65,6 +80,21 @@ async function main() {
 
   await client.end();
   console.log('All migrations applied.');
+}
+
+async function showDryRun(client: pg.Client, dir: string, files: string[]) {
+  const { rows: [known] } = await client.query<{ yes: boolean }>(`select to_regclass('app_private.schema_migrations') is not null as yes`);
+  const applied = new Set(known.yes ? (await client.query<{ name: string }>('select name from app_private.schema_migrations')).rows.map((r) => r.name) : []);
+  const pending = files.filter((f) => !applied.has(f));
+  if (!pending.length) {
+    console.log('Every migration is already applied: nothing to try.');
+    return;
+  }
+  console.log(`DRY RUN, nothing is saved. Not applied yet: ${pending.length}`);
+  for (const f of pending) console.log(`  → ${f}`);
+  const report = await dryRun({ query: (sql) => client.query(sql) as any, exec: (sql) => client.query(sql) }, dir, pending);
+  console.log(`\n${describe(report).join('\n')}`);
+  console.log('\nEverything was rolled back. Nothing changed. To apply: npm run db:migrate');
 }
 
 main().catch((err) => {

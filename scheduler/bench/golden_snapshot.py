@@ -11,6 +11,9 @@ answer of the engine, with tournaments automatic, as the live academy runs.
     python -m bench.golden_snapshot --record --reason "…" record again: only for a change the owner approved, never to
                                                           hide a difference (docs/DECISIONS.md gets the same reason)
 
+Settings the engine got after the recording (app/academy_defaults.ADDED_SETTINGS) are taken out of its configuration before
+comparing, but only while they have their standard value, and nothing is taken out of the recording (a test checks that).
+
 What it runs on (bench/golden/):
   config_before.json    the configuration the migrations gave the engine on 2026-12-16, before the work (never changes:
                         the engine must keep accepting it, so the database can be updated before the engine)
@@ -68,6 +71,22 @@ ID_PATTERNS = [
 ]
 # Answers that are totals of this process, a live stream or the pages' files: nothing to compare
 NOT_COMPARED = {("GET", "/"), ("GET", "/{full_path}"), ("GET", "/api/events/stream"), ("GET", "/api/system/egress")}
+
+
+# What the engine's answers have since the recording, whatever the value: the version of the configuration a month was built with
+NEW_ANSWER_KEYS = {"config_version"}
+
+
+def as_recorded(obj: Any) -> Any:
+    """An answer as it would have been when the snapshot was recorded (see above)."""
+    if isinstance(obj, dict):
+        if "batch_types" in obj and "tournament_rules" in obj:   # the engine's whole configuration (three answers have it)
+            from app.academy_defaults import original_form
+            obj = original_form(obj)
+        return {k: as_recorded(v) for k, v in obj.items() if k not in NEW_ANSWER_KEYS}
+    if isinstance(obj, list):
+        return [as_recorded(v) for v in obj]
+    return obj
 
 
 def mask(obj: Any) -> Any:
@@ -958,7 +977,7 @@ def load_snapshot() -> Dict[str, Any]:
 def compare(snapshot: Dict[str, Any], answers: Dict[str, Dict[str, Any]]) -> Dict[str, List[str]]:
     """{"case/label": [what differs]} (empty = identical)."""
     found: Dict[str, List[str]] = {}
-    for case, labels in answers.items():
+    for case, labels in as_recorded(answers).items():
         before = snapshot["index"].get(case) or {}
         for label in sorted(set(before) | set(labels)):
             if label not in before:
@@ -1022,7 +1041,7 @@ def main() -> None:
         missing = uncalled(answers)
         if missing:
             print("Endpoints no case calls:", ", ".join(missing))
-        body = {"recorded_on": time.strftime("%Y-%m-%d"), "reason": args.reason.strip(), "where": here(), **pack(answers)}
+        body = {"recorded_on": time.strftime("%Y-%m-%d"), "reason": args.reason.strip(), "where": here(), **pack(as_recorded(answers))}
         with open(SNAPSHOT, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, compresslevel=9) as f:
             f.write(json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8"))
         print(f"Recorded {sum(len(v) for v in answers.values())} answers ({len(body['answers'])} different) -> {SNAPSHOT} "

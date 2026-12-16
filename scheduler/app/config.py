@@ -4,6 +4,8 @@ import os
 from typing import Dict, List, Any, Optional, Tuple
 from pydantic import BaseModel, Field, model_validator
 
+from app.academy_defaults import BATCH_TYPE_RULES, STANDARD
+
 # Staff who coordinate the academy but never teach a class. They are never assigned as a coach.
 # HOPE, the only coordinator, runs the Sunday tournaments and takes no regular classes.
 NON_TEACHING_STAFF = ["HOPE"]  # the only coordinator: tournaments only, never regular classes
@@ -112,6 +114,26 @@ class BatchConfig(BaseModel):
     name: str
     min_capacity: int
     max_capacity: int
+    # The type's own rules (docs/features/14 §2.3; None = the academy's). Followed from build steps 2 (weight, order,
+    # levels, quota, length) and 3 (parallel) of docs/PLAN_DYNAMIC_ACADEMY.md on.
+    monthly_quota: Optional[int] = BATCH_TYPE_RULES["monthly_quota"]
+    class_minutes: Optional[int] = BATCH_TYPE_RULES["class_minutes"]
+    level_mixing: Optional[str] = BATCH_TYPE_RULES["level_mixing"]
+    can_run_parallel: bool = BATCH_TYPE_RULES["can_run_parallel"]
+    distribution_weight: float = BATCH_TYPE_RULES["distribution_weight"]
+    fill_order: str = BATCH_TYPE_RULES["fill_order"]
+
+class CoachRules(BaseModel):
+    """May a coach have several classes at the same time (docs/features/14 §2.5)? Followed from build step 3 on."""
+    one_class_at_a_time: bool
+    max_parallel_classes: int
+    max_students_at_once: Optional[int]  # None = no limit
+    parallel_same_level_only: bool
+
+class TimetableRules(BaseModel):
+    """Build a timetable, or follow the academy's own (docs/features/14 §2.7)? Followed from build step 5 on."""
+    style: str                # build | follow | mixed
+    new_students_policy: str  # engine_places | fill_free_seats_first
 
 class SundayConfig(BaseModel):
     start_time: str = "09:00"
@@ -151,6 +173,10 @@ class TournamentGroup(BaseModel):
 
 class TournamentConfig(BaseModel):
     """Sunday / Friday tournament system, separate from regular classes."""
+    # The academy's switches and limit (docs/features/14 §2.6; None = no limit). Followed from build step 4 on.
+    enabled: bool = STANDARD["tournaments"]["enabled"]
+    sunday_enabled: bool = STANDARD["tournaments"]["sunday_enabled"]
+    per_student_per_month: Optional[int] = STANDARD["tournaments"]["per_student_per_month"]
     eligible_levels: List[str] = [
         "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1", "Early Intermediate 2", "Intermediate 1"
     ]
@@ -608,6 +634,16 @@ class SystemConfig(BaseModel):
     tournament_mode: str = "automatic"
     tournaments_auto_from: Optional[str] = None
 
+    # Dynamic academy configuration (docs/features/14). A setting added here belongs in academy_defaults.ADDED_SETTINGS.
+    # The version of the configuration this was made from; every build records it. Not a setting, so it is never in a dump:
+    # a new version with the same settings gives the same fingerprint.
+    config_version: Optional[int] = Field(default=None, exclude=True)
+    coach_rules: CoachRules = Field(default_factory=lambda: CoachRules(**STANDARD["coach_rules"]))
+    timetable: TimetableRules = Field(default_factory=lambda: TimetableRules(**STANDARD["timetable"]))
+    # Followed from build step 4 on. Sunday: None = not chosen, each engine as before; False = none; True = both engines
+    max_classes_per_student_per_day: int = STANDARD["scheduling"]["max_classes_per_student_per_day"]
+    regular_classes_on_sunday: Optional[bool] = STANDARD["scheduling"]["regular_classes_on_sunday"]
+
     student_levels: List[str] = [
         "Basic 1",
         "Basic 2",
@@ -766,9 +802,10 @@ class SystemConfig(BaseModel):
                 i_min = r.params.get("i_min", self.batch_types["I"].min_capacity)
                 i_max = r.params.get("i_max", self.batch_types["I"].max_capacity)
 
-                self.batch_types["G"] = BatchConfig(symbol="G", name="Group Batch", min_capacity=g_min, max_capacity=g_max)
-                self.batch_types["L"] = BatchConfig(symbol="L", name="Limited Students Batch", min_capacity=l_min, max_capacity=l_max)
-                self.batch_types["I"] = BatchConfig(symbol="I", name="Individual Batch", min_capacity=i_min, max_capacity=i_max)
+                for code, name, lo, hi in (("G", "Group Batch", g_min, g_max), ("L", "Limited Students Batch", l_min, l_max),
+                                           ("I", "Individual Batch", i_min, i_max)):
+                    sizes = {"symbol": code, "name": name, "min_capacity": lo, "max_capacity": hi}
+                    self.batch_types[code] = BatchConfig(**{**self.batch_types[code].model_dump(), **sizes})  # keeps the type's own rules
 
             elif r.rule_id == "RULE_SUNDAY_TOURNAMENT" and r.params:
                 max_end = r.params.get("max_end_time", self.sunday_rules.max_end_time)

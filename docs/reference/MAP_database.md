@@ -210,7 +210,7 @@ Views:
 | `can_edit_class`, `set_class_topics`, `copy_class_topics` | owner or staff | **none** |
 | `curriculum_rename_level/add/edit/delete/reorder_topics` | staff | `curriculum.*` via `curriculum_publish` |
 | `class_reports`, `search_class_reports` | active (all coaches' reports, no private notes) | — |
-| `level_from_name/to_name`, `academy_config_json`, `academy_config_errors`, `academy_time_ok`, `hhmm`, `availability_errors`, `student_missing_fields`, `audit_module`, `ist_today`, `is_time_zone` | pure | — |
+| `level_from_name/to_name`, `academy_config_json`, `academy_config_errors` (server only since 20261231180000), `academy_time_ok`, `hhmm`, `availability_errors`, `student_missing_fields`, `audit_module`, `ist_today`, `is_time_zone` | pure | — |
 | `live_version` | active | — |
 | `lock_heartbeat` | auth.uid + proof | `left_timeout` |
 | `student_academic_profile`, `student_timeline` | any active role (coach view hides admin-only parts) | — |

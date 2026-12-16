@@ -162,10 +162,9 @@ export const AcademyConfigSettings: React.FC = () => {
                   <td className="py-2 pr-2">{l.name}</td>
                   <td className="py-2 pr-2"><Toggle checked={l.isolated} onChange={(v) => up((d) => void (d.levels[i].isolated = v))} label={<span className="sr-only">Level {l.number} isolated</span>} /></td>
                   <td className="py-2 pr-2">
-                    <Select aria-label={`Level ${l.number} tournament`} value={l.tournament_day} onChange={(e) => up((d) => void (d.levels[i].tournament_day = e.target.value as any))}>
+                    <Select aria-label={`Level ${l.number} tournament`} value={l.tournament_day} onChange={(e) => up((d) => void (d.levels[i].tournament_day = e.target.value as 'none' | 'sunday'))}>
                       <option value="none">No tournaments</option>
                       <option value="sunday">Sunday, own level only</option>
-                      <option value="friday">Friday</option>
                     </Select>
                   </td>
                   <td className="py-2 pr-2"><Toggle checked={l.active} onChange={(v) => up((d) => void (d.levels[i].active = v))} label={<span className="sr-only">Level {l.number} active</span>} /></td>

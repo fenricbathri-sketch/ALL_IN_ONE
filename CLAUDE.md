@@ -43,7 +43,7 @@ Start `web/` from a copy of `legacy/manager` (it already has auth, roles, RLS, a
 ## Commands (once created)
 
 - Web: `cd web && npm install && npm run dev` (port 3000) · `npm run lint` (tsc) · `npm run build`
-- DB: `cd web && npm run db:migrate` (migrations are idempotent, applied in filename order)
+- DB: `cd web && npm run db:migrate` (migrations are idempotent, applied in filename order) · `npm run db:migrate:dry` first: what the ones not applied yet would change (rows, values, columns, the engine's configuration), everything rolled back
 - Scheduler: `cd scheduler && pip install -r requirements.txt && uvicorn app.main:app --reload --port 8000` · tests: `python -m pytest -q -p no:cacheprovider` (tests use a temp DB; never point them at a real database)
 - Security tests: `cd web && npm run test:security` (offline registry/guard suite always; live suite when Supabase keys are set). Every new route must declare `auth` (+ `page` for locked data) in `server/routes/*` — the offline suite fails otherwise.
 - Offline everything: `cd web && npm run test:offline` (security registry + unit + database tests on PGlite — no Supabase needed). DB tests: `npm run test:db`.
