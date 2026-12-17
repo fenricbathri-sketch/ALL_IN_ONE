@@ -2,7 +2,7 @@ import { ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { schedulerConfigured, schedulerFetch } from '../core/scheduler';
-import { istMonth } from '../core/dates';
+import { academyMonth } from '../core/dates';
 
 /**
  * Engine attention counts are expensive to build: one value per month AND schedule data version, for up to 5 minutes.
@@ -57,7 +57,7 @@ export const navRoutes: RouteDef[] = [
         ctx.actor.canApprove
           ? getAdmin().from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').then((r) => r.count)
           : Promise.resolve(0),
-        attentionCount(istMonth()),
+        attentionCount(academyMonth()),
       ]);
       return ok({ counts: { approvals: count || 0, attention }, can_approve: ctx.actor.canApprove });
     },

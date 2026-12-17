@@ -80,10 +80,9 @@ and `curriculum_levels.level_number`. `default_academy()` gives the one academy'
 | Chart colours | 8 slots, `web/src/components/charts/core.ts:8` |
 | Tournaments | `web/server/routes/tournaments.ts:40-49` |
 
-**India time in the web app:** `server/core/dates.ts:6`, `server/lib/compensation.ts:68`, `server/routes/` accounts:106, coachPriority:54,
-coachProfile:56, holidays:22, overview:17, studentLifecycle:38, tournaments:35; `src/lib/dateUtils.ts:16`,
-`src/features/students/lifecycle.ts:202`, `shared/coachAttendance.ts:148`; also StudentForm, AuditPage, RecentChanges, DispatchDialog,
-StudentProfilePage and the history in AcademyConfigSettings.
+**Time zone (step 7a):** `web/shared/zone.ts` (`academyToday`, `academyMonth`, `academyMinutes`, `dayStart`, `zoned`, `zoneLabel`). The server
+loads it in `ensureAcademyZone` (`server/core/config.ts`, called by `handleApiRequest`), the browser in `src/features/academy/zone.ts` at
+sign-in. Database: `public.academy_tz()` (`20261231235000_time_zone.sql` has the latest bodies of the 15 functions and 5 views that use it).
 
 ## 4. Engine (`scheduler/app`)
 
@@ -164,7 +163,7 @@ the class id (`…_2`), in the effective schedule by `date||start||coach||class 
 
 ### India time and one academy in memory
 
-`engine/clock.py:31`, `outputs/coach_ics.py:41`, `outputs/student_schedule.py:166`. One academy is kept in shared memory by `main.py`:
+The zone is in `engine/clock.py` (`set_zone`, step 7a); nothing else may ask for the date or the time. One academy is kept in shared memory by `main.py`:
 `ACTIVE_DATA`, `CURRENT_CONFIG`, `set_current_config`, `ensure_active_data` (step 9).
 
 ### Where a build's summary is kept

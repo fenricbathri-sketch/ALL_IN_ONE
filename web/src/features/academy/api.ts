@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, ApiError } from '../../lib/api';
 import type { AcademyConfig, ImpactItem } from '../../../shared/academyConfig';
 import { setBatchTypes } from './batchTypes';
+import { setAcademyZone } from '../../../shared/zone';
 
 export interface ConfigPreview {
   errors: Record<string, string>;
@@ -33,6 +34,7 @@ export async function loadAcademyConfig(force = false): Promise<AcademyConfig> {
   const p = apiFetch<{ config: AcademyConfig }>('/api/academy-config').then((r) => {
     cached = r.config;
     setBatchTypes(r.config.batch_types);
+    setAcademyZone(r.config.basics?.timezone);
     listeners.forEach((l) => l(r.config));
     return r.config;
   });
@@ -70,6 +72,7 @@ export async function saveAcademyConfig(config: AcademyConfig, version: number, 
     });
     cached = r.config;
     setBatchTypes(r.config.batch_types);
+    setAcademyZone(r.config.basics?.timezone);
     listeners.forEach((l) => l(r.config));
     return r;
   } catch (e) {

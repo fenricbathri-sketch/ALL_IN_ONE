@@ -32,7 +32,7 @@ Value in the last column = Clevermate standard.
 | Key | Meaning | Values | Standard |
 |---|---|---|---|
 | `mode` | How classes are held | `online`, `offline`, `hybrid` | `online` |
-| `timezone` | What "today" and every printed time follow | any IANA zone | `Asia/Kolkata` |
+| `timezone` | What "today" and every printed time follow, in the engine, the database, the server and the pages (Settings → Opening hours). Class times are stored as written and never shift | any IANA zone | `Asia/Kolkata` |
 | `week_starts_on` | First day of a week in week views and weekly limits | 0 Monday … 6 Sunday | 0 |
 | `level_display` | How a level is shown | `number` ("Level 3", "L3"), `name` ("Beginner") | `number` |
 | `template_key` | The template the academy started from | a template key | `clevermate_standard` |
@@ -219,6 +219,6 @@ The check is `app_private.cfg_check_not_built`; building one means taking its pa
   none can point at nothing. Time limits (`advanced`) are changed by a Super Admin only.
 - **Going back to an older version** fills the draft (`configFromVersion` in `web/shared/academyConfig.ts`); it is then checked and saved like
   any change. What the old version does not know keeps its value. A level or batch type added since is hidden. Level names and engine rules stay.
-- **Not on the page, because nothing follows them yet:** time zone, first day of the week, level shown as number or name, short level names,
+- **Not on the page, because nothing follows them yet:** first day of the week, level shown as number or name, short level names,
   rating ranges, the grand tournament's date rule, online / offline, "a tournament counts as a class" (it always does).
 - The browser can't ask the database for the document any more (it has the engine rules in it); a coach's page gets it without them.

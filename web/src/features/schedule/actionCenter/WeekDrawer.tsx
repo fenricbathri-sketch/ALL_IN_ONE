@@ -9,6 +9,7 @@ import { engine } from '../engineApi';
 import { addDays, weekStart } from '../shared';
 import { displayStudentName } from '../../../../shared/names';
 import { StudentName } from '../../students/StudentPanel';
+import { academyToday } from '../../../../shared/zone';
 
 export interface WeekTarget { type: 'student' | 'coach'; id: string; name?: string }
 
@@ -45,7 +46,7 @@ export const WeekDrawer: React.FC<{ target: WeekTarget | null; month: string; on
         <Button size="icon" variant="ghost" aria-label="Previous week" onClick={() => first && setStart(addDays(first, -7))}><ChevronLeft className="w-4 h-4" /></Button>
         <span className="text-sm text-fg-muted">Week of {first ? new Date(`${first}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '…'}</span>
         <Button size="icon" variant="ghost" aria-label="Next week" onClick={() => first && setStart(addDays(first, 7))}><ChevronRight className="w-4 h-4" /></Button>
-        <Button size="sm" variant="ghost" onClick={() => setStart(weekStart(new Date().toISOString().slice(0, 10)))}>This week</Button>
+        <Button size="sm" variant="ghost" onClick={() => setStart(weekStart(academyToday()))}>This week</Button>
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
       {!data && !error && <Skeleton lines={6} />}

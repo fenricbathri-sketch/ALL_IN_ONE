@@ -21,6 +21,7 @@ import type { RouteDef } from '../core/router';
 import { getAcademyConfig } from '../core/config';
 import { forceDeps, forceInput } from './forceDelete';
 import { checkOwnPassword } from '../core/passwordCheck';
+import { academyToday } from '../../shared/zone';
 
 /** Structured security event for the server/function logs. Never pass passwords, PINs or tokens. */
 export function securityLog(event: string, data: Record<string, unknown>) {
@@ -103,7 +104,7 @@ async function assertCanManage(actor: Actor, target: { id: string; role: Role },
 export interface CoachingImpact { upcoming_classes: number; students_assigned: number }
 async function coachingImpact(id: string): Promise<CoachingImpact> {
   const admin = getAdmin();
-  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10); // IST date
+  const today = academyToday();
   const [cls, st] = await Promise.all([
     admin.from('class_sessions').select('id', { count: 'exact', head: true }).eq('coach_id', id).gte('class_date', today).eq('status', 'scheduled'),
     admin.from('students').select('id', { count: 'exact', head: true }).eq('assigned_coach_id', id).eq('status', 'current'),

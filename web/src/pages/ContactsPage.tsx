@@ -13,6 +13,7 @@ import { contactErrors, ContactKind, EmergencyContact, emailSuggestion, FIELD_LA
 import { StudentProfileButton } from '../features/students/StudentPanel';
 import { BarChart, C, ChartCard, MeterList, SegmentedBar } from '../components/charts';
 import { useLiveVersion } from '../lib/useLiveVersion';
+import { academyToday } from '../../shared/zone';
 
 type Tab = 'students' | 'coaches';
 
@@ -372,7 +373,7 @@ const ContactCharts: React.FC<{ rows: Row[]; kind: Tab }> = ({ rows, kind }) => 
   const complete = rows.filter((r) => r.filled === r.total).length;
   const missingReq = rows.filter((r) => r.missing_required.length > 0).length;
   const births = MONTHS.map((_, i) => rows.filter((r) => /^\d{4}-\d{2}/.test(r.raw?.date_of_birth || '') && Number(String(r.raw.date_of_birth).slice(5, 7)) === i + 1).length);
-  const thisMonth = new Date().getMonth();
+  const thisMonth = Number(academyToday().slice(5, 7)) - 1;
   return (
     <div className="grid lg:grid-cols-2 gap-4 mb-4">
       <ChartCard title="How complete the cards are" subtitle={`${rows.length} ${kind}`} live={['students', 'accounts']}

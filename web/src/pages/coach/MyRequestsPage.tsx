@@ -8,6 +8,7 @@ import { BarChart, C, ChartCard, Donut, slot } from '../../components/charts';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { didNotArrive } from '../../lib/reads';
 import { todayISO } from '../../features/schedule/shared';
+import { academyZone } from '../../../shared/zone';
 
 const STATUS_COLOR: Record<string, string> = { pending: C.warning, approved: C.good, partially_approved: slot(0), rejected: C.critical, withdrawn: C.muted };
 
@@ -68,7 +69,7 @@ export const MyRequestsPage: React.FC = () => {
                     <div className="text-sm font-semibold text-fg">
                       {r.batch_label || 'Class'} · {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {clock(r.start_time)}
                     </div>
-                    <div className="text-xs text-fg-muted">Submitted {new Date(r.submitted_at).toLocaleString()}</div>
+                    <div className="text-xs text-fg-muted">Submitted {new Date(r.submitted_at).toLocaleString(undefined, { timeZone: academyZone() })}</div>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>

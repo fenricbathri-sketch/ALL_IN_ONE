@@ -3,6 +3,7 @@
  * tested offline. The same limits are checked again by the engine (scheduler/app/engine/compensation_request.py) and the
  * database (compensation_timings_ok, the requested_count check) — "1–10, enforced on both ends".
  */
+import { academyToday } from '../../shared/zone';
 
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 export type Day = (typeof DAYS)[number];
@@ -63,13 +64,10 @@ export function checkTimings(value: unknown, sundayOverride: boolean): Timings {
   return out;
 }
 
-/** Today in the academy's time zone (India), YYYY-MM-DD. */
-export function istToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+export { academyToday };
 
 /** YYYY-MM, this month or later. */
-export function checkMonth(value: unknown, today: string = istToday()): string {
+export function checkMonth(value: unknown, today: string = academyToday()): string {
   const m = String(value ?? '');
   if (!MONTH.test(m)) throw new CompensationInputError('Month must be YYYY-MM.');
   if (m < today.slice(0, 7)) throw new CompensationInputError(`${m} has passed; compensation classes go in this month or a later one.`);

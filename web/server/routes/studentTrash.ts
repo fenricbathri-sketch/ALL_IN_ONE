@@ -15,9 +15,9 @@ import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { rpc } from '../core/supabase';
 import { queueResync } from '../core/resync';
-import { istToday, monthsFrom } from './studentLifecycle';
+import { academyToday, monthsFrom } from './studentLifecycle';
 
-export const trashDeps = { rpc, queueResync, today: () => istToday() };
+export const trashDeps = { rpc, queueResync, today: () => academyToday() };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function ids(body: any): string[] {

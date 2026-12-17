@@ -33,7 +33,7 @@ import { queueResync } from '../core/resync';
 import { getAcademyConfig } from '../core/config';
 import { academyBatchCode } from '../../shared/academyConfig';
 import {
-  CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, istToday, liveState, monthLabel,
+  CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, academyToday, liveState, monthLabel,
 } from '../lib/compensation';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -80,7 +80,7 @@ async function studentCoachDb(student: string): Promise<{ assigned_coach_id: str
 
 /** Everything the handlers reach outside themselves — replaced by fakes in server/lib/compensationRoutes.test.ts. */
 export const compensationDeps = {
-  today: () => istToday(),
+  today: () => academyToday(),
   loadRequestRow, coachNames: coachNamesDb, studentCoach: studentCoachDb,
   identity, enginePost, rpc, previewChangeSet, applyChangeSet, discardChangeSet, queueResync, getAcademyConfig,
 };

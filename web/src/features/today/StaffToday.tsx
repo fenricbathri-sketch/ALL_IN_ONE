@@ -15,7 +15,7 @@ import { attendanceApi } from '../attendance/api';
 import type { QuotaRow, StatusSummary } from '../attendance/api';
 import { clock } from '../sessions/api';
 import { inr } from '../../pages/FeesPage';
-import { getAcademyTodayString } from '../../lib/dateUtils';
+import { academyToday } from '../../../shared/zone';
 import { ScheduleCard } from './ScheduleCard';
 import { MonthHealthCards } from './MonthHealth';
 import { useLiveVersion } from '../../lib/useLiveVersion';
@@ -88,9 +88,9 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
   const [quota, setQuota] = useState<QuotaRow[] | null>(null);
   const [feeBump, setFeeBump] = useState(0);
   const [recBump, setRecBump] = useState(0);
-  // The academy's date (IST), not the device's: a laptop abroad or a wrong time zone must not shift "today"
+  // The academy's date, not the device's: a laptop abroad or a wrong time zone must not shift "today"
   const now = new Date();
-  const todayStr = getAcademyTodayString(now);
+  const todayStr = academyToday(now);
   const month = todayStr.slice(0, 7);
   const monthEnd = monthEndOf(todayStr);
   const ym = { y: Number(todayStr.slice(0, 4)), m: Number(todayStr.slice(5, 7)) };

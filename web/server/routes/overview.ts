@@ -7,16 +7,14 @@ import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { loadSessions } from './sessions';
+import { academyMinutes, academyToday } from '../../shared/zone';
 
 const ACADEMIC_PARTS = ['header', 'syllabus', 'month', 'months', 'tournaments'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const pad = (n: number) => String(n).padStart(2, '0');
-/** Academy-local (India) date and time. */
-function local(now = new Date()) {
-  const d = new Date(now.getTime() + 5.5 * 3600_000);
-  return { date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, minutes: d.getUTCHours() * 60 + d.getUTCMinutes() };
-}
+/** Date and time at the academy. */
+const local = (now = new Date()) => ({ date: academyToday(now), minutes: academyMinutes(now) });
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

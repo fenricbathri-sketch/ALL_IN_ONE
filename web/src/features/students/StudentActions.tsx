@@ -14,7 +14,8 @@ import { useAcademyConfig } from '../academy/api';
 import { useBatchTypes } from '../academy/batchTypes';
 import type { PlanOption } from '../schedule/engineApi';
 import { PLAN_TABS } from '../schedule/actionCenter/OptionSets';
-import { ConvertPreview, EngineBreak, LIFECYCLE_LABEL, Lifecycle, SaveOptions, StudentLifecycleInfo, StudentStatus, addDaysISO, istToday, lifecycle, newRequestId, niceDate, resyncNote } from './lifecycle';
+import { ConvertPreview, EngineBreak, LIFECYCLE_LABEL, Lifecycle, SaveOptions, StudentLifecycleInfo, StudentStatus, addDaysISO, academyToday, lifecycle, newRequestId, niceDate, resyncNote } from './lifecycle';
+import { zoneLabel } from '../../../shared/zone';
 
 /**
  * Fix round 1 (1.1): one request id per action of an open dialog. Sent with every try, so the server never does a change
@@ -62,7 +63,7 @@ export const LifecycleBadge: React.FC<{ status?: StudentStatus | null; fallback?
   return (
     <span className="inline-flex flex-wrap gap-1">
       {l !== 'active' && <Badge tone={l === 'on_break' ? 'warning' : 'neutral'} title={l === 'on_break' && status?.break_end ? `Expected back ${niceDate(status.break_end)}` : undefined}>
-        {LIFECYCLE_LABEL[l]}{l === 'on_break' && status?.break_end ? ` · until ${niceDate(status.break_end)}${status.break_end < istToday() ? ' — confirm return' : ''}` : ''}
+        {LIFECYCLE_LABEL[l]}{l === 'on_break' && status?.break_end ? ` · until ${niceDate(status.break_end)}${status.break_end < academyToday() ? ' — confirm return' : ''}` : ''}
       </Badge>}
       {l === 'active' && status?.upcoming_break_start && <Badge tone="warning">Break from {niceDate(status.upcoming_break_start)}</Badge>}
       {status?.preference_pending && <Badge tone="primary">Preference change pending</Badge>}
@@ -174,7 +175,7 @@ export const PlanChooser: React.FC<{ plans: PlanOption[]; recommended: string | 
 // ───────────────────────────── C1 Convert ─────────────────────────────
 const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () => void; onDone: (m: string) => void }> = ({ student, to, onClose, onDone }) => {
   const types = useBatchTypes();
-  const firstDay = later(istToday(), student.joining_date);
+  const firstDay = later(academyToday(), student.joining_date);
   const [eff, setEff] = useState(firstDay);
   const [prev, setPrev] = useState<ConvertPreview | null>(null);
   const [batch, setBatch] = useState('');
@@ -213,7 +214,7 @@ const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () 
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!prev} onClick={confirm}>Confirm conversion</Button></>}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Effective date (IST)" htmlFor="cv-eff" hint={student.joining_date && student.joining_date > istToday() ? `Not before the joining date (${niceDate(student.joining_date)})` : undefined}><Input id="cv-eff" type="date" min={firstDay} value={eff} onChange={(e) => setEff(e.target.value)} /></Field>
+          <Field label={`Effective date (${zoneLabel()})`} htmlFor="cv-eff" hint={student.joining_date && student.joining_date > academyToday() ? `Not before the joining date (${niceDate(student.joining_date)})` : undefined}><Input id="cv-eff" type="date" min={firstDay} value={eff} onChange={(e) => setEff(e.target.value)} /></Field>
           <Button onClick={check}>Check again</Button>
         </div>
         {safe.checking && busy && <Alert tone="info">{safe.checking}</Alert>}
@@ -318,9 +319,9 @@ const BreakDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
   const [info, setInfo] = useState<StudentLifecycleInfo | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const firstStart = later(istToday(), student.joining_date);
+  const firstStart = later(academyToday(), student.joining_date);
   const [f, setF] = useState({ start: firstStart, end: addDaysISO(firstStart, 14), reason: '' });
-  const [back, setBack] = useState(istToday());
+  const [back, setBack] = useState(academyToday());
   const [ext, setExt] = useState('');
   const [cancelling, setCancelling] = useState<EngineBreak | null>(null);
   const safe = useSafeSave();
@@ -364,7 +365,7 @@ const BreakDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
                 <Field label="Back from" htmlFor="bk-back"><Input id="bk-back" type="date" min={active.start_date} value={back} onChange={(e) => setBack(e.target.value)} /></Field>
                 <Button variant="primary" icon={<PlayCircle className="w-4 h-4" />} loading={busy}
                   onClick={() => run('resume', (o) => lifecycle.resumeBreak(student.id, active.break_id, back, o), `${name(student)} is Active again from ${niceDate(back)}. A Resume — reassign ticket is in the Action Center.`)}>
-                  {back <= istToday() ? 'Resume now' : 'Resume on this date'}
+                  {back <= academyToday() ? 'Resume now' : 'Resume on this date'}
                 </Button>
               </div>
               <div className="flex flex-wrap items-end gap-2">
@@ -376,7 +377,7 @@ const BreakDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
           )}
           {!active && (
             <form className="grid sm:grid-cols-3 gap-2 items-end" onSubmit={(e) => { e.preventDefault(); run('break', (o) => lifecycle.startBreak(student.id, f.start, f.end, f.reason, o), `${name(student)} is On break from ${niceDate(f.start)} (expected back ${niceDate(f.end)}).`); }}>
-              <Field label="Start date (IST)" htmlFor="bk-from" required hint={joined ? `Not before the joining date (${niceDate(joined)})` : undefined}><Input id="bk-from" type="date" min={joined} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field>
+              <Field label={`Start date (${zoneLabel()})`} htmlFor="bk-from" required hint={joined ? `Not before the joining date (${niceDate(joined)})` : undefined}><Input id="bk-from" type="date" min={joined} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field>
               <Field label="Expected end date" htmlFor="bk-to" required><Input id="bk-to" type="date" min={f.start} value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
               <Field label="Reason (optional)" htmlFor="bk-why"><Input id="bk-why" value={f.reason} maxLength={300} placeholder="e.g. exams, travel" onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
               <div className="sm:col-span-3 flex justify-end"><Button type="submit" variant="primary" icon={<PauseCircle className="w-4 h-4" />} loading={busy} disabled={!f.start || !f.end || f.end < f.start || Boolean(joined && f.start < joined)}>Apply break</Button></div>
@@ -406,7 +407,7 @@ const BreakDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
 
 // ───────────────────────────── C4 Student left / Reactivate ─────────────────────────────
 const LeaveDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDone: (m: string) => void }> = ({ student, onClose, onDone }) => {
-  const [d, setD] = useState(later(istToday(), student.joining_date));
+  const [d, setD] = useState(later(academyToday(), student.joining_date));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -430,7 +431,7 @@ const LeaveDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
         }
       }}>
       <div className="grid sm:grid-cols-2 gap-2 mt-3">
-        <Field label="Leaving date (IST)" htmlFor="lv-date" required hint={student.joining_date ? `Not before the joining date (${niceDate(student.joining_date)})` : undefined}><Input id="lv-date" type="date" min={student.joining_date || undefined} value={d} onChange={(e) => setD(e.target.value)} /></Field>
+        <Field label={`Leaving date (${zoneLabel()})`} htmlFor="lv-date" required hint={student.joining_date ? `Not before the joining date (${niceDate(student.joining_date)})` : undefined}><Input id="lv-date" type="date" min={student.joining_date || undefined} value={d} onChange={(e) => setD(e.target.value)} /></Field>
         <Field label="Reason" htmlFor="lv-why" required><Textarea id="lv-why" rows={1} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
       {safe.checking && busy && <Alert tone="info" className="mt-2">{safe.checking}</Alert>}

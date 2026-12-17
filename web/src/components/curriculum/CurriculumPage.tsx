@@ -14,6 +14,7 @@ import { useFlash } from '../../lib/useFlash';
 import { ModalShell } from '../admin/AccountModals';
 import { BandTab, Button, PageBand, RefreshButton } from '../ui';
 import { AcademyName } from '../AcademyName';
+import { academyZone } from '../../../shared/zone';
 
 const inputCls =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -39,7 +40,7 @@ interface EditorState {
 }
 
 const fmtWhen = (iso: string) =>
-  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  iso ? new Date(iso).toLocaleString('en-IN', { timeZone: academyZone(), day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
 function highlight(text: string, q: string) {
   const query = q.trim();

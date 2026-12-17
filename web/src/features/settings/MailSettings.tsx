@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Spinner } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
+import { academyZone } from '../../../shared/zone';
 
 interface MailInfo {
   provider: 'resend' | 'brevo' | string;
@@ -150,7 +151,7 @@ export const MailSettingsCard: React.FC = () => {
               </Button>
               {info.updated_at && (
                 <span className="text-xs text-fg-muted">
-                  Last saved {new Date(info.updated_at).toLocaleString()}
+                  Last saved {new Date(info.updated_at).toLocaleString(undefined, { timeZone: academyZone() })}
                   {info.updated_by ? ` by ${info.updated_by}` : ''}
                 </span>
               )}

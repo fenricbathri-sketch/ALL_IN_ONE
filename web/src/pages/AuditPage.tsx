@@ -9,12 +9,13 @@ import { useUrlState } from '../lib/navigation';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, LockedScreen, PageHeader, Select, Skeleton, cx, RefreshButton } from '../components/ui';
 import { displayCoachName } from '../../shared/names';
 import { useLatest } from '../lib/useLatest';
+import { academyToday, zoned, zoneLabel } from '../../shared/zone';
 type LockKey = 'fees' | 'records' | 'contacts';
 
 /**
  * The Audit page (prompt.md requirement 12, Step 7b): one list over every append-only history — the general audit log
  * (app and engine changes), attendance, fees, security, the engine's recent changes and its deleted-records ledger —
- * segmented by module. Each entry: who · what · where (module · page) · when (stored UTC, shown in IST) · result
+ * segmented by module. Each entry: who · what · where (module · page) · when (stored UTC, shown in academy time) · result
  * (success / refused + reason) · before → after. Nothing can be edited or deleted. Fees, Achievements (Records) and
  * Contacts entries appear only after that page is unlocked; Security is Super Admin only.
  */
@@ -55,7 +56,7 @@ interface Counts { module: Module; total: number; hidden: number }
 
 /** When, in India time with the zone shown (stored in UTC). */
 export const istTime = (iso: string) =>
-  `${new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} IST`;
+  `${zoned(iso, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} ${zoneLabel()}`;
 
 /** "student.break_started" → "Student · break started". */
 export const actionLabel = (a: string) => {
@@ -143,7 +144,7 @@ export const AuditPage: React.FC = () => {
   const perDay = useMemo(() => {
     const m = new Map<string, number>();
     (rows || []).forEach((r) => {
-      const d = new Date(new Date(r.at).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+      const d = academyToday(new Date(r.at));
       m.set(d, (m.get(d) || 0) + 1);
     });
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-30);
@@ -181,7 +182,7 @@ export const AuditPage: React.FC = () => {
       <PageHeader
         title="Audit Log"
         icon={<ScrollText className="w-5 h-5" />}
-        description="Every change, by module: who, what, where, when (IST) and the result — refused changes with the reason. Append-only: nothing here can be edited; only the owner can clear it all with the Force delete PIN, and one line then records who cleared it and when. Views and refreshes are not recorded."
+        description={`Every change, by module: who, what, where, when (${zoneLabel()}) and the result — refused changes with the reason. Append-only: nothing here can be edited; only the owner can clear it all with the Force delete PIN, and one line then records who cleared it and when. Views and refreshes are not recorded.`}
         actions={
           <>
             <ForcePageButton page="audit" onDone={() => load()} what="The whole audit history goes for good: every audit, attendance, fee, security and engine activity line, and the engine's recycle bin. One new line records who cleared it and when." />
@@ -204,8 +205,8 @@ export const AuditPage: React.FC = () => {
       </div>
       <FilterBar>
         <Input placeholder="Search who, what, student, reason…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" aria-label="Search" />
-        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" aria-label="From date (IST)" />
-        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-auto" aria-label="To date (IST)" />
+        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto" aria-label="From date" />
+        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-auto" aria-label="To date" />
         <Select value={result} onChange={(e) => setResult(e.target.value)} className="w-auto" aria-label="Result">
           <option value="">Any result</option>
           <option value="success">Success</option>
@@ -214,7 +215,7 @@ export const AuditPage: React.FC = () => {
       </FilterBar>
       {!hiddenHere && rows && rows.length > 0 && (
         <div className="grid lg:grid-cols-3 gap-4 mb-4">
-          <ChartCard className="lg:col-span-2" title="Entries per day" subtitle={`The ${rows.length} entries loaded, by day (IST)`} live={['audit']}
+          <ChartCard className="lg:col-span-2" title="Entries per day" subtitle={`The ${rows.length} entries loaded, by day (${zoneLabel()})`} live={['audit']}
             table={{ columns: ['Day', 'Entries'], rows: perDay }}>
             <BarChart height={170} data={perDay.map(([d, n]) => ({ label: String(Number(d.slice(8))), hint: d, values: [n] }))} series={[{ key: 'n', label: 'Entries', color: C.accent }]} ariaLabel="Audit entries per day" />
           </ChartCard>

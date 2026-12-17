@@ -29,16 +29,14 @@ import { applyChangeSet, EngineOp, enginePost, engineClock, monthOf, previewChan
 import { queueResync } from '../core/resync';
 import { getAcademyConfig } from '../core/config';
 import { AcademyConfig, batchTypeChoice, usableBatchTypes } from '../../shared/academyConfig';
+import { academyToday } from '../../shared/zone';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const BREAK_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-/** Today in India (every date of this feature is an IST date, Q50). */
-export function istToday(now = new Date()): string {
-  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
-}
+export { academyToday };                                           // (every date of this feature is an academy date, Q50)
 
 /**
  * Everything the routes need from outside this file. server/lib/lifecycleRoutes.test.ts replaces them with fakes (no
@@ -54,7 +52,7 @@ export const lifecycleDeps = {
   applyChangeSet,
   undoChangeSet,
   getAdmin,
-  today: () => istToday(),
+  today: () => academyToday(),
 };
 const deps = lifecycleDeps;
 

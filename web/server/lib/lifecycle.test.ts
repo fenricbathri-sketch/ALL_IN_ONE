@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIDE_FORMATS, fideFieldErrors, fideOf, fideSummary, formatFideRating, UNRATED } from '../../shared/fide';
-import { engineAvailability, istToday, planOps } from '../routes/studentLifecycle';
+import { engineAvailability, academyToday, planOps } from '../routes/studentLifecycle';
 
 test('formatFideRating: a missing, zero or invalid rating is "Unrated", never 0 / blank / null', () => {
   for (const v of [null, undefined, '', 0, '0', -5, 4000, 'abc', 1500.5]) assert.equal(formatFideRating(v as any), UNRATED, String(v));
@@ -24,9 +24,9 @@ test('FIDE per format: each format has its own ID and rating; a summary says Unr
   assert.deepEqual(fideFieldErrors({ fide_rapid_id: '1001', fide_rapid: '1450' }), {});
 });
 
-test('istToday is the date in India (UTC+5:30)', () => {
-  assert.equal(istToday(new Date('2026-11-17T18:29:00Z')), '2026-11-17');
-  assert.equal(istToday(new Date('2026-11-17T18:31:00Z')), '2026-11-18');
+test('academyToday is the date in India (UTC+5:30)', () => {
+  assert.equal(academyToday(new Date('2026-11-17T18:29:00Z')), '2026-11-17');
+  assert.equal(academyToday(new Date('2026-11-17T18:31:00Z')), '2026-11-18');
 });
 
 test('a chosen plan becomes change-set ops: classes given up first, then joins and new classes', () => {

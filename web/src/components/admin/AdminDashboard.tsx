@@ -25,6 +25,7 @@ import { OwnerPinForgot } from '../../features/settings/OwnerPinForgot';
 import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 import { BarChart, C, ChartCard, Donut, SegmentedBar, slot } from '../charts';
 import { useLatest } from '../../lib/useLatest';
+import { academyZone } from '../../../shared/zone';
 
 export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'settings';
 
@@ -350,7 +351,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   <td className="px-3 py-2 text-right">{s?.month_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.syllabus_count ?? 0}</td>
                   <td className="px-3 py-2 min-w-[180px] text-neutral-600"><CoachTimesText times={times} id={p.id} note={p.availability} /></td>
-                  <td className="px-3 py-2 whitespace-nowrap text-neutral-600">{new Date(c.created_at).toLocaleDateString()}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-neutral-600">{new Date(c.created_at).toLocaleDateString(undefined, { timeZone: academyZone() })}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     <button onClick={() => setViewing(p)} title="View profile & syllabus" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><Eye className="w-3.5 h-3.5" /></button>
                     <button onClick={() => { setClassesCoach(p.id); setTab('classes'); }} title="View / assign classes" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><CalendarDays className="w-3.5 h-3.5" /></button>
@@ -704,7 +705,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
               <div><span className="text-neutral-500">Phone:</span> {viewing.phone || '—'}</div>
               <div><span className="text-neutral-500">Availability:</span> {coachById.has(viewing.id) ? <CoachTimesText times={times} id={viewing.id} note={viewing.availability} /> : viewing.availability || '—'}</div>
               <div><span className="text-neutral-500">Classes:</span> {perUser.get(viewing.id)?.class_count ?? 0} total · {perUser.get(viewing.id)?.upcoming_count ?? 0} upcoming · {perUser.get(viewing.id)?.month_count ?? 0} this month</div>
-              <div><span className="text-neutral-500">Created:</span> {new Date(viewing.created_at).toLocaleDateString()}</div>
+              <div><span className="text-neutral-500">Created:</span> {new Date(viewing.created_at).toLocaleDateString(undefined, { timeZone: academyZone() })}</div>
               <button
                 onClick={() => {
                   setClassesCoach(viewing.id);

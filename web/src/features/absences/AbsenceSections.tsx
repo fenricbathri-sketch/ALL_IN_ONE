@@ -19,6 +19,7 @@ import { useLatest } from '../../lib/useLatest';
 import { ChartCard, RecoveryDonut } from '../../components/charts';
 import { recoveryOf, Recovery } from '../../../shared/operational';
 import { monthLabel } from '../schedule/shared';
+import { academyToday } from '../../../shared/zone';
 
 export type AbsenceSection = 'absences' | 'on_hold' | 'holiday';
 type Toast = { id: number; text: string; tone: 'success' | 'danger'; undo?: () => Promise<void> };
@@ -119,7 +120,7 @@ export const AbsenceSections: React.FC<{ section: AbsenceSection; month: string;
             {c.level && <Badge>Level {c.level}</Badge>}
             {c.kind === 'holiday' ? <Badge tone="warning">Holiday</Badge> : <Badge tone="danger">Absent</Badge>}
             {c.previous_case_id && <Badge tone="warning" title="The student also missed the C class given for an earlier absence">Missed a C class</Badge>}
-            {c.remind_on && <Badge tone={c.remind_on <= new Date().toISOString().slice(0, 10) ? 'danger' : 'neutral'}>Remind {shortDate(c.remind_on)}</Badge>}
+            {c.remind_on && <Badge tone={c.remind_on <= academyToday() ? 'danger' : 'neutral'}>Remind {shortDate(c.remind_on)}</Badge>}
           </div>
           <div className="text-fg-muted">
             {c.batch_label || 'Class'}, {caseWhen(c)}{c.coach_name ? ` · ${displayCoachName(c.coach_name)}` : ''}

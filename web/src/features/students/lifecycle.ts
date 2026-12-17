@@ -197,10 +197,8 @@ export const lifecycle = {
   undo: (id: string, reason: string) => post(`/api/student-tickets/${id}/undo`, { reason }),
 };
 
-/** Today in India (YYYY-MM-DD): every date of this feature is an IST date. */
-export function istToday(): string {
-  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
-}
+/** Today at the academy (YYYY-MM-DD): every date of this feature is an academy date. */
+export { academyToday } from '../../../shared/zone';
 export function addDaysISO(iso: string, n: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

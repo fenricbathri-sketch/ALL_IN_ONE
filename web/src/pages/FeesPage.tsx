@@ -12,6 +12,7 @@ import { BarChart, C, ChartCard, Donut, KpiRow, StatTile, slot } from '../compon
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { todayISO } from '../features/schedule/shared';
 import { StudentProfileButton } from '../features/students/StudentPanel';
+import { academyToday } from '../../shared/zone';
 
 type CellState = 'not_enrolled' | 'no_fee' | 'free' | 'paid' | 'partial' | 'unpaid';
 interface Payment { id: string; instalment_no: number; amount: number | null; paid_on: string | null; remarks: string | null }
@@ -64,7 +65,7 @@ export const FeesPage: React.FC = () => {
 const FeesBody: React.FC = () => {
   const { handleLockError } = useLockGate();
   const [params, setParams] = useSearchParams();
-  const now = new Date();
+  const now = new Date(`${academyToday()}T12:00:00`);
   const [year, setYear] = useState(Number(params.get('year')) || now.getFullYear());
   const [focusMonth, setFocusMonth] = useState<number | 0>(now.getFullYear() === (Number(params.get('year')) || now.getFullYear()) ? now.getMonth() + 1 : 0);
   const [rows, setRows] = useState<GridRow[] | null>(null);
@@ -332,7 +333,7 @@ const MonthDialog: React.FC<{ year: number; row: GridRow; cell: MonthCell; onClo
 const FeeDialog: React.FC<{ year: number; row: GridRow; onClose: () => void; onSaved: () => void }> = ({ year, row, onClose, onSaved }) => {
   const { handleLockError } = useLockGate();
   const [fee, setFee] = useState(String(row.current_fee ?? ''));
-  const [from, setFrom] = useState(new Date().getFullYear() === year ? new Date().getMonth() + 1 : 1);
+  const [from, setFrom] = useState(academyToday().startsWith(`${year}-`) ? Number(academyToday().slice(5, 7)) : 1);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

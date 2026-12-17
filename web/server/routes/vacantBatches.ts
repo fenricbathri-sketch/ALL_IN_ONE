@@ -21,7 +21,7 @@ import { getAdmin } from '../core/supabase';
 import { applyChangeSet, discardChangeSet, enginePost, identity, previewChangeSet } from '../core/changeSets';
 import type { EngineOp } from '../core/changeSets';
 import { queueResync } from '../core/resync';
-import { istToday } from '../lib/compensation';
+import { academyToday } from '../lib/compensation';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -45,7 +45,7 @@ async function coachNamesDb(ids: (string | null | undefined)[]) {
 
 /** Everything the handlers reach outside themselves — replaced by fakes in server/lib/vacantBatchRoutes.test.ts. */
 export const vacantDeps = {
-  today: () => istToday(),
+  today: () => academyToday(),
   identity, enginePost, previewChangeSet, applyChangeSet, discardChangeSet, queueResync, recentFills, coachNames: coachNamesDb,
 };
 const deps = vacantDeps;

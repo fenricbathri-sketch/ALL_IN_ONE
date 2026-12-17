@@ -11,6 +11,7 @@ import { COACH_ATT_STATUSES, CoachAttStatus, dayLabelOf } from '../../../shared/
 import { clock } from '../sessions/api';
 import { StudentName } from '../students/StudentPanel';
 import { coachAtt, CoachAttRow } from './api';
+import { academyZone } from '../../../shared/zone';
 
 export const STATUS_TONE: Record<CoachAttStatus, BadgeTone> = { PRESENT: 'success', ABSENT: 'danger', PENDING: 'warning', CANCELLED: 'neutral' };
 export const STATUS_TEXT: Record<CoachAttStatus, string> = { PRESENT: 'Present', ABSENT: 'Absent / Leave', PENDING: 'Pending', CANCELLED: 'Cancelled' };
@@ -80,7 +81,7 @@ const Row: React.FC<{ r: CoachAttRow; today: string; open: boolean; onToggle: ()
           {r.status_source === 'ADMIN_VERIFIED' && (
             <div className="mt-0.5 text-xs text-success-700 inline-flex items-center gap-1">
               <Check className="w-3 h-3" aria-hidden /> Verified{r.verified_by_name ? ` by ${r.verified_by_name}` : ''}
-              {r.verified_at ? ` on ${new Date(r.verified_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}
+              {r.verified_at ? ` on ${new Date(r.verified_at).toLocaleDateString(undefined, { timeZone: academyZone(), day: 'numeric', month: 'short' })}` : ''}
             </div>
           )}
         </div>

@@ -36,31 +36,11 @@ test('no fixed list of levels', () => {
   assert.deepEqual(count(/\[1, 2, 3, 4, 5, 6, 7, 8, 9|[lL]evels? 1 ?(–|-|to|→) ?10/g), {});
 });
 
-test('India time: the rest goes with the time zone setting (step 4)', () => {
+test('India time: only the standard of the time zone setting (the code asks shared/zone.ts)', () => {
   assert.deepEqual(count(/Asia\/Kolkata|330 \* 60_000|5\.5 \* 3600_000|\+05:30/g), INDIA_TIME);
 });
 
 const INDIA_TIME: Record<string, number> = {
-  'server/core/dates.ts': 1,
-  'server/lib/compensation.ts': 1,
-  'server/routes/accounts.ts': 1,
-  'server/routes/audit.ts': 2,
-  'server/routes/coachPriority.ts': 1,
-  'server/routes/coachProfile.ts': 1,
-  'server/routes/holidays.ts': 1,
-  'server/routes/overview.ts': 1,
-  'server/routes/studentLifecycle.ts': 1,
-  'server/routes/tournaments.ts': 1,
-  'shared/coachAttendance.ts': 1,
-  'src/features/schedule/DispatchDialog.tsx': 1,
-  'src/features/schedule/MonthPlans.tsx': 2,
-  'src/features/schedule/RecentChanges.tsx': 2,
-  'src/features/schedule/ResyncNotice.tsx': 1,
-  'src/features/settings/AcademyConfigSettings.tsx': 1,
-  'src/features/students/StudentForm.tsx': 3,
-  'src/features/students/lifecycle.ts': 1,
-  'src/lib/dateUtils.ts': 1,
-  'src/pages/AuditPage.tsx': 2,
-  'src/pages/BatchesPage.tsx': 1,
-  'src/pages/StudentProfilePage.tsx': 1,
+  'shared/zone.ts': 1,                          // the Clevermate standard, until the configuration is read
+  'src/features/students/StudentForm.tsx': 1,   // a choice in the list of a student's own zones
 };

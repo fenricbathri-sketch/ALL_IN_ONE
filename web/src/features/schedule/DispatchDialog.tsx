@@ -12,6 +12,7 @@ import { displayCoachName } from '../../../shared/names';
 import { engine, engineFiles } from './engineApi';
 import { monthLabel } from './shared';
 import { AcademyName } from '../../components/AcademyName';
+import { zoned, zoneLabel } from '../../../shared/zone';
 
 const NOTE = '📎 Note: your Excel timetable (.xlsx) and calendar file (.ics) are attached — open the .ics to add every class to Google or Apple Calendar.';
 
@@ -125,7 +126,7 @@ export const DispatchDialog: React.FC<{ open: boolean; onClose: () => void; coac
           <h1 style={{ fontSize: '18pt', margin: '0 0 4pt' }}><AcademyName /> · {monthLabel(month)} schedule</h1>
           <h2 style={{ fontSize: '13pt', margin: '0 0 12pt', fontWeight: 600 }}>Coach {name}</h2>
           <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'ui-monospace, monospace', fontSize: '10pt' }}>{text}</pre>
-          <p style={{ fontSize: '8pt', marginTop: '16pt' }}>Printed {new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</p>
+          <p style={{ fontSize: '8pt', marginTop: '16pt' }}>Printed {zoned(Date.now())} {zoneLabel()}</p>
         </div>,
         document.body
       )}

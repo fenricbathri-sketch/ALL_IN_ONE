@@ -12,6 +12,7 @@ import { apiFetch } from '../../lib/api';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { actionLabel, type AuditEvent } from '../../pages/AuditPage';
 import { displayCoachName } from '../../../shared/names';
+import { academyToday, zoned, zoneLabel } from '../../../shared/zone';
 
 export interface RecentChange {
   uid: string;
@@ -116,10 +117,8 @@ const writeSeen = (at: string) => {
   }
 };
 const timeText = (iso: string) => {
-  const d = new Date(iso);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  const t = d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' });
-  return sameDay ? `${t} IST` : `${d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' })} ${t} IST`;
+  const t = `${zoned(iso, { hour: 'numeric', minute: '2-digit' })} ${zoneLabel()}`;
+  return academyToday(new Date(iso)) === academyToday() ? t : `${zoned(iso, { day: 'numeric', month: 'short' })} ${t}`;
 };
 
 /**

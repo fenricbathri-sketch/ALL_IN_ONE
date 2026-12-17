@@ -14,11 +14,12 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, Skeleton, 
 import { PersonName } from '../../components/people/PersonPicker';
 import { availabilitySummary } from '../../../shared/academyConfig';
 import { PlanChooser } from './StudentActions';
-import { StudentTicket, TICKET_LABEL, TicketKind, TicketPlans, addDaysISO, istToday, lifecycle, niceDate } from './lifecycle';
+import { StudentTicket, TICKET_LABEL, TicketKind, TicketPlans, addDaysISO, academyToday, lifecycle, niceDate } from './lifecycle';
 import { apiFetch } from '../../lib/api';
 import { StudentName } from './StudentPanel';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useLatest } from '../../lib/useLatest';
+import { zoneLabel } from '../../../shared/zone';
 
 const ORDER: TicketKind[] = ['break_end_reached', 'break_ends_soon', 'resume_reassign', 'conversion_pending', 'preference_change'];
 const TONE: Record<TicketKind, 'danger' | 'warning' | 'primary' | 'neutral'> = {
@@ -83,7 +84,7 @@ export const StudentChangesSection: React.FC<{ onCount?: (n: number) => void }> 
         return (
           <>
             <Button size="sm" variant="primary" icon={<PlayCircle className="w-4 h-4" />} loading={busy}
-              onClick={() => run(() => lifecycle.resumeBreak(t.student_id, breakId(t), istToday()), `${t.full_name} is Active again. A Resume — reassign item opened.`)}>Resume now</Button>
+              onClick={() => run(() => lifecycle.resumeBreak(t.student_id, breakId(t), academyToday()), `${t.full_name} is Active again. A Resume — reassign item opened.`)}>Resume now</Button>
             <Button size="sm" icon={<CalendarClock className="w-4 h-4" />} onClick={() => setExtendFor(t)}>Extend</Button>
             {t.kind === 'break_end_reached'
               ? <Button size="sm" variant="danger" icon={<UserMinus className="w-4 h-4" />} onClick={() => setLeftFor(t)}>Student left</Button>
@@ -261,11 +262,11 @@ const PlanDialog: React.FC<{ ticket: StudentTicket; onClose: () => void; onDone:
 };
 
 const ExtendDialog: React.FC<{ ticket: StudentTicket; busy: boolean; onClose: () => void; onSave: (d: string) => void }> = ({ ticket, busy, onClose, onSave }) => {
-  const [d, setD] = useState(addDaysISO(ticket.data?.end_date || istToday(), 14));
+  const [d, setD] = useState(addDaysISO(ticket.data?.end_date || academyToday(), 14));
   return (
     <Modal open onClose={onClose} title={`Extend the break · ${ticket.full_name}`} description={`Expected end now ${niceDate(ticket.data?.end_date)}.`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!d} onClick={() => onSave(d)}>Extend</Button></>}>
-      <Field label="New expected end (IST)" htmlFor="tk-ext"><Input id="tk-ext" type="date" min={ticket.data?.start_date || undefined} value={d} onChange={(e) => setD(e.target.value)} /></Field>
+      <Field label={`New expected end (${zoneLabel()})`} htmlFor="tk-ext"><Input id="tk-ext" type="date" min={ticket.data?.start_date || undefined} value={d} onChange={(e) => setD(e.target.value)} /></Field>
     </Modal>
   );
 };
@@ -281,14 +282,14 @@ const RejectDialog: React.FC<{ busy: boolean; onClose: () => void; onSave: (why:
 };
 
 const LeftFromTicket: React.FC<{ ticket: StudentTicket; busy: boolean; onClose: () => void; onSave: (d: string, why: string) => void }> = ({ ticket, busy, onClose, onSave }) => {
-  const [d, setD] = useState(istToday());
+  const [d, setD] = useState(academyToday());
   const [why, setWhy] = useState('Did not return after the break');
   return (
     <StrictConfirm open title={`Student left · ${ticket.full_name}`} word="LEFT" confirmLabel="Confirm: student left" busy={busy}
       message="From the leaving date the student is out of every class, batch and future schedule; nothing is deleted and they can be reactivated."
       onClose={onClose} onConfirm={() => why.trim().length >= 3 && onSave(d, why.trim())}>
       <div className="grid sm:grid-cols-2 gap-2 mt-3">
-        <Field label="Leaving date (IST)" htmlFor="tk-lv"><Input id="tk-lv" type="date" value={d} onChange={(e) => setD(e.target.value)} /></Field>
+        <Field label={`Leaving date (${zoneLabel()})`} htmlFor="tk-lv"><Input id="tk-lv" type="date" value={d} onChange={(e) => setD(e.target.value)} /></Field>
         <Field label="Reason" htmlFor="tk-lvw" required><Input id="tk-lvw" value={why} onChange={(e) => setWhy(e.target.value)} /></Field>
       </div>
     </StrictConfirm>

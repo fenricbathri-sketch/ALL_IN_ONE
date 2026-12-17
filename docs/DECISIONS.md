@@ -740,3 +740,6 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-12-17 — (Step 6) Going back to an older version leaves the engine rules and level names as they are. — They have their own pages, and an old time limit would stop an Admin's save (only a Super Admin may change those).
 - 2026-12-17 — (Step 6) `academy_config_json()` is for the server only. — It carries the engine rules, and a coach's browser could have asked the database for it directly.
 - 2026-12-17 — (Step 6) Saving the engine version sends and stores only the version. — The engine fills whatever is missing with its standard, which would have gone over the academy's own rules.
+- 2026-12-17 — (Step 7a) "Today" follows the time zone of the academy everywhere, also in the engine on a server that runs in UTC. — Before, the engine took the server's date: between 00:00 and 05:30 in India it was still on yesterday.
+- 2026-12-17 — (Step 7a) Changing the zone never moves a class. — A class at 17:00 is a plain 17:00; only "today", "over" and the printed times change.
+- 2026-12-17 — (Step 7a) The server reads the zone again every five minutes; one zone per process. — Enough for one academy. Step 9 (many academies) has to pass it along per request; the comment in `web/shared/zone.ts` says so.

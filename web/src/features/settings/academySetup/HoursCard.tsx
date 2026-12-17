@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { Copy, Plus, X } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, cx, Field, Input, Select, Toggle } from '../../../components/ui';
 import { openingText, SlotWindow, WEEKDAYS, WEEKDAYS_SHORT } from '../../../../shared/academyConfig';
+import { zonesToChoose } from '../../../../shared/zone';
 import { Chips, ErrorLine, num, numOrEmpty, SetupCard, TimeInput } from './parts';
 
 const NAMES = ['Morning', 'Afternoon', 'Evening', 'Day', 'Late', 'Extra'];
@@ -32,6 +33,14 @@ export const HoursCard: React.FC<SetupCard> = ({ draft, up, err }) => {
   return (
     <Card>
       <CardHeader title="Opening hours" subtitle="Every weekday has its own opening windows. No class runs in the gap between two windows; a weekday without a window in use is a day off." />
+      {draft.basics && (
+        <Field label="Time zone" htmlFor="ac-zone" className="max-w-sm mb-3" error={err('basics.timezone')}
+          hint="What “today” and every printed time follow. Class times stay as they are written: a class at 17:00 stays at 17:00.">
+          <Select id="ac-zone" value={draft.basics.timezone} onChange={(e) => up((d) => void (d.basics!.timezone = e.target.value))}>
+            {zonesToChoose(draft.basics.timezone).map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}
+          </Select>
+        </Field>
+      )}
       {(err('hours') || err('windows')) && <Alert tone="danger">{err('hours') || err('windows')}</Alert>}
       <div className="grid gap-1.5 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7" role="group" aria-label="Weekday">
         {WEEKDAYS.map((name, d) => {

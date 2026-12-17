@@ -16,6 +16,7 @@ import { getAdmin } from '../core/supabase';
 import { getAcademyConfig } from '../core/config';
 import { findBatchType, mainBatchType, usableBatchTypes } from '../../shared/academyConfig';
 import { enginePost, engineClock, identity, monthOf, previewChangeSet } from '../core/changeSets';
+import { academyToday } from '../../shared/zone';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-\d{2}$/;
@@ -33,7 +34,7 @@ async function planInput(ctx: RouteContext) {
   const kind = b.kind === 'grand' ? 'grand' : 'manual';
   const date = String(b.date || '');
   if (!DATE.test(date)) throw new HttpError(400, 'Choose the tournament date.');
-  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const today = academyToday();
   if (date < today) throw new HttpError(400, 'A tournament can only be set for today or later.');
   if (!(await monthBuilt(monthOf(date)))) {
     throw new HttpError(409, `${monthOf(date)} has no schedule yet. Build it on Month plans first; then the tournament replaces that day's classes.`, 'not_built');

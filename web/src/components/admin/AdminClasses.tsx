@@ -14,6 +14,7 @@ import { MonthDeleteModal } from '../MonthDeleteModal';
 import { useLatest } from '../../lib/useLatest';
 import { RefreshButton } from '../ui';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { academyZone } from '../../../shared/zone';
 
 const sel = 'rounded-md bg-surface border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-800 focus:outline-none focus:border-primary-600';
 
@@ -436,7 +437,7 @@ export const AdminArchive: React.FC<{ people: UserProfile[]; retentionDays: numb
                   <td className="px-3 py-2 font-mono">{b.work_date} {b.start_time}</td>
                   <td className="px-3 py-2">{byId.get(b.user_id)?.full_name || '—'}</td>
                   <td className="px-3 py-2 font-semibold">{b.class_name}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{b.deleted_at ? new Date(b.deleted_at).toLocaleString() : ''}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">{b.deleted_at ? new Date(b.deleted_at).toLocaleString(undefined, { timeZone: academyZone() }) : ''}</td>
                   <td className="px-3 py-2">{(b.deleted_by && byId.get(b.deleted_by)?.username) || '—'}</td>
                   <td className="px-3 py-2 text-right">
                     <button onClick={() => restore([b.id])} className="px-2 py-1 rounded text-success-700 hover:bg-success-50 font-semibold inline-flex items-center gap-1">

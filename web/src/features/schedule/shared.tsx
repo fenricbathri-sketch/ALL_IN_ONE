@@ -3,12 +3,11 @@ import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
 import { Badge, Button, Input } from '../../components/ui';
 import type { EngineClass } from './engineApi';
 import { BatchTypeName } from '../academy/batchTypes';
+import { academyToday } from '../../../shared/zone';
 
 export const pad2 = (n: number) => String(n).padStart(2, '0');
-export const todayISO = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-};
+/** Today at the academy. */
+export const todayISO = () => academyToday();
 export const monthOf = (iso: string) => iso.slice(0, 7);
 export const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00`);

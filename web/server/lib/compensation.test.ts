@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, istToday, liveState, monthLabel,
+  CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, academyToday, liveState, monthLabel,
 } from './compensation';
 
 const w = (start: string, end: string) => [{ start, end }];
@@ -40,7 +40,7 @@ test('month: YYYY-MM, this month or later (India time)', () => {
   assert.equal(checkMonth('2030-04', '2030-03-31'), '2030-04');
   assert.throws(() => checkMonth('2030-02', '2030-03-01'), /has passed/);
   for (const bad of ['2030-13', '2030-3', 'March', '', null]) assert.throws(() => checkMonth(bad, '2030-03-01'), CompensationInputError);
-  assert.equal(istToday(new Date('2030-03-31T19:00:00Z')), '2030-04-01', 'after 18:30 UTC it is already tomorrow in India');
+  assert.equal(academyToday(new Date('2030-03-31T19:00:00Z')), '2030-04-01', 'after 18:30 UTC it is already tomorrow in India');
   assert.equal(monthLabel('2030-03'), 'Mar 2030');
 });
 

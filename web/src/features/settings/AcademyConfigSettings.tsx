@@ -17,6 +17,7 @@ import { ImpactList } from './academySetup/ImpactList';
 import { LevelsCard } from './academySetup/LevelsCard';
 import { CoachRulesCard, QuotaCard, TimetableCard } from './academySetup/RulesCards';
 import { TournamentsCard } from './academySetup/TournamentsCard';
+import { zoned, zoneLabel } from '../../../shared/zone';
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
@@ -25,7 +26,7 @@ const PARTS: [Part, string][] = [['levels', 'Levels'], ['types', 'Batch types'],
   ['tournaments', 'Tournaments'], ['quota', 'Monthly classes'], ['timetable', 'Timetable style'], ['history', 'History']];
 /** The part that shows a setting, by the first word of its key. */
 const PART_OF: Record<string, Part> = {
-  levels: 'levels', batch_types: 'types', windows: 'hours', hours: 'hours', morning: 'hours', class_minutes: 'hours', slot_step_minutes: 'hours',
+  levels: 'levels', batch_types: 'types', basics: 'hours', windows: 'hours', hours: 'hours', morning: 'hours', class_minutes: 'hours', slot_step_minutes: 'hours',
   coach_rules: 'coaches', tournaments: 'tournaments', scheduling: 'quota', timetable: 'timetable',
 };
 const partOf = (key: string): Part | undefined => PART_OF[key.split('.')[0]];
@@ -227,7 +228,7 @@ const ConfigHistory: React.FC<{ current: number; onUse: (version: number, old: A
           {versions.map((v) => (
             <li key={v.version} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-0.5">
               <span className="font-medium">Version {v.version}</span>
-              <span className="text-fg-muted">{new Date(v.changed_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST</span>
+              <span className="text-fg-muted">{zoned(v.changed_at, { dateStyle: 'medium', timeStyle: 'short' })} {zoneLabel()}</span>
               <span className="text-fg-muted mr-auto">{v.changed_by_name || 'System'}</span>
               {v.version === current ? <span className="text-xs text-fg-muted">In use</span>
                 : <Button size="sm" variant="ghost" loading={busy === v.version} onClick={() => use(v.version)}>Use this version</Button>}

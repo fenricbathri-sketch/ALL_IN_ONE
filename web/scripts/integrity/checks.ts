@@ -26,8 +26,8 @@ export interface CheckResult extends Omit<Check, 'sql'> {
 
 /** Sessions that are planned to happen (published, not cancelled). */
 const LIVE = `public.class_sessions s`;
-/** IST "today" — student-attribute rules (level, batch type, left, break) apply to classes from today on. */
-const TODAY = `(now() at time zone 'Asia/Kolkata')::date`;
+/** The academy's "today" — student-attribute rules (level, batch type, left, break) apply to classes from today on. */
+const TODAY = `public.att_today()`;
 /** Class end (sessions keep end_time; fall back to the academy's class length). */
 const END = (a: string) => `coalesce(${a}.end_time, ${a}.start_time + make_interval(mins => (select class_minutes from public.academy_settings where id = 1)))`;
 /** NULL-safe: a class without a marker is NOT an exception (plain `not (x = 'changed')` would drop it as NULL). */
@@ -165,7 +165,7 @@ export const CHECKS: Check[] = [
     sql: `select coalesce(st.student_code, st.id::text) || ' left ' || coalesce(st.left_on::text, '?') || ' · class ' || s.session_key || ' ' || s.class_date as row
           from public.class_session_students x join ${LIVE} on s.id = x.session_id and s.status = 'scheduled'
           join public.students st on st.id = x.student_id
-          where st.status = 'past' and s.class_date >= coalesce(st.left_on, (st.left_at at time zone 'Asia/Kolkata')::date) and s.class_date >= ${TODAY}`,
+          where st.status = 'past' and s.class_date >= coalesce(st.left_on, (st.left_at at time zone (select timezone from public.academy_settings where id = 1))::date) and s.class_date >= ${TODAY}`,
   },
   {
     id: 'break_future', area: 'Schedule rules', severity: 'violation',

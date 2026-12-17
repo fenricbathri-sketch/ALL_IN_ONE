@@ -3,6 +3,7 @@
  * remembered for this browser tab, so Schedule, Messages, Settings ("rebuild the month on screen") and the Students
  * page's "Re-run engine" all work on the same month.
  */
+import { academyMonth } from '../../shared/zone';
 const KEY = 'cm_schedule_month';
 const MONTH = /^\d{4}-\d{2}$/;
 
@@ -25,8 +26,7 @@ export function rememberMonth(month: string) {
 }
 
 export function currentMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return academyMonth();
 }
 
 /** The month on screen: the remembered one, else this month. */

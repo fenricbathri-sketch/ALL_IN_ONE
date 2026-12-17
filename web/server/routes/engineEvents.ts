@@ -16,7 +16,7 @@ import type { RouteDef } from '../core/router';
 import type { Actor } from '../core/actor';
 import { rpc } from '../core/supabase';
 import { enginePost, previewChangeSet } from '../core/changeSets';
-import { istToday } from './studentLifecycle';
+import { academyToday } from './studentLifecycle';
 import { runSafeRepairs } from '../core/autoRepair';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,7 +72,7 @@ export async function suggestRepair(actor: Actor, id: string, asked: string | nu
   const ev = await rpc<any>('engine_event_get', { p_actor: actor.id, p_id: id });
   if (!ev) throw new HttpError(404, 'Change not found.', 'not_found');
   if (ev.repair?.status === 'applied') throw new HttpError(409, 'Its repair is already applied (Undo it first to ask again).', 'conflict');
-  const now = istToday().slice(0, 7);
+  const now = academyToday().slice(0, 7);
   const month = [asked, ...(ev.months || [])].filter((m: string | null) => m && m >= now)[0] || now;
   const p = await enginePost<any>('/api/v2/events/repair', {
     type: ev.type, month, student_id: ev.student_code || null, coach: ev.coach_key || null,

@@ -12,6 +12,7 @@ import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { AcademyConfig, Availability, clock12, normalizeAvailability, startTimes, WEEKDAYS, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
 import { useAcademyName } from '../../lib/branding';
+import { zoneLabel } from '../../../shared/zone';
 
 export interface TempChange { start: string; end: string; note: string; availability: Availability }
 export interface TimePrefs {
@@ -153,7 +154,7 @@ export const PreferredTimes: React.FC<{
           </div>
         ))}
       </div>
-      <p className="text-xs text-fg-muted">Weekdays: {WEEKDAYS.join(', ')}. Times are academy time (IST).</p>
+      <p className="text-xs text-fg-muted">Weekdays: {WEEKDAYS.join(', ')}. Times are academy time ({zoneLabel()}).</p>
     </fieldset>
   );
 };

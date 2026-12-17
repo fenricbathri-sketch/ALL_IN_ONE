@@ -10,7 +10,7 @@ import { getAdmin } from '../core/supabase';
 import { audit } from '../core/audit';
 import { cookieName, hashToken, LOCK_KEYS, LockKey } from '../core/locks';
 import { dbLockStore } from './locks';
-import { istToday } from '../core/dates';
+import { academyToday } from '../core/dates';
 
 const GENERAL = [
   'academies', 'level_names', 'profiles', 'coach_profiles', 'students', 'syllabuses', 'syllabus_history', 'batches', 'batch_topics',
@@ -76,7 +76,7 @@ export const exportRoutes: RouteDef[] = [
         .maybeSingle();
       data.app_settings = settings ? [settings] : [];
       const file = JSON.stringify({ format: 'clevermate-export', version: 1, created_at: new Date().toISOString(), locked_skipped: skipped, data }, null, 1);
-      return { ...ok({}), raw: { contentType: 'application/json; charset=utf-8', data: file, filename: `clevermate-export-${istToday()}.json` } };
+      return { ...ok({}), raw: { contentType: 'application/json; charset=utf-8', data: file, filename: `clevermate-export-${academyToday()}.json` } };
     },
   },
 ];

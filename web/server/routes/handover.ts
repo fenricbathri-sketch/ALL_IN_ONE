@@ -26,7 +26,7 @@ import { getAdmin, rpc } from '../core/supabase';
 import { applyChangeSet, discardChangeSet, enginePost, identity, previewChangeSet, undoChangeSet } from '../core/changeSets';
 import type { EngineOp } from '../core/changeSets';
 import { queueResync } from '../core/resync';
-import { istToday } from '../lib/compensation';
+import { academyToday } from '../lib/compensation';
 import { batchTypeNames, distinctDays, LeaveType, SHORT_LEAVE_MAX_DAYS } from '../../shared/handover';
 import { levelNumber } from '../../shared/levels';
 
@@ -68,7 +68,7 @@ function classRefs(v: unknown): { class_id: string; date: string }[] {
 
 /** Everything the handlers reach outside themselves — replaced by fakes in server/lib/handoverRoutes.test.ts. */
 export const handoverDeps = {
-  today: () => istToday(),
+  today: () => academyToday(),
   identity, enginePost, previewChangeSet, applyChangeSet, discardChangeSet, undoChangeSet, queueResync, rpc,
   async profiles(ids: string[]): Promise<Map<string, { name: string; active: boolean }>> {
     const list = [...new Set(ids.filter(Boolean))];

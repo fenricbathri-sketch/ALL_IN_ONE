@@ -24,6 +24,7 @@ import { displayCoachName, displayStudentName } from '../../shared/names';
 import { CoachName } from '../features/coaches/CoachPanel';
 import { WEEKDAYS } from '../../shared/academyConfig';
 import { StudentName, StudentNames } from '../features/students/StudentPanel';
+import { zoned } from '../../shared/zone';
 
 interface Batch {
   batch_id: string;
@@ -70,7 +71,7 @@ export const BatchesPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           {/* Fix round 1 (3.1): Refresh only reloads the list; Re-run engine rebuilds the month (and then reloads the list) */}
           <span className="text-xs text-fg-muted" aria-live="polite">
-            {refreshing ? 'Updating…' : updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}` : ''}
+            {refreshing ? 'Updating…' : updatedAt ? `Updated ${zoned(updatedAt, { hour: 'numeric', minute: '2-digit' })}` : ''}
           </span>
           <RefreshButton size="md" title="Load the batches and students again" />
           <RebuildMonthButton size="md" onDone={() => void reload()} />

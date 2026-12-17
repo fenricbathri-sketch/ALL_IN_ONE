@@ -11,6 +11,7 @@ import {
   ACCEPTED_DOCUMENT_TYPES,
 } from '../lib/syllabus';
 import { RefreshButton } from './ui';
+import { academyZone } from '../../shared/zone';
 
 interface SyllabusPanelProps {
   coachId: string;
@@ -19,7 +20,7 @@ interface SyllabusPanelProps {
 }
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  new Date(iso).toLocaleString('en-IN', { timeZone: academyZone(), day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export const SyllabusPanel: React.FC<SyllabusPanelProps> = ({ coachId, readOnly, onChanged }) => {
   const [items, setItems] = useState<Syllabus[]>([]);

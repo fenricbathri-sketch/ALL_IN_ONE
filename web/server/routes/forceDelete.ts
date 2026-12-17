@@ -19,7 +19,7 @@ import type { Actor } from '../core/actor';
 import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { queueResync } from '../core/resync';
-import { istMonth } from '../core/dates';
+import { academyMonth } from '../core/dates';
 import { forgetInEngine } from '../core/forget';
 import { removePhotosSoon } from '../core/photos';
 
@@ -81,7 +81,7 @@ async function afterDelete(months: unknown, reason: string) {
     new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), forceDeps.engineWaitMs); }),
   ]);
   if (timer) clearTimeout(timer);
-  const thisMonth = istMonth();
+  const thisMonth = academyMonth();
   const list = (Array.isArray(months) ? months : []).map(String).filter((m) => m >= thisMonth);
   const resync = list.length ? await forceDeps.queueResync(list, reason).catch(() => [] as string[]) : [];
   return { engine_forgot: engine ? engine.ok : 'pending', resync };

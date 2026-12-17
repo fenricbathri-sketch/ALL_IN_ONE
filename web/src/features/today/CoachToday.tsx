@@ -11,6 +11,8 @@ import { addDays, todayISO, weekStart } from '../schedule/shared';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { BarChart, C, ChartCard, Donut, KpiRow, StatTile } from '../../components/charts';
 import { StudentName, StudentNames } from '../students/StudentPanel';
+import { academyMinutes, academyToday } from '../../../shared/zone';
+import { fromMinutes } from '../../../shared/academyConfig';
 
 /** Coach landing page: today's classes in time order, each with Finish class; what still needs submitting. */
 export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ headerRight }) => {
@@ -56,8 +58,8 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
   }, [requests]);
 
   const todays = (sessions || []).filter((s) => s.class_date === today);
-  const now = new Date();
-  const ended = (s: ClassSession) => new Date(`${s.class_date}T${s.end_time || s.start_time}`) < now;
+  const nowText = `${academyToday()}T${fromMinutes(academyMinutes())}`;
+  const ended = (s: ClassSession) => `${s.class_date}T${(s.end_time || s.start_time || '').slice(0, 5)}` < nowText;
   const notSubmitted = (sessions || []).filter((s) => s.class_date < today && s.class_date >= addDays(today, -7) && !reqBySession.has(s.session_key));
   const month = today.slice(0, 7);
 
@@ -117,7 +119,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
     <>
       <PageHeader
         title={`Hello, ${profile.full_name.split(' ')[0]}`}
-        description={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+        description={new Date(`${academyToday()}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
         actionsBeside
         actions={
           <>

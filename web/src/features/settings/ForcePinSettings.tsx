@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Skeleton } from '../../components/ui';
 import { ForcePinStatus, forceApi } from '../forceDelete/api';
 import { OwnerPinForgot } from './OwnerPinForgot';
+import { academyZone } from '../../../shared/zone';
 
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 8);
 
@@ -58,7 +59,7 @@ export const ForcePinSettings: React.FC = () => {
       {st && !st.is_owner && (
         <p className="text-sm text-fg-muted">
           {st.configured
-            ? `Set by the owner${st.set_at ? ` on ${new Date(st.set_at).toLocaleDateString()}` : ''}. Ask the owner when something has to be deleted for good.`
+            ? `Set by the owner${st.set_at ? ` on ${new Date(st.set_at).toLocaleDateString(undefined, { timeZone: academyZone() })}` : ''}. Ask the owner when something has to be deleted for good.`
             : 'The owner has not set it yet, so nothing can be force deleted.'}
         </p>
       )}

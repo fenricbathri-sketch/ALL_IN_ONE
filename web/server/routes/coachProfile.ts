@@ -11,6 +11,7 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin } from '../core/supabase';
+import { academyToday } from '../../shared/zone';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -53,7 +54,6 @@ export function groupSlots(rows: SessionRow[], today: string): ClassSlot[] {
     .sort((a, b) => order(a.weekday) - order(b.weekday) || a.start_time.localeCompare(b.start_time) || String(a.batch).localeCompare(String(b.batch)));
 }
 
-const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
 export const coachProfileRoutes: RouteDef[] = [
   {
@@ -64,7 +64,7 @@ export const coachProfileRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const id = String(ctx.params.id || '');
       if (!UUID.test(id)) throw new HttpError(400, 'Unknown coach.');
-      const month = String(ctx.query.get('month') || istToday().slice(0, 7));
+      const month = String(ctx.query.get('month') || academyToday().slice(0, 7));
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
       const admin = getAdmin();
       const eff = await admin.from('coach_level_priority_effective').select('level, rank, tier_override, effective_tier').eq('profile_id', id).order('level');
@@ -77,7 +77,7 @@ export const coachProfileRoutes: RouteDef[] = [
         .order('class_date').order('start_time');
       if (r.error) throw new HttpError(500, 'Could not load the coach’s classes.');
       const rows = (r.data || []) as unknown as SessionRow[];
-      return ok({ success: true, month, total: rows.length, levels, slots: groupSlots(rows, istToday()) });
+      return ok({ success: true, month, total: rows.length, levels, slots: groupSlots(rows, academyToday()) });
     },
   },
 ];

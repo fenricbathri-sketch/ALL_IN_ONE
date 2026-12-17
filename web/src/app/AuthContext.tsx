@@ -9,6 +9,7 @@ import { useLiveVersion } from '../lib/useLiveVersion';
 import { invalidateShared } from '../lib/sharedCache';
 import { resetNavCounts } from './useNavCounts';
 import { DEFAULT_DISPLAY, normalizeDisplay, setDisplay } from '../lib/display';
+import { loadAcademyZone } from '../features/academy/zone';
 
 export interface AuthState {
   authUserId: string | null;
@@ -91,7 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoadingProfile(true);
       setProfileError('');
       try {
-        const [p, c] = await Promise.all([fetchMyProfile(userId), fetchMyCoachProfile(userId)]);
+        const [p, c] = await Promise.all([fetchMyProfile(userId), fetchMyCoachProfile(userId), loadAcademyZone()]);
         setProfile(p);
         setCoachProfile(c);
         loadedFor.current = p ? userId : null;

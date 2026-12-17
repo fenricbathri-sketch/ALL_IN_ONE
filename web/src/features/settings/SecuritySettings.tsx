@@ -9,6 +9,7 @@ import { downloadApiFile } from '../../lib/download';
 import { LOCK_LABELS, notifyLocksChanged } from '../locks/api';
 import type { LockKey } from '../../app/nav';
 import { LEAVE_TIMER_CHOICES } from '../../../shared/lockTimer';
+import { academyZone } from '../../../shared/zone';
 
 interface LockInfo {
   page: LockKey;
@@ -151,7 +152,7 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
       <CardHeader
         icon={info.enabled ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
         title={label}
-        subtitle={info.pin_set ? `PIN set ${info.pin_set_at ? new Date(info.pin_set_at).toLocaleDateString() : ''}` : 'No PIN yet'}
+        subtitle={info.pin_set ? `PIN set ${info.pin_set_at ? new Date(info.pin_set_at).toLocaleDateString(undefined, { timeZone: academyZone() }) : ''}` : 'No PIN yet'}
         action={<Badge tone={info.enabled ? 'success' : 'neutral'}>{info.enabled ? 'Locked' : 'Off'}</Badge>}
       />
       <p className="text-xs text-fg-muted mb-3">{LOCK_SCOPE[info.page]}</p>
@@ -193,7 +194,7 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
             {info.recent.map((a, i) => (
               <li key={i} className="flex justify-between gap-2">
                 <span className={/fail|rate|refused/.test(a.action) ? 'text-danger-700' : 'text-fg'}>{ACTION_TEXT[a.action] || a.action}{a.by ? ` · ${a.by}` : ''}</span>
-                <span className="text-fg-subtle whitespace-nowrap">{new Date(a.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}</span>
+                <span className="text-fg-subtle whitespace-nowrap">{new Date(a.at).toLocaleString(undefined, { timeZone: academyZone(), dateStyle: 'short', timeStyle: 'short' })}</span>
               </li>
             ))}
           </ul>

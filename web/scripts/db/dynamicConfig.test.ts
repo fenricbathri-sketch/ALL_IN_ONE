@@ -290,3 +290,15 @@ test('going back to an older version: checked and saved like any change', async 
   assert.deepEqual(back.config.windows, first.windows);
   assert.deepEqual(back.config.engine_rules, added.config.engine_rules);
 });
+
+test('time zone (step 7a): the date of the database follows the setting; a signed-out browser can’t ask for it', async () => {
+  const now = await cfg();
+  const away = await save({ ...now, basics: { ...now.basics, timezone: 'Pacific/Kiritimati' } }, now.version);
+  assert.equal(away.ok, true, JSON.stringify(away));
+  const [r] = await t.service<any>(`select public.academy_tz() tz, public.att_today() = (now() at time zone 'Pacific/Kiritimati')::date as same,
+    has_function_privilege('anon', 'public.academy_tz()', 'execute') as anon`);
+  assert.deepEqual([r.tz, r.same, r.anon], ['Pacific/Kiritimati', true, false]);
+  const back = await save({ ...away.config, basics: now.basics }, away.version);
+  assert.equal(back.ok, true, JSON.stringify(back));
+  assert.equal((await t.service<any>(`select public.academy_tz() tz`))[0].tz, now.basics.timezone);
+});

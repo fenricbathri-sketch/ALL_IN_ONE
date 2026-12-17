@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useBatchTypes } from '../academy/batchTypes';
 import { levelList } from '../../types';
 import { BarChart, C, ChartCard, Donut, LineChart, slot } from '../../components/charts';
+import { academyToday } from '../../../shared/zone';
 
 interface S {
   level: number;
@@ -37,7 +38,7 @@ export const StudentInsights: React.FC<{
     return none ? [...parts, { key: 'none', label: 'Not set', value: none, color: C.muted }] : parts;
   }, [list, batchTypes]);
   const joins = useMemo(() => {
-    const now = new Date();
+    const now = new Date(`${academyToday()}T12:00:00`);
     const keys = Array.from({ length: 12 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;

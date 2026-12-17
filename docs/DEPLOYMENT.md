@@ -169,6 +169,7 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
 - **Dynamic academy, step 4d (2026-12-17).** Migration `20261231230000_not_built_yet.sql` (after 20261231220000): settings the engine can't follow yet are refused. Two functions only; no table, row, value or engine setting changes, so a correct report for this file alone is empty. Order as in step 1.
 - **Dynamic academy, step 5 (2026-12-17).** Migration `20261231233000_timetable_style.sql` (after 20261231230000): the timetable style. Functions only, so a correct report for this file alone is empty. Order as in step 1. Nothing changes for Clevermate: its style stays "Build".
 - **Dynamic academy, step 6 (2026-12-17).** Migration `20261231234000_settings_pages.sql` (after 20261231233000): a signed-in browser may no longer call `academy_config_json()`. One right is taken away, no rows change, so a correct report is empty. The web server never used that way in, so the order is as in step 1.
+- **Dynamic academy, step 7a (2026-12-17).** Migration `20261231235000_time_zone.sql` (after 20261231234000): the functions and views that had India time written in them ask `public.academy_tz()`. No rows change: the setting already holds `Asia/Kolkata`. The engine needs the new package `tzdata` (in `scheduler/requirements.txt`; the Docker build installs it).
 
 ## 6. Keeping the Railway bill under $0.50
 

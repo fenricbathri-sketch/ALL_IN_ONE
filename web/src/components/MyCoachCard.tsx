@@ -10,6 +10,7 @@ import { Batch, CoachProfile, UserProfile, rolesLabel } from '../types';
 import { getTodayString, sortBatchesByTime } from '../lib/dateUtils';
 import { updateMyProfile } from '../lib/coaches';
 import { Link } from 'react-router-dom';
+import { academyZone } from '../../shared/zone';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -159,7 +160,7 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
           <dt className="text-neutral-500">Availability note</dt><dd id="my-coach-availability-text" className="text-neutral-800">{profile.availability || '—'}</dd>
           <dt className="text-neutral-500">Phone</dt><dd className="text-neutral-800">{profile.phone || '—'}</dd>
           <dt className="text-neutral-500">Email</dt><dd className="text-neutral-800 break-all">{profile.contact_email || '—'}</dd>
-          {coachProfile && (<><dt className="text-neutral-500">Coach since</dt><dd className="text-neutral-800">{new Date(coachProfile.created_at).toLocaleDateString()}</dd></>)}
+          {coachProfile && (<><dt className="text-neutral-500">Coach since</dt><dd className="text-neutral-800">{new Date(coachProfile.created_at).toLocaleDateString(undefined, { timeZone: academyZone() })}</dd></>)}
         </dl>
       )}
 

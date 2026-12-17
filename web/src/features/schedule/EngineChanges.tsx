@@ -19,6 +19,7 @@ import { runAutoRepairs } from './actionCenter/BoardExtras';
 import { StudentName } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { academyZone } from '../../../shared/zone';
 
 interface Repair {
   kind: string; label: string; month: string; summary: string; why: string[]; notes: string[]; handled_by: string | null; safe: boolean;
@@ -45,7 +46,7 @@ const STATUS: Record<string, { text: string; tone: 'neutral' | 'primary' | 'succ
   dismissed: { text: 'No repair', tone: 'neutral' }, not_needed: { text: 'Nothing to repair', tone: 'neutral' }, failed: { text: 'Repair failed', tone: 'danger' },
 };
 const fmt = (iso: string | null) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
-const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: academyZone(), day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 function subject(e: EventRow): React.ReactNode {
   const who = e.student_name ? <StudentName code={e.student_code}>{`${e.student_name}${e.student_code ? ` (${e.student_code})` : ''}`}</StudentName> : e.coach_name || e.coach_key || '';

@@ -12,6 +12,7 @@ import { dbLockStore } from './routes/locks';
 import { buildRoutes } from './routes';
 import { logRefusedRequest } from './routes/audit';
 import { BIG_REQUEST_BYTES, withEgressMeter } from './core/egress';
+import { ensureAcademyZone } from './core/config';
 
 export type { ApiRequest, ApiResponse } from './core/http';
 export { generateTempPassword } from './routes/accounts';
@@ -30,6 +31,7 @@ export function getRouter(): Router {
 }
 
 export async function handleApiRequest(req: ApiRequest): Promise<ApiResponse> {
+  if (req.authorization) await ensureAcademyZone();                 // every date of a request is the academy's
   const { result, bytes, calls } = await withEgressMeter(() => getRouter().handle(req));
   // Refused requests show up in the server logs (no tokens, cookies or bodies).
   if ([401, 403, 423, 429].includes(result.status)) {

@@ -7,6 +7,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin } from '../core/supabase';
 import { getAcademyConfig } from '../core/config';
+import { setAcademyZone } from '../../shared/zone';
 
 function asConfig(body: any) {
   const c = body?.config;
@@ -63,6 +64,7 @@ export const academyConfigRoutes: RouteDef[] = [
         // needs_confirm / blocked carry the impact list so the page can show exactly what is affected.
         return { status: r?.status || 400, body: { success: false, error: r?.message || 'Not saved.', code: r?.error, details: r?.details, impact: r?.impact, impact_hash: r?.impact_hash } };
       }
+      setAcademyZone(r.config?.basics?.timezone);
       return ok({ success: true, version: r.version, config: r.config, changed: r.changed });
     },
   },

@@ -12,6 +12,7 @@ import { Alert, Button, Spinner } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
 import { monthLabel } from './shared';
+import { zoned, zoneLabel } from '../../../shared/zone';
 
 export interface ResyncMonth {
   month: string;
@@ -131,7 +132,7 @@ export const ResyncNotice: React.FC<{ className?: string }> = ({ className }) =>
           <Alert key={m.month} tone="danger" className="flex flex-wrap items-center justify-between gap-2">
             <span>
               <b>Classes for {monthLabel(m.month)} were not updated.</b> {m.error || 'The re-sync did not finish.'} Today, Finish class and the coach
-              schedules still show the version from {m.synced_at ? new Date(m.synced_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : 'the last publish'}.
+              schedules still show the version from {m.synced_at ? zoned(m.synced_at, { dateStyle: 'medium', timeStyle: 'short' }) + ` ${zoneLabel()}` : 'the last publish'}.
             </span>
             <Button size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} loading={busy === m.month} onClick={() => doRetry(m.month)}>Retry re-sync</Button>
           </Alert>

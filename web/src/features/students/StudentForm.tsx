@@ -2,7 +2,7 @@
  * Student form (prompt requirement 6 + 15): name, level, batch type and weekly availability are required; time preference,
  * preferred coach, chess.com, lichess and FIDE are optional. Clevermate details (features/06 A1): the Clevermate ID (given
  * automatically, CM + batch letter + level + number, never changed), Clevermate Credit (typed by staff, never calculated)
- * and the time zone (IST by default). FIDE (A2): Classical, Rapid and Blitz each have their own FIDE ID and rating; an
+ * and the time zone (the academy's by default). FIDE (A2): Classical, Rapid and Blitz each have their own FIDE ID and rating; an
  * empty rating is "Unrated". DOB, photo and gender are Contact Details (behind the Contacts lock). The monthly quota is the
  * academy's. Old records missing required details open here with those fields marked; they are completed on this save.
  */
@@ -22,8 +22,9 @@ import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors, formatFideRating } from '..
 import { lifecycle } from './lifecycle';
 import { apiFetch } from '../../lib/api';
 import { EMPTY_PREFS, PreferredTimes, TimePrefs } from './PreferredTimes';
+import { academyZone, zoneLabel } from '../../../shared/zone';
 
-/** Time zones for the Clevermate details (IST first; every date of the student actions is an IST date). */
+/** Time zones for the Clevermate details (every date of the student actions is an academy date). */
 export const TIME_ZONES: [string, string][] = [
   ['Asia/Kolkata', 'IST (India, UTC+5:30)'], ['Asia/Dubai', 'Gulf (Dubai, UTC+4)'], ['Asia/Qatar', 'Arabia (Qatar, UTC+3)'],
   ['Asia/Singapore', 'Singapore (UTC+8)'], ['Asia/Kuala_Lumpur', 'Malaysia (UTC+8)'], ['Asia/Colombo', 'Sri Lanka (UTC+5:30)'],
@@ -61,7 +62,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     fide_rapid: editing?.fide_rapid != null ? String(editing.fide_rapid) : '',
     fide_blitz_id: editing?.fide_blitz_id || '',
     fide_blitz: editing?.fide_blitz != null ? String(editing.fide_blitz) : '',
-    region_timezone: editing?.region_timezone || 'Asia/Kolkata',
+    region_timezone: editing?.region_timezone || academyZone(),
     credit: '',
     joining_date: editing?.joining_date || getTodayString(),
     start_date: editing?.start_date || '',
@@ -155,7 +156,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       fide_rapid: num(f.fide_rapid),
       fide_blitz_id: f.fide_blitz_id.trim() || null,
       fide_blitz: num(f.fide_blitz),
-      region_timezone: f.region_timezone || 'Asia/Kolkata',
+      region_timezone: f.region_timezone || academyZone(),
       ...(creditLoaded && f.credit.trim() !== creditOriginal ? { clevermate_credit: f.credit.trim() } : {}),
       standing_exceptions: f.standing.split('\n').map((x) => x.trim()).filter(Boolean),
       linked_student_id: f.linked,
@@ -215,7 +216,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
             <Field label="Academy Credit" htmlFor="sf-credit" error={errors.clevermate_credit} hint="Typed by staff only; never calculated">
               <Input id="sf-credit" inputMode="decimal" value={f.credit} disabled={!creditLoaded} placeholder="e.g. 2.5" onChange={(e) => set('credit', e.target.value.replace(/[^\d.]/g, ''))} />
             </Field>
-            <Field label="Time zone" htmlFor="sf-tz" error={errors.region_timezone} hint="Classes stay in academy time (IST)">
+            <Field label="Time zone" htmlFor="sf-tz" error={errors.region_timezone} hint={`Classes stay in academy time (${zoneLabel()})`}>
               <Select id="sf-tz" value={f.region_timezone} onChange={(e) => set('region_timezone', e.target.value)}>
                 {(TIME_ZONES.some(([z]) => z === f.region_timezone) ? TIME_ZONES : [[f.region_timezone, f.region_timezone] as [string, string], ...TIME_ZONES]).map(([z, l]) => <option key={z} value={z}>{l}</option>)}
               </Select>

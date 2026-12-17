@@ -13,6 +13,7 @@ import { getSupabase } from '../lib/supabase';
 import { StudentName } from '../features/students/StudentPanel';
 import { BarChart, C, ChartCard, Donut, slot } from '../components/charts';
 import { useLiveVersion } from '../lib/useLiveVersion';
+import { academyToday } from '../../shared/zone';
 
 export interface RecordRow {
   id: string;
@@ -241,7 +242,7 @@ const RecordForm: React.FC<{
   const [tourneys, setTourneys] = useState<{ id: string; label: string }[]>([]);
   useEffect(() => {
     if (!f.student_id) return setTourneys([]);
-    const month = String(f.tournament_date || new Date().toISOString()).slice(0, 7);
+    const month = String(f.tournament_date || academyToday()).slice(0, 7);
     apiFetch<{ sessions: any[] }>(`/api/students/${f.student_id}/sessions?month=${month}`)
       .then((r) => setTourneys(r.sessions.filter((x) => x.kind === 'tournament').map((x) => ({
         id: x.id, label: `${new Date(`${x.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${x.tournament?.label || x.batch_label || 'Tournament'}`,
@@ -446,7 +447,7 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
  *  how students finished, and the students with the most records. */
 const RecordCharts: React.FC<{ rows: RecordRow[] }> = ({ rows }) => {
   const months = useMemo(() => {
-    const now = new Date();
+    const now = new Date(`${academyToday()}T12:00:00`);
     const keys = Array.from({ length: 12 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;

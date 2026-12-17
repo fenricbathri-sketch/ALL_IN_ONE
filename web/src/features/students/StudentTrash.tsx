@@ -12,6 +12,7 @@ import { refreshLiveVersion } from '../../lib/useLiveVersion';
 import { Alert, Button, EmptyState, Input, Modal, toast } from '../../components/ui';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import type { Student } from '../../types';
+import { academyZone } from '../../../shared/zone';
 
 export interface DeletedStudent {
   id: string;
@@ -107,7 +108,7 @@ export const SoftDeleteDialog: React.FC<{ students: Student[] | null; onClose: (
 
 const when = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { timeZone: academyZone(), day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 };
 
 /** Students → Deleted tab. */

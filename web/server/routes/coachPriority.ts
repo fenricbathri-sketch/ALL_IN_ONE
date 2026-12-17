@@ -14,6 +14,7 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
+import { academyToday } from '../../shared/zone';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIERS = ['PRIMARY', 'NORMAL', 'LAST_RESORT'];
@@ -51,7 +52,7 @@ export const priorityDeps = {
   },
   /** The coach's future regular classes of this level (never changed here). */
   async futureClasses(profile: string, level: number): Promise<Flagged[]> {
-    const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10); // academy time (IST)
+    const today = academyToday();
     const r = await getAdmin().from('class_sessions').select('id, class_date, start_time, batch_label')
       .eq('coach_id', profile).eq('level', level).eq('status', 'scheduled').eq('kind', 'regular').gte('class_date', today)
       .order('class_date').order('start_time');

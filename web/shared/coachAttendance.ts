@@ -146,10 +146,7 @@ export function monthsBetween(from: string, to: string): string[] {
   return out;
 }
 
-/** The academy's calendar date in its time zone (India), as 'YYYY-MM-DD'. */
-export function academyToday(now: Date = new Date(), timeZone = 'Asia/Kolkata'): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+export { academyToday } from './zone';
 
 /** round(x, 1) for a ratio of whole numbers, exact at the .x5 boundaries (no binary-float surprises). */
 function pct1(numerator: number, denominator: number): number {

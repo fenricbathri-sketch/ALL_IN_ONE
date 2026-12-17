@@ -28,6 +28,7 @@ import { AcademicProfileView, AttendanceTrend } from '../features/students/Acade
 import { Meter } from '../components/charts';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { BatchTypeName } from '../features/academy/batchTypes';
+import { academyZone } from '../../shared/zone';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -180,11 +181,11 @@ const Overview: React.FC<{ p: Profile }> = ({ p }) => (
     <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
       {[
         ['Joined', new Date(`${p.joining_date}T12:00:00`).toLocaleDateString()],
-        ['Left', p.left_on ? niceDate(p.left_on) : p.left_at ? new Date(p.left_at).toLocaleDateString() : '—'],
+        ['Left', p.left_on ? niceDate(p.left_on) : p.left_at ? new Date(p.left_at).toLocaleDateString(undefined, { timeZone: academyZone() }) : '—'],
         ['Student ID', [p.student_code || '—', (p.previous_codes || []).length ? `(earlier ${(p.previous_codes || []).join(', ')})` : ''].filter(Boolean).join(' ')],
         ['chess.com', p.chesscom_username || '—'],
         ['lichess', p.lichess_username || '—'],
-        ['Time zone', TIME_ZONES.find(([z]) => z === (p.region_timezone || 'Asia/Kolkata'))?.[1] || p.region_timezone || 'IST (India, UTC+5:30)'],
+        ['Time zone', TIME_ZONES.find(([z]) => z === (p.region_timezone || academyZone()))?.[1] || p.region_timezone || academyZone()],
         ['Tournaments', p.tournament_pref || '—'],
         ['Notes', p.notes || '—'],
       ].map(([k, v]) => (

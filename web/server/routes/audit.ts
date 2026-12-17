@@ -14,6 +14,7 @@ import { cookieName, hashToken, LOCK_KEYS, LockKey } from '../core/locks';
 import { isStaff } from '../core/actor';
 import { getAdmin, rpc } from '../core/supabase';
 import { dbLockStore } from './locks';
+import { dayStart } from '../../shared/zone';
 
 export const AUDIT_MODULES = ['today', 'schedule', 'people', 'attendance', 'fees', 'records', 'contacts', 'action_center', 'academy_config', 'security'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,9 +38,9 @@ async function openPages(ctx: RouteContext): Promise<LockKey[]> {
 /** Lock key → audit module (Achievements is the "records" page). */
 const LOCK_MODULE: Record<LockKey, string> = { fees: 'fees', records: 'records', contacts: 'contacts', settings: 'academy_config' };
 
-/** IST calendar date → the UTC instant it starts. */
-const istStart = (d: string) => new Date(`${d}T00:00:00+05:30`).toISOString();
-const istEnd = (d: string) => new Date(new Date(`${d}T00:00:00+05:30`).getTime() + 86_400_000).toISOString();
+/** An academy date → the instant it starts, and the instant the next one does. */
+const startOf = (d: string) => dayStart(d).toISOString();
+const endOf = (d: string) => dayStart(new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)).toISOString();
 
 /** The module of an API path (for refused requests). */
 export function moduleOfPath(path: string): string {
@@ -112,7 +113,7 @@ export const auditRoutes: RouteDef[] = [
       if (before && Number.isNaN(Date.parse(before))) throw new HttpError(400, 'Invalid cursor.');
       const unlocked = (await openPages(ctx)).map((p) => LOCK_MODULE[p]);
       const args = {
-        p_actor: ctx.actor.id, p_unlocked: unlocked, p_from: from ? istStart(from) : null, p_to: to ? istEnd(to) : null,
+        p_actor: ctx.actor.id, p_unlocked: unlocked, p_from: from ? startOf(from) : null, p_to: to ? endOf(to) : null,
       };
       const [rows, counts] = await Promise.all([
         rpc<any[]>('audit_events', { ...args, p_modules: mods.length ? mods : null, p_q: (ctx.query.get('q') || '').slice(0, 100) || null,

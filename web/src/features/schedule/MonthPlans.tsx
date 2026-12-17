@@ -12,6 +12,7 @@ import { ResyncNotice } from './ResyncNotice';
 import { StudentName, StudentNames } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useBatchTypes } from '../academy/batchTypes';
+import { zoned, zoneLabel } from '../../../shared/zone';
 
 /**
  * Month plans: the protected (absolute) schedule of each month. Upload → draft → activate; generate next
@@ -88,9 +89,9 @@ export const MonthPlans: React.FC<{ month: string; onMonth: (m: string) => void 
                 )}
                 {locked && (
                   <p className="text-sm text-fg-muted mb-3">
-                    Published {life?.published_at ? new Date(life.published_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : ''}
+                    Published {life?.published_at ? zoned(life.published_at, { dateStyle: 'medium', timeStyle: 'short' }) + ` ${zoneLabel()}` : ''}
                     {life?.sessions_published != null ? ` · ${life.sessions_published} class sessions` : ''}
-                    {life?.synced_at ? ` · last updated ${new Date(life.synced_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', timeStyle: 'short', dateStyle: 'short' })}` : ''}
+                    {life?.synced_at ? ` · last updated ${zoned(life.synced_at, { timeStyle: 'short', dateStyle: 'short' })}` : ''}
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">

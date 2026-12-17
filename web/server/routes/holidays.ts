@@ -16,10 +16,10 @@ import type { RouteDef } from '../core/router';
 import { getAdmin } from '../core/supabase';
 import { enginePost, hhmm, identity, monthOf, previewChangeSet } from '../core/changeSets';
 import { rescheduleOps } from './absences';
+import { academyToday } from '../../shared/zone';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
-const academyToday = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
 function expandDates(body: any): string[] {
   const out = new Set<string>();
