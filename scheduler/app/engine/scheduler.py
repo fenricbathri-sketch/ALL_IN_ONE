@@ -347,6 +347,20 @@ def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_m
     projected[:] = [c for c in projected if c.members]
     return missing
 
+def _tournaments_beside_locked_classes(tournaments: list, counts: Dict[str, int], locked: list, student_map: Dict[str, StudentModel]) -> None:
+    """A locked timetable with a fixed monthly count: a student plays only the tournaments the count has room for beside their classes."""
+    regular = Counter(sid for c in locked for sid in c.member_ids())
+    for sid in list(counts):
+        room = max(0, int(student_map[sid].required_classes or 0) - regular[sid]) if sid in student_map else 0
+        mine = sorted((c for c in tournaments if sid in c.member_ids()), key=lambda c: (c.date, c.start_min))
+        for cls in mine[room:]:
+            cls.remove_member(sid)
+        counts[sid] = min(len(mine), room)
+        if not counts[sid]:
+            del counts[sid]
+    tournaments[:] = [c for c in tournaments if c.members]
+
+
 def _class_capacity(cls, config: SystemConfig) -> int:
     """Capacity of a projected regular class: the most students of the batch type most of its members have."""
     types = Counter(m.batch_type for m in cls.members if m.batch_type)
@@ -503,6 +517,8 @@ def _run_engine(
                         own_sunday = {sid for c in projected if c.day == "Sunday" for sid in c.member_ids()}
                         players = [s for s in students if s.student_id not in own_sunday]
                     t_classes, t_counts, t_notes = build_sunday_tournaments(players, coaches, m_dates, config, projected)
+                    if keep_timetable and fixed_quota:      # …and no class makes room for one: only what the monthly count has left
+                        _tournaments_beside_locked_classes(t_classes, t_counts, projected, student_map)
                     replace_regular_on_tournament_days(projected, t_classes)
                     projected.extend(t_classes)
                     tournament_counts[month] = t_counts

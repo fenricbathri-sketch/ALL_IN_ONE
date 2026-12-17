@@ -16,6 +16,7 @@ from app.engine.time_utils import (
     is_approved_slot_exception, generate_date_range
 )
 from app.engine.reason_text import join_words
+from app.engine.timetable_style import locked as timetable_locked
 from app.utils.time_utils import parse_time_slot_sort_key
 
 
@@ -145,12 +146,16 @@ def collect_schedule_findings(
         for idx, cls in enumerate(classes):
             for sid in cls.get("student_ids", []):
                 student_classes.setdefault(sid, []).append(idx)
+        # Follow my timetable: the timetable is the count, and the Sunday tournaments come on top of it
+        tournaments_extra = timetable_locked(config) and getattr(config, "quota_mode", "dynamic") != "fixed"
         allowance = _recurring_allowance(list(student_classes.keys()), start_date_str, end_date_str)
         for sid, idxs in student_classes.items():
             s_obj = student_model_map.get(sid)
             if not s_obj:
                 continue
             allowed = max(s_obj.required_classes, allowance.get(sid, 0))
+            if tournaments_extra:
+                allowed += sum(1 for i in idxs if classes[i].get("tournament") or classes[i].get("is_tournament"))
             if len(idxs) > allowed:
                 add("quota", (sid,),
                     f"Student Quota Exceeded: {s_obj.student_name} ({sid}) assigned {len(idxs)} classes, exceeding monthly required quota of {allowed}.",

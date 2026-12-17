@@ -8,7 +8,7 @@
 create or replace function app_private.cfg_check_timetable(p jsonb)
 returns jsonb language sql immutable set search_path = '' as $$
   select case when p #>> '{timetable,style}' = 'follow' and p #>> '{scheduling,quota_mode}' = 'fixed'
-    then jsonb_build_object('timetable.style', 'Follow my timetable needs the monthly count "Usual weekdays" (Quota): the timetable decides how many classes there are. To add classes up to a fixed number, choose Mixed.')
+    then jsonb_build_object('timetable.style', 'Follow my timetable needs the monthly count "Usual weekdays" (Monthly classes): the timetable decides how many classes there are. To add classes up to a fixed number, choose Mixed.')
     else '{}'::jsonb end
 $$;
 

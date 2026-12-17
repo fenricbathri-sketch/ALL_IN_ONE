@@ -57,6 +57,33 @@ def test_a_class_with_too_many_students_stays_together(api, engine, name, quota)
     assert len(tuesdays) == 5 and all(len(c["student_ids"]) == 7 for c in tuesdays)
 
 
+def test_tournaments_only_fill_what_the_monthly_count_has_left():
+    """Mixed, count 6: five locked classes leave room for one tournament, six for none; a student without classes plays them all."""
+    from types import SimpleNamespace
+    from app.engine.scheduler import _tournaments_beside_locked_classes
+
+    class Cls:
+        start_min = 540
+
+        def __init__(self, date, *who):
+            self.date, self.members = date, list(who)
+
+        def member_ids(self):
+            return list(self.members)
+
+        def remove_member(self, sid):
+            self.members.remove(sid)
+
+    locked = [Cls(f"2030-04-{d:02d}", "FIVE", "SIX") for d in (2, 9, 16, 23, 30)] + [Cls("2030-04-04", "SIX")]
+    played = [Cls(f"2030-04-{d:02d}", "FIVE", "SIX", "NEW") for d in (7, 14, 21)] + [Cls("2030-04-28", "FIVE", "SIX")]
+    counts = {"FIVE": 4, "SIX": 4, "NEW": 3}
+    people = {sid: SimpleNamespace(required_classes=6) for sid in counts}
+    _tournaments_beside_locked_classes(played, counts, locked, people)
+    assert counts == {"FIVE": 1, "NEW": 3}
+    assert [(c.date[-2:], c.members) for c in played] == [("07", ["FIVE", "NEW"]), ("14", ["NEW"]), ("21", ["NEW"])]
+    assert all(len(c.members) == 2 for c in locked[:5])
+
+
 @pytest.mark.parametrize("engine", ["v1", "v2"])
 def test_mixed_adds_what_is_missing_and_follow_does_not(api, engine):  # noqa: F811
     people = pupils(3, required_classes=8)

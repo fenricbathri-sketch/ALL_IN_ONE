@@ -162,7 +162,7 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
       <Card>
         <CardHeader title="Golden-hour swaps"
           subtitle={board?.budget ? `Moves of existing students left in ${monthLabel(month)}: ${board.budget.left} of ${board.budget.per_month} · each student at most once in ${board.budget.months_per_student} months` : 'Within the churn budget (Settings → Engine rules)'} />
-        {board?.budget?.stopped && <Alert tone="warning" className="mb-2">The {board.budget.stopped}.</Alert>}
+        {board?.budget?.stopped && <Alert tone="warning" className="mb-2">The {board.budget.stopped.replace(/^the /, '')}.</Alert>}
         {board && board.swaps.length === 0 && <EmptyState compact title="No swap to propose" message="A swap appears when a student who can only come at the golden time waits for a full class and a flexible student in it has a free seat at another time." />}
         <div className="space-y-3">
           {board?.swaps.map((p) => (
@@ -274,7 +274,7 @@ const BetterPlaces: React.FC<{ month: string }> = ({ month }) => {
         action={<RefreshButton variant="ghost" />} />
       {error && <Alert tone="danger">{error}</Alert>}
       {!data && !error && <Spinner label="Looking for better places…" />}
-      {data && !data.proposals.length && <EmptyState title="Nothing to improve" message={data.budget?.stopped ? `The ${data.budget.stopped}.` : 'No one-student class can be merged and nobody is waiting for their 1st-choice time with a seat free.'} />}
+      {data && !data.proposals.length && <EmptyState title="Nothing to improve" message={data.budget?.stopped ? `The ${data.budget.stopped.replace(/^the /, '')}.` : 'No one-student class can be merged and nobody is waiting for their 1st-choice time with a seat free.'} />}
       {data && data.proposals.length > 0 && (
         <ul className="divide-y divide-border">
           {data.proposals.map((p) => (

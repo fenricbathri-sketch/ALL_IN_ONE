@@ -20,9 +20,12 @@ export const academyConfigRoutes: RouteDef[] = [
     path: '/api/academy-config',
     auth: 'staff',
     // Read by every form (batch types, levels, hours): stays open to staff when Settings is locked. Changing it needs the
-    // Settings PIN. It carries the engine rules, so a coach never gets it (the database refuses a browser too).
+    // Settings PIN. The engine rules stay out of it: they are behind the PIN, in GET …/engine-rules.
     summary: 'Academy Configuration (batch types, levels, hours, morning, tournaments, quota) — read by every form',
-    handler: async () => ok({ success: true, config: await getAcademyConfig() }),
+    handler: async () => {
+      const { engine_rules: _behindThePin, ...config } = await getAcademyConfig();
+      return ok({ success: true, config });
+    },
   },
   {
     method: 'POST',

@@ -173,6 +173,7 @@ and published, or built and published here. `scheduler/app/engine/timetable_styl
 | A class of the published month repeats | yes; a full one is split, extra ones are dropped at the monthly count | exactly as it is | exactly as it is |
 | Classes a student is short of the monthly count | added | added around the locked ones | none: the timetable decides the number (`quota_mode` must be `usual_weekdays`) |
 | A locked Sunday class | a tournament replaces it | stays; those students play no Sunday tournament | as `mixed` |
+| Sunday tournaments | inside the monthly count; regular classes make room | only as many as the count has room for beside the locked classes | on top of the timetable |
 | Students without a class | the engine places them | the same | the same |
 | Golden-hour swaps and "Better places" | proposed | none | none |
 | Excel upload | guesses a missing batch type or level | refuses the row with its number: batch type, level or coach missing or unknown | as `mixed` |
@@ -214,7 +215,7 @@ The check is `app_private.cfg_check_not_built`; building one means taking its pa
 | Settings → Academy Configuration | Levels, Batch types, Opening hours, Coach rules, Tournaments, Monthly classes, Timetable style, History: one draft, one check, one save | `AcademyConfigSettings.tsx`, `academySetup/*` |
 | Settings → Engine rules | Every row of `academy_engine_rules` by group, with its limits and "back to the standard"; which engine builds is a card of its own | `EngineRulesEditor.tsx`, `EnginePolicySettings.tsx` |
 
-- Both are behind the Settings PIN and save through `academy_config_save`. Every message of the check is listed at the save bar with its place, so
+- Both are behind the Settings PIN (the engine rules are in no answer without it) and save through `academy_config_save`. Every message of the check is listed at the save bar with its place, so
   none can point at nothing. Time limits (`advanced`) are changed by a Super Admin only.
 - **Going back to an older version** fills the draft (`configFromVersion` in `web/shared/academyConfig.ts`); it is then checked and saved like
   any change. What the old version does not know keeps its value. A level or batch type added since is hidden. Level names and engine rules stay.

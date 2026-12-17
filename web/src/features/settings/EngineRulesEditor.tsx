@@ -19,7 +19,9 @@ const GROUPS: Record<string, [string, string]> = {
   suggestions: ['What is suggested first', 'Points for ways to fix and suggestions: higher is offered first.'],
   limits: ['Time limits', 'How long the engine may think. A Super Admin changes these.'],
 };
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The weekdays of a rule come from the database in its own order, so the order of keys doesn't count. */
+const inOrder = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).filter(([, x]) => !Array.isArray(x) || x.length).sort(([a], [b]) => a.localeCompare(b)) : v);
+const same = (a: unknown, b: unknown) => JSON.stringify(inOrder(a)) === JSON.stringify(inOrder(b));
 const CHOICES: Record<string, string> = { strong: 'Strong', normal: 'Normal', off: 'Off', within_month: 'Within the same month', next_month: 'Next month is fine', none: 'None' };
 
 export const EngineRulesEditor: React.FC = () => {
