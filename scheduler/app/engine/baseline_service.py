@@ -18,6 +18,7 @@ from app.engine.rule_engine import (
     validate_all_rules_for_occurrence
 )
 from app.engine.time_utils import format_minutes_to_slot_time
+from app.engine.timetable_style import locked
 from app.ingestion.excel_parser import normalize_student_level, UNKNOWN_LEVEL
 from app.storage.database import (
     save_baseline_db, get_active_baseline_db, get_draft_baseline_db,
@@ -378,6 +379,7 @@ def parse_baseline_excel_file(
     master_stu_ids = {s["student_id"] for s in (master_students or [])}
     master_coach_names = {c["coach_name"].lower() for c in (master_coaches or [])}
     cfg = get_active_config()
+    strict = locked(cfg)
     coach_reference = get_coach_reference(cfg)
 
     sub_header = header_row + 1
@@ -410,6 +412,7 @@ def parse_baseline_excel_file(
         seen_ids.add(stud_id)
 
         raw_lvl = str(ws.cell(r, col_map["level"]).value or "").strip()
+        raw_batch = str(ws.cell(r, col_map["batch"]).value or "").strip()
         batch_val = str(ws.cell(r, col_map["batch"]).value or main_batch_type(cfg)).strip()
         # "Beginner" alone is not a level: the batch name ("L Beginner1") carries the exact one
         lvl_val = normalize_student_level(raw_lvl, cfg)
@@ -417,6 +420,15 @@ def parse_baseline_excel_file(
             # Batch names carry a sub-group letter ("Beginner1B", "beginner1s") and the odd typo ("Intrmediate")
             batch_level = re.sub(r"(\d)[A-Za-z]{1,2}$", r"\1", batch_val.replace("Intrmediate", "Intermediate").replace("intrmediate", "intermediate"))
             lvl_val = normalize_student_level(batch_level, cfg)
+        if strict:
+            # The file IS the timetable: nothing is guessed (docs/features/14 §2.7)
+            if lvl_val == UNKNOWN_LEVEL:
+                blocking_errors.append(f"Row {r} ({name_str}): " + (f"'{raw_lvl}' is not one of the academy's levels." if raw_lvl else "the level is missing."))
+            if not raw_batch:
+                blocking_errors.append(f"Row {r} ({name_str}): the batch type is missing.")
+            elif not batch_type_in(raw_batch, cfg):
+                blocking_errors.append(f"Row {r} ({name_str}): '{raw_batch}' names none of the academy's batch types "
+                                       f"({', '.join(b.name for b in cfg.batch_types.values())}).")
         if lvl_val == UNKNOWN_LEVEL:
             lvl_val = raw_lvl or fallback_level("Beginner 1")
             info_notes.append(f"Row {r} ({name_str}): level '{raw_lvl}' could not be read exactly; check it on the student's page.")
@@ -471,6 +483,8 @@ def parse_baseline_excel_file(
                     continue
 
                 raw_tr = str(tr_cell).strip() if tr_cell else "Unassigned"
+                if strict and raw_tr == "Unassigned":
+                    blocking_errors.append(f"Row {r} ({name_str}): the coach is missing on {d_meta['date_str']}.")
                 coach_canon = resolve_coach_canonical_name(raw_tr)
 
                 if coach_canon.lower() not in master_coach_names and raw_tr != "Unassigned":

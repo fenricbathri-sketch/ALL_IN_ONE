@@ -171,11 +171,15 @@ database and scheduler test files pass. Not run: the whole suites, and the sched
 student are refused with a clear message until they are built (`docs/features/14_dynamic_academy_config.md` §2.9, `docs/OPEN_QUESTIONS.md` 117).
 The migration was applied to a throw-away database and the engine's configuration file stayed the same; its tests are written, not run.
 
-**Continue here (after 4d, 2026-12-17):**
+**Step 5, built:** Build / Follow / Mixed (`engine/timetable_style.py`, migration `20261231233000_timetable_style.sql`; model:
+`docs/features/14_dynamic_academy_config.md` §2.7). `build` runs the code of before. The SQL was run once on a throw-away database; the new tests
+(`tests/test_timetable_style.py`) and the golden snapshot were NOT run.
+
+**Continue here (after step 5, 2026-12-17):**
 
 1. Read `web/.mockcheck/STEP4_FULL_REPORT.md` (Gemini; the prompt is `STEP4_FULL_TEST.md` beside it): the whole suites for 4a to 4d, among them
    the scheduler tests on Postgres, never run for step 4. Fix what it found before anything else.
-2. Then steps 5 (timetable style), 6 (Settings pages), 7 (every page), 8 (wizard and templates). Stop before step 9 and ask the owner.
+2. Then steps 6 (Settings pages), 7 (every page), 8 (wizard and templates). Stop before step 9 and ask the owner.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 

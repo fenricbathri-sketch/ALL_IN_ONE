@@ -165,6 +165,22 @@ Sunday make-up with the Sunday override.
 | `timetable.style` | `build`, `follow` (the uploaded timetable is locked and repeated), `mixed` (locked batches first) | `build` |
 | `timetable.new_students_policy` | `engine_places` or `fill_free_seats_first` | `engine_places` |
 
+**The timetable style (build step 5).** The academy's own timetable is the last published month: uploaded as Excel in Schedule → Month plans
+and published, or built and published here. `scheduler/app/engine/timetable_style.py` is the one place that answers whether it is locked.
+
+| | `build` | `mixed` | `follow` |
+|---|---|---|---|
+| A class of the published month repeats | yes; a full one is split, extra ones are dropped at the monthly count | exactly as it is | exactly as it is |
+| Classes a student is short of the monthly count | added | added around the locked ones | none: the timetable decides the number (`quota_mode` must be `usual_weekdays`) |
+| A locked Sunday class | a tournament replaces it | stays; those students play no Sunday tournament | as `mixed` |
+| Students without a class | the engine places them | the same | the same |
+| Golden-hour swaps and "Better places" | proposed | none | none |
+| Excel upload | guesses a missing batch type or level | refuses the row with its number: batch type, level or coach missing or unknown | as `mixed` |
+
+What staff ask for always works: Reschedule, a manual change, a break, a student's new level or preferences. Holidays and a coach's leave day
+still take a class out that date. `fill_free_seats_first`: a new student joins a class with a free seat before the engine opens a new one, also at a
+less wanted time, but never at the price of a class the student could have had.
+
 ### 2.8 `engine_rules` (`academy_engine_rules`, one row per rule)
 
 Each row holds the rule's key, group, name, plain meaning, kind, default, smallest and largest value, and the academy's value. The document

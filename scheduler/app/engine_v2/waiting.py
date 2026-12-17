@@ -29,6 +29,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from app.config import batch_max_capacity, normalize_batch_type
 from app.engine.coach_capacity import weekly_names
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, parse_time_to_minutes
+from app.engine.timetable_style import CHURN_STOPPED, locked
 
 WAITING_COLS = ("entry_id", "student_id", "weekday", "start", "level", "batch_type", "requested_at", "status",
                 "change_set_id", "note")
@@ -412,6 +413,9 @@ def propose_swaps(month: str, today: Optional[date] = None, pending_students: It
     out: Dict[str, Any] = {"swaps": [], "budget": {"per_month": int(board.policy.churn_moves_per_month), "left": left,
                                                    "months_per_student": int(board.policy.churn_months_per_student)}}
     if not board.golden:
+        return out
+    if locked(board.config):
+        out["budget"].update(left=0, stopped=CHURN_STOPPED)
         return out
     used: Set[str] = set()
     for w in sorted((e for e in entries if e["status"] == "waiting"), key=lambda e: (e["requested_at"], e["entry_id"])):

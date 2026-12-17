@@ -20,6 +20,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.config import batch_max_capacity, normalize_batch_type, shares_class
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, parse_time_to_minutes
+from app.engine.timetable_style import CHURN_STOPPED, locked
 
 KINDS = ("merge", "first_time")
 
@@ -66,6 +67,9 @@ def proposals(month: str, today: Optional[date] = None, pending_students: Iterab
     left, blocked = churn_state(month, board.policy, moves, pending_students, pending_count)
     out: Dict[str, Any] = {"month": month, "proposals": [], "budget": {"per_month": int(board.policy.churn_moves_per_month), "left": left,
                                                                        "months_per_student": int(board.policy.churn_months_per_student)}}
+    if locked(board.config):
+        out["budget"].update(left=0, stopped=CHURN_STOPPED)
+        return out
     if left <= 0:
         out["budget"]["stopped"] = "the churn budget for the month is used up"
         return out

@@ -19,6 +19,7 @@ from app.engine.coach_selector import NewPlacementCoachRules, is_sunday_tourname
 from app.engine.batch_builder import EngineClass, ClassMember
 from app.engine.coach_capacity import Busy, busy_of_class, clash, parallel_on, too_many_students, with_student
 from app.engine.accountability import AccountabilityTracker
+from app.engine.timetable_style import seats_first
 from app.utils.time_utils import parse_time_slot_sort_key
 
 def resolve_coach_name(name: str) -> str:
@@ -309,6 +310,7 @@ class NewStudentPlacer:
         if not coach_filter:
             return None
         chosen_dates = [datetime.strptime(c, "%Y-%m-%d").date() for c in chosen]
+        fill_first = seats_first(self.config)
         best, best_key = None, None
         for d_obj in dates:
             d_str = d_obj.strftime("%Y-%m-%d")
@@ -326,7 +328,7 @@ class NewStudentPlacer:
                 # first, as before); among new classes, inside the preferred timing wins. Reference-academy configs have none: 0
                 # The coach part follows the one coach ranking: preferred (continuity), place in the list (K3), then
                 # over the monthly maximum (K5, soft), then id
-                key = (opt.level_rank, p_rank, repeats, opt.pref_miss, 0 if opt.kind == "join" else 1,
+                key = (opt.level_rank, 1 if fill_first and opt.kind != "join" else 0, p_rank, repeats, opt.pref_miss, 0 if opt.kind == "join" else 1,
                        self.rules.preferred_miss(opt.coach_key, opt.day, opt.start_min), adjacent,
                        d_str, opt.start_min, self._coach_rank(opt.coach_key, student)[:2], opt.over_max, opt.coach_key)
                 if best_key is None or key < best_key:
@@ -462,6 +464,7 @@ class NewStudentPlacer:
             key = (
                 -stats["placed"],
                 stats["adjacent"],
+                -stats["joins"] if seats_first(self.config) else 0,
                 self._coach_rank(primary, student)[0],
                 1 if stats["exception_used"] else 0,
                 -stats["joins"],

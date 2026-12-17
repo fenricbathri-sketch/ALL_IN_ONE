@@ -187,6 +187,7 @@ test('wrong values of the new settings are refused by name', async () => {
     ['two classes a day', (n) => (n.scheduling.max_classes_per_student_per_day = 2), 'scheduling.max_classes_per_student_per_day'],
     ['classes on Sunday', (n) => (n.scheduling.regular_classes_on_sunday = 'maybe'), 'scheduling.regular_classes_on_sunday'],
     ['timetable style', (n) => (n.timetable.style = 'copy'), 'timetable.style'],
+    ['follow with a fixed count', (n) => (n.timetable.style = 'follow'), 'timetable.style'],
     ['new students', (n) => (n.timetable.new_students_policy = null), 'timetable.new_students_policy'],
   ];
   for (const [name, change, key] of wrong) {

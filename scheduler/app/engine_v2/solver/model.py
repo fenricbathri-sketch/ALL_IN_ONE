@@ -34,6 +34,7 @@ from app.config import batch_max_capacity, batch_type_config, batch_type_label, 
 from app.engine.coach_capacity import busy_of_class, limits_of, may_run_beside, weekly_tracks
 from app.engine.coach_selector import NewPlacementCoachRules
 from app.engine.dynamic_scheduler import PlacementState, weekly_partition
+from app.engine.timetable_style import seats_first
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, is_slot_in_preference, parse_time_to_minutes
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -561,6 +562,10 @@ def _backup_finder(state: PlacementState, rules: NewPlacementCoachRules, duratio
     return candidates
 
 
+# "New students fill the free seats first": stronger than every wish about time, day and coach together, weaker than a class (1,000)
+SEAT_FIRST = 400
+
+
 def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlacementCoachRules, costs: Dict[str, int],
                  duration: int = 60, golden: Optional[GoldenContext] = None):
     parts: Dict[str, int] = {}
@@ -580,6 +585,8 @@ def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlaceme
     if s.preferred_days and sess.weekday not in s.preferred_days:
         parts["not_a_preferred_day"] = costs["preferred_day_miss"]
     parts["join_or_new"] = costs["join"] if sess.kind == "join" else costs["new_class"]
+    if sess.kind == "join" and not level_rank and seats_first(rules.config):
+        parts["free_seat_first"] = -SEAT_FIRST
     if sess.kind == "join" and sess.members_min:
         b = batch_type_config(sess.btype, rules.config)
         if b is not None and b.fill_order == "balance_sizes":    # the emptier class first (default: whatever else fits best)

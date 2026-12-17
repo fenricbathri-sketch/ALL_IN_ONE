@@ -316,11 +316,12 @@ def _split_oversized_tournaments(classes: list, coaches: List[CoachModel], confi
             extra.append(new_cls)
     classes.extend(extra)
 
-def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_map: Dict[str, StudentModel]) -> Dict[str, int]:
+def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_map: Dict[str, StudentModel], trim: bool = True) -> Dict[str, int]:
     """
     Fixed monthly quota (Clevermate: 12): an existing student's repeated weekly pattern can give more or fewer dates
     than the quota. Extra dates are dropped from the end of the month; a shortfall is returned (student -> classes
     still to place) so the placer adds them around the pattern. Classes left with nobody are removed.
+    trim=False (a locked timetable): nothing is dropped, only the shortfall is worked out.
     """
     from app.engine.tournaments import trim_evenly
     missing: Dict[str, int] = {}
@@ -331,7 +332,9 @@ def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_m
         mine = sorted([c for c in projected if sid in c.member_ids()], key=lambda c: (c.date, c.start_min))
         quota = int(s.required_classes or 0)
         played = sum(1 for c in mine if getattr(c, "tournament", None))
-        if played:
+        if not trim:
+            pass
+        elif played:
             # Clevermate Sunday tournaments are inside the quota: keep them, spread the regular classes left evenly
             trim_evenly(projected, sid, quota - played)
             mine = [c for c in mine if sid in c.member_ids()]
@@ -440,6 +443,7 @@ def _run_engine(
     config = config if config is not None else active_config()
     from app.engine.closures import weekly_day_off
     from app.engine.dynamic_scheduler import place_new_students, derive_all_coach_availability, build_coach_schedule
+    from app.engine.timetable_style import locked as timetable_locked
 
     if not schedule_id:
         schedule_id = f"SCH_{uuid.uuid4().hex[:8].upper()}"
@@ -454,6 +458,7 @@ def _run_engine(
     kinds = classify_students(students, source, patterns, reschedule_student_ids or [])
     clevermate = getattr(config, "profile", "") == "clevermate"
     fixed_quota = getattr(config, "quota_mode", "dynamic") == "fixed"
+    keep_timetable = timetable_locked(config)               # the classes that repeat stay exactly as they are
     if clevermate:
         for s in students:
             info = info_map.get(s.student_id) or {}
@@ -492,16 +497,21 @@ def _run_engine(
                 # A coach's leave day: their repeated classes that day are not generated (the students are topped up)
                 projected[:] = [c for c in projected if not coach_closed(c.date, c.coach_key, config)]
                 if tournaments_auto_for(month, config):
-                    t_classes, t_counts, t_notes = build_sunday_tournaments(students, coaches, m_dates, config, projected)
+                    players = students
+                    if keep_timetable:                      # a locked Sunday class is not replaced by a tournament
+                        own_sunday = {sid for c in projected if c.day == "Sunday" for sid in c.member_ids()}
+                        players = [s for s in students if s.student_id not in own_sunday]
+                    t_classes, t_counts, t_notes = build_sunday_tournaments(players, coaches, m_dates, config, projected)
                     replace_regular_on_tournament_days(projected, t_classes)
                     projected.extend(t_classes)
                     tournament_counts[month] = t_counts
                     tournament_notes.update(t_notes)
-            _split_oversized_tournaments(projected, coaches, config)
-            _split_oversized_regular(projected, coaches, config, patterns,
-                                     derive_all_coach_availability(source.get("classes", []), config))
+            if not keep_timetable:
+                _split_oversized_tournaments(projected, coaches, config)
+                _split_oversized_regular(projected, coaches, config, patterns,
+                                         derive_all_coach_availability(source.get("classes", []), config))
             if fixed_quota:
-                topups[month] = _fit_recurring_to_quota(projected, recurring_ids, student_map)
+                topups[month] = _fit_recurring_to_quota(projected, recurring_ids, student_map, trim=not keep_timetable)
             elif clevermate and config.move_classes_of_closed_days:
                 closed = [d for d in m_dates if weekly_day_off(d.strftime("%A"), config)]
                 moved = {sid: len(recurring_dates(patterns[sid].keys(), closed)) for sid in recurring_ids if closed and sid in student_map}
@@ -785,6 +795,7 @@ def collect_engine_issues(
         issues.append({"id": issue_id, "category": category, "severity": severity, "text": text,
                        "student_id": student_id, "coach": coach, "date": date})
 
+    from app.engine.timetable_style import locked as timetable_locked
     from app.engine.tournaments import eligible_for_sunday, student_sunday_starts, tournaments_auto_for
     first_month = month_key(target_dates[0]) if target_dates else None
     auto_tournaments = tournaments_auto_for(first_month, config)
@@ -836,10 +847,12 @@ def collect_engine_issues(
         names = {x.student_id: x.student_name for x in students}
         projected = project_recurring_classes(patterns, rec_ids, m_dates, {x.student_id: x for x in students},
                                               source.get("students", {}), config)
-        _split_oversized_tournaments(projected, coaches, config)
+        keep_timetable = timetable_locked(config)
+        if not keep_timetable:
+            _split_oversized_tournaments(projected, coaches, config)
         seen_split = set()
-        for r in _split_oversized_regular(projected, coaches, config, patterns,
-                                          derive_all_coach_availability(source.get("classes", []), config)):
+        for r in [] if keep_timetable else _split_oversized_regular(projected, coaches, config, patterns,
+                                                                    derive_all_coach_availability(source.get("classes", []), config)):
             day = datetime.date.fromisoformat(r["date"]).strftime("%A")
             key = (r["student_id"], day, r["moved_to"])
             if key in seen_split:

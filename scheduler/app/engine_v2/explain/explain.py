@@ -23,6 +23,7 @@ WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 
 PART_WORDS = {"time_choice": "a later choice of time", "outside_day_preference": "outside the day's preferred times",
               "not_a_preferred_day": "not a preferred day", "join_or_new": "a new class instead of joining one",
+              "free_seat_first": "a free seat in a class that is there",
               "one_level_apart": "one level apart", "not_preferred_coach": "not the preferred coach",
               "coach_rank": "lower on the coach list", "outside_coach_preferred": "outside the coach's preferred timing"}
 

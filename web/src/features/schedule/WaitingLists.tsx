@@ -274,7 +274,7 @@ const BetterPlaces: React.FC<{ month: string }> = ({ month }) => {
         action={<RefreshButton variant="ghost" />} />
       {error && <Alert tone="danger">{error}</Alert>}
       {!data && !error && <Spinner label="Looking for better places…" />}
-      {data && !data.proposals.length && <EmptyState title="Nothing to improve" message={data.budget?.stopped ? `The churn budget for the month is used up.` : 'No one-student class can be merged and nobody is waiting for their 1st-choice time with a seat free.'} />}
+      {data && !data.proposals.length && <EmptyState title="Nothing to improve" message={data.budget?.stopped ? `The ${data.budget.stopped}.` : 'No one-student class can be merged and nobody is waiting for their 1st-choice time with a seat free.'} />}
       {data && data.proposals.length > 0 && (
         <ul className="divide-y divide-border">
           {data.proposals.map((p) => (
