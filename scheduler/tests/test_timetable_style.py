@@ -142,3 +142,22 @@ def test_the_upload_of_an_own_timetable_is_strict(api, name, row, problem):  # n
         assert not blocking, blocking
     else:
         assert any(b.startswith("Row 3 (Student One)") and problem in b for b in blocking), blocking
+
+
+@pytest.mark.parametrize("planned, own, expected", [(None, 8, 8), ("?", 8, 8), (5, 8, 5), (None, None, 12)])
+def test_an_uploaded_row_without_a_count_takes_the_students_own(api, monkeypatch, planned, own, expected):  # noqa: F811
+    """The count Clevermate worked out for the student; 12 for a student it does not know. The built-in test academy always takes 12."""
+    from app.config import SystemConfig
+    from app.engine import baseline_service as bs
+    use("build")
+    rows = [{"name": "Student One", "id": "CMP1001", "level": "Level 3", "batch": "Pod A", "planned": planned,
+             "classes": {"2030-03-05": ("06:00 PM", "TRAINER1")}}]
+    people = [{"student_id": "CMP1001", "required_classes": own}] if own else []
+
+    def count():
+        got = bs.parse_baseline_excel_file(bs.generate_monthly_excel_template(2030, 3, rows=rows), 2030, 3, master_students=people,
+                                           master_coaches=[{"coach_name": "TRAINER1"}])
+        return [s["required_classes"] for s in got["students_data"]]
+    assert count() == [expected]
+    monkeypatch.setattr(bs, "get_active_config", lambda: SystemConfig())
+    assert count() == [5 if planned == 5 else 12]

@@ -1,4 +1,5 @@
 from app.engine import clock
+from app.engine.closures import coach_may_differ
 from app.config import active_config
 import uuid
 from datetime import date, datetime
@@ -192,7 +193,7 @@ class NewStudentPlacer:
     strict batch type, exact level first then one level apart (Basic 1 isolated), capacities G 8 / L 3 / I 1,
     strict coach qualification, coordinators never, the slot permission gate (§4), coach windows and caps (§5),
     no coach overlap (coach_capacity.py), one class per student per date. Joining an existing compatible class is preferred; one
-    coach teaches all of a student's classes except Sundays and at most one other class; the monthly count is
+    coach teaches all of a student's classes except Sundays (coach_may_differ) and at most one other class; the monthly count is
     spread evenly over the weeks. Deterministic: same input, same output.
     """
     def __init__(self, state: PlacementState, rules: NewPlacementCoachRules, config: SystemConfig):
@@ -374,7 +375,7 @@ class NewStudentPlacer:
         targets = balanced_weekly_targets(quota, weeks)
         all_dates = [d for w in weeks for d in w]
         self._period_dates = all_dates
-        sundays = [d for d in all_dates if get_day_name(d) == "Sunday"]
+        sundays = [d for d in all_dates if coach_may_differ(get_day_name(d), self.config)]
         # The student's weekly routine (weekday, start, coach), built from the first classes placed
         pattern: Set[Tuple[str, int, str]] = set()
         weekly_slots = max(targets) if targets else 1
@@ -513,7 +514,7 @@ class NewStudentPlacer:
             else:
                 how = f"new {normalize_batch_type(student.batch_type)} class with {cls.coach_key} at {cls.time_slot}"
             if opt.is_exception:
-                how += f"; the one non-Sunday exception to {main_coach}"
+                how += f"; the one {'non-Sunday ' if coach_may_differ('Sunday', self.config) else ''}exception to {main_coach}"
             elif cls.coach_key != main_coach:
                 how += f"; Sunday class (main coach {main_coach})"
             cls.warnings.append(f"New placement: {student.student_name} ({sid}) {how}.")
@@ -522,7 +523,7 @@ class NewStudentPlacer:
         """
         The new classes of the batch types that start none under their minimum (under_size_policy 'block'): place_student opens none for
         one student, so the students of one type and level who are still short get weekly times they share. The time that gives the most
-        classes comes first, on the dates when enough of them can come; each student keeps one coach (Sundays excepted). Then whoever is
+        classes comes first, on the dates when enough of them can come; each student keeps one coach (Sundays excepted, see coach_may_differ). Then whoever is
         still short takes a free seat. todo = (student, quota, dates); results is completed. Nothing to do without such a type.
         """
         from app.engine.reason_text import class_too_small_text
@@ -555,7 +556,7 @@ class NewStudentPlacer:
                 d_str, day = d_obj.strftime("%Y-%m-%d"), get_day_name(d_obj)
                 if self.state.student_busy(sid, d_str):
                     continue
-                for opt in self._options_on(student, d_obj, qualified if main is None or day == "Sunday" else [main], together=len(short)):
+                for opt in self._options_on(student, d_obj, qualified if main is None or coach_may_differ(day, self.config) else [main], together=len(short)):
                     if opt.kind == "new":
                         coming[(day, opt.start_min, opt.coach_key)][d_str].append((student, opt))
         best, best_key = None, None
@@ -598,7 +599,7 @@ class NewStudentPlacer:
             return
         sid, main = student.student_id, result["coach"]
         own = [c for d in dates for c in self.state.by_date.get(d.strftime("%Y-%m-%d"), []) if sid in c.placed_ids]
-        exception_used = any(c.coach_key != main and c.day != "Sunday" for c in own)
+        exception_used = any(c.coach_key != main and not coach_may_differ(c.day, self.config) for c in own)
         others = [] if exception_used else [c for c in self.rules.qualified_coaches(student.student_level) if c != main]
         ops, _ = self._plan(student, ClassMember(sid, student.student_name, student.student_level, student.batch_type), quota - result["placed"],
                             self._weeks(student, dates), main, others)

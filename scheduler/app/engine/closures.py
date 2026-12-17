@@ -42,6 +42,11 @@ def regular_class_day(weekday: str, config=None) -> bool:
     return weekday != "Sunday" or getattr(cfg, "regular_classes_on_sunday", None) is not False
 
 
+def coach_may_differ(weekday: str, config=None) -> bool:
+    """A student keeps one main coach on every day but Sunday. An academy that teaches on Sundays (the button is ON) has no such day."""
+    return weekday == "Sunday" and getattr(_cfg(config), "regular_classes_on_sunday", None) is not True
+
+
 def regular_dates(dates: Iterable[Any], config=None) -> List[Any]:
     """The dates (date objects) with regular classes."""
     cfg = _cfg(config)

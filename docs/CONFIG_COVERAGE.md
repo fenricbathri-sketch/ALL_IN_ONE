@@ -12,6 +12,8 @@ from the configuration since the step named; it becomes `fixed` when the test re
 The new scan of the web code, the engine and all functions and rules of a migrated database found eight fixed values that were still in use, all changed in
 step 7e: two sentences with "12", the Sunday lock of make-up times, the weekday list of the waiting lists (page, server, database), start times four forms
 begin with, the name "Evening" of the availability button, and the weekdays in the engine's "first-choice time" proposals.
+The review after it (2026-12-17) found four more, changed too: another coach allowed on every Sunday, 12 classes for an uploaded row without a count,
+the fixed hours of a trainer nobody gave any, and "Friday" as the first weekday of the capacity what-if.
 
 **Depends on** — L levels · B batch types · H working days, hours, slots · C coach rules (one class at a time / parallel) · T tournaments ·
 Q quota · E engine rules · S timetable style and import · Z time zone. Found by scanning each row's own code; confirmed by hand when the row is checked.
@@ -25,21 +27,14 @@ is Settings → Academy Configuration (step 6).
 
 **Hard-coded spots** — lines that name a batch type, level, day, time or time zone (`B:4` = 4 lines). A scan, not a verdict: some are labels that may stay.
 
-| Part of the checklist | Rows | Not checked |
-|---|---|---|
-| Pages | 32 | 32 |
-| Schedule tabs | 12 | 12 |
-| Settings tabs | 10 | 10 |
-| Shared screens and exports | 14 | 14 |
-| Shared code | 21 | 21 |
-| Web API routes | 263 | 263 |
-| Server code | 33 | 33 |
-| Scheduler endpoints | 153 | 153 |
-| Engine modules | 90 | 90 |
-| Database rules | 20 | 20 |
-| Database functions | 48 | 48 |
-| Tables without academy_id | 68 | 68 |
-| **Total** | **764** | **764** |
+| Part of the checklist | Rows | Built | Not affected | Step 9 | Not checked |
+|---|---|---|---|---|---|
+| Pages, tabs, shared screens and code | 89 | 73 | 16 | 0 | 0 |
+| Web API routes and server code | 296 | 140 | 156 | 0 | 0 |
+| Scheduler endpoints | 153 | 91 | 62 | 0 | 0 |
+| Engine modules | 90 | 85 | 5 | 0 | 0 |
+| Database (2 tables came with step 4) | 138 | 62 | 1 | 75 | 0 |
+| **Total** | **766** | **451** | **240** | **75** | **0** |
 
 ## 1. Pages
 

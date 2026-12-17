@@ -217,7 +217,7 @@ export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSave
           <Field label="Other spellings (aliases)" htmlFor="cr-alias" hint="Comma separated, e.g. an old spelling in an Excel file"><Input id="cr-alias" value={f.aliases} onChange={(e) => set('aliases', e.target.value)} /></Field>
         </div>
         <Toggle checked={f.keep} onChange={(v) => set('keep', v)} label="Keep exact spelling" description="Otherwise the name is shown in UPPERCASE." />
-        <Field label="General availability" hint="When the coach can teach (Monday–Saturday inside the academy hours, Sunday its hours)" error={errors.general_availability}>
+        <Field label="General availability" hint="When the coach can teach (inside the academy’s opening hours of each day)" error={errors.general_availability}>
           {config && <AvailabilityEditor config={config} value={general} onChange={setGeneral} errors={prefix('')} />}
         </Field>
         <Field label="Preferred timing" hint="Tried first; must lie inside the general availability" error={errors.preferred_availability}>

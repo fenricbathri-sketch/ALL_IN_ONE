@@ -11,7 +11,7 @@ import pytest
 
 from app.clevermate_config import build_clevermate_config
 from app.config import tournament_eligibility
-from app.engine.closures import academy_closed, closure_for, regular_class_day, regular_dates, weekly_day_off
+from app.engine.closures import academy_closed, closure_for, coach_may_differ, regular_class_day, regular_dates, weekly_day_off
 from app.engine.dynamic_scheduler import weekly_partition
 from app.engine.tournaments import _share_of, build_sunday_tournaments, tournaments_auto_for
 from app.models.coach import CoachModel
@@ -72,6 +72,7 @@ def test_the_sunday_button(button, regular):
     assert regular_class_day("Sunday", cfg) is regular and regular_class_day("Monday", cfg)
     assert len(regular_dates(FEBRUARY, cfg)) == (28 if regular else 24)
     assert not weekly_day_off("Sunday", cfg), "kept for tournaments is not closed"
+    assert [d for d in DAYS if coach_may_differ(d, cfg)] == ([] if button else ["Sunday"])
 
 
 def test_weeks_stay_weeks_when_sunday_is_a_day_off():
@@ -186,3 +187,50 @@ def test_a_student_plays_at_most_the_number_of_the_academy(cm):  # noqa: F811
     people = [StudentModel(**p) for p in pupils(6, days=DAYS)]
     classes, counts, _ = build_sunday_tournaments(people, [CoachModel(**c) for c in staff()], FEBRUARY, cfg, [], today=date(2027, 1, 20))
     assert len({c.date for c in classes}) == 2 and set(counts.values()) == {2} and len(counts) == 6
+
+
+# ─────────────────────────── one main coach, also on Sundays (review of steps 4 to 8) ───────────────────────────
+
+@pytest.mark.parametrize("button, with_the_other_coach", [(None, 4), (True, 1)])
+def test_an_academy_that_teaches_on_sundays_keeps_the_main_coach(cm, button, with_the_other_coach):  # noqa: F811
+    """
+    One coach teaches Saturdays only, the other Sundays only; the pupil is free on both. Sunday is normally the day another coach may take
+    over (4 of 4 Sundays). With "Regular classes on Sunday" ON it is a day like the others: one class in the month may have another coach.
+    """
+    from app.engine.dynamic_scheduler import place_new_students
+    every = staff()
+    staff_of = [{**every[0], "sun_max": 0, "sunday_max_classes": 0, "availability": {"Saturday": ["17:00-21:00"]}},
+                {**every[1], "sat_max": 0, "availability": {"Sunday": ["09:00-15:00"]}}]
+    cfg = cm(build_clevermate_config(document(regular_classes_on_sunday=button, tournaments={"enabled": False}), staff_of))
+    person = StudentModel(**pupils(1, code="SOLO", days=["Saturday", "Sunday"])[0])
+    state, placed = place_new_students([person], [CoachModel(**c) for c in staff_of], FEBRUARY, cfg, quotas={person.student_id: 8})
+    per = Counter(c.coach_key for c in state.classes if person.student_id in c.member_ids())
+    assert sorted(per.values()) == [with_the_other_coach, 4], (per, placed)
+    said = " ".join(w for c in state.classes for w in c.warnings)
+    assert ("non-Sunday exception" in said, "the one exception to" in said) == (False, button is True)
+
+
+def test_a_trainer_without_hours_gets_the_academys_own():
+    """4 to 9 PM (Sunday 9 AM to 3 PM) while the class starts lie inside them, as at Clevermate; otherwise the opening hours of the day."""
+    from app.engine.coach_availability_service import default_availability
+    usual = {**{d: [("16:00", "21:00")] for d in DAYS[:6]}, "Sunday": [("09:00", "15:00")]}
+    assert default_availability(config()) == usual
+
+    def mornings(doc):
+        for h in doc["hours"]:
+            if h["weekday"] == WED:
+                h.update(opens="07:00", closes="12:00")
+            if h["weekday"] == SUN:
+                h["is_open"] = False
+    got = default_availability(build_clevermate_config(golden.changed(academy.document(), mornings), academy.coaches()))
+    assert got == {**usual, "Wednesday": [("07:00", "12:00")], "Sunday": []}
+
+    def monday(*windows):
+        """The default hours on a Monday with these opening windows: (opens, closes, kind)."""
+        doc = academy.document()
+        like = next(w for w in doc["windows"] if w["weekday"] == 0 and w["kind"] == "standard")
+        doc["windows"] = [w for w in doc["windows"] if w["weekday"] != 0] + [{**like, "opens": a, "closes": b, "kind": kind} for a, b, kind in windows]
+        return default_availability(build_clevermate_config(doc, academy.coaches()))["Monday"]
+    assert monday(("17:30", "21:30", "standard")) == [("17:30", "21:30")], "the last class ends after 9 PM"
+    assert monday(("09:00", "12:00", "standard"), ("17:00", "21:00", "standard")) == [("09:00", "12:00"), ("17:00", "21:00")], "not in the break"
+    assert monday(("17:00", "20:00", "permission_only")) == [("16:00", "21:00")], "permission-only is not a day off"

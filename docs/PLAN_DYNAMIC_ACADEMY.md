@@ -185,7 +185,7 @@ field in Settings → Opening hours.
 `scheduler/app/engine/weeks.py`), the grand tournament's usual date, rating ranges, tournament pages hidden when tournaments are off. What
 every page needs before it prints anything is loaded once at sign-in (`web/shared/basics.ts`).
 
-**Step 8, built:** setup wizard `/setup` and six templates (model: `docs/features/14_dynamic_academy_config.md` §4, migration
+**Step 8, built:** setup wizard `/setup` and six templates (model: `docs/features/14_dynamic_academy_config.md` §3, migration
 `20261231236000_academy_setup.sql`). Creating an academy and inviting its owner belong to step 9.
 
 **Step 7e, built:** a new scan of web, engine and database; the eight fixed values still in use now follow the configuration (listed at the top of

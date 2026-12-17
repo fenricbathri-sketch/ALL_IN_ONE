@@ -1,5 +1,5 @@
 /**
- * The templates of the setup wizard (docs/features/14_dynamic_academy_config.md §4). Each file is a whole configuration, as the database
+ * The templates of the setup wizard (docs/features/14_dynamic_academy_config.md §3). Each file is a whole configuration, as the database
  * gives it; the engine's tests build a month with every one. A template never replaces a document: configFromTemplate() puts it over the
  * one the academy has, because levels and batch types that exist are hidden, never removed.
  */

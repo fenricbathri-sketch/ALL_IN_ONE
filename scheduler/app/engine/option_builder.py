@@ -24,6 +24,7 @@ from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.engine.coach_ranking import priority_order
+from app.engine.closures import coach_may_differ
 from app.config import batch_max_capacity, class_words, level_compatibility, level_number, normalize_batch_type
 from app.config import batch_type_rank, is_isolated_level, is_one_on_one, main_batch_type, may_start_class, shares_class
 from app.engine import objective
@@ -394,7 +395,7 @@ def _pick(cands: List[Dict[str, Any]], limit: int, key_fn, spread_fn=None, sprea
 
 
 def _continuity(items: List[Dict[str, Any]], primary: Optional[str]) -> float:
-    non_sun = [it for it in items if it.get("day") != "Sunday"]
+    non_sun = [it for it in items if not coach_may_differ(it.get("day"))]
     if not non_sun:
         return 100.0
     return round(sum(1 for it in non_sun if it["coach_id"] == primary) / len(non_sun) * 100, 1)
@@ -444,7 +445,7 @@ def _format(p: Dict[str, Any], set_id: str, set_letter: str, title: str, needed:
     items = p["items"]
     f = p["facts"]
     cont = _continuity(items, p["primary"])
-    non_sun = [it for it in items if it.get("day") != "Sunday"]
+    non_sun = [it for it in items if not coach_may_differ(it.get("day"))]
     same = sum(1 for it in non_sun if it["coach_id"] == p["primary"])
     cont_text = f"Same coach for {same} of {len(non_sun)} classes" if non_sun else ""
     share_names = sorted({n for it in items for n in (it.get("can_share_with") or [])})

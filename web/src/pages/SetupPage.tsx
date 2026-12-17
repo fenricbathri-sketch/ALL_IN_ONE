@@ -1,5 +1,5 @@
 /**
- * The setup wizard of a new academy (docs/features/14_dynamic_academy_config.md §4): choose a template, look at each part, save once.
+ * The setup wizard of a new academy (docs/features/14_dynamic_academy_config.md §3): choose a template, look at each part, save once.
  * Every step is filled in by the template, so any of them can be passed over. The steps are the cards of Settings → Academy configuration.
  * The server refuses it as soon as the academy has current students.
  */

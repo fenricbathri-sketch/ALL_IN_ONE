@@ -36,7 +36,7 @@ Value in the last column = Clevermate standard.
 | `week_starts_on` | First day of a week in week views, the spread of classes over a month and a coach's most classes a week. Class reports and Coach attendance always run Sunday to Saturday (question 103) | 0 Monday … 6 Sunday | 0 |
 | `level_display` | How a level is shown on every page, in calendars and Excel files. The sentences the engine and the database write keep "Level 3" | `number` ("Level 3", "L3"), `name` ("Beginner") | `number` |
 | `template_key` | The template the academy started from | a template key | `clevermate_standard` |
-| `setup_done` | The setup wizard was finished or skipped (§4); off = it opens by itself for a Super Admin | yes / no | yes |
+| `setup_done` | The setup wizard was finished or skipped (§3); off = it opens by itself for a Super Admin | yes / no | yes |
 
 The academy's name stays in Settings → Academy (`app_settings.academy_name`).
 
@@ -149,7 +149,8 @@ ones stay listed). `sunday_enabled` off = no regular Sunday tournaments, but one
 plays only that many Sundays, spread over the month and the same ones for the whole level, so there are enough players.
 
 **Regular classes on Sunday** (`scheduling.regular_classes_on_sunday`): empty = each engine as before (v2 none, v1 when everybody is free);
-off = none in either engine, also no repeated one, only tournaments; on = both engines plan Sundays like other days. Staff can always ask for a
+off = none in either engine, also no repeated one, only tournaments; on = both engines plan Sundays like other days. Then the rule of one
+main coach for a student holds on Sundays too (`closures.coach_may_differ`); otherwise Sunday is the day another coach may take over. Staff can always ask for a
 Sunday make-up with the Sunday override.
 
 ### 2.7 `scheduling` and `timetable` (`academy_settings`)
@@ -222,7 +223,7 @@ The check is `app_private.cfg_check_not_built`; building one means taking its pa
 - **Not on the page, because nothing follows them:** online / offline, "a tournament counts as a class" (it always does).
 - The browser can't ask the database for the document any more (it has the engine rules in it); a coach's page gets it without them.
 
-## 4. Setup wizard and templates (since step 8)
+## 3. Setup wizard and templates (since step 8)
 
 Page `/setup` (`web/src/pages/SetupPage.tsx`), Super Admin only, behind the Settings PIN. It opens by itself instead of Today while
 `basics.setup_done` is off; "Set up later" puts it off for this visit and "Keep the settings as they are" ends it without a change. While the

@@ -9,7 +9,7 @@ from app.engine import clock
 from app.lazy import LazyModule
 openpyxl = LazyModule("openpyxl")
 
-from app.config import WEEKDAY_NAMES, batch_type_in, batch_type_rank, fallback_level, is_non_teaching_staff, level_number, main_batch_type, normalize_batch_type, batch_max_capacity
+from app.config import WEEKDAY_NAMES, batch_type_in, batch_type_rank, fallback_level, is_non_teaching_staff, is_reference_academy, level_number, main_batch_type, normalize_batch_type, batch_max_capacity
 from app.engine.rule_engine import (
     LEVEL_MAP, get_active_config, get_coach_reference,
     resolve_coach_canonical_name, classify_tournament,
@@ -380,6 +380,8 @@ def parse_baseline_excel_file(
     master_stu_ids = {s["student_id"] for s in (master_students or [])}
     master_coach_names = {c["coach_name"].lower() for c in (master_coaches or [])}
     cfg = get_active_config()
+    # a row without a number: the student's own (worked out by Clevermate from the academy's settings)
+    own_number = {} if is_reference_academy(cfg) else {s["student_id"]: s["required_classes"] for s in (master_students or []) if s.get("required_classes")}
     strict = locked(cfg)
     coach_reference = get_coach_reference(cfg)
 
@@ -439,9 +441,9 @@ def parse_baseline_excel_file(
 
         planned_val = ws.cell(r, col_map["planned"]).value
         try:
-            planned_classes = int(planned_val) if planned_val is not None else 12
+            planned_classes = int(planned_val) if planned_val is not None else own_number.get(stud_id, 12)
         except (ValueError, TypeError):
-            planned_classes = 12
+            planned_classes = own_number.get(stud_id, 12)
 
         rating_val = ws.cell(r, col_map["rating"]).value
         try:

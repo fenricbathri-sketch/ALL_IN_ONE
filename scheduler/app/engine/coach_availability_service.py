@@ -14,14 +14,14 @@ from datetime import datetime, date, timedelta
 from typing import Dict, Any, List, Optional, Set, Tuple
 from collections import defaultdict
 
-from app.config import canonical_coach_name, is_non_teaching_staff, WEEKDAY_NAMES
+from app.config import canonical_coach_name, is_non_teaching_staff, is_reference_academy, WEEKDAY_NAMES
 from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.rule_engine import (
     uploaded_month, get_active_config, get_coach_reference, resolve_coach_canonical_name,
     parse_time_to_minutes, format_minutes_to_time,
     check_intervals_overlap, get_operating_window
 )
-from app.engine.time_utils import derive_coach_availability_from_classes
+from app.engine.time_utils import derive_coach_availability_from_classes, get_slot_rules
 from app.storage.database import load_master_data_db, get_active_baseline_db, get_db_path
 
 
@@ -64,6 +64,30 @@ def get_academy_operating_windows(day_name: str) -> List[Tuple[int, int]]:
         return []
     earliest, latest = get_operating_window(day_name, get_active_config())
     return [(earliest, latest)] if latest > earliest else []
+
+
+def default_availability(cfg) -> Dict[str, List[Tuple[str, str]]]:
+    """
+    The hours of a trainer nobody gave any (a name that came with an uploaded schedule): 4 to 9 PM, Sunday 9 AM to 3 PM. On a weekday with
+    classes outside them, the academy's own hours of that day (without its break); on a weekly day off, none.
+    """
+    out: Dict[str, List[Tuple[str, str]]] = {}
+    for day in WEEKDAY_NAMES:
+        usual = ("09:00", "15:00") if day == "Sunday" else ("16:00", "21:00")
+        out[day] = [usual]
+        if is_reference_academy(cfg):
+            continue
+        rules = get_slot_rules(day, cfg)
+        # (a day with permission-only starts alone is still a day with classes)
+        starts = [parse_time_to_minutes(r.start) for r in ([r for r in rules if r.standard] or rules)]
+        opens, closes = (parse_time_to_minutes(t) for t in usual)
+        if not starts:
+            out[day] = []
+        elif not all(opens <= s and s + cfg.class_duration_minutes <= closes for s in starts):
+            first = min(starts)
+            out[day] = [(a, b) for a, b in cfg.open_ranges.get(day, []) if parse_time_to_minutes(b) > first] \
+                or [(f"{first // 60:02d}:{first % 60:02d}", cfg.latest_class_end[day])]
+    return out
 
 
 # Derived availability is recomputed only when the Uploaded schedule baseline changes
@@ -234,16 +258,7 @@ def _build_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
             m_min = mc.get("monthly_capacity_min") or existing.get("monthly_min", 0)
             avail = mc.get("availability")
             if not avail or not isinstance(avail, dict) or len(avail) == 0:
-                # Default availability for newly created coach across working days (Sunday until 3:00 PM)
-                avail = existing.get("availability") or {
-                    "Sunday": [("09:00", "15:00")],
-                    "Monday": [("16:00", "21:00")],
-                    "Tuesday": [("16:00", "21:00")],
-                    "Wednesday": [("16:00", "21:00")],
-                    "Thursday": [("16:00", "21:00")],
-                    "Friday": [("16:00", "21:00")],
-                    "Saturday": [("16:00", "21:00")]
-                }
+                avail = existing.get("availability") or default_availability(cfg)
             max_daily = mc.get("max_classes_per_day") or 4
             day_keys = {"Monday": "mon_max", "Tuesday": "tue_max", "Wednesday": "wed_max", "Thursday": "thu_max",
                         "Friday": "fri_max", "Saturday": "sat_max", "Sunday": "sun_max"}

@@ -1,5 +1,5 @@
 -- ============================================================================
--- Dynamic academy, step 8: the setup wizard (docs/features/14_dynamic_academy_config.md §4)
+-- Dynamic academy, step 8: the setup wizard (docs/features/14_dynamic_academy_config.md §3)
 --
 --   public.academy_setup_state()   may the wizard still be used, and was it finished?
 --   public.academy_setup_apply()   saves the whole configuration with the names of the levels, in one transaction

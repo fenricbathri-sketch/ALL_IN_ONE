@@ -1,5 +1,5 @@
 /**
- * The setup wizard (docs/features/14_dynamic_academy_config.md §4) — npm run test:db
+ * The setup wizard (docs/features/14_dynamic_academy_config.md §3) — npm run test:db
  * Every template is accepted by the database, one after the other on the same academy; only a Super Admin may do it, and only while
  * the academy has no current students.
  */
