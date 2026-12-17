@@ -115,8 +115,8 @@ class BatchConfig(BaseModel):
     name: str
     min_capacity: int
     max_capacity: int
-    # The type's own rules (docs/features/14 §2.3; None = the academy's). can_run_parallel is followed from build step 3 of
-    # docs/PLAN_DYNAMIC_ACADEMY.md on, class_minutes from step 4; monthly_quota reaches the engine with each student.
+    # The type's own rules (docs/features/14 §2.3; None = the academy's). can_run_parallel: engine/coach_capacity.py.
+    # class_minutes is followed from build step 4 of docs/PLAN_DYNAMIC_ACADEMY.md on; monthly_quota reaches the engine with each student.
     monthly_quota: Optional[int] = BATCH_TYPE_RULES["monthly_quota"]
     class_minutes: Optional[int] = BATCH_TYPE_RULES["class_minutes"]
     level_mixing: Optional[str] = BATCH_TYPE_RULES["level_mixing"]
@@ -126,11 +126,17 @@ class BatchConfig(BaseModel):
     under_size_policy: str = BATCH_TYPE_RULES["under_size_policy"]  # flag | block | allow: a class under the minimum size
 
 class CoachRules(BaseModel):
-    """May a coach have several classes at the same time (docs/features/14 §2.5)? Followed from build step 3 on."""
+    """May a coach have several classes at the same time (docs/features/14 §2.5)? Read only by engine/coach_capacity.py."""
     one_class_at_a_time: bool
     max_parallel_classes: int
     max_students_at_once: Optional[int]  # None = no limit
     parallel_same_level_only: bool
+
+class CoachParallel(BaseModel):
+    """A coach's own rule for classes at the same time. It only counts while the academy's "one class at a time" is off."""
+    mode: str = "academy_default"                # academy_default | one_only | parallel
+    max_parallel_classes: Optional[int] = None   # None = the academy's
+    max_students_at_once: Optional[int] = None
 
 class TimetableRules(BaseModel):
     """Build a timetable, or follow the academy's own (docs/features/14 §2.7)? Followed from build step 5 on."""
@@ -744,6 +750,7 @@ class SystemConfig(BaseModel):
     # a new version with the same settings gives the same fingerprint.
     config_version: Optional[int] = Field(default=None, exclude=True)
     coach_rules: CoachRules = Field(default_factory=lambda: CoachRules(**STANDARD["coach_rules"]))
+    coach_parallel: Dict[str, CoachParallel] = {}   # only coaches with a rule of their own
     timetable: TimetableRules = Field(default_factory=lambda: TimetableRules(**STANDARD["timetable"]))
     # Followed from build step 4 on. Sunday: None = not chosen, each engine as before; False = none; True = both engines
     max_classes_per_student_per_day: int = STANDARD["scheduling"]["max_classes_per_student_per_day"]

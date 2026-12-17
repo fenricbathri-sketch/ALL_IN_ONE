@@ -40,6 +40,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from bench._common import SCHEDULER_DIR, prepare_env
@@ -330,6 +331,7 @@ class Api:
         conn.close()
         from app import main as m
         from fastapi.testclient import TestClient
+        _hold_the_real_day()
         self.m, self.c, self.engine = m, TestClient(m.app), engine
         self.out: Dict[str, Any] = {}
         self.called = set()
@@ -969,6 +971,19 @@ def pack(answers: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     return {"index": index, "answers": store}
 
 
+def _hold_the_real_day() -> None:
+    """Two answers name the computer's real day instead of the pinned clock's (a break's applied_on, the day completed classes are
+    counted to). They get the day of the recording, so the snapshot is the same on every later day."""
+    from app.routers import master, month_plans
+    day = date.fromisoformat(os.environ["GOLDEN_DAY"])          # (main() gives it to every case)
+
+    class RecordedDay(date):
+        @classmethod
+        def today(cls) -> date:
+            return day
+    master.date = month_plans.date = RecordedDay
+
+
 def load_snapshot() -> Dict[str, Any]:
     with gzip.open(SNAPSHOT, "rt", encoding="utf-8") as f:
         return json.load(f)
@@ -1037,11 +1052,12 @@ def main() -> None:
     if args.record:
         if not args.reason.strip() or args.only:
             sys.exit('Recording needs --reason "…" (an approved change) and every case.')
+        os.environ["GOLDEN_DAY"] = recorded_on = time.strftime("%Y-%m-%d")
         answers = run_all(cases, ["current"], args.workers)["current"]
         missing = uncalled(answers)
         if missing:
             print("Endpoints no case calls:", ", ".join(missing))
-        body = {"recorded_on": time.strftime("%Y-%m-%d"), "reason": args.reason.strip(), "where": here(), **pack(as_recorded(answers))}
+        body = {"recorded_on": recorded_on, "reason": args.reason.strip(), "where": here(), **pack(as_recorded(answers))}
         with open(SNAPSHOT, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, compresslevel=9) as f:
             f.write(json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8"))
         print(f"Recorded {sum(len(v) for v in answers.values())} answers ({len(body['answers'])} different) -> {SNAPSHOT} "
@@ -1049,6 +1065,7 @@ def main() -> None:
         return
 
     snapshot = load_snapshot()
+    os.environ["GOLDEN_DAY"] = snapshot["recorded_on"]
     same_place = snapshot["where"] == here()
     configs = list(CONFIGS) if args.config == "both" else [args.config]
     answers = run_all(cases, configs, args.workers)

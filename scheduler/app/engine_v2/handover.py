@@ -24,6 +24,7 @@ from datetime import date, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from app.config import canonical_coach_name, is_non_teaching_staff
+from app.engine.coach_capacity import busy_of_row, clash, parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, parse_time_to_minutes
 from app.engine_v2.reschedule import DAY_RULES, SKIP, _Grid, _ref, month_parts
 
@@ -175,6 +176,7 @@ def _cumulative(months: _Months, coach: str, rows: List[Tuple[Dict[str, Any], Di
     """Taking every takeable class together: no two at overlapping times, and the daily limit counted with the earlier ones."""
     from app.engine_v2.rules.families import coach_day_limits
     taken: Dict[str, List[Tuple[int, str]]] = {}
+    beside: Dict[str, List[Any]] = {}
     for cls, v in rows:
         if not v["takeable"]:
             continue
@@ -183,7 +185,16 @@ def _cumulative(months: _Months, coach: str, rows: List[Tuple[Dict[str, Any], Di
         dur = int(getattr(board.config, "class_duration_minutes", 60) or 60)
         start = _start(cls)
         mine = taken.setdefault(d, [])
-        other = next((cid for s, cid in mine if abs(s - start) < dur), None)
+        several = parallel_on(board.config)
+        other = next((cid for s, cid in mine if abs(s - start) < dur), None) if not several else None
+        if several:            # the coach may have several at once: this one beside their own and the ones taken before
+            known = {sid: s.get("student_level") for sid, s in board.students.items()}
+            me = busy_of_row(cls, dur, known)
+            found = clash(coach, me, ctx.coach_busy(coach, d, exclude=cls.get("class_id")) + beside.setdefault(d, []), board.config)
+            if found:
+                other = found.other.class_id
+            else:
+                beside[d].append(me)
         if other:
             v.update(status="clash", takeable=False, clash={"class_id": other, "date": d, "note": "another class in this handover at the same time"})
             v["blockers"].append({"kind": "clash", "rule": "COACH_NO_OVERLAP", "text": "Another class in this handover is at the same time."})

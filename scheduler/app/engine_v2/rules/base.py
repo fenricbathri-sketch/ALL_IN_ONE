@@ -22,6 +22,7 @@ from datetime import date
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.config import canonical_coach_name, level_number, normalize_batch_type
+from app.engine.coach_capacity import Busy, busy_of_row
 
 
 @dataclass
@@ -125,6 +126,8 @@ class RuleContext:
         # H9 upgrade 7: answers that depend only on the coach, the level / weekday / start and this context's configuration and
         # coaches (fixed for the context's life) — worked out once instead of for every class and every candidate coach
         self.memo: Dict[Tuple, Any] = {}
+        self._rows: Optional[Dict[Optional[str], Dict[str, Any]]] = None     # class id -> class (coach_busy)
+        self._added: Dict[Optional[str], Dict[str, Any]] = {}                # ... and the ones add_class brought
         for c in self.classes:
             d = str(c.get("date") or "")[:10]
             s = parse_time_to_minutes(str(c.get("time_slot") or ""))
@@ -142,6 +145,24 @@ class RuleContext:
 
     def coach_classes_on(self, coach: str, d: str, exclude: Optional[str] = None) -> List[int]:
         return [s for s, cid in self.coach_starts.get((coach, d), []) if not (exclude and cid == exclude)]
+
+    def coach_busy(self, coach: str, d: str, exclude: Optional[str] = None) -> List[Busy]:
+        """The same classes with what is taught in them. Only needed when a coach may have several at once (coach_capacity.py)."""
+        if self._rows is None:
+            self._rows = {c.get("class_id"): c for c in self.classes}
+            self._levels = {sid: s.get("student_level") for sid, s in self.students.items()}
+        out = []
+        for s, cid in self.coach_starts.get((coach, d), []):
+            if not (exclude and cid == exclude):
+                row = self._added.get(cid) or self._rows.get(cid)
+                out.append(busy_of_row({**row, "start_min": s}, self.duration, self._levels) if row else Busy(s, self.duration, cid))
+        return out
+
+    def add_class(self, row: Dict[str, Any], coach: str, d: str, start: int) -> None:
+        """A class that is about to be saved, so the next ones are checked against it too."""
+        self.coach_starts[(coach, d)].append((start, row.get("class_id")))
+        self.coach_month[(coach, d[:7])] += 1
+        self._added[row.get("class_id")] = row
 
 
 def level_num(level: Optional[str], config: Any) -> Optional[int]:

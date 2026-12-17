@@ -108,6 +108,20 @@ readers.
 Only types with `can_run_parallel` may be doubled; a `one_on_one` class always has the coach alone. A coach may have `parallel_mode`
 (`academy_default`, `one_only`, `parallel`) and own limits.
 
+**How it works (build step 3).** One file answers "may this coach take this class at this time?":
+`scheduler/app/engine/coach_capacity.py` (`clash`, `too_many_students`). Both engines, saved changes, Reschedule, handover, vacant
+batches, suggestions, make-ups and the month checks ask it; the integrity check has the same rule in SQL (`web/scripts/integrity/checks.ts`).
+
+- Switch on: any other class in those minutes is a clash, as always. It wins over a coach's own setting.
+- Switch off: the limits count for the fullest minute, so 5:00 and 6:00 beside a class at 5:30 are two at once, not three.
+- `one_only` keeps one coach at one class at a time. A coach's empty limit means the academy's.
+- A tournament always has the coach alone. A class with an unknown level is never "the same level".
+- Every parallel class counts for the day, the week and the month. For "classes in a row" a start time counts once.
+
+**Telling parallel classes apart.** In a built month the second class of a coach at one time has the class id `CLS_<date>_<COACH>_<slot>_2`.
+Across the weeks a weekly class is named `COACH`, the second one `COACH|2` (the part before `|` is always the coach): classes of different
+weeks that share the most students belong together (`weekly_tracks`). So next month's draft repeats each of them on its own.
+
 ### 2.6 `tournaments` (`academy_settings`)
 
 | Key | Meaning | Standard |

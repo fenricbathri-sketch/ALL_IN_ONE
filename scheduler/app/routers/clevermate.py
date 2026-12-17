@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 
 from app.config import active_config, canonical_coach_name, main_batch_type, normalize_batch_type
 from app.engine import clock
+from app.engine.coach_capacity import parallel_on
 from app.engine.compensation import holiday_plan, next_month, single_class_options, tournament_options, tournament_plan
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
 from app.engine.time_utils import normalize_start_time
@@ -580,7 +581,7 @@ def _fast_check(req: ApplyManyRequest):
                     raise HTTPException(status_code=400, detail="A new class needs a date, a start time and a coach.")
                 if d < today:
                     raise HTTPException(status_code=409, detail=f"{d} has passed; a new class can only be added for an upcoming date.")
-                if (d, start, coach) in by_key:
+                if (d, start, coach) in by_key and not parallel_on(m.CURRENT_CONFIG):     # (several at once: the rule book below)
                     raise HTTPException(status_code=400, detail=f"Not saved. Coach Schedule Overlap: {coach} already has a class on {d} at {start}. "
                                                                 "Add the student to that class instead.")
                 rec = _build(op, req.tag, req.user or "Admin", [])
@@ -614,8 +615,7 @@ def _fast_check(req: ApplyManyRequest):
             classes.append(new)
             by_id[cid] = new
             by_key[(d, normalize_start_time(rec["start_time"]) or "", rec["coach_id"])] = new
-            rctx.coach_starts[(rec["coach_id"], d)].append((parse_time_to_minutes(rec["start_time"]) or 0, cid))
-            rctx.coach_month[(rec["coach_id"], d[:7])] += 1
+            rctx.add_class(new, rec["coach_id"], d, parse_time_to_minutes(rec["start_time"]) or 0)
         for x in sids:
             rctx.student_dates[x][d].append(cid)
             rctx.student_month[(x, d[:7])] += 1

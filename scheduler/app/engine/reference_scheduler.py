@@ -2,12 +2,12 @@ from app.config import active_config
 import datetime
 import calendar
 from typing import List, Dict, Any, Optional, Tuple
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult
-from app.config import SystemConfig, main_batch_type
+from app.config import SystemConfig, main_batch_type, normalize_batch_type
 from app.models.student import student_rating
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -102,7 +102,8 @@ def routine_overrides(from_month: Optional[str], before_month: Optional[str]) ->
     time from then on, so the next months repeat it — every other change in a month still never alters the next month's
     pattern (N5). Read from the active exception records flagged after.permanent in the months from the pattern source
     (from_month) up to before_month, in saved order: the newest one per student and weekday wins. An Undo reverts the
-    record, so the pattern goes back too. Returns {student_id: {weekday: {"time_slot", "coach_name"} | None (dropped)}}.
+    record, so the pattern goes back too. Returns {student_id: {weekday: {"time_slot", "coach_name"} | None (dropped)}}; a
+    class that moved as a whole also has "moved_class" (its id), so it stays a class of its own beside another one there.
     """
     out: Dict[str, Dict[str, Optional[Dict[str, Any]]]] = {}
     if not (from_month and before_month) or from_month >= before_month:
@@ -142,6 +143,8 @@ def routine_overrides(from_month: Optional[str], before_month: Optional[str]) ->
                 if old_day and old_day != day:
                     days[old_day] = None
                 days[day] = {"time_slot": slot, "coach_name": coach}
+                if action == "move":
+                    days[day]["moved_class"] = str(rec.get("class_id") or rec.get("id") or "")
     return out
 
 
@@ -211,11 +214,13 @@ def derive_recurring_patterns(classes: List[Dict[str, Any]],
     (pattern marked "permanent"); None drops that weekday.
     Returns (patterns, one_offs): {student_id: {weekday: {"time_slot", "coach_name", "occurrences", "pair_count"}}},
     and the weekdays seen only once {student_id: {weekday: {"time_slot", "coach_name", "date"}}} (info only).
+    A coach with several classes at that time (coach_capacity.py): "track" 2, 3, … says which of them is the student's.
     """
     from app.config import canonical_coach_name
     from app.engine.time_utils import normalize_start_time, parse_time_to_minutes
-    seen = defaultdict(lambda: defaultdict(lambda: {"dates": set(), "pairs": defaultdict(int), "first": None}))
-    for cls in classes or []:
+    tracks = class_tracks(classes or [])
+    seen = defaultdict(lambda: defaultdict(lambda: {"dates": set(), "pairs": defaultdict(int), "first": None, "tracks": defaultdict(Counter)}))
+    for i, cls in enumerate(classes or []):
         d_obj = _class_date(cls)
         start = normalize_start_time(cls.get("time_slot") or cls.get("time"))
         coach = canonical_coach_name(cls.get("coach_name") or cls.get("coach"))
@@ -229,6 +234,7 @@ def derive_recurring_patterns(classes: List[Dict[str, Any]],
                 continue
             entry["dates"].add(d_str)
             entry["pairs"][(start, coach)] += 1
+            entry["tracks"][(start, coach)][tracks.get(i, 1)] += 1
             if entry["first"] is None or d_str < entry["first"][0]:
                 entry["first"] = (d_str, start, coach)
 
@@ -245,6 +251,9 @@ def derive_recurring_patterns(classes: List[Dict[str, Any]],
                 patterns.setdefault(sid, {})[day] = {
                     "time_slot": start, "coach_name": coach, "occurrences": count, "pair_count": pair_count
                 }
+                track = min(entry["tracks"][(start, coach)].items(), key=lambda kv: (-kv[1], kv[0]))[0]
+                if track > 1:
+                    patterns[sid][day]["track"] = track
             elif entry["first"]:
                 d_str, start, coach = entry["first"]
                 one_offs.setdefault(sid, {})[day] = {"time_slot": start, "coach_name": coach, "date": d_str}
@@ -257,9 +266,66 @@ def derive_recurring_patterns(classes: List[Dict[str, Any]],
             patterns.setdefault(sid, {})[day] = {"time_slot": val["time_slot"], "coach_name": val["coach_name"],
                                                  "occurrences": MIN_RECURRING_OCCURRENCES,
                                                  "pair_count": MIN_RECURRING_OCCURRENCES, "permanent": True}
+            if val.get("moved_class"):
+                patterns[sid][day]["moved_class"] = val["moved_class"]
         if sid in patterns and not patterns[sid]:
             del patterns[sid]
     return patterns, one_offs
+
+def class_tracks(classes: List[Dict[str, Any]]) -> Dict[int, int]:
+    """{position in the list: which of the coach's classes at that weekly time it is}; only for times with more than one class."""
+    from app.config import canonical_coach_name
+    from app.engine.coach_capacity import weekly_tracks
+    from app.engine.time_utils import normalize_start_time
+    slots, per_date = defaultdict(list), Counter()
+    for i, cls in enumerate(classes):
+        d_obj = _class_date(cls)
+        start = normalize_start_time(cls.get("time_slot") or cls.get("time"))
+        coach = canonical_coach_name(cls.get("coach_name") or cls.get("coach"))
+        if d_obj and start and coach:
+            slot = (d_obj.strftime("%A"), start, coach)
+            slots[slot].append((i, d_obj.isoformat(), cls))
+            per_date[slot + (d_obj.isoformat(),)] += 1
+    out: Dict[int, int] = {}
+    for slot in {k[:3] for k, n in per_date.items() if n > 1}:
+        rows = sorted(slots[slot], key=lambda r: (r[1], str(r[2].get("class_id") or ""), r[0]))
+        found = weekly_tracks([(f"{n:05d}", d, cls.get("student_ids", []), (cls.get("batch_type"), cls.get("student_level")))
+                               for n, (_, d, cls) in enumerate(rows)])
+        out.update({i: found[f"{n:05d}"] for n, (i, _, _) in enumerate(rows)})
+    return out
+
+def _pattern_tracks(patterns: Dict[str, Dict[str, Dict[str, Any]]], student_ids: List[str], kind_of) -> Dict[Tuple[str, str], int]:
+    """
+    {(student, weekday): track} where it is not 1. A permanent change since the published month has no track yet: a class that
+    moved as a whole stays a class of its own; a student who was added goes to the class of their type and level.
+    """
+    from app.config import batch_max_capacity
+    from app.engine.coach_capacity import parallel_on
+    out: Dict[Tuple[str, str], int] = {}
+    slots: Dict[Tuple[str, str, str], Dict[int, List[str]]] = defaultdict(lambda: defaultdict(list))
+    moved, added = defaultdict(list), []
+    several = parallel_on(active_config())
+    for sid in sorted(student_ids):
+        for day, pat in patterns.get(sid, {}).items():
+            slot = (day, pat["time_slot"], pat["coach_name"])
+            if several and pat.get("moved_class"):
+                moved[(slot, pat["moved_class"])].append(sid)
+            elif several and pat.get("permanent"):
+                added.append((slot, sid))
+            else:
+                out[(sid, day)] = pat.get("track", 1)
+                slots[slot][out[(sid, day)]].append(sid)
+    for (slot, _), sids in sorted(moved.items()):
+        track = max(slots[slot], default=0) + 1
+        slots[slot][track] = list(sids)
+        out.update({(sid, slot[0]): track for sid in sids})
+    for slot, sid in added:
+        mine = kind_of(sid)
+        fits = [n for n, sids in sorted(slots[slot].items()) if any(kind_of(x) == mine for x in sids)]
+        track = next((n for n in fits if len(slots[slot][n]) < batch_max_capacity(mine[0], active_config())), (fits or sorted(slots[slot]) or [1])[0])
+        slots[slot][track].append(sid)
+        out[(sid, slot[0])] = track
+    return {k: n for k, n in out.items() if n > 1}
 
 def recurring_dates(weekdays: Any, dates: List[datetime.date]) -> List[datetime.date]:
     """The dates whose weekday is one of the student's recurring weekdays."""
@@ -343,14 +409,20 @@ def project_recurring_classes(
 ) -> list:
     """
     Existing students' classes in a generated month: one class on every date whose weekday recurs for the
-    student, at the pattern's (time, coach). Students sharing (date, time, coach) share one class.
+    student, at the pattern's (time, coach). Students sharing (date, time, coach) share one class, or one of the coach's
+    classes at that time (_pattern_tracks).
     """
     from app.engine.batch_builder import EngineClass
     from app.engine.time_utils import parse_time_to_minutes
     student_map = student_map or {}
     info_map = info_map or {}
-    grouped: Dict[Tuple[str, str, str], Any] = {}
+    grouped: Dict[Tuple[str, str, str, int], Any] = {}
     ordered = []
+
+    def kind_of(sid: str) -> Tuple[str, str]:
+        m = _member_from(sid, sid, student_map, info_map)
+        return normalize_batch_type(m.batch_type), str(m.level or "")
+    tracks = _pattern_tracks(patterns, student_ids, kind_of)
     for d_obj in dates:
         d_str = d_obj.strftime("%Y-%m-%d")
         day = d_obj.strftime("%A")
@@ -358,11 +430,12 @@ def project_recurring_classes(
             pat = patterns.get(sid, {}).get(day)
             if not pat:
                 continue
-            key = (d_str, pat["time_slot"], pat["coach_name"])
+            track = tracks.get((sid, day), 1)
+            key = (d_str, pat["time_slot"], pat["coach_name"], track)
             cls = grouped.get(key)
             if cls is None:
                 cls = EngineClass(
-                    class_id=f"CLS_{d_str}_{pat['coach_name']}_{slot_id_part(pat['time_slot'])}",
+                    class_id=f"CLS_{d_str}_{pat['coach_name']}_{slot_id_part(pat['time_slot'])}" + (f"_{track}" if track > 1 else ""),
                     date=d_str,
                     day=day,
                     start_min=parse_time_to_minutes(pat["time_slot"]) or 0,

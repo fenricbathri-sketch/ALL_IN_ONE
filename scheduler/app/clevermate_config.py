@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.academy_defaults import BATCH_TYPE_RULES, STANDARD, with_standard
 from app.config import (
-    CONFIG_SCHEMA_VERSION, BatchConfig, CoachDayWindow, CoachRules, CoachScheduleLimits, SlotRule, SundayConfig, SystemConfig,
+    CONFIG_SCHEMA_VERSION, BatchConfig, CoachDayWindow, CoachParallel, CoachRules, CoachScheduleLimits, SlotRule, SundayConfig, SystemConfig,
     TimetableRules, TournamentConfig, TournamentGroup, WEEKDAY_NAMES, canonical_coach_name, get_default_rules_registry
 )
 
@@ -124,6 +124,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
     # keep their master-data limits)
     priority: Dict[str, List[Tuple[int, str]]] = {n: [] for n in names}
     limits: Dict[str, CoachScheduleLimits] = {}
+    own_parallel: Dict[str, CoachParallel] = {}
     aliases: Dict[str, str] = {}
     for c in coaches:
         key = str(c.get("coach_name") or "").strip().upper()
@@ -144,6 +145,10 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         for day in WEEKDAY_NAMES:
             wins = [str(w).replace("–", "-") for w in (avail.get(day) or [])]
             days[day] = CoachDayWindow(windows=wins, daily_cap=int(caps.get(day) or 0) if wins else 0)
+        own = CoachParallel(mode=c.get("parallel_mode") or "academy_default", max_parallel_classes=c.get("max_parallel_classes"),
+                            max_students_at_once=c.get("max_students_at_once"))
+        if own != CoachParallel():
+            own_parallel[key] = own
         min_c = int(c.get("monthly_capacity_min") or 0)
         max_c = c.get("monthly_capacity_max")
         limits[key] = CoachScheduleLimits(
@@ -202,6 +207,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         config_schema_version=CONFIG_SCHEMA_VERSION,
         config_version=cm.get("version"),
         coach_rules=CoachRules(**cm["coach_rules"]),
+        coach_parallel=own_parallel,
         timetable=TimetableRules(**cm["timetable"]),
         max_classes_per_student_per_day=sch["max_classes_per_student_per_day"],
         regular_classes_on_sunday=sch["regular_classes_on_sunday"],

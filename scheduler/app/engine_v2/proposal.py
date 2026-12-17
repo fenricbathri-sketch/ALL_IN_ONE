@@ -67,8 +67,16 @@ def _routine(groups: Dict[Tuple[str, str, str], List[str]]) -> str:
 
 
 def _class_keys(res: Dict[str, Any]) -> Dict[Tuple[str, str, str], Dict[str, Any]]:
-    """(date, time, coach) -> the class, to tell an existing class from a new one and to describe new weekly classes."""
-    return {(str(c.get("date"))[:10], str(c.get("time_slot")), str(c.get("coach_name"))): c for c in res.get("scheduled_classes") or []}
+    """(date, time, coach) -> the class, to tell an existing class from a new one and to describe new weekly classes.
+    A coach's second class at that time (coach_capacity.py) is "COACH|2"; the part before "|" is always the coach."""
+    out: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+    for c in res.get("scheduled_classes") or []:
+        d, slot, coach = str(c.get("date"))[:10], str(c.get("time_slot")), str(c.get("coach_name"))
+        n = 1
+        while (d, slot, coach if n == 1 else f"{coach}|{n}") in out:
+            n += 1
+        out[(d, slot, coach if n == 1 else f"{coach}|{n}")] = c
+    return out
 
 
 def build_proposal(month: str, v1: Dict[str, Any], v2: Dict[str, Any], kpis_before: Dict[str, Any], kpis_after: Dict[str, Any],
@@ -97,7 +105,7 @@ def build_proposal(month: str, v1: Dict[str, Any], v2: Dict[str, Any], kpis_befo
         if key not in cls_v1 and not c.get("tournament"):
             new_weekly[(_weekday(key[0]), key[1], key[2])].append(key[0])
     for (wd, slot, coach), ds in sorted(new_weekly.items(), key=lambda kv: (kv[0][2], WEEKDAYS.index(kv[0][0]), parse_time_to_minutes(kv[0][1]) or 0)):
-        sample = cls_v2[(sorted(ds)[0], slot, coach)]
+        sample, coach = cls_v2[(sorted(ds)[0], slot, coach)], coach.split("|")[0]
         changes.append({"op": "open_class", "weekday": wd, "time": slot, "coach": coach, "level": sample.get("student_level"),
                         "batch_type": sample.get("batch_type"), "dates": sorted(ds)})
         coach_new[coach].add((WEEKDAYS.index(wd), parse_time_to_minutes(slot) or 0, f"{wd[:3]} {_short(slot)}"))
@@ -106,6 +114,7 @@ def build_proposal(month: str, v1: Dict[str, Any], v2: Dict[str, Any], kpis_befo
         if key not in cls_v2 and not c.get("tournament"):
             gone_weekly[(_weekday(key[0]), key[1], key[2])].append(key[0])
     for (wd, slot, coach), ds in sorted(gone_weekly.items(), key=lambda kv: (kv[0][2], WEEKDAYS.index(kv[0][0]), parse_time_to_minutes(kv[0][1]) or 0)):
+        coach = coach.split("|")[0]
         changes.append({"op": "no_class", "weekday": wd, "time": slot, "coach": coach, "dates": sorted(ds)})
         coach_gone[coach].add((WEEKDAYS.index(wd), parse_time_to_minutes(slot) or 0, f"{wd[:3]} {_short(slot)}"))
 

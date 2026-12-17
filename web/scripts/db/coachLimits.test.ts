@@ -4,6 +4,8 @@
  *   - saved by an Admin through coach_max_per_week_save, checked (1–60 or empty), audited in the same transaction
  *   - passed to the engine in scheduler.coaches beside max_in_a_row (the view re-created with one more field)
  *   - a coach can't save it, and browsers can't call the function
+ * A coach's own rule for classes at the same time (parallel_mode and its limits, migration 20261231200000): the engine gets it, and a coach
+ * without one is passed on with exactly the same text as before.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,6 +40,20 @@ test('H9 upgrade 9: the weekly limit is checked, audited and reaches the engine 
     assert.deepEqual([d.max_in_a_row, d.max_per_week], [3, 18]);
   }
   assert.equal((await one(`select public.coach_max_per_week_save($1, $2, null) r`, [admin, coach])).r.max_per_week, null, 'empty = no limit');
+});
+
+test('a coach\'s own rule for classes at the same time reaches the engine; without one nothing is added', async () => {
+  const key = (await one(`select engine_key from public.coach_scheduling where profile_id = $1`, [coach])).engine_key;
+  const text = async () => (await one(`select data_json from scheduler.coaches where coach_name = $1`, [key])).data_json as string;
+  const plain = await text();
+  assert.doesNotMatch(plain, /parallel|at_once/);
+  await t.service(`update public.coach_scheduling set parallel_mode = 'parallel', max_parallel_classes = 3 where profile_id = $1`, [coach]);
+  const d = JSON.parse(await text());
+  assert.deepEqual([d.parallel_mode, d.max_parallel_classes, 'max_students_at_once' in d], ['parallel', 3, false]);
+  await t.service(`update public.coach_scheduling set parallel_mode = 'one_only', max_parallel_classes = null where profile_id = $1`, [coach]);
+  assert.equal(JSON.parse(await text()).parallel_mode, 'one_only');
+  await t.service(`update public.coach_scheduling set parallel_mode = 'academy_default' where profile_id = $1`, [coach]);
+  assert.equal(await text(), plain);
 });
 
 test('H9 upgrade 9: coaches and browsers cannot save the weekly limit', async () => {

@@ -9,6 +9,7 @@ from app.config import (
     class_words, normalize_batch_type, batch_max_capacity, batch_type_label, batch_type_names, type_name_in_checks, is_one_on_one, level_rule, main_batch_type, tournament_eligibility, get_coach_schedule_limits,
     is_reference_academy, fallback_level
 )
+from app.engine.coach_capacity import CoachDays, busy_of_row, parallel_on
 from app.engine.time_utils import (
     check_student_start_slot, is_approved_slot_exception, get_slot_rules,
     parse_window_list, normalize_start_time, format_minutes_to_slot_time
@@ -827,7 +828,19 @@ def validate_all_rules_for_occurrence(
                         break
 
         # Check Coach Overlap across other classes on same date
-        if start_min is not None:
+        if start_min is not None and parallel_on(cfg):       # several classes at once are allowed, up to the academy's limits
+            levels = {sid: s.get("student_level") for sid, s in student_master_map.items()}
+            same_day = [c for c in all_classes_in_month if c.get("date") == c_date and c.get("class_id") != cls_dict.get("class_id")]
+            me = busy_of_row({**cls_dict, "start_min": start_min, "is_tournament": is_tournament}, duration, levels)
+            found = CoachDays(same_day, cfg, levels).clash(coach_name, c_date, me)
+            if found:
+                violations.append({
+                    "rule_name": "Coach Schedule Overlap",
+                    "reason": f"Coach {coach_name} {found.text(format_minutes_to_slot_time)} on {c_date}.",
+                    "exact_values": f"Conflict slot: {format_minutes_to_slot_time(found.other.start)}",
+                    "severity": "hard"
+                })
+        elif start_min is not None:
             for other_cls in all_classes_in_month:
                 if other_cls.get("class_id") == cls_dict.get("class_id"):
                     continue

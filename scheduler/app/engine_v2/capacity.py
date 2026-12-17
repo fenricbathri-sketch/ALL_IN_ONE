@@ -21,7 +21,8 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.config import CoachDayWindow, CoachScheduleLimits, batch_max_capacity, canonical_coach_name, normalize_batch_type
+from app.config import CoachDayWindow, CoachScheduleLimits, batch_max_capacity, canonical_coach_name, normalize_batch_type, shares_class
+from app.engine.coach_capacity import Busy, clash, parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, get_slot_rules, parse_time_to_minutes
 from app.engine_v2 import events as E
 
@@ -234,12 +235,18 @@ def _next_dates(ctx: E.Ctx) -> Dict[str, str]:
     return out
 
 
-def _coach_state(ctx: E.Ctx, rctx, coach: str, d: str, t: int) -> Tuple[str, Optional[str]]:
-    """free | busy (the class) | cap | off — for a new class at (d, t)."""
+def _coach_state(ctx: E.Ctx, rctx, coach: str, d: str, t: int, level: Optional[str] = None) -> Tuple[str, Optional[str]]:
+    """free | busy (the class) | cap | off — for a new class at (d, t). A coach who may have several classes at once
+    (coach_capacity.py) is free when one of the batch types that share a class still fits beside the classes there."""
     from app.engine_v2.rules.families import coach_day_limits
     dur = rctx.duration
+    beside = False
+    if parallel_on(ctx.config) and level:
+        there = rctx.coach_busy(coach, d)
+        beside = any(clash(coach, Busy(t, dur, None, (level,), bt, 1), there, ctx.config) is None
+                     for bt in ctx.config.batch_types if shares_class(bt, ctx.config))
     for s, _cid in rctx.coach_starts.get((coach, d), []):
-        if abs(s - t) < dur:
+        if abs(s - t) < dur and not beside:
             return "busy", format_minutes_to_slot_time(s)
     ok, cap, _why = coach_day_limits(rctx, coach, E._weekday(d), t)
     if not ok:
@@ -304,7 +311,7 @@ def capacity(month: str, ctx: Optional[E.Ctx] = None, missing: Optional[List[Dic
                 bt = normalize_batch_type(c.get("batch_type"))
                 if bt and bt in w["batch_types"]:
                     seats += max(0, batch_max_capacity(bt, ctx.config) - len(c.get("student_ids") or []))
-        states = {coach: _coach_state(ctx, rctx, coach, d, t) for coach in rules.qualified_coaches(level)}
+        states = {coach: _coach_state(ctx, rctx, coach, d, t, level) for coach in rules.qualified_coaches(level)}
         free = sorted(c for c, (st, _x) in states.items() if st == "free")
         cap_new = max((batch_max_capacity(bt, ctx.config) for bt in w["batch_types"] if bt), default=1)
         row = {"level": level, "weekday": wd, "start": f"{t // 60:02d}:{t % 60:02d}", "time_slot": slot, "date": d,
@@ -346,10 +353,11 @@ def capacity(month: str, ctx: Optional[E.Ctx] = None, missing: Optional[List[Dic
                                  f"{round(100 * load[canonical_coach_name(name)] / target) - 100}% over their monthly number ({target})."})
     groups: Dict[tuple, List[Dict[str, Any]]] = defaultdict(list)
     for c in upcoming:
-        groups[(c.get("day") or E._weekday(c["date"]), E._start(c) or 0, E._coach(c))].append(c)
+        groups[(c.get("day") or E._weekday(c["date"]), E._start(c) or 0, ctx.board.weekly(c))].append(c)
     no_backup = []
     for (wd, t, coach), cl in sorted(groups.items(), key=lambda kv: (WEEK.index(kv[0][0]) if kv[0][0] in WEEK else 9, kv[0][1], kv[0][2])):
         first = sorted(cl, key=lambda c: str(c["date"]))[0]
+        coach = coach.split("|")[0]
         if not E.substitutes(ctx, rctx, first, coach):
             no_backup.append({"weekday": wd, "time_slot": format_minutes_to_slot_time(t), "coach": coach, "classes": len(cl),
                               "text": f"{wd[:3]} {format_minutes_to_slot_time(t)} with {coach}: no qualified coach is free to cover "

@@ -564,7 +564,7 @@ def parse_baseline_excel_file(
     }
 
 # RECURRENCE_GENERATOR marks a future-month baseline generated from recurring weekly patterns (spec §2)
-from app.engine.reference_scheduler import RECURRENCE_GENERATOR  # noqa: E402
+from app.engine.reference_scheduler import RECURRENCE_GENERATOR, class_tracks  # noqa: E402
 
 def _class_weekday(cls: Dict[str, Any]) -> str:
     day_name = cls.get("day", "")
@@ -581,9 +581,11 @@ def compute_recurring_patterns(classes: List[Dict[str, Any]]) -> Dict[str, Dict[
     For each student and weekday, the (time, coach) pairs they attended. A weekday recurs when the student had
     a class on it at least 2 times; its (time, coach) is the most common pair (ties: earliest time, then coach).
     Returns {student_id: {"recurring": {weekday: {"time", "coach", "count"}}, "one_off": {weekday: {"time", "coach", "date"}}}}.
+    A coach with several classes at that time (coach_capacity.py): "track" 2, 3, … says which of them is the student's.
     """
     by_student = defaultdict(lambda: defaultdict(list))  # sid -> weekday -> [(start_min, time, coach, date)]
-    for cls in classes:
+    tracks, track_of = class_tracks(classes), defaultdict(lambda: defaultdict(int))
+    for i, cls in enumerate(classes):
         day_name = _class_weekday(cls)
         start_min = parse_time_to_minutes(cls.get("time_slot", ""))
         if not day_name or start_min is None:
@@ -592,6 +594,7 @@ def compute_recurring_patterns(classes: List[Dict[str, Any]]) -> Dict[str, Dict[
         coach = resolve_coach_canonical_name(cls.get("coach_name", ""))
         for sid in cls.get("student_ids", []):
             by_student[sid][day_name].append((start_min, t_norm, coach, cls.get("date", "")))
+            track_of[(sid, day_name, t_norm, coach)][tracks.get(i, 1)] += 1
 
     patterns = {}
     for sid, days in by_student.items():
@@ -604,6 +607,9 @@ def compute_recurring_patterns(classes: List[Dict[str, Any]]) -> Dict[str, Dict[
                     counts[(start_min, t_norm, coach)] += 1
                 (start_min, t_norm, coach), cnt = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0][0], kv[0][2]))[0]
                 recurring[day_name] = {"time": t_norm, "coach": coach, "count": cnt}
+                track = min(track_of[(sid, day_name, t_norm, coach)].items(), key=lambda kv: (-kv[1], kv[0]))[0]
+                if track > 1:
+                    recurring[day_name]["track"] = track
             else:
                 start_min, t_norm, coach, d_str = sorted(entries)[0]
                 one_off[day_name] = {"time": t_norm, "coach": coach, "date": d_str}
@@ -626,7 +632,8 @@ def generate_next_month_draft(
     Builds next month's draft baseline from the recurring patterns of the active baseline (spec §2, Part E7).
     - Recurrence comes from the source month's active baseline.
     - Every student keeps their established pattern: one class on every date of the target month whose weekday
-      recurs, at that weekday's (time, coach). Students are grouped into classes by (date, time, coach).
+      recurs, at that weekday's (time, coach). Students are grouped into classes by (date, time, coach), and by which of
+      the coach's classes at that time it was when there are several.
     - Dynamic monthly quota = the number of such dates (never a fixed number), for every student.
     - A recurring coach who is inactive or not on the master list keeps the class; an Attention issue is raised.
     - Students with no recurring weekday or an unresolved level/batch are not scheduled; they go to Attention.
@@ -722,7 +729,7 @@ def generate_next_month_draft(
             s_rec["recurring_weekdays"].append(day_name)
             s_rec["recurring_pattern"][day_name] = [rec["time"], rec["coach"]]
             for d_str in dates_by_day.get(day_name, []):
-                class_key = (d_str, rec["time"], rec["coach"])
+                class_key = (d_str, rec["time"], rec["coach"], rec.get("track", 1))
                 entry = new_classes_map[class_key]
                 if sid not in entry["student_ids"]:
                     entry["student_ids"].append(sid)
@@ -749,7 +756,7 @@ def generate_next_month_draft(
     draft_classes = []
     total_seats = 0
     coordinator_dates = defaultdict(int)
-    for (d_str, t_str, c_name), c_info in sorted(new_classes_map.items(), key=lambda kv: (kv[0][0], parse_time_to_minutes(kv[0][1]) or 0, kv[0][2])):
+    for (d_str, t_str, c_name, track), c_info in sorted(new_classes_map.items(), key=lambda kv: (kv[0][0], parse_time_to_minutes(kv[0][1]) or 0, *kv[0][2:])):
         distinct_lvls = sorted(set(c_info["levels"]))
         primary_lvl = distinct_lvls[0] if len(distinct_lvls) == 1 else "MIXED"
         distinct_btypes = sorted(set(c_info["batch_types"]))
@@ -757,7 +764,7 @@ def generate_next_month_draft(
         if is_non_teaching_staff(c_name):
             coordinator_dates[c_name] += 1
 
-        cls_id = f"CLS_{d_str}_{c_name.replace(' ', '')}_{t_str.replace(' ', '').replace(':', '')}"
+        cls_id = f"CLS_{d_str}_{c_name.replace(' ', '')}_{t_str.replace(' ', '').replace(':', '')}" + (f"_{track}" if track > 1 else "")
         total_seats += len(c_info["student_ids"])
 
         draft_classes.append({

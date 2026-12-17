@@ -26,11 +26,12 @@ gives the same model, whatever order the students arrive in.
 import math
 import os
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from app.config import batch_max_capacity, batch_type_config, batch_type_label, batch_type_rank, level_number, level_rule, main_batch_type, may_start_class, normalize_batch_type
+from app.engine.coach_capacity import busy_of_class, limits_of, may_run_beside, weekly_tracks
 from app.engine.coach_selector import NewPlacementCoachRules
 from app.engine.dynamic_scheduler import PlacementState, weekly_partition
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, is_slot_in_preference, parse_time_to_minutes
@@ -121,6 +122,7 @@ class Session:
     held: int = 0                               # golden Group class: seats held for strict students (H4)
     allowed_ns: Optional[int] = None            # join: seats the other students may take (free minus held)
     coach_cost: int = 0                         # H9 9: opening it, summed over its dates (fair golden / weekend share, compact days)
+    copy: int = 0                               # 1, 2, … = the same new class once more, beside the first (coach_capacity.py)
 
 
 @dataclass
@@ -160,6 +162,9 @@ class MonthModel:
     coach_golden_now: Dict[str, int] = field(default_factory=dict)
     coach_weekend_now: Dict[str, int] = field(default_factory=dict)
     golden_starts: Dict[str, Set[int]] = field(default_factory=dict)
+    # A coach may have several classes at once (coach_capacity.py): the configuration, and the classes there per date. None = one
+    parallel: Any = None
+    coach_busy: Dict[Tuple[str, str], List[Any]] = field(default_factory=dict)
 
 
 @dataclass
@@ -341,8 +346,9 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
             if wd not in PLAN_DAYS:
                 continue
             groups[(wd, cls.start_min, cls.coach_key)].append(cls)
-    for (wd, start, coach) in sorted(groups, key=lambda k: (WEEKDAYS.index(k[0]), k[1], k[2])):
-        clss = sorted(groups[(wd, start, coach)], key=lambda c: (c.date, c.class_id))
+    weekly = [(wd, start, coach, clss) for (wd, start, coach) in sorted(groups, key=lambda k: (WEEKDAYS.index(k[0]), k[1], k[2]))
+              for clss in _weekly_classes(groups[(wd, start, coach)])]
+    for wd, start, coach, clss in weekly:
         types = {t for c in clss for t in c.distinct_batch_types() if t}
         if len(types) != 1:
             continue
@@ -387,7 +393,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                         continue
                     # the dates the coach is free then and under the day's limit (one busy date no longer blocks the
                     # whole month's slot; every date is checked again when the class is made)
-                    free_dates = [d for d in wd_all if state.coach_overlap(coach, d, t) is None
+                    free_dates = [d for d in wd_all if state.coach_overlap(coach, d, t, lvl, bt) is None
                                   and cap_cache[ck] - state.coach_classes_on(coach, d) > 0]
                     if not free_dates:
                         continue
@@ -401,6 +407,10 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                         # a new class: the hold opens when it would leave the batch under the minimum (release mode: none held)
                         sess.held = held if held and not G.under_min_release(golden.policy, sess.cap, 0, held) else 0
                     sessions.append(sess)
+                    if state.parallel and may_run_beside(bt, config):      # the same class again, as often as its students could fill it
+                        could = sum(1 for s in studs if t in s.starts_by_wd.get(wd, []))
+                        for n in range(1, min(limits_of(coach, config)[0], math.ceil(could / max(1, sess.cap)))):
+                            sessions.append(replace(sess, idx=len(sessions), copy=n, class_by_date={}))
 
     # ── Options: every (student, session) pair that passes the hard rules ─────
     options: List[Option] = []
@@ -458,18 +468,19 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     if len(options) > 3000:
         keep: Set[int] = set()
         for si, oids in by_student.items():
-            per_wd: Dict[str, Dict[str, Option]] = defaultdict(dict)
+            per_wd: Dict[str, Dict[Tuple[str, int], Option]] = defaultdict(dict)
             for oi in oids:
                 o = options[oi]
                 sess = sessions[o.sess]
                 if sess.kind == "join":
                     keep.add(oi)
                     continue
-                cur = per_wd[sess.weekday].get(sess.coach)
+                cur = per_wd[sess.weekday].get((sess.coach, sess.copy))
                 if cur is None or (o.cost, -len(o.dates), o.idx) < (cur.cost, -len(cur.dates), cur.idx):
-                    per_wd[sess.weekday][sess.coach] = o
+                    per_wd[sess.weekday][(sess.coach, sess.copy)] = o
             for wd, by_coach in per_wd.items():
-                for o in sorted(by_coach.values(), key=lambda x: (x.cost, -len(x.dates), x.idx))[:10]:
+                best = sorted(by_coach.values(), key=lambda x: (sessions[x.sess].copy, x.cost, -len(x.dates), x.idx))
+                for o in best[:10 * (1 + max(sessions[x.sess].copy for x in best))]:
                     keep.add(o.idx)
         kept = [o for o in options if o.idx in keep]
         for i, o in enumerate(kept):
@@ -505,6 +516,15 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
             if sess.kind == "new" and mm.by_session.get(sess.idx):
                 mm.backup_of[sess.idx] = backup(sess.weekday, sess.start, sess.level, sess.coach)
     return mm
+
+
+def _weekly_classes(classes: List[Any]) -> List[List[Any]]:
+    """The classes of one weekday, start and coach as weekly classes: one list, or several when the coach has two at that time."""
+    classes = sorted(classes, key=lambda c: (c.date, c.class_id))
+    if len({c.date for c in classes}) == len(classes):
+        return [classes]
+    tracks = weekly_tracks([(i, c.date, c.member_ids(), (tuple(c.distinct_batch_types()), tuple(c.distinct_levels()))) for i, c in enumerate(classes)])
+    return [[c for i, c in enumerate(classes) if tracks[i] == n] for n in sorted(set(tracks.values()))]
 
 
 def _min_size(bt: str, config: Any) -> int:
@@ -588,6 +608,9 @@ def coach_load_terms(mm: "MonthModel", coaches: List[Any], state: Any, month: st
     mm.coach_week_max = {c.canonical_name(): int(c.max_per_week) for c in coaches if getattr(c, "max_per_week", None)}
     day = getattr(state, "coach_day", {}) or {}
     mm.coach_existing = {k: sorted(x.start_min for x in v) for k, v in day.items() if v}
+    if getattr(state, "parallel", False):
+        mm.parallel = state.config
+        mm.coach_busy = {k: [busy_of_class(x, mm.duration) for x in v] for k, v in day.items() if v}
     golden_starts = (mm.golden.starts if mm.golden is not None else {}) or {}
     mm.coach_golden_now = defaultdict(int)
     mm.coach_weekend_now = defaultdict(int)

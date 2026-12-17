@@ -96,7 +96,7 @@ The numbers every later step is compared with:
 | Scheduler tests | 739 passed, 1 skipped, 0 failed |
 | KPI gate | 3 of 3 scenarios pass (v1, v2, v2 with coach limits) |
 
-## 7. Where it stands (2026-12-16): steps 1 and 2 done, step 3 next
+## 7. Where it stands (2026-12-17): steps 1, 2 and 3 done, step 4 begun
 
 Read before continuing: the prompt, `docs/features/14_dynamic_academy_config.md` (the model) and `docs/reference/MAP_dynamic_config.md`
 (where every fixed value is, and section 4: every place where a class is started).
@@ -134,9 +134,25 @@ Run the golden snapshot with nothing else running: engine v2 stops at a wall-clo
 only. Order and what a correct report looks like: `docs/DEPLOYMENT.md`, "Dynamic academy, step 1" and "step 2". Also
 `docs/OPEN_QUESTIONS.md` 115: the month checks still call Squad "Limited".
 
-**Step 3, coach capacity switch, is next.** Read prompt 3.3 first. One check has to be used by both engines, manual edits, Reschedule,
-handover, vacant batches, compensation and the integrity check. ON (one class at a time) = today. OFF = up to 3 classes at the same time, the
-4th refused, a one-on-one class never doubled. What is there already and what is missing: the design rules below, "Step 3".
+**Step 3, built:** migration `20261231200000_coach_capacity.sql` (one view); `engine/coach_capacity.py`, the one check for
+both engines, manual changes, Reschedule, handover, vacant batches, make-ups and suggestions; `solver/parallel.py` for engine v2; the same
+rule in SQL in the integrity check. How it works: `docs/features/14_dynamic_academy_config.md` §2.5. The button gets its page in step 6.
+
+**Results of step 3** (2026-12-17, step 2's in brackets):
+
+| Check | Result |
+|---|---|
+| Golden snapshot, run alone | 547 of 547 identical for both configurations |
+| Scheduler tests on SQLite | 882 passed, 2 skipped, 1 failed: the golden snapshot, because 16 answers named the real date; fixed, see below (827, 2) |
+| Scheduler tests on Postgres | 871 passed, 14 skipped (815, 14) |
+| Web lint; offline security; unit tests | clean; 54 passed; 240 passed (54, 237) |
+| Database tests; the engine's configuration file | 390 passed (388); unchanged |
+
+`bench/golden_snapshot.py` now holds those two answers (a break's `applied_on`, the day completed classes are counted to) to the day of the
+recording; nothing was recorded again. The golden run in the table is from after that fix; the whole SQLite suite was not repeated after it.
+
+**Step 4, begun** in the separate copy `Clevermate-step4`: weekly days off, "Regular classes on Sunday" and the tournament switches are built, not
+tested. Left: named windows, then the engine rules.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 
@@ -170,7 +186,6 @@ makes the month look up to date although it was built with the earlier settings.
 - Step 2: a batch type is found by its exact code, engine code, other spelling or name, then by the first word, then by the longest code the
   text starts with. Codes and spellings are unique across types. From step 2 on a guard counts the remaining fixed values, and the number may
   only go down.
-- Step 3: the columns for a coach's own rule are already there (migration of step 1); the engine still needs a class key that tells two parallel
-  classes apart.
+- Step 3: the columns for a coach's own rule came with the migration of step 1. Two parallel classes are told apart by the class id (`…_2`).
 - Step 6: undo merges an older version over the current one (keys it does not have keep their value; newer levels and types are hidden). A
   coach gets only a safe part of the configuration; Settings use their own route.

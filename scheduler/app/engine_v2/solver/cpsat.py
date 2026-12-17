@@ -27,6 +27,7 @@ from typing import Dict, List, Optional, Set, Tuple
 from ortools.sat.python import cp_model
 
 from app.engine_v2.solver.model import MonthModel
+from app.engine_v2.solver.parallel import GreedyDay, add_limits
 
 SPLIT = {"fair": 0.6, "strict": 0.1, "cost": 0.3}
 DET_PER_SECOND = 0.2          # deterministic seconds per second of the time limit (measured value; H3 2026-11-24: 0.5 let a
@@ -92,16 +93,19 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
     busy: Dict[Tuple[str, str], List[int]] = defaultdict(list)
     chosen: Dict[int, List[int]] = {}
     students = [s for s in mm.students if s.reason is None and mm.by_student.get(s.idx)]
+    beside = GreedyDay(mm, taken) if mm.parallel else None                  # a coach may have several classes at once
 
     def usable(oi: int) -> bool:
         sess = sessions[options[oi].sess]
         if sess.held and not options[oi].held_ok and taken_ns[sess.idx] >= non_strict_limit(sess):
             return False
         if sess.kind == "join" or sess.idx in opened:
-            return taken[sess.idx] < sess.cap
+            return taken[sess.idx] < sess.cap and (beside is None or beside.fits(sess, options[oi].dates, False))
         key = (sess.coach, sess.weekday)
         if day_new[key] >= mm.coach_day_cap.get(key, 0):
             return False
+        if beside is not None:
+            return beside.fits(sess, options[oi].dates, True)
         return all(abs(t - sess.start) >= mm.duration for t in busy[key])
 
     for s in sorted(students, key=lambda s: (len(mm.by_student[s.idx]), s.idx)):
@@ -139,6 +143,8 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
                 opened.add(sess.idx)
                 day_new[(sess.coach, sess.weekday)] += 1
                 busy[(sess.coach, sess.weekday)].append(sess.start)
+                if beside is not None:
+                    beside.opened[(sess.coach, sess.weekday)].append(sess)
             taken[sess.idx] += 1
             if not options[oi].held_ok:
                 taken_ns[sess.idx] += 1
@@ -232,8 +238,10 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
     by_coach_day: Dict[tuple, List[int]] = defaultdict(list)
     for si in sorted(opens):
         by_coach_day[(sessions[si].coach, sessions[si].weekday)].append(si)
+    if mm.parallel:      # several at once (Academy Configuration): other limits for the same time, and for classes in a row
+        add_limits(m, mm, u, opens, by_coach_day)
     for (coach, wd), sids in sorted(by_coach_day.items()):
-        for t in sorted({sessions[i].start for i in sids}):
+        for t in sorted({sessions[i].start for i in sids}) if not mm.parallel else ():
             clique = [opens[i] for i in sids if t <= sessions[i].start < t + mm.duration]
             if len(clique) > 1:
                 m.add_at_most_one(clique)
@@ -244,7 +252,7 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
     # N class lengths would be back to back (overlaps are excluded above), the classes already taught that day included
     for (coach, wd), sids in sorted(by_coach_day.items()):
         n = mm.coach_in_a_row.get(coach)
-        if not n:
+        if not n or mm.parallel:
             continue
         for d in sorted({d for i in sids for d in sessions[i].dates}):
             here = [i for i in sids if d in sessions[i].dates]
@@ -308,6 +316,16 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
             sess = sessions[si]
             busy = [opens[j] for c2 in cands for j in by_coach_day.get((c2, sess.weekday), [])
                     if abs(sessions[j].start - sess.start) < mm.duration]
+            if mm.parallel:      # a coach with two classes at that time is still one coach
+                busy = []
+                for c2 in cands:
+                    at = [opens[j] for j in by_coach_day.get((c2, sess.weekday), []) if abs(sessions[j].start - sess.start) < mm.duration]
+                    if len(at) > 1:
+                        any_at = m.new_bool_var(f"busy{si}_{c2}")
+                        for v in at:
+                            m.add_implication(v, any_at)
+                        at = [any_at]
+                    busy += at
             g_nb = si in g_opened and all((c2, sess.weekday, sess.start) in g_busy for c2 in cands)
             nb = var_bool(f"nb{si}", g_nb)
             m.add(nb >= opens[si] - len(cands) + Sum(busy))

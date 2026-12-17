@@ -10,6 +10,7 @@ from app.config import (
     SystemConfig, DEFAULT_CONFIG, canonical_coach_name, is_non_teaching_staff, normalize_batch_type,
     batch_max_capacity, are_levels_compatible, level_number, is_reference_academy
 )
+from app.engine.coach_capacity import busy_of_row, clash, parallel_on
 from app.engine.time_utils import (
     parse_slot_range, parse_time_to_minutes, check_student_start_slot, ends_within_operating_hours,
     is_approved_slot_exception, generate_date_range
@@ -257,11 +258,18 @@ def collect_schedule_findings(
             coach_day.setdefault((c_key, cls.get("date", "")), []).append(idx)
     for (c_key, c_date), idxs in coach_day.items():
         ordered = sorted(idxs, key=lambda i: _class_identity(classes[i])[1])
+        if parallel_on(config):
+            known = {sid: s.student_level for sid, s in student_model_map.items()}
+            rows = {i: busy_of_row({**classes[i], "class_id": i, "start_min": _class_identity(classes[i])[1]}, duration, known) for i in ordered}
         for pos, i in enumerate(ordered):
             for j in ordered[pos + 1:]:
                 a, b = _class_identity(classes[i])[1], _class_identity(classes[j])[1]
                 if b >= a + duration:
                     break
+                if parallel_on(config):      # several classes at once: each one against the earlier classes of that day
+                    found = clash(c_key, rows[j], [rows[k] for k in ordered[:ordered.index(j)]], config)
+                    if not found or found.other is not rows[i]:
+                        continue
                 c_name = classes[i].get("coach_name", c_key)
                 if a == b:
                     msg = f"Trainer Overlap Conflict: Coach '{c_name}' is assigned multiple classes at {classes[j].get('time_slot')} on {c_date}."

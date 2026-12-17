@@ -30,10 +30,11 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.config import batch_max_capacity, batch_type_config, batch_type_label, class_words, may_start_class, normalize_batch_type, shares_class
+from app.config import active_config, batch_max_capacity, batch_type_config, batch_type_label, class_words, may_start_class, normalize_batch_type, shares_class
 from app.engine import clock
+from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.reason_text import coach_label, friendly_date, friendly_time, join_words, weekly_pattern_text
-from app.engine.time_utils import normalize_start_time
+from app.engine.time_utils import normalize_start_time, parse_time_to_minutes
 
 SECTIONS: List[Tuple[str, str, str]] = [
     ("this_week", "This week", "Touches the next 7 days"),
@@ -128,7 +129,7 @@ def compute_together(month: str, version: int, needs: Dict[str, int]) -> Dict[st
                 for sid in cls.member_ids():
                     if sid in wanted and sid not in before.get(cls.class_id, set()):
                         by_student[sid]["classes"].append({"date": cls.date, "time_slot": cls.time_slot, "coach": cls.coach_key,
-                                                           "weekday": cls.day})
+                                                           "weekday": cls.day, **({"class_id": cls.class_id} if state.parallel else {})})
             for sid, row in by_student.items():
                 row["placed"] = len(row["classes"])
         out = {"version": version, "status": "ready", "by_student": by_student, "seconds": round(time.perf_counter() - t0, 2),
@@ -423,6 +424,21 @@ def _class_index(eff: Dict[str, Any]) -> Dict[tuple, Dict[str, Any]]:
     return out
 
 
+def _pick_class(eff: Dict[str, Any], slot: Dict[str, Any], d: str, start: str, coach: str, student: Dict[str, Any],
+                taken: Optional[Counter] = None) -> Optional[Dict[str, Any]]:
+    """
+    Only when a coach may have several classes at once: the class this slot means. The class of its id when the plan gives one,
+    else one of the student's level and batch type with a seat; None = the plan opens one beside what the coach has.
+    """
+    bt = normalize_batch_type(student.get("batch_type"))
+    there = [c for c in eff.get("scheduled_classes", []) if str(c.get("date"))[:10] == d and not (c.get("is_tournament") or c.get("tournament"))
+             and normalize_start_time(c.get("time_slot") or "") == start and _canon(c.get("coach_name")) == coach]
+    if slot.get("class_id"):
+        return next((c for c in there if c.get("class_id") == slot["class_id"]), None)
+    return next((c for c in there if normalize_batch_type(c.get("batch_type")) == bt and shares_class(bt) and c.get("student_level") == student.get("student_level")
+                 and len(c.get("student_ids") or []) + (taken or {}).get(c.get("class_id"), 0) < batch_max_capacity(bt)), None)
+
+
 def _canon(name: Any) -> str:
     from app.engine.rule_engine import resolve_coach_canonical_name
     return resolve_coach_canonical_name(str(name or ""))
@@ -438,9 +454,10 @@ def _ops_for(student: Dict[str, Any], slots: List[Dict[str, Any]], eff: Dict[str
     bt = normalize_batch_type(student.get("batch_type"))
     cap_of = lambda c: batch_max_capacity(normalize_batch_type(c.get("batch_type")) or bt)
     index, ops, changes = _class_index(eff), [], []
+    several = parallel_on(active_config())
     for s in sorted(slots, key=lambda x: (x["date"], normalize_start_time(x["time_slot"]) or "")):
         d, slot, coach = s["date"], normalize_start_time(s["time_slot"]) or s["time_slot"], _canon(s["coach"])
-        cls = index.get((d, slot, coach))
+        cls = index.get((d, slot, coach)) if not several else _pick_class(eff, s, d, slot, coach, student)
         if cls is None and s.get("class_id"):
             cls = next((c for c in eff.get("scheduled_classes", []) if c.get("class_id") == s["class_id"]), None)
         label_when = f"{friendly_date(d)} – {friendly_time(slot)}"
@@ -564,6 +581,8 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
         raise FixError(404, "There is no safe fix to apply right now.")
     eff = get_effective_schedule_shared(month)
     index = _class_index(eff)
+    days = CoachDays(eff.get("scheduled_classes", []), active_config(), {s["student_id"]: s.get("student_level") for s in m.ACTIVE_DATA.get("students", [])}) \
+        if parallel_on(active_config()) else None       # a coach may have several classes at once: what each has by now
     seats_taken: Counter = Counter()                    # existing class id -> seats this batch adds
     opened: Dict[tuple, Dict[str, Any]] = {}            # (date, slot, coach) -> the add_class op this batch opens
     ops: List[Dict[str, Any]] = []
@@ -582,7 +601,9 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
         ok = True
         for s in slots:
             key = (s["date"], normalize_start_time(s["time_slot"]) or s["time_slot"], _canon(s["coach"]))
-            cls = index.get(key)
+            cls = index.get(key) if days is None else _pick_class(eff, s, *key, student, seats_taken)
+            if days is not None:            # (the plan's own new class when it names one, else one per level and batch type)
+                key += (s.get("class_id") or f"{student.get('student_level')}|{bt}",)
             if cls is not None:
                 cap = batch_max_capacity(normalize_batch_type(cls.get("batch_type")) or bt)
                 if normalize_batch_type(cls.get("batch_type")) != bt or not shares_class(bt) \
@@ -598,12 +619,18 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
                 mine.append(("share", op, key))
             else:
                 mine.append(("open", None, key))
+        if ok and days is not None and not _beside_ok(days, mine, student, bt):
+            ok = False
         if not ok:
             skipped.append(c["student_id"])             # its plan no longer fits beside the others: the Admin looks at it
             continue
         sid, name = student["student_id"], student.get("student_name") or student["student_id"]
         for how, obj, key in mine:
-            d, slot, coach = key
+            d, slot, coach = key[:3]
+            if days is not None and how != "open":
+                days.join(coach, d, obj["class_id"] if how == "join" else key)
+            elif days is not None:
+                days.put(coach, d, key, days.new(parse_time_to_minutes(slot) or 0, student.get("student_level"), bt, 1, key))
             if how == "join":
                 seats_taken[obj["class_id"]] += 1
                 ops.append({"op": "add_student", "class_id": obj["class_id"], "month": d[:7], "date": d, "student_ids": [sid],
@@ -640,6 +667,18 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
             "messages": messages,
             "summary": f"Fix {len(done)} safe one{'s' if len(done) != 1 else ''}: {total} class{'es' if total != 1 else ''} "
                        f"({sum(1 for o in ops if o['op'] == 'add_class')} new, {sum(1 for o in ops if o['op'] == 'add_student')} joins)"}
+
+
+def _beside_ok(days: CoachDays, mine: List[tuple], student: Dict[str, Any], bt: str) -> bool:
+    """May all of this student's classes be beside what their coaches have by then (with the fixes taken before)?"""
+    for how, obj, key in mine:
+        d, slot, coach = key[:3]
+        if how == "open":
+            if days.clash(coach, d, days.new(parse_time_to_minutes(slot) or 0, student.get("student_level"), bt, 1, key)):
+                return False
+        elif days.seat(coach, d, obj["class_id"] if how == "join" else key):
+            return False
+    return True
 
 
 def _without_small_classes(ops: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], set]:

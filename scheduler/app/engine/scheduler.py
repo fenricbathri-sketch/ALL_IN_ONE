@@ -34,10 +34,11 @@ from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass
 from app.config import (
-    SystemConfig, DEFAULT_CONFIG, is_non_teaching_staff, normalize_batch_type, batch_max_capacity,
+    SystemConfig, DEFAULT_CONFIG, canonical_coach_name, is_non_teaching_staff, normalize_batch_type, batch_max_capacity,
     are_levels_compatible, main_batch_type, tournament_eligibility, tournament_group_for_level, official_levels, is_reference_academy
 )
-from app.engine.time_utils import generate_date_range, check_student_start_slot
+from app.engine.coach_capacity import parallel_on
+from app.engine.time_utils import format_minutes_to_slot_time, generate_date_range, check_student_start_slot
 from app.constants.levels import OFFICIAL_LEVELS
 from app.engine.reference_scheduler import (
     generate_reference_schedule,
@@ -67,7 +68,7 @@ def validate_schedule_integrity(
     """
     Validates schedule integrity:
     1. Student daily uniqueness: at most 1 class per calendar day per student.
-    2. Coach overlap guard: 1 coach = 1 class at a time.
+    2. Coach overlap guard: 1 coach = 1 class at a time, or as many as the academy allows (coach_capacity.py).
     3. Date range: all classes fall within start_date to end_date.
 
     NOTE: Coach caps and the §3 placement rules are checked for NEW placements only
@@ -85,9 +86,11 @@ def validate_schedule_integrity(
             if student_date_counts[key] > 1:
                 violations.append(f"Student {sid} assigned multiple classes on {cls.date}")
 
-    # 2. Coach slot occupancy guard: 1 coach = 1 class at a time
+    # 2. Coach slot occupancy guard
     coach_slot_occupancy = defaultdict(int)
-    for cls in result.scheduled_classes:
+    if parallel_on(config):
+        violations.extend(_parallel_violations(result.scheduled_classes, config))
+    for cls in result.scheduled_classes if not parallel_on(config) else ():
         c_key = (cls.coach_name.strip().lower(), cls.date, cls.time_slot)
         coach_slot_occupancy[c_key] += 1
         if coach_slot_occupancy[c_key] > 1:
@@ -101,6 +104,24 @@ def validate_schedule_integrity(
             violations.append(f"Class {cls.class_id} date {cls.date} is outside schedule range {s_dt_str} to {e_dt_str}")
 
     return violations
+
+def _parallel_violations(classes: list, config: SystemConfig) -> List[str]:
+    """Several classes at once are allowed: each class against the coach's other classes of that day (one line per class)."""
+    from app.engine.coach_capacity import busy_of_row, clash
+    minutes = config.class_duration_minutes or 60
+    days = defaultdict(list)
+    for cls in classes:
+        row = cls if isinstance(cls, dict) else cls.model_dump()
+        busy = busy_of_row(row, minutes)
+        if busy is not None:
+            days[(canonical_coach_name(row.get("coach_name")), str(row.get("date"))[:10])].append((row, busy))
+    out = []
+    for (coach, day), rows in sorted(days.items()):
+        for n, (row, busy) in enumerate(rows):
+            found = clash(coach, busy, [b for _, b in rows[:n]], config)
+            if found:
+                out.append(f"Coach {row.get('coach_name')} {found.text(format_minutes_to_slot_time)} on {day}; the {row.get('time_slot')} class can't run beside it")
+    return out
 
 def validate_new_placements(classes: list, student_map: Dict[str, StudentModel], coaches: List[CoachModel],
                             config: Optional[SystemConfig] = None) -> List[str]:
@@ -146,7 +167,13 @@ def validate_new_placements(classes: list, student_map: Dict[str, StudentModel],
                     violations.append(f"{label}: slot not allowed for {sid}: {reason}")
             if student_dates[(sid, cls.date)] > 1:
                 violations.append(f"{label}: {sid} has more than one class on {cls.date}")
-        if cls.origin == "new":
+        if cls.origin == "new" and parallel_on(config):
+            from app.engine.coach_capacity import busy_of_class, clash
+            found = clash(cls.coach_key, busy_of_class(cls, duration),
+                          [busy_of_class(o, duration) for o in by_coach_date[(cls.coach_key, cls.date)] if o is not cls], config)
+            if found:
+                violations.append(f"{label}: the coach {found.text(format_minutes_to_slot_time)}")
+        elif cls.origin == "new":
             for other in by_coach_date[(cls.coach_key, cls.date)]:
                 if other is not cls and other.start_min < cls.start_min + duration and cls.start_min < other.start_min + duration:
                     violations.append(f"{label}: overlaps the coach's {other.time_slot} class")
@@ -332,6 +359,7 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
     left out: {"student_id", "date", "time_slot", "coach", "moved_to" (or None), "capacity"}.
     """
     from app.engine.batch_builder import EngineClass
+    from app.engine.dynamic_scheduler import PlacementState
     from app.config import is_non_teaching_staff
     from app.engine.rule_engine import is_coach_qualified
     from app.engine.time_utils import check_coach_new_placement, normalize_start_time
@@ -358,7 +386,8 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
                            and not _is_tournament_class(o, config)
                            and len(o.members) < _class_capacity(o, config) and o.members
                            and all(x.level == m.level and x.batch_type == m.batch_type for x in o.members)
-                           and is_coach_qualified(o.coach_key, m.level, config)), None)
+                           and is_coach_qualified(o.coach_key, m.level, config)
+                           and (not parallel_on(config) or PlacementState(classes, config).seat_allowed(o))), None)
             if joined is not None:
                 joined.add_member(m, placed=False)
                 if not any("moved from" in w for w in joined.warnings):

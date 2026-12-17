@@ -103,7 +103,7 @@ def explain_placement(s, mm, sol, got, config) -> Dict[str, Any]:
 
 
 def _blocker(coach: str, wd: str, t: int, d: str, s, state, rules, config) -> str:
-    cls = state.coach_overlap(coach, d, t)
+    cls = state.coach_overlap(coach, d, t, s.level, s.btype)
     if cls is not None:
         if cls.start_min == t:
             comp, why = cls.join_compatibility(s.level, s.btype, config)

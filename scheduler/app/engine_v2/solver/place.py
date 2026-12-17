@@ -316,7 +316,7 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
             sess = mm.sessions[mm.options[oi].sess]
             if sess.kind == "join":
                 cls = sess.class_by_date.get(d)
-                if cls is None or cls.join_compatibility(s.level, s.btype, config)[0] is None:
+                if cls is None or cls.join_compatibility(s.level, s.btype, config)[0] is None or not state.seat_allowed(cls):
                     continue
                 ok_seat, why = seats.may_take(s.sid, s.level, cls)
                 if not ok_seat:
@@ -326,7 +326,7 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
                 continue
             cls = new_by_key.get((sess.idx, d))
             if cls is None:
-                if state.coach_overlap(sess.coach, d, sess.start) is not None:
+                if state.coach_overlap(sess.coach, d, sess.start, s.level, s.btype) is not None:
                     continue
                 ok, _ = rules.check_new_class(sess.coach, sess.weekday, sess.start, classes_that_day=state.coach_classes_on(sess.coach, d),
                                               classes_this_month=state.coach_classes_in_month(sess.coach, d[:7]), sunday_tournament=False)
@@ -337,7 +337,7 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
                                   time_slot=slot, coach_name=sess.coach, origin="new")
                 state.add_class(cls)
                 new_by_key[(sess.idx, d)] = cls
-            elif cls.size >= sess.cap or cls.join_compatibility(s.level, s.btype, config)[0] is None:
+            elif cls.size >= sess.cap or cls.join_compatibility(s.level, s.btype, config)[0] is None or not state.seat_allowed(cls):
                 continue
             ok_seat, why = seats.may_take(s.sid, s.level, cls)
             if not ok_seat:
@@ -566,7 +566,7 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
             if not rules.is_active(coach) or not rules.is_qualified(coach, s.level):
                 continue
             comp, _ = cls.join_compatibility(s.level, s.btype, config)
-            if comp is None or (comp == "adjacent" and s.sid not in level_ok):
+            if comp is None or (comp == "adjacent" and s.sid not in level_ok) or not state.seat_allowed(cls):
                 continue
             release = None
             if seats is not None:
@@ -581,7 +581,7 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
             if (other and exception_used) or checks.closed(d, coach):
                 continue
             for t in starts:
-                if state.coach_overlap(coach, d, t) is not None:
+                if state.coach_overlap(coach, d, t, s.level, s.btype) is not None:
                     continue
                 ok, _ = rules.check_new_class(coach, wd, t, classes_that_day=state.coach_classes_on(coach, d),
                                               classes_this_month=state.coach_classes_in_month(coach, d[:7]), sunday_tournament=False)
@@ -676,6 +676,9 @@ def _verify(mm, placed, state: PlacementState, coaches, config, today: Optional[
     from app.engine_v2.rules.base import Member, Placement
     cls_dicts = [{"class_id": c.class_id, "date": c.date, "time_slot": c.time_slot, "coach_name": c.coach_key,
                   "student_ids": c.member_ids()} for c in state.classes]
+    if mm.parallel:                                       # what is taught: the students of the classes that were there are not all in mm.students
+        for row, c in zip(cls_dicts, state.classes):
+            row.update(batch_type=(c.distinct_batch_types() or [c.batch_type])[0], is_tournament=bool(c.tournament), taught_levels=c.distinct_levels())
     studs = [s.model.model_dump() for s in mm.students]
     ctx = context_for_month(config, cls_dicts, studs, coaches, today=today, mode="engine", level_apart_ok=level_ok or ())
     skip = {"STUDENT_MONTHLY_COUNT", "PUBLISHED_MONTH"}

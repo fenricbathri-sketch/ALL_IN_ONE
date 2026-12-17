@@ -285,6 +285,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         c_st = (c_copy.get('time_slot') or '').split('-')[0].strip()
         c_co = resolve_coach_canonical_name(c_copy.get('coach_name', ''))
         key = f"{c_copy.get('date')}||{c_st}||{c_co}"
+        if key in effective_classes_map:      # a coach may have several classes at once: never replace another class (A1)
+            key = f"{key}||{c_copy.get('class_id')}"
         effective_classes_map[key] = c_copy
 
     # Clevermate (Group D): classes a declared holiday cancelled (per student: owed, handled in Holiday compensation)
@@ -327,6 +329,23 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 return True
             return False
 
+        def _loose_keys():
+            """The classes _matches finds. Of several at the same time (parallel classes of one coach) only the one that has most
+            of the record's students: the record is about one class."""
+            found = [k for k, c in effective_classes_map.items() if _matches(k, c)]
+            if len(found) < 2:
+                return found
+            about = affected_sids | set((exc.get("before") or {}).get("student_ids") or [])
+            best = {}
+            for k in found:
+                c = effective_classes_map[k]
+                at = (c.get("date"), (c.get("time_slot") or "").split("-")[0].strip())
+                shared = len(about & set(c.get("student_ids", [])))
+                if at not in best or shared > best[at][0]:
+                    best[at] = (shared, k)
+            keep = {k for _, k in best.values()}
+            return [k for k in found if k in keep]
+
         def _exact_keys(extra_key=None, own_keys=True):
             """MASTER_ENGINEERING_PROMPT A1: the record's own class first (its class id, then its exact key) — the loose
             matches above are only a fallback for records saved before class ids were kept."""
@@ -337,6 +356,10 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             # a move's own keys name its DESTINATION: never look the source up by them
             for want in (extra_key,) + ((full_key, key) if own_keys else ()):
                 if want and want in effective_classes_map:
+                    beside = [k for k in effective_classes_map if k.startswith(f"{want}||")]     # parallel classes of one coach
+                    if beside:
+                        about = affected_sids | set((exc.get("before") or {}).get("student_ids") or [])
+                        return [max([want] + beside, key=lambda k: len(about & set(effective_classes_map[k].get("student_ids") or [])))]
                     return [want]
             return []
 
@@ -353,7 +376,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
 
         if action == "delete":
             # Suppress this class occurrence on this date
-            del_keys = _exact_keys() or [k for k, c in list(effective_classes_map.items()) if _matches(k, c)]
+            del_keys = _exact_keys() or _loose_keys()
             holiday = (exc.get("after") or {}).get("holiday")
             other_reason = (exc.get("after") or {}).get("cancel_reason")
             for dk in del_keys:
@@ -380,12 +403,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             old_key = f"{b_date}||{b_time}||{b_coach}" if b_date else None
 
             exact = _exact_keys(old_key, own_keys=False)
-            match_k = exact[0] if exact else None
-            if match_k is None:
-                for k, c in list(effective_classes_map.items()):
-                    if _matches(k, c):
-                        match_k = k
-                        break
+            match_k = next(iter(exact or _loose_keys()), None)
 
             target_cls = effective_classes_map.pop(match_k) if match_k else None
 
@@ -472,15 +490,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             effective_classes_map[add_key] = new_cls      # never replace another class at that key (A1)
 
         elif action in ["add_student", "remove_student"]:
-            target_cls = None
-            exact = _exact_keys()
-            if exact:
-                target_cls = effective_classes_map[exact[0]]
-            else:
-                for k, c in effective_classes_map.items():
-                    if _matches(k, c):
-                        target_cls = c
-                        break
+            found_key = next(iter(_exact_keys() or _loose_keys()), None)
+            target_cls = effective_classes_map[found_key] if found_key else None
 
             if target_cls:
                 s_ids = list(target_cls.get("student_ids", []))
@@ -818,6 +829,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                                                    [co for co in master_coaches if isinstance(co, dict) and co.get("coach_name")])
                 res = rank_coaches(RankRequest(levels=tuple(class_levels), date=date.fromisoformat(str(c_date)[:10]),
                                                start_min=start_min, kind=VACANT_TAKEOVER,
+                                               batch_type=normalize_batch_type(b_type), students=len(c.get("student_ids") or []),
                                                exclude_class_ids=(c.get("class_id"),) if c.get("class_id") else ()), rank_ctx)
                 ranked = [r for r in res.ranked if r.coach_id.lower() in active_coach_names or not active_coach_names]
                 why_none = res.why_none

@@ -158,6 +158,9 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
   - **A correct report for this file alone** (step 1 is already live): no row, value, column or engine setting changes.
   - **A correct report for step 1 and step 2 together:** the one of step 1 above. `academy_config_versions` and `audit_logs` 1 row more each (2 more if a level had a Friday tournament), values only in `academy_settings` (`version`, `updated_at`) and `scheduler.data_version`, the new columns of step 1, only `version` "changed" in the configuration, **no line with "REMOVED"**, and nothing the Settings page would refuse. Anything else: do not migrate, look first.
   - Nothing looks different for Clevermate afterwards, apart from a few words (`docs/DECISIONS.md`, 2026-12-16, Step 2). Adding or hiding a level or type gets its page in step 6.
+- **Dynamic academy, step 3 (2026-12-17).** Migration `20261231200000_coach_capacity.sql` (after 20261231190000): a coach's own rule for classes at the same time reaches the engine. It replaces one view (`scheduler.coaches`) and nothing else. Order as in step 1: `npm run db:migrate:dry` → read the report → `npm run db:migrate` → deploy the scheduler → deploy the web app. Steps that are not live yet run together in this one go.
+  - **A correct report for this file alone:** no row, value, column or engine setting changes. Together with steps 1 and 2: the report described there.
+  - Nothing changes for Clevermate: "A coach teaches one class at a time" stays on. The button for it gets its page in step 6.
 
 ## 6. Keeping the Railway bill under $0.50
 

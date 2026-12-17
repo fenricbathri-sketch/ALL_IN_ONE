@@ -124,7 +124,8 @@ def gather_units(ctx: _PlanContext, settings: Dict[str, Any], rejections: Dict[s
     Every single class the student could take (joins and new classes) after the hard rules, the 'no solo class
     while a seat is free' rule and the 'one level apart only as a fallback' rule.
     attempts collects refused new-class tries by code: (coach, date, weekday, start), used for the levers.
-    group_size: how many students a new class would start with (a batch type can refuse to start one under its minimum).
+    group_size: how many students a new class would start with (a batch type can refuse to start one under its minimum,
+    and a coach with several classes at once may have a limit of students).
     """
     from app.engine.closures import coach_closed
     existing = _collect_existing_options(ctx.student, ctx, settings, rejections)
@@ -140,7 +141,7 @@ def gather_units(ctx: _PlanContext, settings: Dict[str, Any], rejections: Dict[s
             for start in ctx.day_starts(day):
                 if ctx.started(d_str, start):
                     continue
-                ok, code = check_new_class_feasibility(coach, d_str, day, start, ctx)
+                ok, code = check_new_class_feasibility(coach, d_str, day, start, ctx, students=group_size)
                 if ok:
                     new.append(_new_unit(ctx, coach, d_str, day, start))
                 else:

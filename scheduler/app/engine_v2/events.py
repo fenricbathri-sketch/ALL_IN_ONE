@@ -38,6 +38,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.engine.coach_ranking import class_position
 from app.config import batch_max_capacity, canonical_coach_name, normalize_batch_type
+from app.engine.coach_capacity import parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, parse_time_to_minutes
 
 TIME_TARGET = 1.5          # seconds for any event (07 §2 "Event repair (any of the event types) < 1.5 s")
@@ -294,6 +295,7 @@ def _engine_classes(ctx: Ctx, drop: Optional[Set[Tuple[str, str]]] = None, add: 
     """The month's classes as locked engine classes; drop / add = (student, class id) seats taken out / put in first."""
     from app.engine.batch_builder import ClassMember, EngineClass
     drop, add = set(drop or ()), set(add or ())
+    several = parallel_on(ctx.config)
     out = []
     for c in sorted(ctx.classes, key=lambda x: (str(x.get("date")), _start(x) or 0, _coach(x), str(x.get("class_id")))):
         s_min = _start(c)
@@ -309,6 +311,8 @@ def _engine_classes(ctx: Ctx, drop: Optional[Set[Tuple[str, str]]] = None, add: 
         out.append(EngineClass(cid or f"C{c['date']}{c.get('time_slot')}", str(c["date"])[:10], c.get("day") or _weekday(c["date"]),
                                s_min, c.get("time_slot"), _coach(c), members, c.get("batch_name"), c.get("student_level"),
                                c.get("batch_type"), protected=True, origin="recurring"))
+        if several and _is_tournament(c):
+            out[-1].tournament = dict(c.get("tournament") or {"label": "Tournament"})      # never beside another class
     return out
 
 

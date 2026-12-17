@@ -15,6 +15,7 @@ from typing import Dict, Any, List, Optional, Set, Tuple
 from collections import defaultdict
 
 from app.config import canonical_coach_name, is_non_teaching_staff, WEEKDAY_NAMES
+from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.rule_engine import (
     uploaded_month, get_active_config, get_coach_reference, resolve_coach_canonical_name,
     parse_time_to_minutes, format_minutes_to_time,
@@ -297,7 +298,9 @@ def calculate_coach_availability_records(
     scheduled_classes = eff.get("scheduled_classes", [])
 
     coaches_registry = get_unified_coaches_dict()
-    duration = get_active_config().class_duration_minutes
+    cfg = get_active_config()
+    duration = cfg.class_duration_minutes
+    several = CoachDays(scheduled_classes, cfg) if parallel_on(cfg) else None      # a coach may have several classes at once
 
     # Pre-index scheduled classes by (coach_canonical_upper, date)
     classes_by_coach_date = defaultdict(list)
@@ -419,7 +422,11 @@ def calculate_coach_availability_records(
                             continue
 
                         # Constraint B: No overlap with existing class engagements on this date
-                        overlaps = any(check_intervals_overlap(current_start, occ_s, duration) for occ_s in occupied_starts)
+                        if several is not None:
+                            overlaps = not any(several.clash(coach_upper, d_str, several.new(current_start, lvl, bt)) is None
+                                               for lvl in qualified_levels for bt in cfg.batch_types)
+                        else:
+                            overlaps = any(check_intervals_overlap(current_start, occ_s, duration) for occ_s in occupied_starts)
 
                         if not overlaps:
                             slot_label = f"{format_minutes_to_time(current_start)} - {format_minutes_to_time(current_end)}"
@@ -438,9 +445,12 @@ def calculate_coach_availability_records(
             # Check for existing overlap conflict among assigned classes
             for i in range(len(occupied_starts)):
                 for j in range(i + 1, len(occupied_starts)):
-                    if check_intervals_overlap(occupied_starts[i], occupied_starts[j], duration):
+                    if several is None and check_intervals_overlap(occupied_starts[i], occupied_starts[j], duration):
                         has_conflict = True
                         break
+
+            if several is not None:
+                has_conflict = any(several.clash(coach_upper, d_str, b) for b in list(several.days.get((coach_upper, d_str), {}).values()))
 
             # Filter by status if requested
             if filter_status and filter_status.upper() != "ALL":

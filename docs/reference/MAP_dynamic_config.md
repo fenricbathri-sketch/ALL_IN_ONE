@@ -83,8 +83,8 @@ StudentProfilePage and the history in AcademyConfigSettings.
 
 **Standard values** are in one file since step 1: `academy_defaults.py` (`STANDARD`, `BATCH_TYPE_RULES`, `with_standard`, `ADDED_SETTINGS`,
 `original_form`). `clevermate_config.py` starts with `with_standard(cm)`. `SystemConfig` has the new `coach_rules`, `timetable`,
-`max_classes_per_student_per_day`, `regular_classes_on_sunday`, the batch type rules and the tournament switches; **no engine code uses them
-yet** (steps 2 to 5). Not sent on to the engine's configuration until a step needs them: time zone and first weekday. Never: `mode`,
+`max_classes_per_student_per_day`, `regular_classes_on_sunday`, the batch type rules and the tournament switches; **some wait for
+their step** (batch types: step 2, `coach_rules` and `coach_parallel`: step 3, the rest: steps 4 and 5). Not sent on to the engine's configuration until a step needs them: time zone and first weekday. Never: `mode`,
 `template_key`, `setup_done`, `level_display`, ratings, short names, the ID prefix.
 
 ### Shown in Settings but never read by the engine
@@ -121,6 +121,10 @@ Engine v1 does place regular Sunday classes (27 of 619 in the recorded month); v
 
 ### "One class at a time" is written in all of these
 
+**Since step 3** they all ask `engine/coach_capacity.py` while the switch is off (`parallel_on`), and keep their own line for one class at a
+time, so the standard runs the same code as before. The solver's version is `engine_v2/solver/parallel.py`; the integrity check repeats the
+rule in SQL. A new place that starts or moves a class has to ask it too. The table is how it was before (line numbers of step 0).
+
 | File | Where |
 |---|---|
 | `engine/rule_engine.py` | `check_intervals_overlap` 298, the coach check from 838, `NON_OVERRIDABLE_RULE_PREFIXES` 496 |
@@ -134,8 +138,9 @@ Engine v1 does place regular Sunday classes (27 of 619 in the recorded month); v
 | `engine_v2/solver/model.py`, `solver/place.py`, `explain/explain.py` | 394; 325 and 527; 103 |
 | Others | `engine/deleted_classes.py`, the rule lists of handover, reschedule and events, `web/scripts/integrity/checks.ts` |
 
-A class is identified by `date||start||coach` (exception `class_key`) and `CLS_<date>_<COACH>_<slot>`: two parallel classes need a key that
-tells them apart.
+A class is identified by `date||start||coach` (exception `class_key`) and `CLS_<date>_<COACH>_<slot>`. Two parallel classes are told apart by
+the class id (`…_2`), in the effective schedule by `date||start||coach||class id`, and as weekly classes by `COACH|2`
+(`coach_capacity.weekly_names`). A saved change that names only date, start and coach means the class with most of its students.
 
 ### Engine rules (numbers in the code)
 

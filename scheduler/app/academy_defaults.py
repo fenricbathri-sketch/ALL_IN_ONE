@@ -65,6 +65,7 @@ def with_standard(cm: Dict[str, Any]) -> Dict[str, Any]:
 # Where the setting is in SystemConfig ("*" = every entry) → the value with which the engine does what it did without it
 ADDED_SETTINGS: Dict[str, Any] = {
     "coach_rules": STANDARD["coach_rules"],
+    "coach_parallel": {},
     "timetable": STANDARD["timetable"],
     "max_classes_per_student_per_day": STANDARD["scheduling"]["max_classes_per_student_per_day"],
     "regular_classes_on_sunday": STANDARD["scheduling"]["regular_classes_on_sunday"],

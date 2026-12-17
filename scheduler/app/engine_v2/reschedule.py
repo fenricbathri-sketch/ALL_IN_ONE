@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional
 
 from app.engine.coach_ranking import class_position
 from app.config import canonical_coach_name, is_non_teaching_staff
+from app.engine.coach_capacity import parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, get_slot_rules, parse_time_to_minutes
 
 # Rules that block the whole day whatever the time or the coach
@@ -127,6 +128,11 @@ class _Grid:
 
     def clash(self, start: int, coach: str) -> Optional[Dict[str, Any]]:
         dur = getattr(self.board.config, "class_duration_minutes", 60) or 60
+        if parallel_on(self.board.config):        # a coach may have several classes at once: the one that stands in the way
+            hit = next((v for v in self.check(start, coach, only=["COACH_NO_OVERLAP"])), None)
+            found = next((c for c in self.board.eff.get("scheduled_classes", []) if hit and c.get("class_id") == hit.facts.get("class_id")
+                          and str(c.get("date")) == self.to_date), None)
+            return _ref(found) if found else None
         for c in self.board.eff.get("scheduled_classes", []):
             if str(c.get("date")) != self.to_date or canonical_coach_name(c.get("coach_name")) != coach:
                 continue
@@ -381,6 +387,11 @@ def clash_options(month: str, class_id: str, to_date: str, to_start: str, to_coa
     rctx = E._rule_ctx(ctx, ctx.classes)
     other_cls = next((c for c in ctx.classes if c.get("class_id") == other["class_id"] and str(c.get("date"))[:10] == to_date), None)
     subs = E.substitutes(ctx, rctx, other_cls, coach) if other_cls is not None else []
+    if subs and parallel_on(ctx.config):     # with several classes at once, another one may still stand in the way when this one goes
+        rest = _Grid(cls, to_date, today)
+        rest.ctx = E._rule_ctx(ctx, [c for c in ctx.classes if c is not other_cls])
+        if rest.check(t, coach, only=["COACH_NO_OVERLAP"]):
+            subs = []
     if other_cls is not None and subs:
         sub = subs[0]["coach"]
         ways.append({"keep": "moving", "coach": sub, "ops": [

@@ -27,6 +27,7 @@ from datetime import date, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.config import batch_max_capacity, normalize_batch_type
+from app.engine.coach_capacity import weekly_names
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, parse_time_to_minutes
 
 WAITING_COLS = ("entry_id", "student_id", "weekday", "start", "level", "batch_type", "requested_at", "status",
@@ -215,6 +216,16 @@ class _Board:
                                                           protected_months=(), quotas=self.quotas, mode="engine")
         self.active_coaches = {self._canon(c.get("coach_name")) for c in self.coaches
                                if str(c.get("status") or "").upper() != "INACTIVE" and c.get("is_active", True) is not False}
+        self._names: Optional[Dict[Any, str]] = None
+
+    def weekly(self, cls: Dict[str, Any]) -> str:
+        """The weekly class (of its weekday and start) this upcoming class belongs to: its coach, or "COACH|2" for the second
+        class the coach has at that time (coach_capacity.weekly_names). `.split("|")[0]` is the coach."""
+        if self._names is None:
+            self._names = {}
+            for cl in self.by_slot.values():
+                self._names.update(weekly_names(cl))
+        return self._names.get(cls.get("class_id")) or _coach(cls)
 
     @staticmethod
     def _canon(name) -> str:
@@ -285,7 +296,7 @@ def _offer_for(board: _Board, entry: Dict[str, Any]) -> Optional[Dict[str, Any]]
     for c in board.by_slot.get((wd, start), []):
         coach = _coach(c)
         if coach in board.active_coaches and normalize_batch_type(c.get("batch_type")) == normalize_batch_type(s.get("batch_type")):
-            by_coach.setdefault(coach, {})[str(c["date"])] = c
+            by_coach.setdefault(board.weekly(c), {})[str(c["date"])] = c
     best = None
     for coach in sorted(by_coach):
         plan, adds = [], 0
@@ -308,12 +319,12 @@ def _offer_for(board: _Board, entry: Dict[str, Any]) -> Optional[Dict[str, Any]]
                 adds += 1
         if plan:
             mine = str(s.get("assigned_coach") or s.get("preferred_coach") or "").upper()
-            key = (len(plan), 1 if coach == mine else 0, -sum(1 for _, _, o in plan if o is not None))
+            key = (len(plan), 1 if coach.split("|")[0] == mine else 0, -sum(1 for _, _, o in plan if o is not None))
             if best is None or key > best[0]:
                 best = (key, coach, plan)
     if best is None:
         return None
-    _, coach, plan = best
+    coach, plan = best[1].split("|")[0], best[2]
     slot = format_minutes_to_slot_time(start)
     name = s.get("student_name") or sid
     ops: List[Dict[str, Any]] = []
@@ -416,7 +427,7 @@ def propose_swaps(month: str, today: Optional[date] = None, pending_students: It
         by_coach: Dict[str, List[Dict[str, Any]]] = {}
         for c in board.by_slot.get((wd, start), []):
             if str(c["date"]) in dates and _coach(c) in board.active_coaches:
-                by_coach.setdefault(_coach(c), []).append(c)
+                by_coach.setdefault(board.weekly(c), []).append(c)
         found = None
         for coach in sorted(by_coach):
             full = [c for c in sorted(by_coach[coach], key=lambda c: c["date"]) if len(c.get("student_ids") or []) >= board.cap(c)]
@@ -434,7 +445,7 @@ def propose_swaps(month: str, today: Optional[date] = None, pending_students: It
                     alt_by_date: Dict[str, Dict[str, Dict[str, Any]]] = {}
                     for c in board.by_slot[(alt_wd, alt_t)]:
                         if _coach(c) in board.active_coaches:
-                            alt_by_date.setdefault(_coach(c), {})[str(c["date"])] = c
+                            alt_by_date.setdefault(board.weekly(c), {})[str(c["date"])] = c
                     for alt_coach in sorted(alt_by_date):
                         pairs = []
                         for c in full:
@@ -454,6 +465,7 @@ def propose_swaps(month: str, today: Optional[date] = None, pending_students: It
         if not found:
             continue
         coach, full, f, alt_t, alt_coach, pairs = found
+        coach, alt_coach = coach.split("|")[0], alt_coach.split("|")[0]
         fs = board.students[f]
         slot, alt_slot = format_minutes_to_slot_time(start), format_minutes_to_slot_time(alt_t)
         ops: List[Dict[str, Any]] = []

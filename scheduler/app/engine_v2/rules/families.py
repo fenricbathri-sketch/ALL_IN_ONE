@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 
 from app.config import (batch_max_capacity, canonical_coach_name, class_words, get_coach_schedule_limits, is_isolated_level,
                         is_non_teaching_staff, level_rule, tournament_eligibility)
+from app.engine.coach_capacity import Busy, clash, parallel_on
 from app.engine.time_utils import (check_student_start_slot, ends_within_operating_hours, format_minutes_to_slot_time,
                                    is_approved_slot_exception, parse_window_list)
 from app.engine_v2.rules.base import Rule, btype, level_num, type_word
@@ -139,6 +140,11 @@ def _qualified(ctx, p):
 
 
 def _overlap(ctx, p):
+    if parallel_on(ctx.config):
+        new = Busy(p.start_min, ctx.duration, p.class_id, tuple(_levels(ctx, p)), _cls_type(p), len(p.members), p.is_tournament)
+        found = clash(p.coach, new, ctx.coach_busy(p.coach, p.date_str, exclude=p.class_id), ctx.config)
+        return {"coach": p.coach, "other": format_minutes_to_slot_time(found.other.start), "date": p.date_str, "class_id": found.other.class_id,
+                "why": found.text(format_minutes_to_slot_time)} if found else None
     for s in ctx.coach_classes_on(p.coach, p.date_str, exclude=p.class_id):
         if abs(s - p.start_min) < ctx.duration:
             return {"coach": p.coach, "other": format_minutes_to_slot_time(s), "date": p.date_str}
@@ -468,7 +474,8 @@ RULES: List[Rule] = [
     Rule("COACH_QUALIFIED", "Coach qualified for every level", "coach", "hard", WITH_REASON, _qualified,
          lambda f: f"{f['coach']} is not listed for {f['level']}.", sentence="A coach teaches only the levels listed for them in Coaches."),
     Rule("COACH_NO_OVERLAP", "One class at a time per coach", "coach", "hard", NEVER, _overlap,
-         lambda f: f"{f['coach']} already teaches at {f['other']} on {f['date']}.", sentence="A coach is never in two classes at once."),
+         lambda f: f"{f['coach']} {f['why']} on {f['date']}." if f.get("why") else f"{f['coach']} already teaches at {f['other']} on {f['date']}.",
+         sentence="A coach is never in two classes at once."),
     Rule("COACH_ON_LEAVE", "No class on a coach's leave", "coach", "hard", WITH_REASON, _coach_leave,
          lambda f: f"{f['coach']} is on leave on {f['date']} ({f['name']}).", sentence="No class for a coach on their declared leave."),
     Rule("COACH_WORKING_HOURS", "New classes inside the coach's hours", "coach", "hard", WITH_REASON, _working_hours,

@@ -76,6 +76,36 @@ test('each breakage is caught', async () => {
   assert.equal((await found('student_twice_a_day')).count, 1);
 });
 
+test('several classes at the same time: allowed ones are no break, a fourth, another level, a one-on-one class and too many students are', async () => {
+  const at = (key: string, o: Record<string, unknown> = {}) => session(key, { date: '2030-03-18', ...o });
+  const three = [at('P-1', { student_ids: kids.slice(0, 3) }), at('P-2', { student_ids: kids.slice(3, 6) }), at('P-3', { student_ids: kids.slice(6, 9) })];
+  const breaks = async (...sessions: unknown[]) => {
+    await publish(sessions);
+    return (await found('coach_overlap')).count;
+  };
+  assert.equal(await breaks(...three), 3, 'one class at a time: every pair');
+  await t.service(`update public.academy_settings set one_class_at_a_time = false, max_parallel_classes = 3 where id = 1`);
+  assert.equal(await breaks(...three), 3, 'no batch type may run beside another class yet');
+  await t.service(`update public.academy_batch_types set can_run_parallel = true where not one_on_one`);
+  assert.equal(await breaks(...three), 0);
+  assert.ok(await breaks(...three, at('P-4', { student_ids: [] })), 'a fourth');
+  assert.equal(await breaks(three[0], at('P-L', { level: 4, level_name: 'Level 4' })), 1, 'another level');
+  assert.equal(await breaks(three[0], at('P-I', { batch_type: 'I' })), 1, 'a one-on-one class');
+  assert.equal(await breaks(three[0], at('P-T', { kind: 'tournament' })), 1, 'a tournament');
+  // 5:00 and 6:00 beside a class at 5:30 are two at once, never three
+  await t.service(`update public.academy_settings set max_parallel_classes = 2 where id = 1`);
+  assert.equal(await breaks(three[0], at('P-H', { start_time: '17:30', end_time: '18:30' }), at('P-6', { start_time: '18:00', end_time: '19:00' })), 0);
+  await t.service(`update public.academy_settings set max_students_at_once = 5 where id = 1`);
+  assert.ok(await breaks(three[0], three[1]), 'six students together');
+  await t.service(`update public.coach_scheduling set parallel_mode = 'parallel', max_students_at_once = 6 where profile_id = $1`, [coach]);
+  assert.equal(await breaks(three[0], three[1]), 0, "the coach's own limit");
+  await t.service(`update public.coach_scheduling set parallel_mode = 'one_only' where profile_id = $1`, [coach]);
+  assert.equal(await breaks(three[0], three[1]), 1, 'this coach has one class at a time');
+  await t.service(`update public.coach_scheduling set parallel_mode = 'academy_default', max_students_at_once = null where profile_id = $1`, [coach]);
+  await t.service(`update public.academy_settings set one_class_at_a_time = true, max_parallel_classes = 2, max_students_at_once = null where id = 1`);
+  await t.service(`update public.academy_batch_types set can_run_parallel = false`);
+});
+
 test('Squad classes are published as S (the engine says L): both codes are understood', async () => {
   const sq = [];
   for (let i = 0; i < 5; i++) sq.push((await t.service(`insert into public.students (full_name, level, batch_type, status) values ($1, 3, 'S', 'current') returning id`, [`Squad ${i}`]))[0].id);

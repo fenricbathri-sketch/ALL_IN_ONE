@@ -9,6 +9,7 @@ list keeps working across reads. This module only builds the list; filtering res
 import re
 from collections import Counter, defaultdict
 from datetime import date, datetime
+from app.engine.coach_capacity import CoachDays, busy_of_row, clash, parallel_on, weekly_names
 from app.engine.coach_ranking import class_position, is_listed
 from app.engine import clock
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
@@ -16,6 +17,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from app.config import (
     active_config, batch_type_label, canonical_coach_name, is_non_teaching_staff, is_reference_academy, level_number, normalize_batch_type, tournament_eligibility
 )
+from app.engine.time_utils import format_minutes_to_slot_time
 from app.engine.student_status import available_share, current_break, is_left, resume_due, student_breaks
 
 SEVERITY_ORDER = {"action": 0, "info": 1}
@@ -508,6 +510,7 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
     active = _active_coach_names(coaches)
     label = month_label(month)
     upcoming: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    days = CoachDays(classes, cfg) if parallel_on(cfg) else None      # a coach may have several classes at once
     busy: Set[Tuple[str, str, int]] = set()
     for cls in classes:
         coach = canonical_coach_name(cls.get("coach_name", ""))
@@ -523,6 +526,8 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
                      and all(is_listed(cfg, n, lvl) for lvl in levels)]
 
         def free_for(name: str) -> int:
+            if days is not None:
+                return sum(1 for c in own if days.clash(name, str(c.get("date", ""))[:10], busy_of_row(c, days.minutes)) is None)
             return sum(1 for c in own if not any(
                 (name, str(c.get("date", "")), m) in busy
                 for m in range(_slot_minutes(c.get("time_slot")) - 59, _slot_minutes(c.get("time_slot")) + 60)))
@@ -557,10 +562,18 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
     found: Dict[Tuple[str, str, str, str], Dict[str, Any]] = {}
     unlisted_slots: Dict[Tuple[str, str, str, str], List[Dict[str, Any]]] = defaultdict(list)
 
+    names: Dict[Any, str] = {}     # several classes of one coach at one time: which weekly class each one is
+    if parallel_on(cfg):
+        at: Dict[Tuple[str, int], List[Dict[str, Any]]] = defaultdict(list)
+        for cls in classes:
+            at[(_class_weekday(cls), _slot_minutes(cls.get("time_slot")))].append(cls)
+        for rows in at.values():
+            names.update(weekly_names(rows))
+
     def note(category: str, severity: str, cls: Dict[str, Any], text: str, student_id: Optional[str] = None):
         coach = canonical_coach_name(cls.get("coach_name", ""))
         start = str(cls.get("time_slot", "")).split("-")[0].strip()
-        key = (category, _class_weekday(cls), start, coach if not student_id else f"{coach}|{student_id}")
+        key = (category, _class_weekday(cls), start, names.get(cls.get("class_id"), coach) if not student_id else f"{coach}|{student_id}")
         entry = found.setdefault(key, {"severity": severity, "text": text, "coach": coach, "dates": set(),
                                        "student_id": student_id, "weekday": _class_weekday(cls), "start": start})
         entry["dates"].add(str(cls.get("date", "")))
@@ -626,6 +639,14 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
         if not coach or coach == "UNASSIGNED":
             continue
         ordered = sorted(day_classes, key=lambda c: _slot_minutes(c.get("time_slot")))
+        if parallel_on(cfg):
+            known = {sid: s.get("student_level") for sid, s in student_map.items()}
+            minutes = cfg.class_duration_minutes or 60
+            for n, b in enumerate(ordered):
+                clash_found = clash(coach, busy_of_row(b, minutes, known), [busy_of_row(a, minutes, known) for a in ordered[:n]], cfg)
+                if clash_found:
+                    note("COACH_OVERLAP", "action", b, f"{coach} {clash_found.text(format_minutes_to_slot_time)}")
+            continue
         for a, b in zip(ordered, ordered[1:]):
             if _slot_minutes(b.get("time_slot")) - _slot_minutes(a.get("time_slot")) < 60:
                 note("COACH_OVERLAP", "action", b, f"{coach} already teaches at {a.get('time_slot')}")
@@ -683,6 +704,7 @@ def _suggest_listed_coaches(cfg, classes: List[Dict[str, Any]], student_map: Dic
                 continue
             reqs.append(RankRequest(levels=levels, date=date.fromisoformat(str(cls.get("date"))[:10]),
                                     start_min=_slot_minutes(cls.get("time_slot")), kind=VACANT_TAKEOVER,
+                                    batch_type=normalize_batch_type(cls.get("batch_type")), students=len(cls.get("student_ids") or []),
                                     exclude_class_ids=(cls.get("class_id"),) if cls.get("class_id") else ()))
         top = list(rank_coaches_multi(reqs, ctx).ranked)[:3] if reqs else []
     except Exception as e:  # a suggestion must never break the Action Center

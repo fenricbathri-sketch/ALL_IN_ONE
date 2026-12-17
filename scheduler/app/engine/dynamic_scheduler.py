@@ -17,6 +17,7 @@ from app.engine.time_utils import (
 )
 from app.engine.coach_selector import NewPlacementCoachRules, is_sunday_tournament_slot, tournament_excluded_coaches
 from app.engine.batch_builder import EngineClass, ClassMember
+from app.engine.coach_capacity import Busy, busy_of_class, clash, parallel_on, too_many_students, with_student
 from app.engine.accountability import AccountabilityTracker
 from app.utils.time_utils import parse_time_slot_sort_key
 
@@ -87,6 +88,7 @@ class PlacementState:
     def __init__(self, classes: List[EngineClass], config: SystemConfig):
         self.config = config
         self.duration = config.class_duration_minutes or 60
+        self.parallel = parallel_on(config)      # may a coach have several classes at once? (coach_capacity.py)
         self.classes: List[EngineClass] = []
         self.by_date: Dict[str, List[EngineClass]] = defaultdict(list)
         self.coach_day: Dict[Tuple[str, str], List[EngineClass]] = defaultdict(list)
@@ -131,13 +133,29 @@ class PlacementState:
     def coach_classes_in_month(self, coach_key: str, month: str) -> int:
         return self.coach_month[(coach_key, month)]
 
-    def coach_overlap(self, coach_key: str, date_str: str, start_min: int) -> Optional[EngineClass]:
-        """The coach's class that overlaps a new 60-minute class at start_min, if any."""
+    def coach_overlap(self, coach_key: str, date_str: str, start_min: int, level: Optional[str] = None,
+                      batch_type: Optional[str] = None, students: int = 1) -> Optional[EngineClass]:
+        """
+        The coach's class that stops a new class at start_min, if any: with one class at a time every class in those minutes,
+        otherwise what coach_capacity.clash says about a class of this level, type and size.
+        """
+        if self.parallel:
+            mine = {c.class_id: c for c in self.coach_day[(coach_key, date_str)]}
+            found = clash(coach_key, Busy(start_min, self.duration, None, (level,) if level else (), batch_type, students),
+                          [busy_of_class(c, self.duration) for c in mine.values()], self.config)
+            return mine[found.other.class_id] if found else None
         end_min = start_min + self.duration
         for other in self.coach_day[(coach_key, date_str)]:
             if other.start_min < end_min and start_min < other.start_min + self.duration:
                 return other
         return None
+
+    def seat_allowed(self, cls: EngineClass) -> bool:
+        """May one more student come, as far as the coach's other classes at that time are concerned (most students at once)?"""
+        if not self.parallel:
+            return True
+        others = [busy_of_class(c, self.duration) for c in self.coach_day[(cls.coach_key, cls.date)] if c is not cls]
+        return too_many_students(cls.coach_key, with_student(busy_of_class(cls, self.duration)), others, self.config) is None
 
     def new_class_id(self, date_str: str, coach_key: str, time_slot: str) -> str:
         base = f"CLS_{date_str}_{coach_key}_{time_slot.replace(':', '').replace(' ', '')}"
@@ -165,7 +183,7 @@ class NewStudentPlacer:
     Places new students (and explicit reschedules) per spec §3, around every class already in the state:
     strict batch type, exact level first then one level apart (Basic 1 isolated), capacities G 8 / L 3 / I 1,
     strict coach qualification, coordinators never, the slot permission gate (§4), coach windows and caps (§5),
-    no coach overlap, one class per student per date. Joining an existing compatible class is preferred; one
+    no coach overlap (coach_capacity.py), one class per student per date. Joining an existing compatible class is preferred; one
     coach teaches all of a student's classes except Sundays and at most one other class; the monthly count is
     spread evenly over the weeks. Deterministic: same input, same output.
     """
@@ -215,7 +233,7 @@ class NewStudentPlacer:
             if not self.rules.is_qualified(cls.coach_key, level):
                 continue
             comp, _ = cls.join_compatibility(level, b_type, self.config)
-            if comp is None:
+            if comp is None or not self.state.seat_allowed(cls):
                 continue
             if cls.coach_key in excluded_tournament and is_sunday_tournament_slot(day, cls.time_slot, level, b_type, self.config):
                 continue
@@ -225,7 +243,7 @@ class NewStudentPlacer:
         # 2. A new class of the student's own level (always an exact-level option)
         for start_min in starts if may_start_class(b_type, together, self.config) else []:
             for coach_key in coach_filter:
-                if self.state.coach_overlap(coach_key, d_str, start_min):
+                if self.state.coach_overlap(coach_key, d_str, start_min, level, b_type):
                     self.reject_reasons[sid][f"{coach_key} already teaches at that time"] += 1
                     continue
                 ok, reason = self.rules.check_new_class(
@@ -271,8 +289,10 @@ class NewStudentPlacer:
             d_str = d.strftime("%Y-%m-%d")
             if self.state.student_busy(student.student_id, d_str):
                 continue
-            busy = self.state.coach_overlap(opt.coach_key, d_str, opt.start_min)
-            if opt.kind == "join":
+            busy = self.state.coach_overlap(opt.coach_key, d_str, opt.start_min, student.student_level, normalize_batch_type(student.batch_type))
+            if opt.kind == "join" and self.state.parallel:
+                n += 1 if any(c.start_min == opt.start_min for c in self.state.coach_day[(opt.coach_key, d_str)]) else 0
+            elif opt.kind == "join":
                 n += 1 if busy is not None and busy.start_min == opt.start_min else 0
             else:
                 n += 1 if busy is None else 0
@@ -532,6 +552,8 @@ class NewStudentPlacer:
             for d_str in sorted(by_date):
                 who = sorted((x for x in by_date[d_str] if need[x[0].student_id] > 0), key=lambda x: (-need[x[0].student_id], x[0].student_id))
                 who = who[:batch_max_capacity(b_type, self.config)]
+                while who and self.state.parallel and self.state.coach_overlap(coach, d_str, start_min, who[0][0].student_level, b_type, len(who)):
+                    who.pop()          # with all of them the coach would have too many students at once
                 if who and may_start_class(b_type, len(who), self.config):
                     plan.append(who)
                     for student, _ in who:

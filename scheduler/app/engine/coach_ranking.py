@@ -93,6 +93,8 @@ class RankRequest:
     student_id: Optional[str] = None           # gives the continuity coach(es)
     exclude_class_ids: Tuple[str, ...] = ()    # classes being moved / reassigned: not busy, not counted
     continuity_coach_ids: Optional[Tuple[str, ...]] = None   # explicit continuity (else from the context)
+    batch_type: Optional[str] = None           # what the class is, for coaches who may have several at once (coach_capacity.py)
+    students: int = 1
 
 
 @dataclass(frozen=True)
@@ -148,7 +150,10 @@ class RankingContext:
                  classes: Iterable[Dict[str, Any]] = (), *, duration_min: int = 60, light_coach_monthly_classes: int = 5,
                  continuity_beats_tier: bool = True, last_assigned: Optional[Dict[str, Any]] = None,
                  student_preferred: Optional[Dict[str, str]] = None, coordinator_order: Sequence[str] = (),
-                 facts: Optional[HoursFacts] = None, aliases: Optional[Dict[str, str]] = None):
+                 facts: Optional[HoursFacts] = None, aliases: Optional[Dict[str, str]] = None, parallel: Any = None):
+        """parallel: the engine's configuration when coaches may have several classes at once, else None (one at a time)."""
+        self.parallel = parallel
+        self.what: Dict[Optional[str], Any] = {}        # class id -> what is taught in it (only with parallel)
         self.duration = int(duration_min or 60)
         self.light = int(light_coach_monthly_classes if light_coach_monthly_classes is not None else 5)
         self.continuity_beats_tier = bool(continuity_beats_tier)
@@ -225,6 +230,9 @@ class RankingContext:
         dur = int(c.get("duration_min") or self.duration)
         tour = bool(c.get("is_tournament") or c.get("tournament"))
         self.busy.setdefault((coach, d), []).append((int(s), int(s) + dur, c.get("class_id"), tour))
+        if self.parallel is not None:
+            from app.engine.coach_capacity import busy_of_row
+            self.what[c.get("class_id")] = busy_of_row({**c, "start_min": int(s)}, self.duration)
         self.busy[(coach, d)].sort(key=lambda x: (x[0], str(x[2])))
         self.month_load[(coach, d[:7])] = self.month_load.get((coach, d[:7]), 0) + 1
         if c.get("class_id"):
@@ -353,7 +361,13 @@ def _hard(spec: CoachSpec, req: RankRequest, ctx: RankingContext, levels: List[s
         if n >= spec.tournament_daily_max:
             return "DAILY_CAP", f"{cid} already runs {n} tournament(s) that day (most {spec.tournament_daily_max})."
     # H7 interval overlap: [s, e) against [start, start + duration)
-    for s, e, _, _ in day_rows:
+    if ctx.parallel is not None:
+        from app.engine.coach_capacity import Busy, clash
+        new = Busy(req.start_min, dur, None, tuple(sorted(set(levels))), req.batch_type, req.students, tour)
+        found = clash(cid, new, [ctx.what.get(i) or Busy(s, e - s, i, tournament=t) for s, e, i, t in day_rows], ctx.parallel)
+        if found:
+            return "OVERLAP", f"{cid} {found.text(_fmt)} on {d}."
+    for s, e, _, _ in day_rows if ctx.parallel is None else ():
         if s < req.start_min + dur and req.start_min < e:
             return "OVERLAP", f"{cid} already teaches at {_fmt(s)} on {d}."
     # the engine's other hard coach rules
@@ -551,6 +565,7 @@ def specs_from_config(config: Any, coaches: Iterable[Any]) -> List[CoachSpec]:
 def context_from_engine(config: Any, classes: List[Dict[str, Any]], students: Iterable[Dict[str, Any]], coaches: Iterable[Any],
                         last_assigned: Optional[Dict[str, Any]] = None, rule_ctx: Any = None) -> RankingContext:
     """The ranking context for one engine run, from the configuration and the classes as they are."""
+    from app.engine.coach_capacity import parallel_on
     from app.engine_v2.rules import context_for_month
     coaches = list(coaches)
     students = list(students)
@@ -567,7 +582,7 @@ def context_from_engine(config: Any, classes: List[Dict[str, Any]], students: It
         last_assigned=last_assigned,
         student_preferred={str(s.get("student_id")): s.get("preferred_coach") for s in students if s.get("preferred_coach")},
         coordinator_order=[c for c in order if c], facts=_EngineFacts(rule_ctx),
-        aliases=dict(getattr(config, "coach_name_aliases", None) or {}))
+        aliases=dict(getattr(config, "coach_name_aliases", None) or {}), parallel=config if parallel_on(config) else None)
 
 
 # ── shared readers for the engine's own placers (Phase 7) ─────────────────────

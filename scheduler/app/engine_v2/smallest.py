@@ -91,7 +91,7 @@ def candidates(ctx: E.Ctx, sid: str, need: int) -> List[Dict[str, Any]]:
             continue
         for t in sorted({parse_time_to_minutes(x) for x in student_day_starts(s, wd, ctx.config)} - {None}):
             for coach in qualified:
-                state, cap = C._coach_state(ctx, rctx, coach, d, t)
+                state, cap = C._coach_state(ctx, rctx, coach, d, t, level)
                 if state == "cap":
                     n = int(cap or 0)
                     add("one_more_class", ("cap", coach, wd), coach=coach, weekday=wd,

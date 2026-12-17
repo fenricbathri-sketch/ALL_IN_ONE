@@ -58,7 +58,8 @@ from app.engine.rule_engine import (
     validate_all_rules_for_occurrence, resolve_coach_canonical_name, uploaded_month, get_coach_reference,
     parse_time_to_minutes
 )
-from app.engine.time_utils import normalize_start_time
+from app.engine.coach_capacity import CoachDays, parallel_on
+from app.engine.time_utils import format_minutes_to_slot_time, normalize_start_time
 from app.engine.master_data_service import (
     validate_student_data, reorder_coach_level_priorities, remove_coach_from_level_priority,
     handle_batch_type_conversion, handle_student_level_change,
@@ -718,6 +719,9 @@ def effective_validation_base(res_dict: Dict[str, Any], month: str) -> Dict[str,
             return c.get("date"), normalize_start_time(c.get("time_slot")), resolve_coach_canonical_name(c.get("coach_name") or "")
         stored = list(res_dict.get("scheduled_classes", []))
         taken = {slot(c) for c in stored}
+        if parallel_on(CURRENT_CONFIG):      # several classes of one coach at one time: the same class only when the id is the same too
+            ids = {c.get("class_id") for c in stored}
+            return dict(res_dict, scheduled_classes=stored + [c for c in eff_classes if c.get("class_id") not in ids])
         return dict(res_dict, scheduled_classes=stored + [c for c in eff_classes if slot(c) not in taken])
     others = [c for c in res_dict.get("scheduled_classes", []) if not str(c.get("date") or "").startswith(month)]
     return dict(res_dict, scheduled_classes=others + eff_classes)
@@ -1200,6 +1204,8 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
     # A planned new class that exists by now (e.g. a batch another waiting student's plan just opened, or an
     # earlier student in the same bulk accept) is joined instead of opened twice
     items_to_apply = [dict(i) for i in items_to_apply]
+    days = CoachDays(scheduled_classes, CURRENT_CONFIG, {s["student_id"]: s.get("student_level") for s in ACTIVE_DATA.get("students", [])}) \
+        if parallel_on(CURRENT_CONFIG) else None       # several classes of a coach at once
     for itm in items_to_apply:
         if itm.get("class_id"):
             continue
@@ -1207,7 +1213,10 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
         coach = resolve_coach_canonical_name(itm.get("coach_id", itm.get("coach_name", "")))
         same = next((c for c in scheduled_classes if c.get("date") == itm.get("date") and not c.get("is_tournament")
                      and normalize_start_time(c.get("time_slot", "")) == start
-                     and resolve_coach_canonical_name(c.get("coach_name", "")) == coach), None)
+                     and resolve_coach_canonical_name(c.get("coach_name", "")) == coach
+                     and (days is None or (c.get("student_level") == s_obj.get("student_level")
+                                           and normalize_batch_type(c.get("batch_type")) == normalize_batch_type(s_obj.get("batch_type"))
+                                           and len(c.get("student_ids") or []) < batch_max_capacity(c.get("batch_type"), CURRENT_CONFIG)))), None)
         if same and normalize_batch_type(same.get("batch_type")) == normalize_batch_type(s_obj.get("batch_type"))                 and shares_class(s_obj.get("batch_type")):
             itm["class_id"] = same.get("class_id")
 
@@ -1254,7 +1263,12 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
                 )
         elif not cls_id:
             # Rule: coach availability / no double booking
-            if (coach.lower(), dt, st) in coach_occupied_slots:
+            if days is not None:
+                new = days.new(parse_time_to_minutes(st or "") or 0, s_obj.get("student_level"), normalize_batch_type(s_obj.get("batch_type")))
+                found = days.clash(coach, dt, new)
+                if found:
+                    raise HTTPException(status_code=409, detail=f"Scheduling conflict: Coach {coach} {found.text(format_minutes_to_slot_time)} on {dt}.")
+            elif (coach.lower(), dt, st) in coach_occupied_slots:
                 raise HTTPException(
                     status_code=409,
                     detail=f"Scheduling conflict: Coach {coach} is already booked on {dt} at {st}."
@@ -1267,6 +1281,8 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
         student_scheduled_dates.add(dt)
         if coach:
             coach_occupied_slots[(coach.lower(), dt, st)] = True
+        if days is not None and not cls_id:
+            days.put(coach, dt, f"new{len(student_scheduled_dates)}", new)
 
     applied_ids = []
     pending: List[Dict[str, Any]] = []
@@ -1790,7 +1806,8 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
 
     prior = list(prior or [])
     before_sched = get_effective_schedule(rec["month"], pending_exceptions=prior)
-    if rec["action_type"] == "add":
+    several = parallel_on(CURRENT_CONFIG)     # a coach may have several classes at once: the rule check below says which ones
+    if rec["action_type"] == "add" and not several:
         # A new class keyed on the same date, start and coach would replace the existing class and its students
         start = normalize_start_time(rec["start_time"])
         taken = next((c for c in before_sched.get("scheduled_classes", [])
@@ -1802,7 +1819,7 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
                 detail=f"Not saved. Coach Schedule Overlap: {rec['coach_id']} already has a class on {rec['date']} at "
                        f"{taken.get('time_slot')}. Add the student to that class instead."
             )
-    if rec["action_type"] in ("edit", "move", "reschedule"):
+    if rec["action_type"] in ("edit", "move", "reschedule") and not several:
         # Group H, H5: a class moved onto another class's exact date, start and coach would REPLACE that class in the
         # effective schedule (same key), hiding the clash — a coach is never in two classes at once
         start = normalize_start_time((rec.get("after") or {}).get("time_slot") or rec["start_time"])

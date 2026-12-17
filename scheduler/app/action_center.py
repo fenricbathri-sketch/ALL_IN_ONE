@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from app.config import active_config, batch_max_capacity, batch_type_rank, class_words, level_number, normalize_batch_type, shares_class
 from app.engine import clock, plan_cache
+from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.reason_text import (
     batch_type_word, category_text, coach_label, friendly_date, friendly_time, friendly_when, join_words, type_words, weekly_pattern_text
 )
@@ -806,6 +807,8 @@ def coach_week_api(coach: str, month: str = Query(...), week_start: Optional[str
     derived = get_derived_coach_availability(canon) if (not ref.get("has_schedule_limits") and ref.get("derived_from_absolute_schedule")) else None
     eff = m.get_effective_schedule(month)
     classes = [c for c in eff.get("scheduled_classes", []) if resolve_coach_canonical_name(c.get("coach_name", "")) == canon]
+    several = CoachDays(classes, cfg, {s["student_id"]: s.get("student_level") for s in m.ACTIVE_DATA.get("students", [])}) if parallel_on(cfg) else None
+    levels, types = list(ref.get("levels") or []), list(cfg.batch_types)
     days = []
     for d in _week_dates(month, week_start):
         d_str, day = d.isoformat(), d.strftime("%A")
@@ -815,7 +818,12 @@ def coach_week_api(coach: str, month: str = Query(...), week_start: Optional[str
         for rule in get_slot_rules(day, cfg):
             st = normalize_start_time(rule.start)
             s_min = parse_time_to_minutes(st)
-            if s_min is None or any(x is not None and check_intervals_overlap(s_min, x, cfg.class_duration_minutes) for x in starts):
+            if s_min is None:
+                continue
+            if several is not None:        # free when one more class of a level and batch type of theirs may start then
+                if not any(several.clash(canon, d_str, several.new(s_min, lvl, bt)) is None for lvl in levels for bt in types):
+                    continue
+            elif any(x is not None and check_intervals_overlap(s_min, x, cfg.class_duration_minutes) for x in starts):
                 continue
             if check_coach_new_placement(canon, day, st, len(mine), 0, cfg, derived)[0]:
                 free.append(friendly_time(st))

@@ -101,12 +101,33 @@ export const CHECKS: Check[] = [
   },
   {
     id: 'coach_overlap', area: 'Schedule rules', severity: 'violation',
-    title: 'A coach has two classes at the same time (Workload & Overlap Caps)',
-    sql: `select a.session_key || ' / ' || b.session_key || ' · ' || a.class_date || ' · ' || coalesce(a.coach_name, '?') as row
-          from public.class_sessions a join public.class_sessions b
-            on a.coach_id = b.coach_id and a.class_date = b.class_date and a.id < b.id
-          where a.status = 'scheduled' and b.status = 'scheduled'
-            and a.start_time < ${END('b')} and b.start_time < ${END('a')}`,
+    title: 'A coach has classes at the same time that the academy does not allow (Workload & Overlap Caps)',
+    // the engine's rule (scheduler/app/engine/coach_capacity.py) in SQL: one class at a time, or when that is off: only types that may
+    // run beside another class, the same level when the academy asks for it, and no minute with too many classes or students
+    sql: `with c as (
+            select s.id, s.session_key, s.class_date, s.start_time, ${END('s')} as end_time, s.coach_id, coalesce(s.coach_name, '?') as coach, s.level,
+                   (select count(*) from public.class_session_students x where x.session_id = s.id) as students,
+                   s.kind <> 'tournament' and coalesce(bt.can_run_parallel and not bt.one_on_one, false) as may_beside,
+                   case when cfg.one_class_at_a_time or cs.parallel_mode = 'one_only' then 1
+                        when cs.parallel_mode = 'parallel' then coalesce(cs.max_parallel_classes, cfg.max_parallel_classes)
+                        else cfg.max_parallel_classes end as most,
+                   case when cs.parallel_mode = 'parallel' then coalesce(cs.max_students_at_once, cfg.max_students_at_once)
+                        else cfg.max_students_at_once end as together,
+                   cfg.parallel_same_level_only as same_level
+            from ${LIVE} join public.academy_settings cfg on cfg.id = 1
+            left join public.coach_scheduling cs on cs.profile_id = s.coach_id
+            left join public.academy_batch_types bt on s.batch_type in (bt.code, bt.engine_code)
+            where s.status = 'scheduled' and s.coach_id is not null)
+          select a.session_key || ' / ' || b.session_key || ' · ' || a.class_date || ' · ' || a.coach as row
+          from c a join c b on a.coach_id = b.coach_id and a.class_date = b.class_date and a.id < b.id
+          where a.start_time < b.end_time and b.start_time < a.end_time
+            and (a.most <= 1 or not a.may_beside or not b.may_beside or (a.same_level and (a.level = b.level) is not true))
+          union all
+          select a.session_key || ' · ' || a.class_date || ' · ' || a.coach || ' · ' || count(*) || ' classes and ' || sum(b.students) || ' students at ' || a.start_time
+          from c a join c b on a.coach_id = b.coach_id and a.class_date = b.class_date and b.start_time <= a.start_time and a.start_time < b.end_time
+          where a.most > 1
+          group by a.id, a.session_key, a.class_date, a.coach, a.start_time, a.most, a.together
+          having count(*) > 1 and (count(*) > a.most or sum(b.students) > a.together)`,
   },
   {
     id: 'student_twice_a_day', area: 'Schedule rules', severity: 'violation',

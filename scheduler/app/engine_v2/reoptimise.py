@@ -38,7 +38,7 @@ def _targets(board, sid: str, wd: str, start: int, mine: List[Dict[str, Any]], s
     by_coach: Dict[str, Dict[str, Dict[str, Any]]] = {}
     for c in board.by_slot.get((wd, start), []):
         if _coach(c) in board.active_coaches and normalize_batch_type(c.get("batch_type")) == bt and c.get("student_level") == s.get("student_level"):
-            by_coach.setdefault(_coach(c), {})[str(c["date"])] = c
+            by_coach.setdefault(board.weekly(c), {})[str(c["date"])] = c
     for coach in sorted(by_coach):
         pairs = []
         for old in mine:
@@ -106,7 +106,7 @@ def proposals(month: str, today: Optional[date] = None, pending_students: Iterab
         for c in cl:
             bt = normalize_batch_type(c.get("batch_type"))
             if shares_class(bt) and str(c["date"])[:7] == month:
-                singles.setdefault((wd, t, _coach(c)), []).append(c)
+                singles.setdefault((wd, t, board.weekly(c)), []).append(c)
     for (wd, t, coach), cl in sorted(singles.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2])):
         if not all(len(c.get("student_ids") or []) == 1 for c in cl):
             continue

@@ -108,6 +108,7 @@ def _hhmm(minutes: int) -> str:
 
 
 def batch_key(weekday: str, start: int, coach: str) -> str:
+    """coach: the weekly class's name (_Board.weekly): "COACH", or "COACH|2" for the coach's second class at that time."""
     return f"{weekday}|{_hhmm(start)}|{coach}"
 
 
@@ -132,7 +133,7 @@ def _batches(board) -> Dict[str, Dict[str, Any]]:
             if not shares_class(bt, board.config) or str(c["date"])[:7] != board.month:
                 continue                                  # one-on-one classes and other months are never vacant batches here
             coach = _coach(c)
-            b = out.setdefault(batch_key(wd, t, coach), {"weekday": wd, "start": t, "coach": coach, "classes": []})
+            b = out.setdefault(batch_key(wd, t, board.weekly(c)), {"weekday": wd, "start": t, "coach": coach, "classes": []})
             b["classes"].append(c)
     for b in out.values():
         b["classes"].sort(key=lambda c: c["date"])

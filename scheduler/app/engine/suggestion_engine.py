@@ -29,6 +29,7 @@ from app.config import (
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility,
     normalize_batch_type, batch_types_compatible, batch_max_capacity, tournament_eligibility
 )
+from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.rule_engine import (
     get_active_config, resolve_coach_canonical_name, is_coach_qualified,
     parse_time_to_minutes, check_intervals_overlap, check_operating_hours, get_operating_window
@@ -215,6 +216,7 @@ class MonthIndex:
         self.coach_day_starts = defaultdict(list)    # (coach, date) -> [start_min]
         self.coach_day_classes = defaultdict(list)   # (coach, date) -> [(class_id, start_min)]
         self.coach_month_count = defaultdict(int)
+        self.coach_days = CoachDays(self.classes, get_active_config()) if parallel_on(get_active_config()) else None   # several classes at once
         for c in self.classes:
             coach = resolve_coach_canonical_name(c.get("coach_name", ""))
             s_min = parse_time_to_minutes(c.get("time_slot", ""))
@@ -595,6 +597,9 @@ def evaluate_hard_feasibility(
 
     # Coach overlap on same date/time
     duration = cfg.class_duration_minutes
+    if parallel_on(cfg):      # the coach may have other classes then; only the number of students at once can stop one more
+        days = ctx._idx.coach_days if ctx is not None else CoachDays([c for c in all_classes if c.get("date") == c_date], cfg)
+        return (False, "coach_unavailable") if days.seat(coach_name, c_date, candidate.get("class_id")) else (True, "")
     if ctx is not None:
         for other_id, other_min in ctx._idx.coach_day_classes.get((coach_name, c_date), ()):
             if other_id == candidate.get("class_id"):
@@ -620,7 +625,8 @@ def check_new_class_feasibility(
     day_name: str,
     start: str,
     ctx: _PlanContext,
-    extra_coach_dates: Optional[Dict[Tuple[str, str], List[int]]] = None
+    extra_coach_dates: Optional[Dict[Tuple[str, str], List[int]]] = None,
+    students: int = 1
 ) -> Tuple[bool, str]:
     """
     Whether a NEW class for the student at (coach, date, start) is allowed: student date/slot gate,
@@ -649,7 +655,10 @@ def check_new_class_feasibility(
     existing = list(ctx.coach_day_starts.get((canon, d_str), []))
     if extra_coach_dates:
         existing += extra_coach_dates.get((canon, d_str), [])
-    if any(check_intervals_overlap(s_min, em, cfg.class_duration_minutes) for em in existing):
+    if ctx._idx.coach_days is not None:
+        if ctx._idx.coach_days.clash(canon, d_str, ctx._idx.coach_days.new(s_min, ctx.level, ctx.btype, students)):
+            return False, "coach_unavailable"
+    elif any(check_intervals_overlap(s_min, em, cfg.class_duration_minutes) for em in existing):
         return False, "coach_unavailable"
 
     ref = ctx.unified.get(canon.upper(), {})

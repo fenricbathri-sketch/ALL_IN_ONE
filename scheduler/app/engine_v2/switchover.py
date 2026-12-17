@@ -16,6 +16,7 @@ from collections import Counter, defaultdict
 from datetime import date
 from typing import Any, Dict, List, Optional
 
+from app.engine.coach_capacity import CoachDays, clash, parallel_on
 from app.engine.reason_text import type_words
 
 CHECK_SKIP = ("STUDENT_MONTHLY_COUNT", "PUBLISHED_MONTH", "PAST_CLASS")   # counted separately / the history is history
@@ -64,7 +65,13 @@ def integrity_of(res: Dict[str, Any], students: List[Any], config: Any, coaches:
         t = parse_time_to_minutes(c.get("time_slot") or "")
         if t is not None:
             coach_slots[(resolve_coach_canonical_name(c.get("coach_name") or ""), str(c["date"])[:10])].append(t)
-    double = sum(1 for ts in coach_slots.values() for i, a in enumerate(sorted(ts)) for b in sorted(ts)[i + 1:] if b - a < dur)
+    if parallel_on(config):      # several classes of a coach at once are allowed: count the ones that may not be beside each other
+        levels = {sid: s.get("student_level") for sid, s in sdict.items()}
+        days = CoachDays(classes, config, levels)
+        double = sum(1 for (coach, d), day in days.days.items() for n, b in enumerate(list(day.values()))
+                     if clash(coach, b, list(day.values())[:n], config))
+    else:
+        double = sum(1 for ts in coach_slots.values() for i, a in enumerate(sorted(ts)) for b in sorted(ts)[i + 1:] if b - a < dur)
     quota = {sid: int(d.get("required_classes") or 0) for sid, d in sdict.items()}
     over_q = sum(1 for sid, n in month_count.items() if quota.get(sid) and n > quota[sid])
     two_a_day = sum(1 for n in day.values() if n > 1)
