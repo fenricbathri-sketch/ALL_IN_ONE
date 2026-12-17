@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Any
 from app.branding import ACADEMY_NAME
 from app.config import main_batch_type
+from app.engine import clock
 
 def parse_time_slot(date_str: str, time_slot: str):
     """
@@ -39,7 +40,7 @@ def generate_coach_ics(coach_name: str, scheduled_classes: List[Dict[str, Any]])
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         f"X-WR-CALNAME:{ACADEMY_NAME} - Coach {coach_name} Schedule",
-        "X-WR-TIMEZONE:Asia/Kolkata"
+        f"X-WR-TIMEZONE:{clock.zone_name()}"
     ]
 
     now_str = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")

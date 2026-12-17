@@ -23,6 +23,7 @@ yet, every student is placed as new.
    A new placement that breaks a hard rule raises ScheduleIntegrityError; historical violations never block.
 """
 
+from app.engine import clock
 from app.config import active_config
 import uuid
 import datetime
@@ -691,7 +692,7 @@ def _run_engine(
         scheduled_classes=scheduled_classes,
         unscheduled_records=unscheduled_recs,
         coach_schedule=build_coach_schedule(scheduled_classes),
-        created_at=datetime.datetime.now().isoformat()
+        created_at=clock.real_now().isoformat()
     )
 
 def run_existing_schedule(
@@ -743,7 +744,7 @@ def run_scheduler(
             scheduled_classes=[],
             unscheduled_records=[],
             coach_schedule=[],
-            created_at=datetime.datetime.now().isoformat(),
+            created_at=clock.real_now().isoformat(),
             status="Empty",
             config_version=config.config_version
         )

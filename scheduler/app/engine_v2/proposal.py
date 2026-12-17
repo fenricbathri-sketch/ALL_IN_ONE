@@ -21,6 +21,7 @@ from collections import defaultdict
 from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from app.engine import clock
 from app.engine.time_utils import parse_time_to_minutes
 
 MAX_STUDENTS = 300
@@ -178,7 +179,7 @@ def build_proposal(month: str, v1: Dict[str, Any], v2: Dict[str, Any], kpis_befo
                + ("Nobody the engine did not place this month is moved." if not moved else f"{len(moved)} other students would change: check before applying."))
     return {
         "proposal_id": f"P_{month}_{signature(v2.get('scheduled_classes') or [])[:8].upper()}",
-        "month": month, "level_mixing": level_mixing, "created_at": datetime.now().isoformat(timespec="seconds"),
+        "month": month, "level_mixing": level_mixing, "created_at": clock.real_now().isoformat(timespec="seconds"),
         "summary": summary, "kpis_before": kpis_before, "kpis_after": kpis_after,
         "kpi_changes": {k: (kpis_after.get(k) - kpis_before.get(k)) for k in ("classes_placed", "students_fully_placed", "students_with_0",
                                                                                "one_student_group_squad_classes", "classes_under_minimum", "hard_rule_findings")

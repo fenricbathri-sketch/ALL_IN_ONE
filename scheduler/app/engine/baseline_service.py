@@ -5,6 +5,7 @@ from datetime import datetime, date, time
 from typing import Dict, Any, List, Tuple, Optional, Set
 from collections import Counter, defaultdict
 # openpyxl (and the numpy it brings) loads on first Excel use, not at start-up (optimisation pass 2026-12-14)
+from app.engine import clock
 from app.lazy import LazyModule
 openpyxl = LazyModule("openpyxl")
 
@@ -833,7 +834,7 @@ def generate_next_month_draft(
         "status": "Draft",
         "file_name": f"Generated_Draft_from_{source_base.get('month', source_month)}.xlsx",
         "uploaded_by": f"Engine Draft ({user})",
-        "uploaded_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "uploaded_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "student_count": len(draft_students),
         "class_count": len(draft_classes),
         "student_class_count": total_seats,
@@ -849,7 +850,7 @@ def generate_next_month_draft(
             "source_month": source_base.get("month"),
             "source_version": source_base.get("version")
         },
-        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "created_at": clock.real_now().strftime("%Y-%m-%d %H:%M:%S")
     }
 
     new_id = save_baseline_db(draft_record)

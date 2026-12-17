@@ -79,7 +79,7 @@ def _snooze_key(month: str) -> str:
 
 def _record_done(month: str, entry: Dict[str, Any]) -> Dict[str, Any]:
     entries = get_metadata_json_db(_done_key(month), []) or []
-    entry = dict(entry, done_id=f"DONE_{uuid.uuid4().hex[:8].upper()}", at=datetime.now().isoformat(timespec="seconds"),
+    entry = dict(entry, done_id=f"DONE_{uuid.uuid4().hex[:8].upper()}", at=clock.real_now().isoformat(timespec="seconds"),
                  undone=False)
     entries.append(entry)
     set_metadata_json_db(_done_key(month), entries[-200:])
@@ -453,7 +453,7 @@ def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool
     ok_pen = min(15, counts["needs_ok"])
     health = max(0, 100 - miss_pen - fix_pen - ok_pen)
 
-    today = date.today().isoformat()
+    today = clock.real_today().isoformat()
     done = [d for d in (get_metadata_json_db(_done_key(month), []) or []) if str(d.get("at", ""))[:10] == today and not d.get("undone")]
     if pending_plans and not compute:
         plan_cache.warm_month(month, compute_all_plans, delay=0.0)
@@ -712,7 +712,7 @@ def accept_batch_idea_api(req: BatchIdeaRequest):
                     "after": {"student_level": req.level, "batch_type": normalize_batch_type(req.batch_type),
                               "student_ids": members, "day": req.day},
                     "subtype": "normal_assignment", "violated_rules": [], "reason": "New batch idea accepted (Action Center)",
-                    "created_by": req.user or "Admin", "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+                    "created_by": req.user or "Admin", "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
                     "status": "active", "version": 1,
                 }
                 try:

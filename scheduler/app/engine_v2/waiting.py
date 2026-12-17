@@ -26,6 +26,7 @@ import sqlite3
 from datetime import date, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from app.engine import clock
 from app.config import batch_max_capacity, normalize_batch_type
 from app.engine.coach_capacity import weekly_names
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, parse_time_to_minutes
@@ -106,7 +107,7 @@ def sqlite_add_move(student_id: str, month: str, moved_at: str = "", change_set_
     conn = _sqlite()
     try:
         conn.execute("INSERT INTO engine_moves (student_id, month, moved_at, change_set_id) VALUES (?, ?, ?, ?)",
-                     (student_id, month, moved_at or date.today().isoformat(), change_set_id))
+                     (student_id, month, moved_at or clock.real_today().isoformat(), change_set_id))
         conn.commit()
     finally:
         conn.close()

@@ -20,6 +20,7 @@ import time
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
+from app.engine import clock
 from app.config import normalize_batch_type, shares_class
 
 KEEP_PER_MONTH = 5
@@ -114,7 +115,7 @@ def compute_shadow(month: str, level_mixing: Optional[str] = None, store: bool =
     from app.engine.scheduler import run_scheduler
     from app.engine_v2.proposal import build_proposal
     m, s_date, e_date, cfg, students, coaches = _inputs(month, level_mixing)
-    out: Dict[str, Any] = {"month": month, "created_at": datetime.now().isoformat(timespec="seconds"), "level_mixing": level_mixing,
+    out: Dict[str, Any] = {"month": month, "created_at": clock.real_now().isoformat(timespec="seconds"), "level_mixing": level_mixing,
                            "trigger": trigger}
     built: Dict[str, Dict[str, Any]] = {}
     infos: List[Dict[str, Any]] = []

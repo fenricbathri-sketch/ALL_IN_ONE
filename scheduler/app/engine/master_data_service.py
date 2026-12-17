@@ -10,6 +10,7 @@ F1 Master Data Hub business logic:
 - Trainer Deletion & Qualification Loss handling
 """
 
+from app.engine import clock
 from app.engine.clock import current_month
 import uuid
 import copy
@@ -513,7 +514,7 @@ def handle_batch_type_conversion(
                 "violated_rules": [],
                 "reason": f"Batch conversion ({old_batch_type}->{new_batch_type}): released seat in incompatible batch",
                 "created_by": "System (Batch Conversion)",
-                "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+                "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
                 "status": "active",
                 "version": 1
             }
@@ -554,7 +555,7 @@ def handle_student_level_change(
         return {"status": "error", "message": f"Student {student_id} not found"}
 
     old_level = s_obj.get("student_level", fallback_level("Beginner 1"))
-    now_str = datetime.now().strftime("%Y-%m-%d %I:%M %p")
+    now_str = clock.real_now().strftime("%Y-%m-%d %I:%M %p")
 
     # Record history
     history = s_obj.get("level_history", [])

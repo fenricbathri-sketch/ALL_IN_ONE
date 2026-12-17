@@ -22,6 +22,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 import uuid
 
+from app.engine import clock
 from app.config import canonical_coach_name
 
 # Change sets whose deletes are undone through their own change set (holidays, tournaments, make-ups …)
@@ -150,7 +151,7 @@ def restore_deleted_class(exception_id: str, month: str, drop_student_ids: Optio
     if clashing:
         raise RestoreError(409, "Not restored: some students now clash (" + "; ".join(t for sid in clashing for t in c["students"][sid]) + "). "
                            "Restore it without them, or move their other class first. Nothing was changed.", c)
-    now = datetime.now().strftime("%Y-%m-%d %I:%M %p")
+    now = clock.real_now().strftime("%Y-%m-%d %I:%M %p")
     removals = [{
         "id": f"EXC_{uuid.uuid4().hex[:8].upper()}", "month": month, "date": snap["date"], "start_time": snap["time_slot"],
         "coach_id": snap["coach_name"], "class_key": f"{snap['date']}||{snap['time_slot']}||{snap['coach_name']}", "class_id": snap["class_id"],

@@ -335,7 +335,7 @@ def _base_rec(month: str, d_str: str, start: str, coach: str, action: str, sids:
         "coach_id": coach, "class_key": f"{d_str}||{start}||{coach}", "action_type": action,
         "affected_student_ids": list(sids), "before": {}, "after": {}, "subtype": op.get("subtype") or "manual",
         "violated_rules": op.get("violated_rules") or [], "reason": (op.get("reason") or "").strip() or "Clevermate change",
-        "created_by": user or "Admin", "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "created_by": user or "Admin", "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "status": "active", "version": 1,
     }
 

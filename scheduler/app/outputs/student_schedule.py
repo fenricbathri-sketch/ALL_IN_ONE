@@ -1,6 +1,7 @@
 from typing import List, Dict, Any
 from app.branding import ACADEMY_NAME
 from app.config import fallback_level, main_batch_type
+from app.engine import clock
 from datetime import datetime
 from app.models.schedule import ScheduleResult
 from app.utils.time_utils import parse_time_slot_sort_key
@@ -163,7 +164,7 @@ def generate_student_ics(student_id_or_name: str, scheduled_classes: List[Dict[s
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         f"X-WR-CALNAME:{ACADEMY_NAME} - Student {student_display_name} Schedule",
-        "X-WR-TIMEZONE:Asia/Kolkata"
+        f"X-WR-TIMEZONE:{clock.zone_name()}"
     ]
 
     now_str = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")

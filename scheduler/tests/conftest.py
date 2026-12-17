@@ -95,6 +95,8 @@ def isolate_engine_globals():
         from app import clevermate_config
         from app.config import DEFAULT_CONFIG
         main.set_current_config(DEFAULT_CONFIG)
+        from app.engine import clock
+        clock.set_zone(None)
         clevermate_config._CACHE["key"] = None  # the next Clevermate test builds its settings again
         ENGINE_SETTINGS.clear()
         ENGINE_SETTINGS.update(settings)

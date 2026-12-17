@@ -5,6 +5,7 @@ Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG
 because main replaces those objects.
 """
 from typing import Optional
+from app.engine import clock
 from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
@@ -87,7 +88,7 @@ async def upload_baseline_excel_api(
         "status": "Draft",
         "file_name": file.filename,
         "uploaded_by": "Admin",
-        "uploaded_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "uploaded_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "student_count": parsed_res["student_count"],
         "class_count": parsed_res["class_count"],
         "student_class_count": parsed_res["student_class_count"],
@@ -95,7 +96,7 @@ async def upload_baseline_excel_api(
         "classes_data": parsed_res["classes_data"],
         "baseline_exceptions": parsed_res["baseline_exceptions"],
         "validation_report": parsed_res["validation_report"],
-        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "created_at": clock.real_now().strftime("%Y-%m-%d %H:%M:%S")
     }
     draft_id = save_baseline_db(draft_record)
     draft_record["id"] = draft_id
@@ -198,7 +199,7 @@ def get_actual_completed_schedule_api(
     Pure non-destructive read filter over effective schedule without mutating underlying database records.
     """
     month = month or current_month()
-    ref_date_str = current_date or date.today().isoformat()
+    ref_date_str = current_date or clock.real_today().isoformat()
     try:
         ref_dt = datetime.strptime(ref_date_str, "%Y-%m-%d").date()
     except Exception:
@@ -319,7 +320,7 @@ def promote_effective_api(req: Dict[str, Any]):
         "status": "Draft",
         "file_name": f"Promoted_from_Effective_{month}.xlsx",
         "uploaded_by": f"Promote ({user})",
-        "uploaded_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "uploaded_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "student_count": len(students),
         "class_count": len(promoted_classes),
         "student_class_count": sum(len(c.get("student_ids", [])) for c in promoted_classes),
@@ -327,7 +328,7 @@ def promote_effective_api(req: Dict[str, Any]):
         "classes_data": promoted_classes,
         "baseline_exceptions": [],
         "validation_report": {"blocking": [], "baseline_exceptions": [], "info": ["Promoted from current Effective Schedule (ⓒ excluded)."]},
-        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "created_at": clock.real_now().strftime("%Y-%m-%d %H:%M:%S")
     }
     draft_id = save_baseline_db(draft_record)
     draft_record["id"] = draft_id

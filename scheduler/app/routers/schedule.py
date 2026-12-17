@@ -5,6 +5,7 @@ Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG
 because main replaces those objects.
 """
 from typing import Optional
+from app.engine import clock
 from app.engine.clock import current_month
 from fastapi import APIRouter
 
@@ -614,7 +615,7 @@ def apply_manual_edit(schedule_id: str, req: ManualOverrideRequest):
         "violated_rules": [],
         "reason": req.reason or "Manual administrative edit",
         "created_by": "Admin",
-        "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "status": "active",
         "version": 1
     }
@@ -693,7 +694,7 @@ def assign_unscheduled_student_to_class(schedule_id: str, req: AssignStudentRequ
             "violated_rules": [],
             "reason": f"Assigned student {req.student_id} to class",
             "created_by": "Admin",
-            "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+            "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
             "status": "active",
             "version": 1
         }
@@ -780,7 +781,7 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
         "violated_rules": [],
         "reason": f"Created class for student {req.student_id}",
         "created_by": "Admin",
-        "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "status": "active",
         "version": 1
     }
@@ -870,7 +871,7 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
         "violated_rules": [],
         "reason": "Created custom scheduled class",
         "created_by": "Admin",
-        "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "status": "active",
         "version": 1
     }
@@ -927,7 +928,7 @@ def delete_class_from_schedule(schedule_id: str, class_id: str):
         "violated_rules": [],
         "reason": f"Class {class_id} ({c_time} - {c_coach}) deleted by Administrator",
         "created_by": "Admin",
-        "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "status": "active",
         "version": 1
     }
@@ -1072,7 +1073,7 @@ def apply_exception_api(req: ApplyExceptionRequest):
         "violated_rules": req.violated_rules or [],
         "reason": req.reason or "",
         "created_by": req.created_by or "Admin",
-        "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "status": "active",
         "version": 1
     }
@@ -1237,7 +1238,7 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
             "violated_rules": [],
             "reason": f"Batch reassigned from {req.old_coach_name or 'Previous Coach'} to {canon_new_coach} (Rule 4)",
             "created_by": req.user or "Admin",
-            "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+            "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
             "status": "active",
             "version": 1
         }

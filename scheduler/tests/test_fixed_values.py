@@ -63,4 +63,4 @@ LETTERS = {
 }
 NAMES = {"academy_defaults.py": 3, "config.py": 13, "constants/batch_naming.py": 5}
 LEVELS = {"constants/levels.py": 1}
-INDIA_TIME = {"main.py": 1, "ingestion/excel_parser.py": 1, "models/student.py": 1, "outputs/coach_ics.py": 1, "outputs/student_schedule.py": 1, "storage/database.py": 3}
+INDIA_TIME = {"engine/clock.py": 1, "main.py": 1, "ingestion/excel_parser.py": 1, "models/student.py": 1, "storage/database.py": 3}   # (clock.py: the standard)

@@ -698,7 +698,7 @@ def schedule_for_export(schedule_id: str, month: Optional[str] = None) -> Dict[s
         "accountability_passed": eff["need_attention"] == 0,
         "unscheduled_records": (doc or {}).get("unscheduled_records", []),
         "coach_schedule": (doc or {}).get("coach_schedule", []),
-        "created_at": (doc or {}).get("created_at") or datetime.now().isoformat()
+        "created_at": (doc or {}).get("created_at") or clock.real_now().isoformat()
     })
     return result
 
@@ -1312,7 +1312,7 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
                 "violated_rules": [],
                 "reason": f"Accepted suggestion (Tier {itm.get('tier', 'T1')})",
                 "created_by": req.user or "Admin",
-                "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+                "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
                 "status": "active",
                 "version": 1
             }
@@ -1337,7 +1337,7 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
                 "violated_rules": [],
                 "reason": f"Accepted new slot suggestion (Tier {itm.get('tier', 'T4')})",
                 "created_by": req.user or "Admin",
-                "created_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+                "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
                 "status": "active",
                 "version": 1
             }
@@ -1448,7 +1448,7 @@ def save_engine_run_baseline(res_dict: Dict[str, Any], month: str) -> Optional[D
         "status": "Active",
         "file_name": f"Engine_Run_{month}.json",
         "uploaded_by": "Schedule build",
-        "uploaded_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        "uploaded_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         "student_count": len(students),
         "class_count": len(classes),
         "student_class_count": sum(scheduled.values()),
@@ -1462,7 +1462,7 @@ def save_engine_run_baseline(res_dict: Dict[str, Any], month: str) -> Optional[D
             "generator": ENGINE_RUN_GENERATOR,
             "schedule_id": res_dict.get("schedule_id")
         },
-        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "created_at": clock.real_now().strftime("%Y-%m-%d %H:%M:%S")
     }
     record["id"] = save_baseline_db(record)
     return record

@@ -1,3 +1,4 @@
+from app.engine import clock
 from app.config import active_config
 import uuid
 from datetime import date, datetime
@@ -690,7 +691,7 @@ def run_dynamic_scheduler(
             scheduled_classes=[],
             unscheduled_records=[],
             coach_schedule=[],
-            created_at=datetime.now().isoformat(),
+            created_at=clock.real_now().isoformat(),
             status="Empty"
         )
 
@@ -724,5 +725,5 @@ def run_dynamic_scheduler(
         scheduled_classes=scheduled_classes,
         unscheduled_records=unscheduled_recs,
         coach_schedule=build_coach_schedule(scheduled_classes),
-        created_at=datetime.now().isoformat()
+        created_at=clock.real_now().isoformat()
     )

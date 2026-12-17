@@ -65,7 +65,7 @@ class ScheduleEventBus:
             "studentIds": student_ids or [],
             "coachIds": coach_ids or [],
             "classIds": class_ids or [],
-            "timestamp": datetime.now().isoformat()
+            "timestamp": clock.real_now().isoformat()
         }
         cls.broadcast(payload)
         for hook in list(cls._change_hooks):

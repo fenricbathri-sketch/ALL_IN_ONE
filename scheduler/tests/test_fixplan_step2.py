@@ -4,6 +4,8 @@ Fix plan step 2 (2026-12-04, "make sure the engine works full straight"):
   - Straight mode: a student never joins a class of another level, also when the caller forgot the config
   - a coach's availability is exactly what Clevermate sends (Coaches → Scheduling rules or the coach's Profile)
 """
+import json
+import pathlib
 from datetime import datetime, timedelta, timezone
 
 from tests.test_h2_rule_book import _academy, DAYS
@@ -16,6 +18,41 @@ def test_current_month_follows_the_clock_in_india_time(monkeypatch):
     monkeypatch.delenv("MK_FAKE_NOW", raising=False)
     ist = datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=5, minutes=30)))
     assert clock.current_month() == ist.strftime("%Y-%m")
+
+
+def test_the_clock_follows_the_academys_time_zone(monkeypatch):
+    from app.engine import clock
+    monkeypatch.delenv("MK_FAKE_NOW", raising=False)
+    try:
+        utc = datetime.now(timezone.utc).replace(tzinfo=None)
+        for name, hours in (("Asia/Kolkata", 5.5), ("Asia/Dubai", 4), ("Asia/Tokyo", 9), ("No/Such_Zone", 5.5), (None, 5.5)):
+            clock.set_zone(name)
+            assert abs((clock.now() - utc).total_seconds() - hours * 3600) < 60, name
+            assert clock.real_now().tzinfo is None
+        clock.set_zone("Asia/Dubai")
+        assert clock.zone_name() == "Asia/Dubai"
+        monkeypatch.setenv("MK_FAKE_NOW", "2031-07-31T23:00:00")
+        assert clock.current_month() == "2031-07" and clock.real_now().year != 2031
+    finally:
+        clock.set_zone(None)
+
+
+def test_a_configuration_brings_its_time_zone(monkeypatch):
+    from app import clevermate_config
+    from app.engine import clock
+    from app.storage import database
+    before = json.loads((pathlib.Path(__file__).resolve().parents[1] / "bench" / "golden" / "config_before.json").read_text(encoding="utf-8"))
+    raw = dict(before, basics={"timezone": "Asia/Dubai"})
+    monkeypatch.setattr(database, "load_clevermate_config_db", lambda: raw)
+    try:
+        clevermate_config.apply_clevermate_profile([], None, lambda cfg: None)
+        assert clock.zone_name() == "Asia/Dubai"
+        raw.pop("basics")
+        clevermate_config.apply_clevermate_profile([], None, lambda cfg: None)
+        assert clock.zone_name() == "Asia/Kolkata"
+    finally:
+        clevermate_config._CACHE.update(key=None, config=None)
+        clock.set_zone(None)
 
 
 def test_no_route_or_helper_defaults_to_october_2026():

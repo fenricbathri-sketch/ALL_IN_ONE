@@ -7,6 +7,7 @@ from collections import Counter
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Sequence
 
+from app.engine import clock
 from app.academy_defaults import original_form
 from app.config import active_config, main_batch_type, type_name_in_checks
 
@@ -1482,7 +1483,7 @@ def save_baseline_db(baseline_dict: Dict[str, Any], db_path: Optional[str] = Non
         status,
         baseline_dict.get("file_name", ""),
         baseline_dict.get("uploaded_by", "Admin"),
-        baseline_dict.get("uploaded_at", datetime.now().strftime("%Y-%m-%d %I:%M %p")),
+        baseline_dict.get("uploaded_at", clock.real_now().strftime("%Y-%m-%d %I:%M %p")),
         baseline_dict.get("student_count", 0),
         baseline_dict.get("class_count", 0),
         baseline_dict.get("student_class_count", 0),
@@ -1654,7 +1655,7 @@ def _insert_audit_row(cursor, audit: Dict[str, Any]) -> None:
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         f"AUD_{uuid.uuid4().hex[:8].upper()}",
-        datetime.now().strftime("%Y-%m-%d %I:%M:%S %p"),
+        clock.real_now().strftime("%Y-%m-%d %I:%M:%S %p"),
         audit.get("user") or "Admin",
         audit["action"],
         audit.get("entity_type") or "EXCEPTION_RECORD",
@@ -1787,7 +1788,7 @@ def log_audit_event_db(
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         f"AUD_{uuid.uuid4().hex[:8].upper()}",
-        datetime.now().strftime("%Y-%m-%d %I:%M:%S %p"),
+        clock.real_now().strftime("%Y-%m-%d %I:%M:%S %p"),
         user,
         action,
         entity_type,
@@ -1871,7 +1872,7 @@ def log_activity_db(month: Optional[str], kind: str, outcome: str, title: str, d
     _ensure_activity_table(cursor)
     cursor.execute(
         "INSERT INTO activity_log (created_at, month, kind, outcome, title, detail, student_id, coach) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (datetime.now().isoformat(timespec="seconds"), month, kind, outcome, title, detail, student_id, coach)
+        (clock.real_now().isoformat(timespec="seconds"), month, kind, outcome, title, detail, student_id, coach)
     )
     new_id = cursor.lastrowid
     conn.commit()
@@ -1937,7 +1938,7 @@ def save_deleted_record_db(record: Dict[str, Any], db_path: Optional[str] = None
         record.get("record_type", "coach"),
         record.get("record_name", ""),
         record.get("deletion_scope", "remove_from_schedule"),
-        record.get("deleted_at") or datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+        record.get("deleted_at") or clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
         record.get("deleted_by", "Admin"),
         record.get("affected_future_classes", 0),
         record.get("historical_classes_preserved", 0),

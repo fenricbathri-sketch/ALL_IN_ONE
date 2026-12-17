@@ -22,6 +22,7 @@ import json
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.academy_defaults import BATCH_TYPE_RULES, STANDARD, with_standard
+from app.engine import clock
 from app.engine_rules import rules_of, score_weights
 from app.config import (
     CONFIG_SCHEMA_VERSION, BatchConfig, CoachDayWindow, CoachParallel, CoachRules, CoachScheduleLimits, SlotRule, SundayConfig, SystemConfig,
@@ -373,6 +374,7 @@ def apply_clevermate_profile(coaches: List[Dict[str, Any]], base: Optional[Syste
         return _CACHE["config"]
     if not raw:
         return None
+    clock.set_zone((raw.get("basics") or {}).get("timezone"))
     key = hashlib.sha256((json.dumps(raw, sort_keys=True) + json.dumps(coaches, sort_keys=True, default=str)
                           + json.dumps([(r.rule_id, r.enabled, r.constraint_type) for r in (base.rules_registry if base else [])])).encode()).hexdigest()
     if _CACHE["key"] != key:

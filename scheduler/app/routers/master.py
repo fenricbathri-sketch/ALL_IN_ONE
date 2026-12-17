@@ -4,6 +4,7 @@ Moved out of app/main.py unchanged (UPGRADE_PLAN Part 0, step 0b): same paths, b
 Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG are read through `_m`
 because main replaces those objects.
 """
+from app.engine import clock
 from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
@@ -27,7 +28,7 @@ async def upload_excel_data(file: UploadFile = File(...)):
             err_msg += f" (First error: {errors[0].get('message')})"
         raise HTTPException(status_code=400, detail=err_msg)
 
-    now_str = datetime.now().strftime("%Y-%m-%d %I:%M %p")
+    now_str = clock.real_now().strftime("%Y-%m-%d %I:%M %p")
     stored = load_master_data_db(include_inactive=True)
     stored_students = {s.get("student_id"): s for s in stored.get("students", [])}
     stored_coaches = {resolve_coach_canonical_name(c.get("coach_name", "")).upper(): c for c in stored.get("coaches", [])}
@@ -354,7 +355,7 @@ def save_master_student(req: MasterStudentRequest):
                 history.append({
                     "from_level": prev_s.get("student_level"),
                     "to_level": req.student_level,
-                    "changed_at": datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+                    "changed_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
                     "reason": "Administrative level update"
                 })
                 s_dict["level_history"] = history
@@ -526,7 +527,7 @@ def apply_student_break(student_id: str, req: StudentBreakRequest):
         "start_date": start.isoformat(),
         "end_date": end.isoformat() if end else None,
         "status": "active",
-        "applied_on": date.today().isoformat(),
+        "applied_on": clock.real_today().isoformat(),
         "resumed_on": None,
         "note": req.note or ""
     }
@@ -671,7 +672,7 @@ def mark_student_left(student_id: str, req: LeaveRequest):
     s["status"] = "LEFT"
     s["left_date"] = left.isoformat()
     s["left_reason"] = req.reason or ""
-    s.setdefault("status_history", []).append({"status": "LEFT", "date": left.isoformat(), "recorded_on": date.today().isoformat(),
+    s.setdefault("status_history", []).append({"status": "LEFT", "date": left.isoformat(), "recorded_on": clock.real_today().isoformat(),
                                               "reason": req.reason or "", "batch": s.get("assigned_batch_id")})
     # Free the seat in master batches for new students
     for b in load_master_batches_db():
@@ -693,7 +694,7 @@ def reactivate_student(student_id: str):
         raise HTTPException(status_code=400, detail=f"{s.get('student_name')} is not marked as left.")
     before = {"status": s.get("status"), "left_date": s.get("left_date")}
     s.setdefault("status_history", []).append({"status": "ACTIVE", "date": clock.today().isoformat(),
-                                              "recorded_on": date.today().isoformat(), "reason": "Reactivated"})
+                                              "recorded_on": clock.real_today().isoformat(), "reason": "Reactivated"})
     s["status"] = "ACTIVE"
     s.pop("left_date", None)
     _save_student_status_change(s, "REACTIVATE_STUDENT", before, _months_between(clock.today(), None))
@@ -722,7 +723,7 @@ def resolve_student_review(student_id: str):
     before = {"review_note": s.get("review_note")}
     s.pop("review_note", None)
     s.setdefault("status_history", []).append({"status": "REVIEWED", "date": clock.today().isoformat(),
-                                              "recorded_on": date.today().isoformat(), "reason": before["review_note"]})
+                                              "recorded_on": clock.real_today().isoformat(), "reason": before["review_note"]})
     _save_student_status_change(s, "RESOLVE_STUDENT_REVIEW", before, [clock.today().strftime("%Y-%m")])
     return {"status": "success", "student_id": student_id}
 
