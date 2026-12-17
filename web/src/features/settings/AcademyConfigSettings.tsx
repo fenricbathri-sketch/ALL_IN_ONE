@@ -6,11 +6,13 @@
  * the Action Center. Only settings that already do something are shown (docs/PLAN_DYNAMIC_ACADEMY.md §7).
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { History, RotateCcw, Save } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, Input, Spinner, StrictConfirm, Tabs } from '../../components/ui';
 import { ApiError } from '../../lib/api';
+import { useAuth } from '../../app/AuthContext';
 import { AcademyConfig, configFromVersion, WEEKDAYS } from '../../../shared/academyConfig';
-import { ConfigPreview, ConfigVersion, getConfigVersion, listConfigVersions, loadAcademyConfig, previewAcademyConfig, saveAcademyConfig } from '../academy/api';
+import { ConfigPreview, ConfigVersion, getConfigVersion, getSetupState, listConfigVersions, loadAcademyConfig, previewAcademyConfig, saveAcademyConfig } from '../academy/api';
 import { BatchTypesCard } from './academySetup/BatchTypesCard';
 import { HoursCard } from './academySetup/HoursCard';
 import { ImpactList } from './academySetup/ImpactList';
@@ -32,6 +34,8 @@ const PART_OF: Record<string, Part> = {
 const partOf = (key: string): Part | undefined => (key === 'basics.level_display' ? 'levels' : PART_OF[key.split('.')[0]]);
 
 export const AcademyConfigSettings: React.FC = () => {
+  const { isSuperAdmin } = useAuth();
+  const [canSetUp, setCanSetUp] = useState(false);
   const [config, setConfig] = useState<AcademyConfig | null>(null);
   const [draft, setDraft] = useState<AcademyConfig | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -54,6 +58,9 @@ export const AcademyConfigSettings: React.FC = () => {
     setMsg(null);
   }).catch((e) => setLoadError(e.message));
   useEffect(() => void load(), []);
+  useEffect(() => {
+    if (isSuperAdmin) getSetupState().then((s) => setCanSetUp(s.can_apply)).catch(() => undefined);
+  }, [isSuperAdmin]);
 
   const dirty = useMemo(() => !!(config && draft && JSON.stringify(settingsOf(config)) !== JSON.stringify(settingsOf(draft))), [config, draft]);
   // any edit invalidates the last check
@@ -126,6 +133,7 @@ export const AcademyConfigSettings: React.FC = () => {
       <Alert tone="info">
         Changes apply from the next schedule build. Classes already published are never moved silently: anything the change would affect is listed
         before you save, and needs your confirmation.
+        {canSetUp && <> The academy has no students yet: you can also <Link className="underline" to="/setup">start from a template</Link>.</>}
       </Alert>
       <Tabs<Part> value={part} onChange={setPart} tabs={PARTS.map(([id, label]) => ({ id, label, count: errors.filter(([k]) => partOf(k) === id).length || undefined }))} />
 
@@ -191,7 +199,7 @@ function settingsOf(c: AcademyConfig): AcademyConfig {
 }
 
 /** "Batch types, G" for batch_types.G.size; "Opening hours, Monday" for windows.0. */
-function where(key: string): string {
+export function where(key: string): string {
   const [topic, id] = key.split('.');
   const name = PARTS.find(([p]) => p === PART_OF[topic])?.[1] ?? 'Settings';
   if (topic === 'levels' && id) return `Level ${id}`;

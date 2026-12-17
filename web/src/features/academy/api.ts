@@ -81,6 +81,18 @@ export async function saveAcademyConfig(config: AcademyConfig, version: number, 
   }
 }
 
+export const getSetupState = () => apiFetch<{ setup_done: boolean; can_apply: boolean }>('/api/academy-setup');
+
+/** The end of the setup wizard: the whole configuration, the names of the levels included. */
+export async function saveAcademySetup(config: AcademyConfig, version: number, confirmHash: string | null): Promise<AcademyConfig> {
+  const r = await apiFetch<{ config: AcademyConfig }>('/api/academy-setup', { method: 'POST', body: { config, version, confirm_hash: confirmHash } });
+  cached = r.config;
+  setBatchTypes(r.config.batch_types);
+  applyBasicsOf(r.config);
+  listeners.forEach((l) => l(r.config));
+  return r.config;
+}
+
 export const getConfigVersion = (version: number) => apiFetch<{ config: AcademyConfig }>(`/api/academy-config/versions/${version}`).then((r) => r.config);
 
 /** One engine rule as the database describes it (table academy_engine_rules). {main} and {shared} in a name are the academy's batch types. */

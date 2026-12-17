@@ -20,7 +20,7 @@ Principle: **order by how often the job is done, not by data type.** Daily work 
 | 11 | | **Achievements** 🔒 | Tournament & achievement records | after tournaments |
 | 12 | | **Contacts** 🔒 | Students · Coaches | occasional lookups |
 | 13 | **System** | **Audit log** | General · Attendance · Fees · Security | rare |
-| 14 | | **Settings** 🔒 | Academy · Academy Configuration · Users · Holidays · Validation toggles · Page locks & PINs (Super Admin only) · Deletion & archive · Master data import · Engine rules — the whole page behind the Settings PIN when that lock is ON | rare |
+| 14 | | **Settings** 🔒 | Academy · Academy Configuration · Users · Holidays · Validation toggles · Page locks & PINs (Super Admin only) · Deletion & archive · Master data import · Engine rules — the whole page behind the Settings PIN when that lock is ON. A new academy starts with the setup wizard `/setup` (Super Admin; only without current students) | rare |
 
 Collapsed by default on small screens; the Records and System groups are collapsible. 🔒 = shows a lock icon when that page lock is ON.
 

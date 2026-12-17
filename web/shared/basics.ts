@@ -13,9 +13,13 @@ export interface Basics {
   week_starts_on?: number | null;
   level_display?: string | null;
   tournaments_enabled?: boolean | null;
+  setup_done?: boolean | null;
 }
 
 let tournaments = true;
+let setUp = true;
+/** Off until the setup wizard was finished or skipped: it opens by itself for a Super Admin. */
+export const isSetUp = (): boolean => setUp;
 /** Off: the pages that are only about tournaments leave the menu (they still open by their address: old tournaments stay). */
 export const hasTournaments = (): boolean => tournaments;
 
@@ -25,6 +29,7 @@ export function applyBasics(b: Basics | null | undefined, levels?: LevelName[] |
   setWeekStart(b.week_starts_on);
   setLevels(b.level_display, levels);
   tournaments = b.tournaments_enabled !== false;
+  setUp = b.setup_done !== false;
 }
 
 export const applyBasicsOf = (c: AcademyConfig): void =>

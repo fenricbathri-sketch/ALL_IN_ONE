@@ -146,6 +146,7 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['POST', /^\/api\/academy-config\/preview$/],
     ['PUT', /^\/api\/academy-config$/],
     ['GET', /^\/api\/academy-config\/versions$/],
+    ['*', /^\/api\/academy-setup$/],
     ['PUT', /^\/api\/coach-priority\//],
   ];
   const settingsApis = all.filter((r) => SETTINGS_APIS.some(([m, re]) => (m === '*' || m === r.method) && re.test(r.path)));
@@ -153,6 +154,9 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   // Force delete (owner 2026-12-04): Super Admin only on every route; the Force delete PIN itself is changed behind the Settings lock
   const force = all.filter((r) => r.path.startsWith('/api/force-delete/'));
   check(`Every Force delete route is Super Admin only (${force.length} routes)`, force.length >= 7 && force.every((r) => r.auth === 'super_admin'), force.filter((r) => r.auth !== 'super_admin').map((r) => `${r.method} ${r.path}`).join(', '));
+  // Setup wizard (dynamic academy, step 8): it replaces the whole configuration — Super Admin only, behind the Settings PIN
+  const setup = all.filter((r) => r.path.startsWith('/api/academy-setup'));
+  check('The setup wizard is Super Admin only and Settings-locked', setup.length === 2 && setup.every((r) => r.auth === 'super_admin' && r.page === 'settings'));
   // Student delete that can be undone (Part A5, owner 2026-12-13): Super Admin only, like the delete it replaced
   const trash = all.filter((r) => r.path.startsWith('/api/student-trash'));
   check(`Student delete / restore routes are Super Admin only (${trash.length} routes)`, trash.length === 3 && trash.every((r) => r.auth === 'super_admin'), trash.filter((r) => r.auth !== 'super_admin').map((r) => `${r.method} ${r.path}`).join(', '));
@@ -293,6 +297,10 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
 
   // 4d. Settings unlock opens Settings only, and only for its own user.
   locks.grant(ACTORS.admin.id, 'settings', 'tok-settings-admin');
+  for (const who of ['coach', 'admin'] as const) {
+    const r = await call('POST', '/api/academy-setup', who, `${cookieName('settings')}=tok-settings-admin`);
+    check(`The setup wizard refuses ${who === 'coach' ? 'a Coach' : 'an Admin, also with the Settings PIN'}`, r.status === 403 && !JSON.stringify(r.body).includes('DATA'));
+  }
   const okSettings = await call('PUT', '/api/academy-config', 'admin', `${cookieName('settings')}=tok-settings-admin`);
   check('Valid Settings unlock session (an Admin given the PIN, Q63) → Settings API answers', okSettings.status === 200);
   const crossFees = await call('GET', '/api/fees/grid', 'admin', `${cookieName('fees')}=tok-settings-admin; ${cookieName('settings')}=tok-settings-admin`);

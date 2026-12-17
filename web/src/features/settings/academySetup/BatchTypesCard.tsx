@@ -3,12 +3,12 @@ import React, { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Toggle } from '../../../components/ui';
 import type { BatchTypeConfig } from '../../../../shared/academyConfig';
-import { ErrorLine, num, numOrEmpty, SetupCard } from './parts';
+import { ErrorLine, num, numOrEmpty, SetupCard, Unused } from './parts';
 
 /** The settings whose message has no field of its own. */
 const ERRORS = ['code', 'engine_code', 'one_on_one', 'size', 'aliases', 'sort_order', 'class_minutes', 'can_run_parallel', 'active'];
 
-export const BatchTypesCard: React.FC<SetupCard & { saved: string[] }> = ({ draft, up, err, saved }) => {
+export const BatchTypesCard: React.FC<SetupCard & { saved: string[] }> = ({ draft, up, err, wizard, saved }) => {
   const [code, setCode] = useState('');
   const taken = draft.batch_types.some((b) => b.code === code || b.engine_code === code || b.aliases.includes(code));
   const edit = (c: string, change: (b: BatchTypeConfig) => void) => up((d) => change(d.batch_types.find((b) => b.code === c)!));
@@ -20,13 +20,14 @@ export const BatchTypesCard: React.FC<SetupCard & { saved: string[] }> = ({ draf
     }));
     setCode('');
   };
+  const types = [...draft.batch_types].sort((a, b) => a.sort_order - b.sort_order);
   const oneAtATime = draft.coach_rules?.one_class_at_a_time !== false;
   return (
     <Card>
       <CardHeader title="Batch types" subtitle="Students of different types never share a class, and a class never goes over the biggest size. A type that is no longer used is hidden, never deleted." />
       {err('batch_types') && <Alert tone="danger">{err('batch_types')}</Alert>}
       <div className="space-y-3">
-        {[...draft.batch_types].sort((a, b) => a.sort_order - b.sort_order).map((b) => {
+        {types.filter((b) => !wizard || b.active !== false).map((b) => {
           const at = `batch_types.${b.code}`;
           const isNew = !saved.includes(b.code);
           const name = b.name || b.code;
@@ -98,6 +99,13 @@ export const BatchTypesCard: React.FC<SetupCard & { saved: string[] }> = ({ draf
           );
         })}
       </div>
+      {wizard && (
+        <Unused count={types.filter((b) => b.active === false).length} what="batch types">
+          {types.filter((b) => b.active === false).map((b) => (
+            <Toggle key={b.code} checked={false} onChange={() => edit(b.code, (x) => void (x.active = true))} label={<span className="text-xs font-normal">Use {b.name} ({b.code})</span>} />
+          ))}
+        </Unused>
+      )}
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <Field label="Code of a new type" htmlFor="ac-new-type" hint="1–4 letters; it never changes" error={code && taken ? 'This code is already used.' : null}>
           <Input id="ac-new-type" className="w-40" maxLength={4} value={code} placeholder="Enter a code" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />

@@ -36,7 +36,7 @@ Value in the last column = Clevermate standard.
 | `week_starts_on` | First day of a week in week views, the spread of classes over a month and a coach's most classes a week. Class reports and Coach attendance always run Sunday to Saturday (question 103) | 0 Monday … 6 Sunday | 0 |
 | `level_display` | How a level is shown on every page, in calendars and Excel files. The sentences the engine and the database write keep "Level 3" | `number` ("Level 3", "L3"), `name` ("Beginner") | `number` |
 | `template_key` | The template the academy started from | a template key | `clevermate_standard` |
-| `setup_done` | The setup wizard was finished or skipped | yes / no | yes |
+| `setup_done` | The setup wizard was finished or skipped (§4); off = it opens by itself for a Super Admin | yes / no | yes |
 
 The academy's name stays in Settings → Academy (`app_settings.academy_name`).
 
@@ -221,3 +221,30 @@ The check is `app_private.cfg_check_not_built`; building one means taking its pa
   any change. What the old version does not know keeps its value. A level or batch type added since is hidden. Level names and engine rules stay.
 - **Not on the page, because nothing follows them:** online / offline, "a tournament counts as a class" (it always does).
 - The browser can't ask the database for the document any more (it has the engine rules in it); a coach's page gets it without them.
+
+## 4. Setup wizard and templates (since step 8)
+
+Page `/setup` (`web/src/pages/SetupPage.tsx`), Super Admin only, behind the Settings PIN. It opens by itself instead of Today while
+`basics.setup_done` is off; "Set up later" puts it off for this visit and "Keep the settings as they are" ends it without a change. While the
+academy has no current students, Settings → Academy configuration links to it.
+
+Steps: template, levels, batch types, opening hours (with time zone and first day of the week), coach rules, classes and timetable, tournaments,
+finish. The template fills in all of them, so every step can be passed over. They are the cards of the Settings page; only here the names of
+levels can be changed. Nothing is saved before "Finish".
+
+| Template (`web/shared/academyTemplates/`) | Levels | Batch types | Coach rules | Timetable | Tournaments |
+|---|---|---|---|---|---|
+| `clevermate_standard` | 10 | Individual, Squad, Group | one class at a time | Build, 12 a month | Sunday and grand |
+| `offline_big_group` | 3 | Group 4–15 | up to 3 groups, 20 students | Follow, usual weekdays | only by hand |
+| `online_rating_batches` | 7 by rating | Individual, Group 5–12 | one class at a time | Follow, usual weekdays | Sunday |
+| `private_coaching` | 4 | Individual, Pair, Pod 3–4 | one class at a time | Build, 8 a month | none |
+| `practice_hall` | 4 | Individual, Group 6–10, Supervised play 4–30 | up to 2 classes of Supervised play, 40 students | Mixed, 12 a month | only by hand |
+| `blank` | 1 | Class 2–10 | one class at a time | Build, 12 a month | none |
+
+- Each file is a whole configuration. `configFromTemplate()` puts it over the one the academy has: levels and batch types the template doesn't
+  have are hidden; tournament people, time zone and the first month of automatic tournaments stay. In the templates other than the standard the
+  golden hour is off and the order of times follows the demand, because those two depend on the standard's hours.
+- `academy_setup_apply()` (migration `20261231236000_academy_setup.sql`) saves everything in one transaction: renamed levels (a curriculum version
+  and an audit line each), then `academy_config_save()`. **It refuses an academy that has current students**, so it can never write over a working one.
+- Tests: `web/scripts/db/academySetup.test.ts`, `web/server/lib/academyTemplates.test.ts`, `scheduler/tests/test_templates.py` (a month per template,
+  both engines).

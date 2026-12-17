@@ -747,3 +747,8 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-12-17 — (Step 7c) Class reports and Coach attendance keep Sunday–Saturday whatever the first day of the week is. — The owner chose that (CQ3, question 103); following the setting (Monday) would change Clevermate's reports.
 - 2026-12-17 — (Step 7c) Another first day of the week marks built months as out of date. — It changes how classes are spread; the standard (Monday) changes nothing.
 - 2026-12-17 — (Step 7d) With tournaments off, the tab and the page "Tournament ages" leave the menu but still open by their address. — Tournaments already played stay readable.
+- 2026-12-17 — (Step 8) The setup wizard saves only while the academy has no current students. — It replaces levels, batch types and hours together; on a working academy that could ruin a month. Settings do the same one by one, with the list of what is affected.
+- 2026-12-17 — (Step 8) A template is put over the academy's configuration; levels and batch types it doesn't have are hidden. — They are never deleted anywhere else either, and records or topics may hang on them.
+- 2026-12-17 — (Step 8) The wizard may rename levels; the Settings page still doesn't. — A new academy must name its levels in one go; later the Curriculum page stays the one place. Both write the same history and audit lines.
+- 2026-12-17 — (Step 8) The five other templates switch the golden hour off and order the times by demand. — Both name 17:00–21:00 times of Clevermate, which mean nothing with other hours.
+- 2026-12-17 — (Step 8) The time zone is not part of a template. — It belongs to the place of the academy; the wizard asks for it with the opening hours.

@@ -43,6 +43,7 @@ const ROUTES: RouteInfo[] = [
   { pattern: /^\/schedule\/?$/, title: 'Schedule', parent: '/today' },
   { pattern: /^\/settings\/([^/]+)\/?$/, title: (m) => `Settings · ${SETTINGS_TABS[m[1]] || 'Settings'}`, parent: '/today' },
   { pattern: /^\/settings\/?$/, title: 'Settings', parent: '/today' },
+  { pattern: /^\/setup\/?$/, title: 'Set up the academy', parent: '/settings/academy-config' },
   { pattern: /^\/security\//, title: 'Security', parent: '/settings/security' },
   { pattern: /^\/more\/(requests|schedule|profile)\/?$/, title: (m) => ({ requests: 'My requests', schedule: 'My schedule', profile: 'My profile' } as Record<string, string>)[m[1]], parent: '/more' },
   { pattern: /^\/account\/password\/?$/, title: 'Change password', parent: '/today' },

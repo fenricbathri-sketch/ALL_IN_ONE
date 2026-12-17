@@ -73,7 +73,8 @@ and `curriculum_levels.level_number`. `default_academy()` gives the one academy'
 | A coach gets the whole configuration | `web/server/routes/accounts.ts:683`; split off a coach-safe part in step 6 |
 | Batch types (step 2) | Look-ups in `web/shared/academyConfig.ts` (`findBatchType`, `allBatchTypes`, `sharedBatchTypes`, `nameList`); screens use `useBatchTypes()` and `<BatchTypeName>` from `web/src/features/academy/batchTypes.tsx`. `STANDARD_BATCH_TYPES` is used only until the academy's own types have loaded |
 | Presets | `web/shared/academyConfig.ts`: Monday–Saturday and Sunday presets, `batchTypeName`, `tournamentEligibility` (Friday removed in step 1). The new fields are optional |
-| Template | `web/shared/academyTemplates/clevermate_standard.json`: the configuration of a migrated database, checked by a test |
+| Templates (step 8) | `web/shared/academyTemplates/`: six files and `configFromTemplate()`; `clevermate_standard.json` is the configuration of a migrated database, checked by a test |
+| Setup wizard (step 8) | `web/src/pages/SetupPage.tsx`, `web/src/features/setup/SetupFirst.tsx`; routes `GET` / `POST /api/academy-setup`; `academy_setup_apply()` |
 | Settings pages | `web/src/features/settings/`: `AcademyConfigSettings.tsx` (day Open / Closed switches exist; Friday removed in step 1), `EnginePolicySettings.tsx`, `EngineExplained.tsx` (hand-written, with "12"), `EngineSettings.tsx`, `LearningSuggestions.tsx` |
 | Levels (step 2) | `levelList(names, used)` in `web/src/types.ts` (the academy's levels and those students still have); `levelSpan`, `MAX_LEVEL` in `web/shared/levels.ts` |
 | Level names (step 7) | `levelLabel`, `levelText`, `levelCode`, `levelTitle` in `web/shared/levels.ts` follow `basics.level_display`; never write "Level " + number in a page |
@@ -181,6 +182,7 @@ The zone is in `engine/clock.py` (`set_zone`, step 7a); nothing else may ask for
 | `web/scripts/db/purge.test.ts:249` | every configuration table is in its KEEP list |
 | `web/scripts/db/perfRls.test.ts` | every foreign key has an index; no bare `auth.*()` in an access rule |
 | `web/scripts/db/dynamicConfig.test.ts` | the new settings: read, saved, kept, refused, audited, rights; the template file; an academy with its own settings |
+| `web/scripts/db/academySetup.test.ts`, `web/server/lib/academyTemplates.test.ts`, `scheduler/tests/test_templates.py` | step 8: every template is saved and builds a month; rights; refused with students |
 | `web/scripts/db/dryRun.test.ts` | `npm run db:migrate:dry` says what the migration really does and keeps nothing |
 | `web/scripts/db/levelsAndTypes.test.ts` | step 2: same rows for the engine and same IDs as before; levels and types added, ordered, hidden; nothing in use is hidden |
 | `web/scripts/db/slotWindows.test.ts` | step 4b: windows from today's hours and morning, pages that know only those, breaks, refusals, rights |

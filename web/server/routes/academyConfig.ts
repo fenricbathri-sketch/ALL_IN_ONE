@@ -15,7 +15,50 @@ function asConfig(body: any) {
   return c;
 }
 
+/** A save the database refused: the reason, and for needs_confirm / blocked the list of what is affected. */
+const refused = (r: any) => ({
+  status: r?.status || 400,
+  body: { success: false, error: r?.message || 'Not saved.', code: r?.error, details: r?.details ?? (r?.impact && { impact: r.impact, impact_hash: r.impact_hash }) },
+});
+
 export const academyConfigRoutes: RouteDef[] = [
+  {
+    method: 'GET',
+    path: '/api/academy-setup',
+    auth: 'super_admin',
+    page: 'settings',
+    summary: 'Setup wizard: was it finished, and may it still be used (only while the academy has no current students)',
+    handler: async () => {
+      const { data, error } = await getAdmin().rpc('academy_setup_state');
+      if (error) throw new HttpError(500, 'Could not check the setup.');
+      return ok({ success: true, ...(data as object) });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/academy-setup',
+    auth: 'super_admin',
+    page: 'settings',
+    summary: 'Setup wizard: save the whole configuration with the level names (refused when the academy has current students; audited)',
+    handler: async (ctx) => {
+      const version = Number(ctx.body?.version);
+      if (!Number.isInteger(version) || version < 1) throw new HttpError(400, 'The configuration version is missing.');
+      const { data, error } = await getAdmin().rpc('academy_setup_apply', {
+        p_actor: ctx.actor.id, p: asConfig(ctx.body), p_expected_version: version,
+        p_confirm_hash: typeof ctx.body?.confirm_hash === 'string' ? ctx.body.confirm_hash : null,
+      });
+      if (error) {
+        if ((error as any).code === '42501') throw new HttpError(403, 'Super Admins only.', 'forbidden');
+        console.error('[academy-setup] save failed:', error.message);
+        throw new HttpError(400, 'Some settings have the wrong format.', 'invalid');
+      }
+      const r = data as any;
+      if (!r?.ok) return refused(r);
+      const { engine_rules: _behindThePin, ...config } = r.config;
+      applyBasicsOf(config);
+      return ok({ success: true, version: r.version, config });
+    },
+  },
   {
     method: 'GET',
     path: '/api/academy-config',

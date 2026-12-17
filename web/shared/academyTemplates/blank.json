@@ -1,0 +1,34 @@
+{
+  "basics": {"mode": "offline", "timezone": "Asia/Kolkata", "week_starts_on": 0, "level_display": "name", "template_key": "blank", "setup_done": true},
+  "class_minutes": 60,
+  "slot_step_minutes": 60,
+  "levels": [
+    {"number": 1, "name": "Beginner", "short_code": "BEG", "sort_order": 1, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "none", "tournament_group": null, "active": true}
+  ],
+  "batch_types": [
+    {"code": "G", "name": "Class", "engine_code": "G", "aliases": [], "sort_order": 1, "min_size": 2, "max_size": 10, "one_on_one": false, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": false, "distribution_weight": 1, "fill_order": "fill_existing_first", "student_id_prefix": null, "active": true}
+  ],
+  "hours": [
+    {"weekday": 0, "is_open": true, "opens": "17:00", "closes": "21:00"},
+    {"weekday": 1, "is_open": true, "opens": "17:00", "closes": "21:00"},
+    {"weekday": 2, "is_open": true, "opens": "17:00", "closes": "21:00"},
+    {"weekday": 3, "is_open": true, "opens": "17:00", "closes": "21:00"},
+    {"weekday": 4, "is_open": true, "opens": "17:00", "closes": "21:00"},
+    {"weekday": 5, "is_open": true, "opens": "17:00", "closes": "21:00"},
+    {"weekday": 6, "is_open": false, "opens": null, "closes": null}
+  ],
+  "morning": {"enabled": false, "days": [], "opens": "06:00", "closes": "08:00"},
+  "windows": [
+    {"weekday": 0, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 1, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 2, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 3, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 4, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 5, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true}
+  ],
+  "coach_rules": {"one_class_at_a_time": true, "max_parallel_classes": 2, "max_students_at_once": null, "parallel_same_level_only": true},
+  "tournaments": {"enabled": false, "sunday_enabled": false, "mode": "automatic", "sunday_slots": ["09:00", "10:00", "11:00"], "min_size": 2, "max_size": 20, "batch_types": ["G"], "every_sunday": true, "per_student_per_month": null, "coordinator_profile_id": null, "coordinator_min_per_sunday": 2, "coordinator_max_per_sunday": 3, "excluded_profile_ids": [], "lowest_priority_profile_ids": [], "auto_from": "2027-01", "grand": {"enabled": false, "groups": [], "starts": "19:00", "ends": "20:30", "date_rule": "by_hand"}},
+  "scheduling": {"monthly_quota": 12, "quota_mode": "fixed", "level_mixing": "straight", "pattern_source": "latest_published", "tournaments_count_in_quota": true, "max_classes_per_student_per_day": 1, "regular_classes_on_sunday": false, "move_classes_of_closed_days": true},
+  "timetable": {"style": "build", "new_students_policy": "engine_places"},
+  "engine_rules": {"golden_enabled": false, "flexible_order_auto": true}
+}

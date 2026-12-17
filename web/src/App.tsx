@@ -7,6 +7,7 @@ import { NotFoundPage, RequireApprover, RequireCoachRole, RequireStaff, RequireS
 import { isSupabaseConfigured } from './lib/supabase';
 import { LoginScreen, ChangePasswordScreen, MessageScreen } from './components/LoginScreen';
 import { lazyPage } from './app/lazyPage';
+import { SetupFirst } from './features/setup/SetupFirst';
 /** Every page loads on first open (optimisation pass 2026-12-14): sign-in no longer downloads the whole app. */
 const ClassReportsRoute = lazyPage(() => import('./pages/managerPages'), 'ClassReportsRoute');
 const CoachesRoute = lazyPage(() => import('./pages/managerPages'), 'CoachesRoute');
@@ -39,6 +40,7 @@ const OwnerPinResetPage = lazyPage(() => import('./pages/PinResetPage'), 'OwnerP
 const PinResetPage = lazyPage(() => import('./pages/PinResetPage'), 'PinResetPage');
 const VerifyEmailPage = lazyPage(() => import('./pages/PinResetPage'), 'VerifyEmailPage');
 const MonthEndPage = lazyPage(() => import('./pages/MonthEndPage'), 'MonthEndPage');
+const SetupPage = lazyPage(() => import('./pages/SetupPage'), 'SetupPage');
 const BatchesPage = lazyPage(() => import('./pages/BatchesPage'), 'BatchesPage');
 /** Development only: the chart kit with demo numbers (never in a production build: import.meta.env.DEV is false there). */
 const ChartGallery = import.meta.env.DEV ? React.lazy(() => import('./dev/ChartGallery').then((m) => ({ default: m.ChartGallery }))) : null;
@@ -123,7 +125,8 @@ const AppRoutes: React.FC = () => (
     <Route path="/account/password" element={<PasswordRoute />} />
     <Route element={<AppShell />}>
       <Route index element={<Navigate to="/today" replace />} />
-      <Route path="/today" element={<TodayPage />} />
+      <Route path="/today" element={<SetupFirst><TodayPage /></SetupFirst>} />
+      <Route path="/setup" element={<RequireSuperAdmin><SetupPage /></RequireSuperAdmin>} />
       <Route path="/workspace" element={<RequireCoachRole><WorkspaceRoute /></RequireCoachRole>} />
       <Route path="/curriculum" element={<CurriculumRoute />} />
       <Route path="/class-reports" element={<ClassReportsRoute />} />

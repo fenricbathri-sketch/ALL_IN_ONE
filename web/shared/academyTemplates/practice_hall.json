@@ -1,0 +1,39 @@
+{
+  "basics": {"mode": "hybrid", "timezone": "Asia/Kolkata", "week_starts_on": 0, "level_display": "name", "template_key": "practice_hall", "setup_done": true},
+  "class_minutes": 60,
+  "slot_step_minutes": 60,
+  "levels": [
+    {"number": 1, "name": "Foundation", "short_code": "FND", "sort_order": 1, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "none", "tournament_group": null, "active": true},
+    {"number": 2, "name": "Improver", "short_code": "IMP", "sort_order": 2, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "none", "tournament_group": null, "active": true},
+    {"number": 3, "name": "Club Player", "short_code": "CLUB", "sort_order": 3, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "none", "tournament_group": null, "active": true},
+    {"number": 4, "name": "Competitor", "short_code": "COMP", "sort_order": 4, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "none", "tournament_group": null, "active": true}
+  ],
+  "batch_types": [
+    {"code": "I", "name": "Individual", "engine_code": "I", "aliases": [], "sort_order": 1, "min_size": 1, "max_size": 1, "one_on_one": true, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": false, "distribution_weight": 1, "fill_order": "fill_existing_first", "student_id_prefix": null, "active": true},
+    {"code": "G", "name": "Group", "engine_code": "G", "aliases": [], "sort_order": 2, "min_size": 6, "max_size": 10, "one_on_one": false, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": false, "distribution_weight": 1, "fill_order": "fill_existing_first", "student_id_prefix": null, "active": true},
+    {"code": "PLAY", "name": "Supervised play", "engine_code": "PLAY", "aliases": [], "sort_order": 3, "min_size": 4, "max_size": 30, "one_on_one": false, "under_size_policy": "allow", "monthly_quota": null, "class_minutes": null, "level_mixing": "any", "can_run_parallel": true, "distribution_weight": 1, "fill_order": "fill_existing_first", "student_id_prefix": null, "active": true}
+  ],
+  "hours": [
+    {"weekday": 0, "is_open": true, "opens": "15:00", "closes": "20:00"},
+    {"weekday": 1, "is_open": true, "opens": "15:00", "closes": "20:00"},
+    {"weekday": 2, "is_open": true, "opens": "15:00", "closes": "20:00"},
+    {"weekday": 3, "is_open": true, "opens": "15:00", "closes": "20:00"},
+    {"weekday": 4, "is_open": true, "opens": "15:00", "closes": "20:00"},
+    {"weekday": 5, "is_open": true, "opens": "15:00", "closes": "20:00"},
+    {"weekday": 6, "is_open": false, "opens": null, "closes": null}
+  ],
+  "morning": {"enabled": false, "days": [], "opens": "06:00", "closes": "08:00"},
+  "windows": [
+    {"weekday": 0, "name": "Afternoon", "opens": "15:00", "closes": "20:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 1, "name": "Afternoon", "opens": "15:00", "closes": "20:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 2, "name": "Afternoon", "opens": "15:00", "closes": "20:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 3, "name": "Afternoon", "opens": "15:00", "closes": "20:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 4, "name": "Afternoon", "opens": "15:00", "closes": "20:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 5, "name": "Afternoon", "opens": "15:00", "closes": "20:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true}
+  ],
+  "coach_rules": {"one_class_at_a_time": false, "max_parallel_classes": 2, "max_students_at_once": 40, "parallel_same_level_only": false},
+  "tournaments": {"enabled": true, "sunday_enabled": false, "mode": "automatic", "sunday_slots": ["09:00", "10:00", "11:00"], "min_size": 2, "max_size": 20, "batch_types": ["G", "I", "PLAY"], "every_sunday": true, "per_student_per_month": null, "coordinator_profile_id": null, "coordinator_min_per_sunday": 2, "coordinator_max_per_sunday": 3, "excluded_profile_ids": [], "lowest_priority_profile_ids": [], "auto_from": "2027-01", "grand": {"enabled": false, "groups": [], "starts": "19:00", "ends": "20:30", "date_rule": "by_hand"}},
+  "scheduling": {"monthly_quota": 12, "quota_mode": "fixed", "level_mixing": "straight", "pattern_source": "latest_published", "tournaments_count_in_quota": true, "max_classes_per_student_per_day": 1, "regular_classes_on_sunday": false, "move_classes_of_closed_days": true},
+  "timetable": {"style": "mixed", "new_students_policy": "engine_places"},
+  "engine_rules": {"golden_enabled": false, "flexible_order_auto": true}
+}

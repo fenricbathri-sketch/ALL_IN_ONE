@@ -185,12 +185,15 @@ field in Settings → Opening hours.
 `scheduler/app/engine/weeks.py`), the grand tournament's usual date, rating ranges, tournament pages hidden when tournaments are off. What
 every page needs before it prints anything is loaded once at sign-in (`web/shared/basics.ts`).
 
-**Continue here (after step 7d, 2026-12-17):**
+**Step 8, built:** setup wizard `/setup` and six templates (model: `docs/features/14_dynamic_academy_config.md` §4, migration
+`20261231236000_academy_setup.sql`). Creating an academy and inviting its owner belong to step 9.
 
-1. Read `web/.mockcheck/STEPS4_6_REPORT.md` (Gemini; the prompt is `STEPS4_6_TEST.md` beside it): the whole suites for 4a to 6, among them
+**Continue here (after step 8, 2026-12-17):**
+
+1. Read `web/.mockcheck/STEPS4_6_REPORT.md` (Gemini; the prompt is `STEPS4_6_TEST.md` beside it): the whole suites for 4a to 8, among them
    the scheduler tests on Postgres and the browser check of the new pages. None of this has been run yet. Fix what it found before anything else.
 2. The rest of step 7, **7e**: the rows of `CONFIG_COVERAGE.md` that are left (scan again first).
-3. Then step 8 (wizard and templates). Stop before step 9 and ask the owner.
+3. Stop before step 9 and ask the owner.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 

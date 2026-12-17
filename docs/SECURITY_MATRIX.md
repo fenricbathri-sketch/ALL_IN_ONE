@@ -21,6 +21,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/academy-config/preview` | — | — | 🔒 settings | 🔒 settings | Check a proposed configuration: errors and what it would affect (changes nothing) |
 | `GET` | `/api/academy-config/versions` | — | — | 🔒 settings | 🔒 settings | Configuration history (who changed what, when, why) |
 | `GET` | `/api/academy-config/versions/:version` | — | — | 🔒 settings | 🔒 settings | The configuration of one version, to go back to it (through the same check and save) |
+| `GET` | `/api/academy-setup` | — | — | — | 🔒 settings | Setup wizard: was it finished, and may it still be used (only while the academy has no current students) |
+| `POST` | `/api/academy-setup` | — | — | — | 🔒 settings | Setup wizard: save the whole configuration with the level names (refused when the academy has current students; audited) |
 | `GET` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Own teaching hours (what the scheduling engine uses), the Admin's preferred timing (read-only) and the academy hours for the editor |
 | `PUT` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after |
 | `PUT` | `/api/account/display` | — | ✓ | ✓ | ✓ | Own text size and font style (100–175 %, standard / easy to read, bold); follows the person to every device; audited |

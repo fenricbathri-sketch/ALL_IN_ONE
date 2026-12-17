@@ -9,7 +9,17 @@ export interface SetupCard {
   up: (change: (d: AcademyConfig) => void) => void;
   /** The server's message for a setting after "Check changes", by its key ("levels.3.name"). */
   err: (key: string) => string | null;
+  /** In the setup wizard: names can be changed here, and what the academy does not use is folded away. */
+  wizard?: boolean;
 }
+
+/** The entries in use, and the unused ones behind a line to open (only in the wizard). */
+export const Unused: React.FC<{ count: number; what: string; children: React.ReactNode }> = ({ count, what, children }) => (count ? (
+  <details className="mt-3">
+    <summary className="py-1 text-xs text-fg-muted cursor-pointer">Not used: {count} {what}</summary>
+    <div className="mt-2 space-y-3">{children}</div>
+  </details>
+) : null)
 
 export const num = (v: string): number => (v === '' ? 0 : Number(v));
 /** An empty field means "the academy's own value". */
