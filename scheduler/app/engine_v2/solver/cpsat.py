@@ -262,7 +262,7 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
                 fixed = sum(1 for t in there if w <= t <= w + n * mm.duration)
                 if inside and fixed + len(inside) > n:
                     m.add(Sum(inside) <= max(0, n - fixed))
-    # ... and at most M classes Monday–Sunday, the week's classes already taught included
+    # ... and at most M classes in one of the academy's weeks, the week's classes already taught included
     if mm.coach_week_max:
         from datetime import date
         from app.engine_v2.rules.families import week_dates

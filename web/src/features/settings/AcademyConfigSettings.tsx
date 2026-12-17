@@ -29,7 +29,7 @@ const PART_OF: Record<string, Part> = {
   levels: 'levels', batch_types: 'types', basics: 'hours', windows: 'hours', hours: 'hours', morning: 'hours', class_minutes: 'hours', slot_step_minutes: 'hours',
   coach_rules: 'coaches', tournaments: 'tournaments', scheduling: 'quota', timetable: 'timetable',
 };
-const partOf = (key: string): Part | undefined => PART_OF[key.split('.')[0]];
+const partOf = (key: string): Part | undefined => (key === 'basics.level_display' ? 'levels' : PART_OF[key.split('.')[0]]);
 
 export const AcademyConfigSettings: React.FC = () => {
   const [config, setConfig] = useState<AcademyConfig | null>(null);

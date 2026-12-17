@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, PenLine, X, Check, Plus, RefreshCw } from 'lucide-react';
 import { topicLabel, type ClassTopic, type Curriculum } from '../../lib/curriculum';
+import { levelCode, levelLabel } from '../../../shared/levels';
 
 interface Props {
   curriculum: Curriculum | null;
@@ -150,7 +151,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                       key={l.level_number}
                       type="button"
                       data-level-chip={l.level_number}
-                      title={`Level ${l.level_number} – ${l.name}`}
+                      title={levelLabel(l.level_number, l.name, ' – ')}
                       onClick={() => {
                         setLevel(level === l.level_number ? null : l.level_number);
                         setQuery('');
@@ -175,7 +176,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                   <>
                     {!query && level !== null && (
                       <li className="px-3 py-1.5 text-xs font-semibold text-neutral-500 bg-neutral-50">
-                        Level {level} – {curriculum.levels.find((l) => l.level_number === level)?.name}
+                        {levelLabel(level, curriculum.levels.find((l) => l.level_number === level)?.name, ' – ')}
                       </li>
                     )}
                     {results.map((r) => {
@@ -193,7 +194,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                             </span>
                             <span className="flex-1 min-w-0">
                               <span className="block truncate text-neutral-900">{r.name}</span>
-                              {query && <span className="block text-xs text-neutral-500 truncate">Level {r.level_number} – {r.level_name}</span>}
+                              {query && <span className="block text-xs text-neutral-500 truncate">{levelLabel(r.level_number, r.level_name, ' – ')}</span>}
                             </span>
                           </button>
                         </li>
@@ -216,7 +217,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                   role="radio"
                   aria-checked={otherLevelNow === l.level_number}
                   data-other-level={l.level_number}
-                  title={`Other – Level ${l.level_number} – ${l.name}`}
+                  title={`Other – ${levelLabel(l.level_number, l.name, ' – ')}`}
                   onClick={() => setOtherLevel(l.level_number)}
                   className={`shrink-0 px-2 py-1 rounded-full border text-xs font-semibold ${
                     otherLevelNow === l.level_number ? 'bg-warning-600 border-warning-600 text-on-warning' : 'bg-surface border-neutral-200 text-neutral-600 hover:border-warning-400'
@@ -250,7 +251,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
           {manualError && <p className="mt-1 text-xs text-danger-600">{manualError}</p>}
           <p className="mt-1 text-xs text-neutral-500">
             {hasOther
-              ? `Saved as "Other" of Level ${otherLevelNow ?? ''} with your description. It shows in the student's profile and never counts in the syllabus percentage.`
+              ? `Saved as "Other" of ${levelLabel(otherLevelNow ?? '')} with your description. It shows in the student's profile and never counts in the syllabus percentage.`
               : 'Saved with this class only. It does not change the official curriculum.'}
           </p>
         </div>
@@ -272,7 +273,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                   !other ? 'bg-primary-50 border-primary-200 text-primary-800' : 'bg-warning-50 border-warning-200 text-warning-900'
                 }`}
               >
-                <span className="shrink-0 text-xs font-semibold opacity-70">{t.kind === 'curriculum' ? `L${t.level_number}` : 'Other'}</span>
+                <span className="shrink-0 text-xs font-semibold opacity-70">{t.kind === 'curriculum' ? levelCode(t.level_number) : 'Other'}</span>
                 <span className="truncate">{t.kind === 'curriculum' && other ? topicLabel(t) : t.name}</span>
                 {t.kind === 'curriculum' && !other && (
                   <label className="shrink-0 inline-flex items-center gap-1 pl-1 border-l border-primary-200 cursor-pointer" title="Untick when the topic continues next class">

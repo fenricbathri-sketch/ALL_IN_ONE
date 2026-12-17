@@ -23,6 +23,7 @@ import { monthLabel } from './shared';
 import { StudentName } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { levelText } from '../../../shared/levels';
 
 interface Row { level: string; weekday: string; start: string; time_slot: string; students: number; free_seats: number; coaches_free: string[]; supply: number; no_coach_available: boolean; text: string | null }
 interface Gap { student_id: string; student_name: string; needed: number; text: string; reasons?: string[] }
@@ -275,7 +276,7 @@ const ForecastResult: React.FC<{ f: Forecast }> = ({ f }) => {
               <div>{r.joins} new expected <span className="text-fg-muted">(likely {r.low}–{r.high})</span>, {r.leaves} leaving</div>
               <ul className="text-xs text-fg-muted">
                 {r.by_level.filter((l) => l.joins > 0 || l.leaves > 0).map((l) => (
-                  <li key={l.level} className="break-words">{l.level}: +{l.joins} ({l.low}–{l.high}), −{l.leaves}</li>
+                  <li key={l.level} className="break-words">{levelText(l.level)}: +{l.joins} ({l.low}–{l.high}), −{l.leaves}</li>
                 ))}
               </ul>
               {b && (
@@ -393,7 +394,7 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
               <tbody className="divide-y divide-border">
                 {rows.map((r, i) => (
                   <tr key={i} className={cx(r.no_coach_available && 'bg-danger-50')}>
-                    <td className="p-1.5">{r.level}</td>
+                    <td className="p-1.5">{levelText(r.level)}</td>
                     <td className="p-1.5 whitespace-nowrap">{r.weekday.slice(0, 3)} {r.time_slot}</td>
                     <td className="p-1.5 tabular-nums">{r.students}</td>
                     <td className="p-1.5 tabular-nums">{r.free_seats}</td>

@@ -760,6 +760,7 @@ class SystemConfig(BaseModel):
     coach_rules: CoachRules = Field(default_factory=lambda: CoachRules(**STANDARD["coach_rules"]))
     coach_parallel: Dict[str, CoachParallel] = {}   # only coaches with a rule of their own
     timetable: TimetableRules = Field(default_factory=lambda: TimetableRules(**STANDARD["timetable"]))
+    week_starts_on: int = 0                         # 0 = Monday ... 6 = Sunday (app/engine/weeks.py)
     # Followed from build step 4 on. Sunday: None = not chosen, each engine as before; False = none; True = both engines
     max_classes_per_student_per_day: int = STANDARD["scheduling"]["max_classes_per_student_per_day"]
     regular_classes_on_sunday: Optional[bool] = STANDARD["scheduling"]["regular_classes_on_sunday"]

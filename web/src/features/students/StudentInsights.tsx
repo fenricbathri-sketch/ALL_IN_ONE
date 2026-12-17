@@ -3,6 +3,7 @@ import { useBatchTypes } from '../academy/batchTypes';
 import { levelList } from '../../types';
 import { BarChart, C, ChartCard, Donut, LineChart, slot } from '../../components/charts';
 import { academyToday } from '../../../shared/zone';
+import { levelCode, levelLabel } from '../../../shared/levels';
 
 interface S {
   level: number;
@@ -26,7 +27,7 @@ export const StudentInsights: React.FC<{
 }> = ({ students, tab, levelNames, onLevel, onType }) => {
   const list = useMemo(() => students.filter((s) => s.status === tab), [students, tab]);
   const levels = useMemo(
-    () => levelList(levelNames, list.map((s) => s.level)).map((l) => ({ level: l, label: `L${l}`, hint: `Level ${l}${levelNames?.[l] ? ` · ${levelNames[l]}` : ''}`, values: [list.filter((s) => s.level === l).length] })),
+    () => levelList(levelNames, list.map((s) => s.level)).map((l) => ({ level: l, label: levelCode(l), hint: levelLabel(l, levelNames?.[l]), values: [list.filter((s) => s.level === l).length] })),
     [list, levelNames]
   );
   const batchTypes = useBatchTypes();

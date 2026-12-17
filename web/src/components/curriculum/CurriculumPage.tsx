@@ -15,6 +15,7 @@ import { ModalShell } from '../admin/AccountModals';
 import { BandTab, Button, PageBand, RefreshButton } from '../ui';
 import { AcademyName } from '../AcademyName';
 import { academyZone } from '../../../shared/zone';
+import { levelCode, levelLabel, showsLevelNames } from '../../../shared/levels';
 
 const inputCls =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -128,9 +129,9 @@ const LevelCard: React.FC<{
     <section id={`level-card-${level.level_number}`} data-level-card={level.level_number} className="bg-surface border border-neutral-200 rounded-lg scroll-mt-24">
       <header className="flex items-start justify-between gap-2 px-4 py-3 border-b border-neutral-100">
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-primary-600">Level {level.level_number}</div>
+          <div className="text-xs font-semibold text-primary-600">{levelLabel(level.level_number)}</div>
           <h3 className="text-sm font-semibold text-neutral-900 break-words" data-level-title={level.level_number}>
-            Level {level.level_number} – {level.name}
+            {levelLabel(level.level_number, level.name, ' – ')}
           </h3>
           <p className="text-xs text-neutral-500">{regularCount} topic{regularCount === 1 ? '' : 's'}{other ? ' + Other' : ''}</p>
         </div>
@@ -310,13 +311,13 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
       title: 'Change topic order',
       message: (
         <>
-          <p>Are you sure you want to change the topic order of <b>Level {level.level_number} – {level.name}</b>? This update will be reflected across all dashboards.</p>
+          <p>Are you sure you want to change the topic order of <b>{levelLabel(level.level_number, level.name, ' – ')}</b>? This update will be reflected across all dashboards.</p>
           <ol className="mt-2 list-decimal pl-6 text-xs text-neutral-700 space-y-0.5 max-h-48 overflow-y-auto">
             {names.map((n, i) => <li key={i}>{n}</li>)}
           </ol>
         </>
       ),
-      success: `Topic order of Level ${level.level_number} updated.`,
+      success: `Topic order of ${levelLabel(level.level_number)} updated.`,
       run: (v) => reorderTopics(level.level_number, ids, v),
       onAbort: () => setLocalOrder((o) => {
         const next = { ...o };
@@ -332,11 +333,11 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
       danger: true,
       message: (
         <p>
-          Are you sure you want to delete <b>“{topic.name}”</b> from <b>Level {level.level_number} – {level.name}</b>? This change will affect the
+          Are you sure you want to delete <b>“{topic.name}”</b> from <b>{levelLabel(level.level_number, level.name, ' – ')}</b>? This change will affect the
           curriculum displayed to all coaches. Class reports that already used this topic keep it.
         </p>
       ),
-      success: `“${topic.name}” deleted from Level ${level.level_number}.`,
+      success: `“${topic.name}” deleted from ${levelLabel(level.level_number)}.`,
       run: (v) => deleteTopic(topic.id, v),
     });
 
@@ -355,24 +356,24 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
     const { level, topic } = editor;
     const back = () => openEditor({ ...editor, value });
     if (editor.kind === 'add-topic') {
-      if (level.topics.some((t) => t.name.toLowerCase() === value.toLowerCase())) return setEditorError(`“${value}” is already in Level ${level.level_number}.`);
+      if (level.topics.some((t) => t.name.toLowerCase() === value.toLowerCase())) return setEditorError(`“${value}” is already in ${levelLabel(level.level_number)}.`);
       setEditor(null);
       ask({
         title: 'Add topic',
-        message: <p>Add <b>“{value}”</b> to the end of <b>Level {level.level_number} – {level.name}</b>? This update will be reflected across all dashboards.</p>,
-        success: `“${value}” added to Level ${level.level_number}.`,
+        message: <p>Add <b>“{value}”</b> to the end of <b>{levelLabel(level.level_number, level.name, ' – ')}</b>? This update will be reflected across all dashboards.</p>,
+        success: `“${value}” added to ${levelLabel(level.level_number)}.`,
         run: (v) => addTopic(level.level_number, value, v),
         onBack: back,
       });
     } else if (editor.kind === 'edit-topic' && topic) {
       if (value === topic.name) return setEditor(null);
-      if (level.topics.some((t) => t.id !== topic.id && t.name.toLowerCase() === value.toLowerCase())) return setEditorError(`“${value}” is already in Level ${level.level_number}.`);
+      if (level.topics.some((t) => t.id !== topic.id && t.name.toLowerCase() === value.toLowerCase())) return setEditorError(`“${value}” is already in ${levelLabel(level.level_number)}.`);
       setEditor(null);
       ask({
         title: 'Edit topic',
         message: (
           <p>
-            Rename <b>“{topic.name}”</b> to <b>“{value}”</b> in Level {level.level_number}? This update will be reflected across all dashboards.
+            Rename <b>“{topic.name}”</b> to <b>“{value}”</b> in {levelLabel(level.level_number)}? This update will be reflected across all dashboards.
             Class reports already submitted keep the old name.
           </p>
         ),
@@ -387,7 +388,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
         title: 'Rename level',
         message: (
           <p>
-            Rename <b>Level {level.level_number} – {level.name}</b> to <b>Level {level.level_number} – {value}</b>? The level number stays the same. This
+            Rename <b>{levelLabel(level.level_number, level.name, ' – ')}</b> to <b>{levelLabel(level.level_number, value, ' – ')}</b>? The level number stays the same. This
             update will be reflected across all dashboards.
           </p>
         ),
@@ -452,9 +453,9 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
           <>
             {totalTopics > 0 && (
               <ChartCard title="Topics per level" subtitle="Click a level to jump to it" live={['curriculum']}
-                table={{ columns: ['Level', 'Name', 'Topics'], rows: cur.levels.map((l) => [`Level ${l.level_number}`, l.name, l.topics.filter((t) => !t.is_other).length]) }}>
+                table={{ columns: ['Level', 'Name', 'Topics'], rows: cur.levels.map((l) => [levelLabel(l.level_number), l.name, l.topics.filter((t) => !t.is_other).length]) }}>
                 <BarChart height={150} ariaLabel="Topics per level"
-                  data={cur.levels.map((l) => ({ label: `L${l.level_number}`, hint: `Level ${l.level_number} · ${l.name}`, values: [l.topics.filter((t) => !t.is_other).length] }))}
+                  data={cur.levels.map((l) => ({ label: levelCode(l.level_number), hint: levelLabel(l.level_number, l.name), values: [l.topics.filter((t) => !t.is_other).length] }))}
                   series={[{ key: 'n', label: 'Topics', color: C.accent }]}
                   onSelect={(i) => document.getElementById(`level-card-${cur.levels[i].level_number}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
               </ChartCard>
@@ -469,7 +470,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                     e.preventDefault();
                     document.getElementById(`level-card-${l.level_number}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
-                  title={`Level ${l.level_number} – ${l.name}`}
+                  title={levelLabel(l.level_number, l.name, ' – ')}
                   className="px-2 py-0.5 rounded-full bg-surface border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-primary-400"
                 >
                   L{l.level_number}
@@ -544,7 +545,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                         <span className="flex items-center gap-2 min-w-0">
                           {open ? <ChevronDown className="w-4 h-4 text-neutral-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />}
                           <span className="text-sm font-semibold text-neutral-900 break-words">
-                            Level {level.level_number} – {highlight(level.name, query)}
+                            {!showsLevelNames() && `${levelLabel(level.level_number)} – `}{highlight(level.name, query)}
                           </span>
                         </span>
                         <span className="text-xs text-neutral-500 shrink-0">{level.topics.length} topics</span>
@@ -570,14 +571,14 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
       {/* Name editor (add topic / edit topic / rename level) */}
       {editor && (
         <ModalShell
-          title={editor.kind === 'add-topic' ? `Add topic · Level ${editor.level.level_number}` : editor.kind === 'edit-topic' ? 'Edit topic' : `Rename Level ${editor.level.level_number}`}
+          title={editor.kind === 'add-topic' ? `Add topic · ${levelLabel(editor.level.level_number)}` : editor.kind === 'edit-topic' ? 'Edit topic' : `Rename ${levelLabel(editor.level.level_number)}`}
           icon={<BookOpenCheck className="w-5 h-5 text-primary-600" />}
           onClose={() => setEditor(null)}
         >
           <form onSubmit={submitEditor} className="pt-4 space-y-3 text-sm" noValidate>
             <label className="block">
               <span className="text-xs font-semibold text-neutral-600">
-                {editor.kind === 'rename-level' ? `Name of Level ${editor.level.level_number}` : 'Topic name'}
+                {editor.kind === 'rename-level' ? `Name of ${levelLabel(editor.level.level_number)}` : 'Topic name'}
               </span>
               <input
                 id="curriculum-editor-input"

@@ -9,6 +9,7 @@ import { StudentName } from '../../features/students/StudentPanel';
 import { BarChart, C, ChartCard, SegmentedBar, slot } from '../../components/charts';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { didNotArrive } from '../../lib/reads';
+import { levelCode, levelLabel } from '../../../shared/levels';
 
 /** Coach: my students — level, quota remaining this month, last class. No contacts, fees or records. */
 export const MyStudentsPage: React.FC = () => {
@@ -37,7 +38,7 @@ export const MyStudentsPage: React.FC = () => {
   const filtered = (rows || []).filter((r) => !q.trim() || r.full_name.toLowerCase().includes(q.trim().toLowerCase()));
   const columns: Column<QuotaRow>[] = [
     { key: 'name', header: 'Student', render: (r) => <span className="font-medium"><StudentName id={r.student_id}>{displayStudentName(r.full_name)}</StudentName>{r.student_code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{r.student_code}</span>}</span>, sortValue: (r) => r.full_name },
-    { key: 'level', header: 'Level', render: (r) => <Badge tone="primary">Level {r.level}</Badge>, sortValue: (r) => r.level },
+    { key: 'level', header: 'Level', render: (r) => <Badge tone="primary">{levelLabel(r.level)}</Badge>, sortValue: (r) => r.level },
     {
       key: 'quota',
       header: 'This month',
@@ -88,8 +89,8 @@ const MyStudentCharts: React.FC<{ rows: QuotaRow[] }> = ({ rows }) => {
   return (
     <div className="grid md:grid-cols-5 gap-4 mb-4">
       <ChartCard className="md:col-span-3" title="Students by level" subtitle={`${rows.length} students`} live={['attendance', 'schedule']}
-        table={{ columns: ['Level', 'Students'], rows: levels.map((l) => [`Level ${l}`, rows.filter((r) => r.level === l).length]) }}>
-        <BarChart height={160} ariaLabel="My students by level" data={levels.map((l) => ({ label: `L${l}`, hint: `Level ${l}`, values: [rows.filter((r) => r.level === l).length] }))}
+        table={{ columns: ['Level', 'Students'], rows: levels.map((l) => [levelLabel(l), rows.filter((r) => r.level === l).length]) }}>
+        <BarChart height={160} ariaLabel="My students by level" data={levels.map((l) => ({ label: levelCode(l), hint: levelLabel(l), values: [rows.filter((r) => r.level === l).length] }))}
           series={[{ key: 'n', label: 'Students', color: C.accent }]} />
       </ChartCard>
       <ChartCard className="md:col-span-2" title="Quota this month" subtitle={`${withQuota.length} with a quota`} live={['attendance']}

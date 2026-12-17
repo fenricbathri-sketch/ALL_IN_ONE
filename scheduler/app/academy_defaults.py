@@ -99,6 +99,7 @@ ADDED_SETTINGS: Dict[str, Any] = {
     "coach_rules": STANDARD["coach_rules"],
     "coach_parallel": {},
     "timetable": STANDARD["timetable"],
+    "week_starts_on": 0,
     "max_classes_per_student_per_day": STANDARD["scheduling"]["max_classes_per_student_per_day"],
     "regular_classes_on_sunday": STANDARD["scheduling"]["regular_classes_on_sunday"],
     "move_classes_of_closed_days": STANDARD["scheduling"]["move_classes_of_closed_days"],

@@ -22,6 +22,7 @@ import { CheckSettings, ConfigPanel } from '../features/ageSegregation/ConfigPan
 import { eligibleText, Student, studentName, StudentRows } from '../features/ageSegregation/StudentRows';
 import { DobDrawer } from '../features/ageSegregation/DobDrawer';
 import { BarChart, C, ChartCard, SegmentedBar } from '../components/charts';
+import { levelLabel } from '../../shared/levels';
 
 export const AgeSegregationPage: React.FC = () => (
   <>
@@ -199,7 +200,7 @@ const Results: React.FC<{ data: AgeRoster }> = ({ data }) => {
         <SearchInput value={get('q')} onChange={(e) => go({ q: e.target.value })} placeholder="Search name or student ID" />
         <Select aria-label="Level" className="w-32" value={level} onChange={(e) => go({ level: e.target.value })}>
           <option value="">All levels</option>
-          {levels.map((l) => <option key={l} value={l}>Level {l}</option>)}
+          {levels.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
         </Select>
         <Select aria-label="Class type" className="w-40" value={type} onChange={(e) => go({ type: e.target.value })}>
           <option value="">All class types</option>

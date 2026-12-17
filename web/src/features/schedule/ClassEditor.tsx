@@ -18,6 +18,7 @@ import { useAcademyConfig } from '../academy/api';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { classWords } from '../../../shared/academyConfig';
 import { StudentName } from '../students/StudentPanel';
+import { levelLabel, levelText } from '../../../shared/levels';
 
 export type EditorMode = 'edit' | 'new' | 'add_student';
 export interface EditorState {
@@ -169,7 +170,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
                 <Field label="Level" htmlFor="ce-level" required>
                   <Select id="ce-level" value={level} onChange={(e) => setLevel(e.target.value)}>
                     <option value="">Choose a level</option>
-                    {(config?.levels || []).filter((l) => l.active).map((l) => <option key={l.number} value={`Level ${l.number}`}>Level {l.number} · {l.name}</option>)}
+                    {(config?.levels || []).filter((l) => l.active).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}</option>)}
                   </Select>
                 </Field>
                 <Field label="Batch type" htmlFor="ce-bt">
@@ -179,7 +180,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
                 </Field>
               </>
             )}
-            <Field label="Coach" htmlFor="ce-coach" required className="col-span-2" hint={levelNum ? `Coaches who teach Level ${levelNum}` : undefined}>
+            <Field label="Coach" htmlFor="ce-coach" required className="col-span-2" hint={levelNum ? `Coaches who teach ${levelLabel(levelNum)}` : undefined}>
               <PersonPicker id="ce-coach" kind="coach" level={levelNum} placeholder="Choose a coach"
                 value={coaches.find((c) => c.engine_key === coach)?.profile_id || null}
                 onChange={(id) => setCoach(coaches.find((c) => c.profile_id === id)?.engine_key || '')} />
@@ -326,7 +327,7 @@ const Candidates: React.FC<{ date: string; level: string; btype: string; have: s
           {list.map((c) => (
             <li key={c.id} className="px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs">
               <StudentName code={c.id} className="font-medium text-fg">{displayStudentName(c.name)}</StudentName>
-              <span className="text-fg-muted">{c.id} · {c.level} · {types.name(c.type)}</span>
+              <span className="text-fg-muted">{c.id} · {levelText(c.level)} · {types.name(c.type)}</span>
               {c.missing > 0 && <Badge tone="danger">missing {c.missing}</Badge>}
               {c.notes.map((n) => <Badge key={n} tone="warning">{n}</Badge>)}
               <Button size="sm" variant="ghost" className="ml-auto" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => onAdd({ id: c.id, name: c.name })}>Add</Button>

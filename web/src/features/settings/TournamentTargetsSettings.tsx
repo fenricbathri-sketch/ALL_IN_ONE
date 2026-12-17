@@ -9,6 +9,7 @@ import { Save, Trophy } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, Input, Skeleton } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../app/AuthContext';
+import { levelLabel } from '../../../shared/levels';
 
 interface Row { level: number; name: string; target: number | null; updated_at: string | null; updated_by: string | null }
 
@@ -36,9 +37,9 @@ export const TournamentTargetsSettings: React.FC = () => {
     const targets: Record<string, number | null> = {};
     for (const r of rows || []) {
       const v = (draft[r.level] ?? '').trim();
-      if (v !== '' && !/^\d{1,3}$/.test(v)) return setError(`Level ${r.level}: a whole number from 0 to 100, or empty.`);
+      if (v !== '' && !/^\d{1,3}$/.test(v)) return setError(`${levelLabel(r.level)}: a whole number from 0 to 100, or empty.`);
       const n = v === '' ? null : Number(v);
-      if (n !== null && n > 100) return setError(`Level ${r.level}: at most 100.`);
+      if (n !== null && n > 100) return setError(`${levelLabel(r.level)}: at most 100.`);
       if (n !== r.target) targets[String(r.level)] = n;
     }
     if (!Object.keys(targets).length) return setMsg('Nothing changed.');
@@ -71,7 +72,7 @@ export const TournamentTargetsSettings: React.FC = () => {
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {rows.map((r) => (
               <label key={r.level} className="block text-sm">
-                <span className="block text-xs text-fg-muted mb-1 truncate" title={`Level ${r.level} – ${r.name}`}>Level {r.level} – {r.name}</span>
+                <span className="block text-xs text-fg-muted mb-1 truncate" title={levelLabel(r.level, r.name, ' – ')}>{levelLabel(r.level, r.name, ' – ')}</span>
                 <Input
                   type="number"
                   inputMode="numeric"
@@ -80,7 +81,7 @@ export const TournamentTargetsSettings: React.FC = () => {
                   value={draft[r.level] ?? ''}
                   disabled={!isSuperAdmin}
                   placeholder="No target"
-                  aria-label={`Target for Level ${r.level}`}
+                  aria-label={`Target for ${levelLabel(r.level)}`}
                   onChange={(e) => setDraft((d) => ({ ...d, [r.level]: e.target.value }))}
                 />
               </label>

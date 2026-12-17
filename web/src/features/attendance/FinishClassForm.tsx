@@ -11,6 +11,7 @@ import { attendanceApi } from './api';
 import type { ClassSession } from '../sessions/api';
 import { clock } from '../sessions/api';
 import { todayISO } from '../schedule/shared';
+import { levelLabel, levelText } from '../../../shared/levels';
 
 interface StudentLite {
   id: string;
@@ -106,7 +107,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
       onClose={onClose}
       size="lg"
       title={session ? 'Finish class' : 'Log a class'}
-      description={session ? `${clock(session.start_time)} · ${session.batch_label || session.level_name || ''} · ${new Date(`${session.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}` : 'A class that is not in the schedule (demo, extra, make-up).'}
+      description={session ? `${clock(session.start_time)} · ${session.batch_label || levelText(session.level_name)} · ${new Date(`${session.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}` : 'A class that is not in the schedule (demo, extra, make-up).'}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -143,7 +144,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
                   {s.compensation && (
                     <span title={`Compensation for ${s.compensation.missed_label || 'a missed class'}`} className="text-xs font-semibold rounded-full bg-success-100 text-success-800 px-1.5">C</span>
                   )}
-                  <span className="text-xs text-fg-muted">Level {s.level}</span>
+                  <span className="text-xs text-fg-muted">{levelLabel(s.level)}</span>
                   {extra.some((x) => x.id === s.id) && <span className="text-xs text-primary-700">added</span>}
                 </label>
               </li>

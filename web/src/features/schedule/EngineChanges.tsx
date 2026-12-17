@@ -20,6 +20,7 @@ import { StudentName } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { academyZone } from '../../../shared/zone';
+import { levelLabel, showsLevelNames } from '../../../shared/levels';
 
 interface Repair {
   kind: string; label: string; month: string; summary: string; why: string[]; notes: string[]; handled_by: string | null; safe: boolean;
@@ -51,7 +52,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 
 function subject(e: EventRow): React.ReactNode {
   const who = e.student_name ? <StudentName code={e.student_code}>{`${e.student_name}${e.student_code ? ` (${e.student_code})` : ''}`}</StudentName> : e.coach_name || e.coach_key || '';
   const dates = e.from_date ? (e.to_date && e.to_date !== e.from_date ? `${fmt(e.from_date)} – ${fmt(e.to_date)}` : fmt(e.from_date)) : '';
-  const extra = e.type === 'level_changed' && e.data?.to ? `Level ${e.data.from} → ${e.data.to}`
+  const extra = e.type === 'level_changed' && e.data?.to ? `${levelLabel(e.data.from)} → ${showsLevelNames() ? levelLabel(e.data.to) : e.data.to}`
     : e.type === 'manual_edit' && e.data?.class?.date ? `${e.data.class.time_slot || ''} ${fmt(e.data.class.date)}`
       : e.type === 'holiday' && e.data?.name ? e.data.name : '';
   return [who, extra, dates].filter(Boolean).map((part, i) => <React.Fragment key={i}>{i ? ' · ' : ''}{part}</React.Fragment>);

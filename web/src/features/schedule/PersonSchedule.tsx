@@ -26,6 +26,7 @@ import { lifecycle as studentLifecycle, niceDate, type PausedClass } from '../st
 import { splitTimetables, timetableRows } from './timetables';
 import { StudentName } from '../students/StudentPanel';
 import { CoachName } from '../coaches/CoachPanel';
+import { levelText } from '../../../shared/levels';
 
 /**
  * Fix round 1 (4.1): the banner of a student on break — "On break from … — classes paused" and their paused schedule
@@ -273,7 +274,7 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
           <Input aria-label="Search students" placeholder="Search name or Student ID" className="w-56" value={q} onChange={(e) => setQ(e.target.value)} />
           <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}>
             <option value="">All levels</option>
-            {levels.map((l) => <option key={l} value={l}>{l}</option>)}
+            {levels.map((l) => <option key={l} value={l}>{levelText(l)}</option>)}
           </Select>
         </div>
       </div>
@@ -291,7 +292,7 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
                       {r.id} {copied === r.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                     </button>
                   </td>
-                  <td className="pr-3 whitespace-nowrap">{r.level} · <BatchTypeName code={r.type} /></td>
+                  <td className="pr-3 whitespace-nowrap">{levelText(r.level)} · <BatchTypeName code={r.type} /></td>
                   <td className="pr-3">
                     <div className="flex items-center gap-2">
                       <div className="flex-1"><ProgressBar value={r.done} max={Math.max(r.need, 1)} tone={r.done >= r.need ? 'success' : 'warning'} label={`${r.done} of ${r.need}`} /></div>
@@ -314,7 +315,7 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
             {onBreak.map((r) => (
               <li key={r.id} className="py-1.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0">
-                  <StudentName code={r.id} className="font-medium">{displayStudentName(r.name)}</StudentName> <span className="text-xs text-fg-muted">{r.id} · {r.level} · <BatchTypeName code={r.type} /></span>
+                  <StudentName code={r.id} className="font-medium">{displayStudentName(r.name)}</StudentName> <span className="text-xs text-fg-muted">{r.id} · {levelText(r.level)} · <BatchTypeName code={r.type} /></span>
                 </span>
                 <span className="flex items-center gap-2">
                   <Badge tone="warning" title={r.breakEnd ? `Expected back ${niceDate(r.breakEnd)}` : undefined}>On break since {niceDate(r.breakStart)} · paused schedule</Badge>

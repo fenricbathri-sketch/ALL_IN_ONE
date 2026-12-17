@@ -7,6 +7,7 @@ import type { RouteContext, RouteDef } from '../core/router';
 import { isStaff } from '../core/actor';
 import { getAdmin, rpc } from '../core/supabase';
 import { buildIcs } from '../lib/ics';
+import { levelLabel, levelText } from '../../shared/levels';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-\d{2}$/;
@@ -88,7 +89,7 @@ const icsFor = (title: string, rows: SessionRow[], studentId?: string) =>
       start: s.start_time,
       end: s.end_time,
       // features/05: a compensation class is prefixed "C · "
-      summary: `${(studentId ? s.students.some((x) => x.id === studentId && x.compensation) : s.is_compensation) ? 'C · ' : ''}${s.kind === 'tournament' ? 'Tournament' : 'Chess class'} · ${s.level_name || (s.level ? `Level ${s.level}` : '')}${s.coach_name ? ` · ${s.coach_name}` : ''}`,
+      summary: `${(studentId ? s.students.some((x) => x.id === studentId && x.compensation) : s.is_compensation) ? 'C · ' : ''}${s.kind === 'tournament' ? 'Tournament' : 'Chess class'} · ${levelText(s.level_name) || (s.level ? levelLabel(s.level) : '')}${s.coach_name ? ` · ${s.coach_name}` : ''}`,
       description: s.batch_label || undefined,
     }))
   );

@@ -181,14 +181,15 @@ The migration was applied to a throw-away database and the engine's configuratio
 `web/shared/zone.ts` (the one place for dates, days and labels; the server loads the zone before a request, the browser at sign-in), and the
 field in Settings → Opening hours.
 
-**Continue here (after step 7a, 2026-12-17):**
+**Steps 7b–7d, built:** levels by number or name and short names (`web/shared/levels.ts`), first day of the week (`web/shared/week.ts`,
+`scheduler/app/engine/weeks.py`), the grand tournament's usual date, rating ranges, tournament pages hidden when tournaments are off. What
+every page needs before it prints anything is loaded once at sign-in (`web/shared/basics.ts`).
+
+**Continue here (after step 7d, 2026-12-17):**
 
 1. Read `web/.mockcheck/STEPS4_6_REPORT.md` (Gemini; the prompt is `STEPS4_6_TEST.md` beside it): the whole suites for 4a to 6, among them
    the scheduler tests on Postgres and the browser check of the new pages. None of this has been run yet. Fix what it found before anything else.
-2. The rest of step 7: **7b** `level_display` and `short_code` (one shared label function, display only); **7c** `week_starts_on` (week views,
-   weekly coach limits in the database and the engine; Monday must stay identical); **7d** `grand.date_rule`, the rating ranges, and
-   tournament pages hidden when tournaments are off; **7e** the rows of `CONFIG_COVERAGE.md` that are left (scan again first). Each setting
-   gets its field in Settings when everything follows it.
+2. The rest of step 7, **7e**: the rows of `CONFIG_COVERAGE.md` that are left (scan again first).
 3. Then step 8 (wizard and templates). Stop before step 9 and ask the owner.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)

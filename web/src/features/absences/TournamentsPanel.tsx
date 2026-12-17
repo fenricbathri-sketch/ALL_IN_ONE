@@ -15,9 +15,10 @@ import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { monthLabel } from '../schedule/shared';
 import { useAcademyConfig } from '../academy/api';
 import { useBatchTypes } from '../academy/batchTypes';
-import { levelSpan } from '../../../shared/levels';
+import { levelLabel, levelSpan } from '../../../shared/levels';
 import { TournamentInput, TournamentPlan, changeSets, clock12, shortDate, tournaments } from './api';
 import { StudentNames, StudentProfileButton } from '../students/StudentPanel';
+import { dateOfRule } from '../../../shared/week';
 
 type Kind = 'manual' | 'grand';
 
@@ -133,7 +134,7 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
 const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose: () => void; onDone: (text: string) => void }> = ({ kind, month, grand, onClose, onDone }) => {
   const groups: number[][] = kind === 'grand' ? (grand?.groups || []) : [];
   const [title, setTitle] = useState(kind === 'grand' ? 'Grand tournament' : '');
-  const [date, setDate] = useState(`${month}-15`);
+  const [date, setDate] = useState((kind === 'grand' && dateOfRule(grand?.date_rule, month)) || `${month}-15`);
   const [start, setStart] = useState(kind === 'grand' ? grand?.starts || '19:00' : '18:00');
   const [end, setEnd] = useState(kind === 'grand' ? grand?.ends || '20:30' : '19:00');
   const [levels, setLevels] = useState<number[]>([]);
@@ -202,7 +203,7 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
         <fieldset>
           <legend className="text-xs font-medium mb-1">Levels (may mix — your decision)</legend>
           <div className="flex flex-wrap gap-1.5">{activeLevels.map((n) => (
-            <Button key={n} size="sm" variant={levels.includes(n) ? 'primary' : 'secondary'} onClick={() => (setLevels(levels.includes(n) ? levels.filter((x) => x !== n) : [...levels, n].sort((a, b) => a - b)), setPlan(null))}>Level {n}</Button>
+            <Button key={n} size="sm" variant={levels.includes(n) ? 'primary' : 'secondary'} onClick={() => (setLevels(levels.includes(n) ? levels.filter((x) => x !== n) : [...levels, n].sort((a, b) => a - b)), setPlan(null))}>{levelLabel(n)}</Button>
           ))}</div>
         </fieldset>
       ) : <p className="text-sm text-fg-muted">Levels {groups.map(levelSpan).join(' and ')} play together (Academy Configuration).{others.length > 0 && ` Level${others.length > 1 ? 's' : ''} ${levelSpan(others)} keep${others.length > 1 ? '' : 's'} their classes.`}</p>}

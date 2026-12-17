@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, LockedScreen,
 import { displayCoachName } from '../../shared/names';
 import { useLatest } from '../lib/useLatest';
 import { academyToday, zoned, zoneLabel } from '../../shared/zone';
+import { levelLabel } from '../../shared/levels';
 type LockKey = 'fees' | 'records' | 'contacts';
 
 /**
@@ -250,7 +251,7 @@ export const AuditPage: React.FC = () => {
                       {/* Group I, I2: Mark as learned / Undo — Student ID, concept and level */}
                       {/^student\.topic_(marked_learned|mark_undone)$/.test(r.action) && r.details && (
                         <div className="text-xs text-fg mt-0.5">
-                          Student ID {String(r.details.student_code || '—')} · {r.details.other ? 'Other: ' : ''}{String(r.details.concept || '')} · Level {String(r.details.level ?? '')}
+                          Student ID {String(r.details.student_code || '—')} · {r.details.other ? 'Other: ' : ''}{String(r.details.concept || '')} · {levelLabel(String(r.details.level ?? ''))}
                           {r.details.marked_on ? ` · learned on ${String(r.details.marked_on)}` : ''}{r.details.note ? ` · “${String(r.details.note)}”` : ''}
                         </div>
                       )}

@@ -20,6 +20,7 @@ import { apiFetch } from '../lib/api';
 import { useAcademyLogo, useAcademyName } from '../lib/branding';
 import { AcademyMark } from '../components/BoardMark';
 import { PageLoading } from './lazyPage';
+import { hasTournaments } from '../../shared/basics';
 
 /** Bottom-bar label: "My workspace" → "Workspace". */
 const shortLabel = (label: string) => {
@@ -80,7 +81,7 @@ export const AppShell: React.FC = () => {
   }, []);
 
   const items = useMemo(
-    () => (isStaff ? STAFF_NAV.filter((i) => (!i.coachOnly || isCoach) && (!i.superAdminOnly || profile?.role === 'super_admin')
+    () => (isStaff ? STAFF_NAV.filter((i) => (!i.tournaments || hasTournaments()) && (!i.coachOnly || isCoach) && (!i.superAdminOnly || profile?.role === 'super_admin')
       && (!i.approverOnly || canApprove) && (!i.notApprover || !canApprove)
       && !(i.path === '/fees' && settings?.fees_module_enabled === false)) : COACH_NAV),
     [isStaff, isCoach, canApprove, profile?.role, settings?.fees_module_enabled]

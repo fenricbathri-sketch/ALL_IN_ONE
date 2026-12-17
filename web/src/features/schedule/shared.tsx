@@ -24,12 +24,8 @@ export const monthLabel = (month: string) => {
   return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 };
 export const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
-/** Monday of the week containing iso. */
-export const weekStart = (iso: string) => {
-  const d = new Date(`${iso}T12:00:00`);
-  const dow = (d.getDay() + 6) % 7;
-  return addDays(iso, -dow);
-};
+/** The first day of the academy's week that has this date. */
+export { weekStart } from '../../../shared/week';
 
 /** "07:00 PM" → minutes since midnight, for sorting. */
 export function slotMinutes(slot: string): number {

@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Drawer, PercentBadge, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/cx';
 import { displayCoachName } from '../../../shared/names';
-import { levelCode, levelTitle } from '../../../shared/levels';
+import { levelCode, levelLabel, levelTitle } from '../../../shared/levels';
 import { resetCoachCache, useCoaches, type CoachOption } from '../schedule/lookups';
 import { CoachRuleForm, type Coach as CoachRulesRow } from './CoachRules';
 import { coachAtt, type CoachPeriod } from '../coachAttendance/api';
@@ -108,7 +108,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
 
   const name = found ? displayCoachName(found.full_name, found.name_keep_exact) : displayCoachName(coach);
   const levelName = (n: number | null, fallback?: string | null) =>
-    n === null ? fallback || '—' : config?.levels.find((l) => l.number === n)?.name || fallback || `Level ${n}`;
+    n === null ? fallback || '—' : config?.levels.find((l) => l.number === n)?.name || fallback || levelLabel(n);
   const tier = (rules?.default_tier || 'NORMAL') as Tier;
   const load = classes?.total ?? null;
   const min = rules?.monthly_min ?? null;

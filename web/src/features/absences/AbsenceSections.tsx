@@ -20,6 +20,7 @@ import { ChartCard, RecoveryDonut } from '../../components/charts';
 import { recoveryOf, Recovery } from '../../../shared/operational';
 import { monthLabel } from '../schedule/shared';
 import { academyToday } from '../../../shared/zone';
+import { levelLabel } from '../../../shared/levels';
 
 export type AbsenceSection = 'absences' | 'on_hold' | 'holiday';
 type Toast = { id: number; text: string; tone: 'success' | 'danger'; undo?: () => Promise<void> };
@@ -117,7 +118,7 @@ export const AbsenceSections: React.FC<{ section: AbsenceSection; month: string;
         <div className="flex-1 min-w-48 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <StudentName id={c.student_id}><PersonName kind="student" name={c.student_name} code={c.student_code} className="font-medium" /></StudentName>
-            {c.level && <Badge>Level {c.level}</Badge>}
+            {c.level && <Badge>{levelLabel(c.level)}</Badge>}
             {c.kind === 'holiday' ? <Badge tone="warning">Holiday</Badge> : <Badge tone="danger">Absent</Badge>}
             {c.previous_case_id && <Badge tone="warning" title="The student also missed the C class given for an earlier absence">Missed a C class</Badge>}
             {c.remind_on && <Badge tone={c.remind_on <= academyToday() ? 'danger' : 'neutral'}>Remind {shortDate(c.remind_on)}</Badge>}

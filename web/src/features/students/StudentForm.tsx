@@ -23,6 +23,7 @@ import { lifecycle } from './lifecycle';
 import { apiFetch } from '../../lib/api';
 import { EMPTY_PREFS, PreferredTimes, TimePrefs } from './PreferredTimes';
 import { academyZone, zoneLabel } from '../../../shared/zone';
+import { levelForRating, levelLabel } from '../../../shared/levels';
 
 /** Time zones for the Clevermate details (every date of the student actions is an academy date). */
 export const TIME_ZONES: [string, string][] = [
@@ -113,6 +114,8 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
   }, [editing]);
 
   const levels = useMemo(() => (config?.levels || []).filter((l) => l.active || String(l.number) === f.level), [config, f.level]);
+  const ratings = [f.fide_classical, f.fide_rapid, f.fide_blitz].map(Number).filter((r) => r > 0);
+  const fitting = levelForRating(config?.levels || [], ratings.length ? Math.max(...ratings) : null);
   const morningOn = Boolean(config?.morning.enabled);
   const oneOnOne = types.list.find((b) => b.one_on_one);
 
@@ -231,8 +234,11 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
           <Field label="Level" htmlFor="sf-level" required error={errors.level}>
             <Select id="sf-level" value={f.level} onChange={(e) => set('level', e.target.value)} invalid={!!errors.level}>
               <option value="">Choose a level</option>
-              {levels.map((l) => <option key={l.number} value={l.number}>Level {l.number} · {l.name}</option>)}
+              {levels.map((l) => <option key={l.number} value={l.number}>{levelLabel(l.number, l.name)}</option>)}
             </Select>
+            {!editing && fitting !== null && String(fitting) !== f.level && (
+              <Button size="sm" variant="ghost" className="mt-1" onClick={() => set('level', String(fitting))}>Use {levelLabel(fitting)}: it fits the rating</Button>
+            )}
           </Field>
           <Field label="Batch type" htmlFor="sf-bt" required error={errors.batch_type}>
             <Select id="sf-bt" value={f.batch_type} onChange={(e) => set('batch_type', e.target.value)} invalid={!!errors.batch_type}>

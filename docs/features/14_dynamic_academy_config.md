@@ -33,8 +33,8 @@ Value in the last column = Clevermate standard.
 |---|---|---|---|
 | `mode` | How classes are held | `online`, `offline`, `hybrid` | `online` |
 | `timezone` | What "today" and every printed time follow, in the engine, the database, the server and the pages (Settings → Opening hours). Class times are stored as written and never shift | any IANA zone | `Asia/Kolkata` |
-| `week_starts_on` | First day of a week in week views and weekly limits | 0 Monday … 6 Sunday | 0 |
-| `level_display` | How a level is shown | `number` ("Level 3", "L3"), `name` ("Beginner") | `number` |
+| `week_starts_on` | First day of a week in week views, the spread of classes over a month and a coach's most classes a week. Class reports and Coach attendance always run Sunday to Saturday (question 103) | 0 Monday … 6 Sunday | 0 |
+| `level_display` | How a level is shown on every page, in calendars and Excel files. The sentences the engine and the database write keep "Level 3" | `number` ("Level 3", "L3"), `name` ("Beginner") | `number` |
 | `template_key` | The template the academy started from | a template key | `clevermate_standard` |
 | `setup_done` | The setup wizard was finished or skipped | yes / no | yes |
 
@@ -47,7 +47,7 @@ The academy's name stays in Settings → Academy (`app_settings.academy_name`).
 | `number` | Stable key, never changes | 1–10 |
 | `name`, `short_code` | Shown names ("Tactics Starter", "L3"). No two levels have the same short name; empty = `L` + number | the curriculum's names, `L1`–`L10` |
 | `sort_order` | Order in every list; also what "next level" means | 1–10 |
-| `rating_min`, `rating_max` | Suggests a level for a new student | empty |
+| `rating_min`, `rating_max` | The form for a new student suggests the level its FIDE rating fits | empty |
 | `isolated` | Never shares a class with another level | 1 and 2 |
 | `tournament_day` | `sunday` = plays the regular tournaments, `none` = does not | 3–10 `sunday` |
 | `tournament_group` | Levels with the same number play together | empty (each its own) |
@@ -140,7 +140,7 @@ weeks that share the most students belong together (`weekly_tracks`). So next mo
 | `sunday_slots`, `min_size`, `max_size`, `batch_types` | Start times, players, who plays | 9:00, 10:00, 11:00; 2–20; all |
 | `every_sunday`, `per_student_per_month` | Every Sunday of the month, or at most this many a month for each student (empty = no limit) | yes, empty |
 | `coordinator_*`, `excluded_profile_ids`, `lowest_priority_profile_ids` | Who runs them | none |
-| `grand` | `enabled`, `groups`, `starts`, `ends`, `date_rule` (`by_hand` or e.g. last Saturday) | on, 3–6 and 7–10, 19:00–20:30, by hand |
+| `grand` | `enabled`, `groups`, `starts`, `ends`, `date_rule` (the date the form suggests: `by_hand` = none, or e.g. `last_saturday`) | on, 3–6 and 7–10, 19:00–20:30, by hand |
 
 A class on any day can be marked "Tournament class" by hand while the master switch is on.
 
@@ -219,6 +219,5 @@ The check is `app_private.cfg_check_not_built`; building one means taking its pa
   none can point at nothing. Time limits (`advanced`) are changed by a Super Admin only.
 - **Going back to an older version** fills the draft (`configFromVersion` in `web/shared/academyConfig.ts`); it is then checked and saved like
   any change. What the old version does not know keeps its value. A level or batch type added since is hidden. Level names and engine rules stay.
-- **Not on the page, because nothing follows them yet:** first day of the week, level shown as number or name, short level names,
-  rating ranges, the grand tournament's date rule, online / offline, "a tournament counts as a class" (it always does).
+- **Not on the page, because nothing follows them:** online / offline, "a tournament counts as a class" (it always does).
 - The browser can't ask the database for the document any more (it has the engine rules in it); a coach's page gets it without them.

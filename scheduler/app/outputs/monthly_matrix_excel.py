@@ -1,4 +1,5 @@
 from app.config import active_config
+from app.outputs.level_names import shown
 import io
 import re
 import calendar
@@ -190,7 +191,7 @@ def generate_monthly_matrix_excel(
         c3.border = thin_border
 
         # Col 4: Level
-        c4 = ws.cell(row=cur_row, column=4, value=s.student_level)
+        c4 = ws.cell(row=cur_row, column=4, value=shown(s.student_level))
         c4.font = font_regular
         c4.alignment = align_left
         c4.border = thin_border

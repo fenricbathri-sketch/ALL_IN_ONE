@@ -5,6 +5,7 @@ import { Badge, Drawer, EmptyState } from '../../components/ui';
 import { DobIssue, shortDateOf } from '../../../shared/ageSegregation';
 import type { AgeRosterRow } from './api';
 import { studentName } from './StudentRows';
+import { levelLabel } from '../../../shared/levels';
 
 export const DobDrawer: React.FC<{ open: boolean; onClose: () => void; students: DobIssue<AgeRosterRow>[] }> = ({ open, onClose, students }) => (
   <Drawer
@@ -23,7 +24,7 @@ export const DobDrawer: React.FC<{ open: boolean; onClose: () => void; students:
             <div className="min-w-0">
               <p className="text-sm font-medium text-fg">{studentName(s)}</p>
               <p className="text-xs text-fg-muted">
-                {[s.student_code, s.level ? `Level ${s.level}` : '', s.date_of_birth ? `Saved: ${shortDateOf(s.date_of_birth)}` : ''].filter(Boolean).join(' · ')}
+                {[s.student_code, s.level ? levelLabel(s.level) : '', s.date_of_birth ? `Saved: ${shortDateOf(s.date_of_birth)}` : ''].filter(Boolean).join(' · ')}
               </p>
             </div>
             <div className="flex items-center gap-3">

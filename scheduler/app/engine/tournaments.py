@@ -208,9 +208,10 @@ def trim_evenly(classes: List[Any], sid: str, keep: int) -> None:
     excess = len(mine) - max(0, keep)
     if excess <= 0:
         return
+    from app.engine.weeks import week_number
     by_week = defaultdict(list)
     for c in mine:
-        by_week[date.fromisoformat(c.date).isocalendar()[1]].append(c)
+        by_week[week_number(date.fromisoformat(c.date))].append(c)
     for _ in range(excess):
         wk = max(by_week, key=lambda w: (len(by_week[w]), w))
         victim = by_week[wk].pop()

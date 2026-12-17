@@ -16,6 +16,7 @@ import { CoachName } from '../../coaches/CoachPanel';
 import { BatchTypeName } from '../../academy/batchTypes';
 import { useCoaches } from '../lookups';
 import { StudentName, StudentNames } from '../../students/StudentPanel';
+import { levelText } from '../../../../shared/levels';
 
 export type MoreId = 'issues' | 'deleted_classes' | 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge' | 'trainer';
 export const MORE_TITLES: Record<MoreId, string> = {
@@ -431,7 +432,7 @@ const TrainerAssignment: React.FC<{ month: string; onChanged: () => void }> = ({
               <li key={r.item.id} className="py-2 flex items-start gap-2">
                 <input type="checkbox" className="mt-1" checked={sel.has(r.item.id)} onChange={() => setSel((s) => { const x = new Set(s); x.has(r.item.id) ? x.delete(r.item.id) : x.add(r.item.id); return x; })} />
                 <span className="flex-1">
-                  <StudentName code={r.item.student_id} className="font-medium">{displayStudentName(r.item.student_name)}</StudentName> <span className="text-fg-muted">· {r.item.level} · missing {r.item.needed}</span>
+                  <StudentName code={r.item.student_id} className="font-medium">{displayStudentName(r.item.student_name)}</StudentName> <span className="text-fg-muted">· {levelText(r.item.level)} · missing {r.item.needed}</span>
                   <span className="block text-xs text-fg-muted">{r.option.pattern_text || r.option.title} — covers {r.option.classes_covered} of {r.item.needed}{r.option.needs_ok ? ' · needs your OK' : ''}</span>
                 </span>
                 {!r.option.is_complete && <Badge tone="warning">Partial</Badge>}

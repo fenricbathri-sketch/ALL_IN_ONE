@@ -19,6 +19,7 @@ import { monthLabel, todayISO } from '../schedule/shared';
 import { Booked, CompensationRequest, GivenClass, RequestStatus, compensation, timingsToAvailability } from './api';
 import { FindTarget, RequestDialog } from './RequestDialog';
 import { SuggestionsDialog } from './SuggestionsDialog';
+import { levelLabel, levelText } from '../../../shared/levels';
 
 const STATUS: Record<RequestStatus, { label: string; tone: BadgeTone; hint: string }> = {
   pending: { label: 'Pending', tone: 'warning', hint: 'Nothing has been given yet.' },
@@ -216,7 +217,7 @@ const RequestCard: React.FC<{
           <div className="flex flex-wrap items-center gap-1.5">
             <StudentName id={r.student_id}><span className="font-medium">{r.student_name}</span></StudentName>
             {r.student_code && <span className="text-xs text-fg-muted font-mono">{r.student_code}</span>}
-            {r.level != null && <Badge>Level {r.level}</Badge>}
+            {r.level != null && <Badge>{levelLabel(r.level)}</Badge>}
             <Badge tone="neutral">{monthLabel(r.scheduling_month)}</Badge>
             <Badge tone={st.tone} title={st.hint}>{st.label}</Badge>
             {r.sunday_override && <Badge tone="warning" title="Sunday times are allowed for this request">Sunday override</Badge>}
@@ -260,7 +261,7 @@ const GivenRow: React.FC<{ s: GivenClass; cancelled: boolean; onMove: () => void
     <li className={`flex flex-wrap items-center gap-2 rounded border border-border px-2.5 py-1.5 text-sm ${active ? 'bg-surface' : 'bg-surface-muted text-fg-muted'}`}>
       <div className={`flex-1 min-w-48 ${active ? '' : 'line-through decoration-fg-subtle'}`}>
         <span className="font-medium">{shortDate(s.date)}</span> <span className="tabular-nums">{clock12(s.start_time)}</span> · {displayCoachName(s.coach_name)}
-        <span className="text-fg-muted"> · {s.level} · {s.origin === 'existing_vacant' ? 'joined a class' : 'new class'}</span>
+        <span className="text-fg-muted"> · {levelText(s.level)} · {s.origin === 'existing_vacant' ? 'joined a class' : 'new class'}</span>
       </div>
       {active ? (
         <>

@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Toggle } from '../../../components/ui';
 import type { LevelConfig } from '../../../../shared/academyConfig';
 import { MAX_LEVEL } from '../../../../shared/levels';
-import { ErrorLine, numOrEmpty, SetupCard } from './parts';
+import { Choice, ErrorLine, numOrEmpty, SetupCard } from './parts';
 
 const NUMBERS = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1);
 
@@ -34,6 +34,13 @@ export const LevelsCard: React.FC<SetupCard & { saved: number[] }> = ({ draft, u
       <CardHeader title="Levels"
         subtitle={<>In the order a student climbs them. Rename a level or edit its topics in <Link className="underline" to="/curriculum">Curriculum</Link>. A level that is no longer used is hidden, never deleted: old records keep it.</>} />
       {err('levels') && <Alert tone="danger">{err('levels')}</Alert>}
+      {draft.basics && (
+        <div className="mb-3">
+          <Choice label="How a level is shown" value={draft.basics.level_display} onChange={(v) => up((d) => void (d.basics!.level_display = v))}
+            options={[{ id: 'number', name: 'By number', text: 'Level 3, with the name beside it where there is room.' }, { id: 'name', name: 'By name', text: 'Only the name. Messages the engine writes still say Level 3.' }]} />
+          <ErrorLine>{err('basics.level_display')}</ErrorLine>
+        </div>
+      )}
       <ul className="divide-y divide-border">
         {levels.map((l, i) => (
           <li key={l.number} className="py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -52,8 +59,17 @@ export const LevelsCard: React.FC<SetupCard & { saved: number[] }> = ({ draft, u
             </Select>
             <Input aria-label={`Level ${l.number} tournament group`} type="number" min={1} max={20} placeholder="Group" className="w-24"
               value={l.tournament_group ?? ''} disabled={l.tournament_day === 'none'} onChange={(e) => edit(l.number, (x) => void (x.tournament_group = numOrEmpty(e.target.value)))} />
+            <Input aria-label={`Level ${l.number} short name`} className="w-20" maxLength={6} placeholder={`L${l.number}`} title="Short name in narrow tables"
+              value={l.short_code === `L${l.number}` ? '' : l.short_code ?? ''} onChange={(e) => edit(l.number, (x) => void (x.short_code = e.target.value.trim()))} />
+            <span className="flex items-center gap-1 text-xs text-fg-muted" title="The student form suggests this level for a rating in the range">
+              Rating
+              {(['rating_min', 'rating_max'] as const).map((k) => (
+                <Input key={k} aria-label={`Level ${l.number} ${k === 'rating_min' ? 'lowest' : 'highest'} rating`} type="number" min={0} max={3500} className="w-20" placeholder={k === 'rating_min' ? 'from' : 'to'}
+                  value={l[k] ?? ''} onChange={(e) => edit(l.number, (x) => void (x[k] = numOrEmpty(e.target.value)))} />
+              ))}
+            </span>
             <Toggle checked={l.active} onChange={(v) => edit(l.number, (x) => void (x.active = v))} label={<span className="text-xs font-normal">{l.active ? 'In use' : 'Hidden'}</span>} />
-            {['number', 'name', 'sort_order', 'tournament_day', 'tournament_group', 'short_code', 'rating'].map((k) => <ErrorLine key={k}>{err(`levels.${l.number}.${k}`)}</ErrorLine>)}
+            {['number', 'name', 'sort_order', 'tournament_day', 'tournament_group', 'short_code', 'rating', 'rating_min', 'rating_max'].map((k) => <ErrorLine key={k}>{err(`levels.${l.number}.${k}`)}</ErrorLine>)}
           </li>
         ))}
       </ul>

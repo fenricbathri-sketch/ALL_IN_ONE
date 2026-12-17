@@ -5,6 +5,7 @@ import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { AgedStudent, categoryLabel, shortDateOf } from '../../../shared/ageSegregation';
 import { StudentName } from '../students/StudentPanel';
 import type { AgeRosterRow } from './api';
+import { levelLabel } from '../../../shared/levels';
 
 export type Student = AgedStudent<AgeRosterRow>;
 
@@ -30,7 +31,7 @@ export const StudentRows: React.FC<{
     ...(showCutoffAge
       ? [{ key: 'cut', header: 'Age on cutoff', className: 'w-[10%]', align: 'right' as const, sortValue: (s: Student) => s.age_on_cutoff, render: (s: Student) => (s.age_on_cutoff < 0 ? 'Not born' : s.age_on_cutoff) }]
       : []),
-    { key: 'level', header: 'Level', className: 'w-[8%]', sortValue: (s) => s.level, render: (s) => (s.level ? <span title={s.level_name || undefined}>Level {s.level}</span> : '—') },
+    { key: 'level', header: 'Level', className: 'w-[8%]', sortValue: (s) => s.level, render: (s) => (s.level ? <span title={s.level_name || undefined}>{levelLabel(s.level)}</span> : '—') },
     {
       key: 'batch',
       header: 'Batch',

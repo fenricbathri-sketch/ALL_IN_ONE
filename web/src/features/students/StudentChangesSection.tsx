@@ -20,6 +20,7 @@ import { StudentName } from './StudentPanel';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useLatest } from '../../lib/useLatest';
 import { zoneLabel } from '../../../shared/zone';
+import { levelLabel } from '../../../shared/levels';
 
 const ORDER: TicketKind[] = ['break_end_reached', 'break_ends_soon', 'resume_reassign', 'conversion_pending', 'preference_change'];
 const TONE: Record<TicketKind, 'danger' | 'warning' | 'primary' | 'neutral'> = {
@@ -144,7 +145,7 @@ export const StudentChangesSection: React.FC<{ onCount?: (n: number) => void }> 
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={TONE[t.kind]}>{TICKET_LABEL[t.kind]}</Badge>
                       <StudentName id={t.student_id} className="font-medium"><PersonName kind="student" name={t.full_name} keepExact={t.name_keep_exact} code={t.student_code} /></StudentName>
-                      <span className="text-xs text-fg-muted">Level {t.level}{t.due_on ? ` · ${niceDate(t.due_on)}` : ''}</span>
+                      <span className="text-xs text-fg-muted">{levelLabel(t.level)}{t.due_on ? ` · ${niceDate(t.due_on)}` : ''}</span>
                     </div>
                     <p className="text-sm text-fg-muted mt-1">{detail(t)}</p>
                   </div>

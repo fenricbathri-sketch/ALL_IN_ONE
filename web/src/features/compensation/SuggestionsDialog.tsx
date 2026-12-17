@@ -13,6 +13,7 @@ import { clock12, shortDate } from '../absences/api';
 import { monthLabel } from '../schedule/shared';
 import { Booked, CompensationRequest, ScanResult, Suggestion, compensation } from './api';
 import type { FindTarget } from './RequestDialog';
+import { levelLabel, levelNumber, levelText } from '../../../shared/levels';
 
 const TIER_TEXT: Record<Suggestion['tier'], string> = { existing_coach: 'Own coach', other_coach: 'Another coach', fallback: 'Fallback coach' };
 
@@ -44,7 +45,7 @@ export const SuggestionRow: React.FC<{
           {s.needs_ok && <Badge tone="warning" title={s.confirmation_prompt || 'One level apart — needs your OK'}>One level apart</Badge>}
         </div>
         <div className="text-fg-muted flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-          <span>{s.level} · {s.batch_type_name}</span>
+          <span>{levelText(s.level)} · {s.batch_type_name}</span>
           <span className="inline-flex items-center gap-1">
             {displayCoachName(s.coach_name)}
             <Badge tone={s.coach_role === 'existing' ? 'success' : 'neutral'}>{s.coach_role === 'existing' ? 'Existing coach' : 'Alternative coach'}</Badge>
@@ -173,7 +174,7 @@ export const SuggestionsDialog: React.FC<{
         {scan && (
           <>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Badge>Level {scan.student.level.replace(/\D+/g, '') || scan.student.level}</Badge>
+              <Badge>{levelLabel(levelNumber(scan.student.level) ?? scan.student.level)}</Badge>
               <Badge tone="primary">{scan.student.batch_type_name}</Badge>
               <span className="text-fg-muted">
                 {scan.student.existing_coach_name ? `Existing coach ${displayCoachName(scan.student.existing_coach_name)}` : 'No existing coach'}

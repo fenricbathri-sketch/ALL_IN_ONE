@@ -1,5 +1,6 @@
 from typing import List, Dict, Any
 from app.branding import ACADEMY_NAME
+from app.outputs.level_names import shown
 from app.config import fallback_level, main_batch_type
 from app.engine import clock
 from datetime import datetime
@@ -173,7 +174,7 @@ def generate_student_ics(student_id_or_name: str, scheduled_classes: List[Dict[s
         date_str = cls.get("date", "2026-08-24")
         time_slot = cls.get("time_slot", "05:00 PM - 06:00 PM")
         class_id = cls.get("class_id", "CLS_UNKNOWN")
-        level = cls.get("student_level", fallback_level("Basic 1"))
+        level = shown(cls.get("student_level", fallback_level("Basic 1")))
         batch_type = cls.get("batch_type", main_batch_type())
         coach_name = cls.get("coach_name", "Assigned Coach")
 

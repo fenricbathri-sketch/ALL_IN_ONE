@@ -29,6 +29,7 @@ import { Meter } from '../components/charts';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { BatchTypeName } from '../features/academy/batchTypes';
 import { academyZone } from '../../shared/zone';
+import { levelLabel, levelText } from '../../shared/levels';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -114,7 +115,7 @@ export const StudentProfilePage: React.FC = () => {
         ) : (
           <span className="w-14 h-14 rounded-full bg-surface-muted flex items-center justify-center text-fg-subtle" aria-hidden><User className="w-6 h-6" /></span>
         )}
-        <Badge tone="primary">Level {p.level}{p.level_unresolved ? ' (to confirm)' : ''}</Badge>
+        <Badge tone="primary">{levelLabel(p.level)}{p.level_unresolved ? ' (to confirm)' : ''}</Badge>
         {p.batch_type && <Badge><BatchTypeName code={p.batch_type} /></Badge>}
         <Badge tone={p.status === 'current' ? 'success' : 'neutral'}>{p.status === 'current' ? 'Current' : `Past · left ${niceDate(p.left_on)}`}</Badge>
         <LifecycleBadge status={life?.status || null} fallback={p.status} />
@@ -226,7 +227,7 @@ const ScheduleTab: React.FC<{ id: string }> = ({ id }) => {
                   {s.kind === 'tournament' && <span className="ml-1" title={s.tournament?.label || 'Tournament'}><Trophy className="w-3.5 h-3.5 inline-block align-[-2px]" aria-hidden /></span>}
                   {me?.compensation && <Badge tone="success" className="ml-1" title={`Compensation for ${me.compensation.missed_label || 'a missed class'}`}>C</Badge>}
                 </span>
-                <span className="flex items-center gap-2"><span className="text-fg-muted">{s.coach_name} · {s.batch_label || s.level_name}</span><StatusBadge s={statusOf.get(s.session_key)} /></span>
+                <span className="flex items-center gap-2"><span className="text-fg-muted">{s.coach_name} · {s.batch_label || levelText(s.level_name)}</span><StatusBadge s={statusOf.get(s.session_key)} /></span>
               </li>
             );
           })}
@@ -255,7 +256,7 @@ const ProgressTab: React.FC<{ id: string }> = ({ id }) => {
           const pct = l.total ? Math.round((100 * l.covered) / l.total) : 0;
           return (
             <Card key={l.level} className={l.level === p.current_level ? 'border-primary-300' : ''}>
-              <CardHeader title={`Level ${l.level} · ${l.name}`} subtitle={l.level === p.current_level ? 'Current level' : undefined} action={<Badge tone={pct >= 80 ? 'success' : 'neutral'}>{pct}% ready</Badge>} />
+              <CardHeader title={levelLabel(l.level, l.name)} subtitle={l.level === p.current_level ? 'Current level' : undefined} action={<Badge tone={pct >= 80 ? 'success' : 'neutral'}>{pct}% ready</Badge>} />
               <ProgressBar value={l.covered} max={l.total || 1} tone={pct >= 80 ? 'success' : 'primary'} />
               <ul className="mt-3 text-xs space-y-0.5">
                 {l.topics.map((tp: any, i: number) => <li key={i} className={tp.covered ? 'text-fg' : 'text-fg-subtle'}>{tp.covered ? '✓' : '○'} {tp.name}</li>)}

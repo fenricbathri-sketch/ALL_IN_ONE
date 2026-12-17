@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Fiel
 import type { BadgeTone } from '../../components/ui/Badge';
 import { apiFetch } from '../../lib/api';
 import { Curriculum, fetchCurriculum } from '../../lib/curriculum';
+import { levelLabel } from '../../../shared/levels';
 
 interface Topic { topic_id: string; name: string; position: number; status: 'done' | 'waiting' | 'continuing' | 'missed' | 'remaining'; done_on: string | null; done_by: string | null; missed_on: string | null }
 interface Mark { id: string; topic_id: string | null; concept: string; level: number; other: boolean; marked_on: string; note: string | null; by: string | null; at: string; undone_at: string | null; undone_by: string | null; undo_reason: string | null }
@@ -53,7 +54,7 @@ export const SyllabusCard: React.FC<{ studentId: string }> = ({ studentId }) => 
   return (
     <Card>
       <CardHeader
-        title={`Syllabus · Level ${s.current_level} – ${s.level_name}`}
+        title={`Syllabus · ${levelLabel(s.current_level, s.level_name, ' – ')}`}
         subtitle={`${s.done} of ${s.total} topics done (${pct}%)${s.level_since ? ` · at this level since ${dmy(s.level_since)}` : ''} · any order · “Other” never counts`}
         action={<Button size="sm" icon={<CheckCircle2 className="w-4 h-4" />} onClick={() => setMarking(true)}>Mark as learned</Button>}
       />
@@ -79,7 +80,7 @@ export const SyllabusCard: React.FC<{ studentId: string }> = ({ studentId }) => 
 
       {s.extra.length > 0 && (
         <Section title="Extra topics (from other levels; not in the %)">
-          {s.extra.map((x) => <li key={x.topic_id}>{x.name} <span className="text-fg-muted">· Level {x.level} · {dmy(x.done_on)}{x.removed ? ' · removed from syllabus' : ''}</span></li>)}
+          {s.extra.map((x) => <li key={x.topic_id}>{x.name} <span className="text-fg-muted">· {levelLabel(x.level)} · {dmy(x.done_on)}{x.removed ? ' · removed from syllabus' : ''}</span></li>)}
         </Section>
       )}
       {s.other.length > 0 && (
@@ -89,7 +90,7 @@ export const SyllabusCard: React.FC<{ studentId: string }> = ({ studentId }) => 
       )}
       {s.removed.length > 0 && (
         <Section title="Learned, later removed from the syllabus">
-          {s.removed.map((x, i) => <li key={i}>{x.name} <span className="text-fg-muted">· Level {x.level} · {dmy(x.done_on)}</span></li>)}
+          {s.removed.map((x, i) => <li key={i}>{x.name} <span className="text-fg-muted">· {levelLabel(x.level)} · {dmy(x.done_on)}</span></li>)}
         </Section>
       )}
       {s.marks.length > 0 && (
@@ -97,7 +98,7 @@ export const SyllabusCard: React.FC<{ studentId: string }> = ({ studentId }) => 
           {s.marks.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className={m.undone_at ? 'line-through text-fg-subtle' : ''}>
-                {m.other ? `Other: ${m.concept}` : m.concept} <span className="text-fg-muted">· Level {m.level} · marked learned by {m.by || 'an Admin'}, {dmy(m.marked_on)}{m.note ? ` · “${m.note}”` : ''}</span>
+                {m.other ? `Other: ${m.concept}` : m.concept} <span className="text-fg-muted">· {levelLabel(m.level)} · marked learned by {m.by || 'an Admin'}, {dmy(m.marked_on)}{m.note ? ` · “${m.note}”` : ''}</span>
                 {m.undone_at && <span className="text-fg-muted no-underline"> · undone by {m.undone_by || 'an Admin'}{m.undo_reason ? ` (${m.undo_reason})` : ''}</span>}
               </span>
               {!m.undone_at && <Button size="sm" variant="ghost" icon={<Undo2 className="w-3.5 h-3.5" />} onClick={() => setUndo(m)}>Undo</Button>}
@@ -201,7 +202,7 @@ export const MarkDialog: React.FC<{ s: Syllabus; studentId: string; activeTopicI
           <Field label="Level" htmlFor="mark-level">
             <Select id="mark-level" value={String(level)} onChange={(e) => { setLevel(Number(e.target.value)); setTopic(''); }}>
               {(cur?.levels || [{ level_number: s.current_level, name: s.level_name }]).map((l) => (
-                <option key={l.level_number} value={l.level_number}>Level {l.level_number} – {l.name}{l.level_number === s.current_level ? ' (current)' : ''}</option>
+                <option key={l.level_number} value={l.level_number}>{levelLabel(l.level_number, l.name, ' – ')}{l.level_number === s.current_level ? ' (current)' : ''}</option>
               ))}
             </Select>
           </Field>

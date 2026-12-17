@@ -22,6 +22,7 @@ import { monthLabel } from './shared';
 import { StudentName } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { levelLabel } from '../../../shared/levels';
 
 interface Entry {
   id: string; student_id: string; student_code: string | null; name: string; level: number | null; batch_type: string | null;
@@ -208,7 +209,7 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
                       <span className="min-w-0">
                         <span className="text-fg-muted mr-2">{i + 1}.</span><b><StudentName id={e.student_id}>{e.name}</StudentName></b>
                         {e.student_code && <span className="ml-1 text-xs text-fg-muted font-mono">{e.student_code}</span>}
-                        <span className="ml-2 text-xs text-fg-muted">Level {e.level ?? '—'} · asked {fmtDate(e.requested_at)}</span>
+                        <span className="ml-2 text-xs text-fg-muted">{levelLabel(e.level ?? '—')} · asked {fmtDate(e.requested_at)}</span>
                         {e.note && <span className="block text-xs text-fg-muted">{e.note}</span>}
                       </span>
                       <span className="flex items-center gap-2">

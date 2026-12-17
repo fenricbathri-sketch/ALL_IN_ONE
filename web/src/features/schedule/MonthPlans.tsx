@@ -13,6 +13,7 @@ import { StudentName, StudentNames } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useBatchTypes } from '../academy/batchTypes';
 import { zoned, zoneLabel } from '../../../shared/zone';
+import { levelText } from '../../../shared/levels';
 
 /**
  * Month plans: the protected (absolute) schedule of each month. Upload → draft → activate; generate next
@@ -346,7 +347,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }>
           <Input aria-label="Search the plan" placeholder={view === 'students' ? 'Search student or ID' : 'Search coach, batch, date, student'} className="w-64" value={q} onChange={(e) => setQ(e.target.value)} />
           <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}>
             <option value="">All levels</option>
-            {levels.map((l) => <option key={l} value={l}>{l}</option>)}
+            {levels.map((l) => <option key={l} value={l}>{levelText(l)}</option>)}
           </Select>
         </div>
       )}

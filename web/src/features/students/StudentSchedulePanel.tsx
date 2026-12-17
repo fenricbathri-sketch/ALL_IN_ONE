@@ -12,6 +12,7 @@ import { getTodayString } from '../../lib/dateUtils';
 import { monthOf } from '../schedule/shared';
 import { ActionStudent, LifecycleBadge, StudentActions } from './StudentActions';
 import { StudentLifecycleInfo, lifecycle, niceDate } from './lifecycle';
+import { levelLabel } from '../../../shared/levels';
 
 const STATUS_TEXT: Record<string, string> = { active: 'Active', resumed: 'Ended (student back)', cancelled: 'Cancelled' };
 
@@ -73,10 +74,10 @@ export const StudentSchedulePanel: React.FC<{ student: ActionStudent; onChanged:
         <Card>
           <CardHeader title="Level" subtitle="A level change re-checks their upcoming classes; the history is kept. The Student ID does not change." />
           <div className="grid sm:grid-cols-3 gap-2 items-end">
-            <Field label={`Now Level ${student.level}`} htmlFor="lv-to">
+            <Field label={`Now ${levelLabel(student.level)}`} htmlFor="lv-to">
               <Select id="lv-to" value={level.to} onChange={(e) => setLevel({ ...level, to: e.target.value })}>
                 <option value="">Change to…</option>
-                {(config?.levels || []).filter((l) => l.active && l.number !== student.level).map((l) => <option key={l.number} value={`Level ${l.number}`}>Level {l.number} · {l.name}</option>)}
+                {(config?.levels || []).filter((l) => l.active && l.number !== student.level).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}</option>)}
               </Select>
             </Field>
             <Field label="Reason" htmlFor="lv-why"><Input id="lv-why" value={level.reason} placeholder="e.g. passed the level test" onChange={(e) => setLevel({ ...level, reason: e.target.value })} /></Field>

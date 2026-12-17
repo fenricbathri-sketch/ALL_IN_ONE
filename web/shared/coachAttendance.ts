@@ -8,6 +8,7 @@
  */
 
 import { STANDARD_BATCH_TYPES } from './academyConfig';
+import { levelLabel, levelText } from './levels';
 
 export type CoachAttStatus = 'PRESENT' | 'ABSENT' | 'PENDING' | 'CANCELLED';
 export type CoachAttSource = 'SCHEDULE_SYNC' | 'STUDENT_INFERRED' | 'ADMIN_VERIFIED';
@@ -311,7 +312,7 @@ export function classDistribution(rows: CoachAttendanceRow[], typeOrder: string[
       return { key: r.class_type_code, label: r.class_type_snapshot || r.class_type_code, order: i < 0 ? 50 : i };
     }),
     byLevel: bucketize(rows, (r) =>
-      r.level_number ? { key: `L${r.level_number}`, label: r.level_snapshot || `Level ${r.level_number}`, order: r.level_number }
+      r.level_number ? { key: `L${r.level_number}`, label: r.level_snapshot ? levelText(r.level_snapshot) : levelLabel(r.level_number), order: r.level_number }
                      : { key: 'none', label: r.level_snapshot || 'No level', order: 99 }),
   };
 }

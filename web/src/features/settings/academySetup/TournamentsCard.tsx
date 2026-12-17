@@ -1,11 +1,13 @@
 /** Tournaments: the master switch, the regular ones on Sunday, the grand one of the month. */
 import React from 'react';
 import { Plus, X } from 'lucide-react';
-import { Button, Card, CardHeader, Field, Input, Toggle } from '../../../components/ui';
+import { Button, Card, CardHeader, Field, Input, Select, Toggle } from '../../../components/ui';
 import { PersonPicker } from '../../../components/people/PersonPicker';
-import type { AcademyConfig } from '../../../../shared/academyConfig';
-import { levelSpan } from '../../../../shared/levels';
+import { AcademyConfig, WEEKDAYS } from '../../../../shared/academyConfig';
+import { levelCode, levelSpan } from '../../../../shared/levels';
 import { Chips, Choice, ErrorLine, num, numOrEmpty, SetupCard, TimeInput } from './parts';
+
+const PLACES = ['First', 'Second', 'Third', 'Fourth', 'Last'];
 
 export const TournamentsCard: React.FC<SetupCard> = ({ draft, up, err }) => {
   const t = draft.tournaments;
@@ -67,7 +69,7 @@ export const TournamentsCard: React.FC<SetupCard> = ({ draft, up, err }) => {
           <fieldset className="rounded-md border border-border p-3 space-y-3">
             <legend className="px-1 text-xs font-medium">Grand tournament</legend>
             <Toggle checked={t.grand.enabled} onChange={(v) => grand((g) => void (g.enabled = v))} label="One grand tournament a month"
-              description={`${groups.length ? `Levels ${groups.map(levelSpan).join(' and ')} together. ` : ''}It counts as one class of the month; you set the date like an academy holiday.`} />
+              description={`${groups.length ? `Levels ${groups.map(levelSpan).join(' and ')} together. ` : ''}It counts as one class of the month. You add it on Schedule → Tournaments.`} />
             {t.grand.enabled && (
               <>
                 <div className="flex items-center gap-2">
@@ -75,11 +77,17 @@ export const TournamentsCard: React.FC<SetupCard> = ({ draft, up, err }) => {
                   <span className="text-fg-muted text-sm">to</span>
                   <TimeInput label="Grand tournament ends" value={t.grand.ends} onChange={(v) => grand((g) => void (g.ends = v))} />
                 </div>
+                <Field label="Usual date" htmlFor="ac-grand-date" className="max-w-xs" hint="The date the form suggests. You can always pick another one.">
+                  <Select id="ac-grand-date" value={t.grand.date_rule ?? 'by_hand'} onChange={(e) => grand((g) => void (g.date_rule = e.target.value))}>
+                    <option value="by_hand">No usual date</option>
+                    {PLACES.flatMap((p) => WEEKDAYS.map((d) => <option key={p + d} value={`${p.toLowerCase()}_${d.toLowerCase()}`}>{p} {d} of the month</option>))}
+                  </Select>
+                </Field>
                 {t.grand.groups.map((levels, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-medium w-16">Group {i + 1}</span>
                     <Chips label={`Grand tournament group ${i + 1}`} value={levels} onChange={(v) => grand((g) => void (g.groups[i] = v.sort((a, b) => a - b)))}
-                      options={draft.levels.filter((l) => l.active).map((l) => ({ id: l.number, name: `L${l.number}` }))} />
+                      options={draft.levels.filter((l) => l.active).map((l) => ({ id: l.number, name: levelCode(l.number) }))} />
                     <Button size="sm" variant="ghost" icon={<X className="w-4 h-4" />} onClick={() => grand((g) => void g.groups.splice(i, 1))}>Remove</Button>
                   </div>
                 ))}

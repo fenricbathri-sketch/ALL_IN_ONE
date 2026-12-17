@@ -12,6 +12,7 @@ import { clock } from '../sessions/api';
 import { StudentName } from '../students/StudentPanel';
 import { coachAtt, CoachAttRow } from './api';
 import { academyZone } from '../../../shared/zone';
+import { levelText } from '../../../shared/levels';
 
 export const STATUS_TONE: Record<CoachAttStatus, BadgeTone> = { PRESENT: 'success', ABSENT: 'danger', PENDING: 'warning', CANCELLED: 'neutral' };
 export const STATUS_TEXT: Record<CoachAttStatus, string> = { PRESENT: 'Present', ABSENT: 'Absent / Leave', PENDING: 'Pending', CANCELLED: 'Cancelled' };
@@ -61,7 +62,7 @@ const Row: React.FC<{ r: CoachAttRow; today: string; open: boolean; onToggle: ()
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {r.is_tournament && <Badge tone="warning"><Trophy className="w-3 h-3" aria-hidden /> Tournament</Badge>}
             {r.class_type_snapshot && <Badge>{r.class_type_snapshot}</Badge>}
-            {r.level_snapshot && <Badge>{r.level_snapshot}</Badge>}
+            {r.level_snapshot && <Badge>{levelText(r.level_snapshot)}</Badge>}
             <Badge tone={r.class_origin === 'EXTRA' ? 'primary' : 'neutral'}>{r.class_origin === 'EXTRA' ? 'Extra' : 'Regular'}</Badge>
             <span className="text-sm text-fg">{title}</span>
           </div>

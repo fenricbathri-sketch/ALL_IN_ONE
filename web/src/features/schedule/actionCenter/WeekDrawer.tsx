@@ -10,6 +10,7 @@ import { addDays, weekStart } from '../shared';
 import { displayStudentName } from '../../../../shared/names';
 import { StudentName } from '../../students/StudentPanel';
 import { academyToday } from '../../../../shared/zone';
+import { levelText } from '../../../../shared/levels';
 
 export interface WeekTarget { type: 'student' | 'coach'; id: string; name?: string }
 
@@ -39,7 +40,7 @@ export const WeekDrawer: React.FC<{ target: WeekTarget | null; month: string; on
       open
       onClose={onClose}
       title={title}
-      description={target.type === 'student' ? `${data?.level || ''}${data?.current_coach ? ` · coach ${data.current_coach}` : ''}` : data ? `${data.free_hours} free hours this month` : ''}
+      description={target.type === 'student' ? `${levelText(data?.level)}${data?.current_coach ? ` · coach ${data.current_coach}` : ''}` : data ? `${data.free_hours} free hours this month` : ''}
       size="lg"
     >
       <div className="flex items-center gap-1 mb-3">

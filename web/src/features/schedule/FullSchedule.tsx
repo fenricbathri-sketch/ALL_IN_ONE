@@ -20,6 +20,7 @@ import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentNames } from '../students/StudentPanel';
 import { ScheduleInsights } from './ScheduleInsights';
 import { CoachName } from '../coaches/CoachPanel';
+import { levelText } from '../../../shared/levels';
 
 type SortKey = 'date' | 'coach' | 'level' | 'size';
 
@@ -90,7 +91,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
               <Input aria-label="From" type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
               <Input aria-label="To" type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
               <Select aria-label="Coach" className="w-auto" value={coach} onChange={(e) => setCoach(e.target.value)}><option value="">All coaches</option>{coaches.map((c) => <option key={c} value={c}>{displayCoachName(c)}</option>)}</Select>
-              <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{levels.map((l) => <option key={l}>{l}</option>)}</Select>
+              <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{levels.map((l) => <option key={l} value={l}>{levelText(l)}</option>)}</Select>
               <Select aria-label="Sort" className="w-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
                 <option value="date">Sort: date</option><option value="coach">Sort: coach</option><option value="level">Sort: level</option><option value="size">Sort: batch size</option>
               </Select>

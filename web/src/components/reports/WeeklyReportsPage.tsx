@@ -33,6 +33,7 @@ const fetchMarkers = (from: string, to: string) =>
   apiFetch<{ markers: Record<string, ReportMarker> }>(`/api/class-reports/markers?from=${from}&to=${to}`).then((r) => r.markers).catch(() => ({} as Record<string, ReportMarker>));
 import { DeletePinModal } from '../DeletePinModal';
 import { Button, PageBand, RefreshButton } from '../ui';
+import { levelCode, levelLabel } from '../../../shared/levels';
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
@@ -114,7 +115,7 @@ const StudentReportCard: React.FC<{
         <Row label="Student Name">
           <span className="font-semibold"><StudentName id={student.student?.id}>{student.student ? displayStudentName(student.student.full_name, student.student.name_keep_exact) : student.name}</StudentName></span>
           {student.student?.student_code && <span className="ml-1.5 font-mono text-xs text-neutral-500">{student.student.student_code}</span>}
-          {student.student && <span className="ml-2 text-xs font-semibold text-neutral-500">Level {student.student.level}</span>}
+          {student.student && <span className="ml-2 text-xs font-semibold text-neutral-500">{levelLabel(student.student.level)}</span>}
           {student.note && <span className="ml-2 text-xs text-neutral-500">({student.note})</span>}
           {madeUp && <span className="ml-2 px-1 rounded bg-success-100 text-success-800 text-xs font-semibold" title={`Compensation for ${madeUp}`}>C · for {madeUp}</span>}
         </Row>
@@ -130,7 +131,7 @@ const StudentReportCard: React.FC<{
                 <li key={i} data-report-topic={t.name}>
                   {topicLabel(t)}
                   {t.kind === 'curriculum' && !(t.is_other || t.description) ? (
-                    <span className="ml-1.5 text-xs font-semibold text-primary-600">L{t.level_number}</span>
+                    <span className="ml-1.5 text-xs font-semibold text-primary-600">{levelCode(t.level_number)}</span>
                   ) : (
                     <span className="ml-1.5 text-xs font-semibold text-warning-700">Other</span>
                   )}
@@ -526,7 +527,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-sm font-semibold text-neutral-900">
                         <StudentName id={g.student.student?.id}>{g.student.name}</StudentName>
-                        {g.student.student && <span className="ml-2 text-xs font-semibold text-neutral-500">Level {g.student.student.level}</span>}
+                        {g.student.student && <span className="ml-2 text-xs font-semibold text-neutral-500">{levelLabel(g.student.student.level)}</span>}
                       </div>
                       <span className="text-xs text-neutral-500">{g.items.length} class{g.items.length === 1 ? '' : 'es'} found</span>
                     </div>

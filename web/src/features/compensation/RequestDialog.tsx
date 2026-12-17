@@ -13,6 +13,7 @@ import { useAcademyConfig } from '../academy/api';
 import { addMonths, monthLabel, todayISO } from '../schedule/shared';
 import { CompensationRequest, RequestInput, StudentForm, availabilityToTimings, compensation, timingsCount, timingsToAvailability } from './api';
 import type { Availability } from '../../../shared/academyConfig';
+import { levelLabel } from '../../../shared/levels';
 
 export type FindTarget =
   | { kind: 'new'; input: RequestInput }
@@ -158,7 +159,7 @@ export const RequestDialog: React.FC<{
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-medium">{ctx.student.full_name}</span>
-                  <Badge>Level {ctx.student.level}</Badge>
+                  <Badge>{levelLabel(ctx.student.level)}</Badge>
                   {s && <Badge tone="primary">{s.batch_type_name || ctx.student.batch_type}</Badge>}
                   {s?.has_break && <Badge tone="warning">On a break</Badge>}
                 </div>

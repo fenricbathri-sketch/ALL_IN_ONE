@@ -13,6 +13,7 @@ import { Alert, Button, EmptyState, Input, Modal, toast } from '../../components
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import type { Student } from '../../types';
 import { academyZone } from '../../../shared/zone';
+import { levelLabel } from '../../../shared/levels';
 
 export interface DeletedStudent {
   id: string;
@@ -152,7 +153,7 @@ export const DeletedStudents: React.FC<{
               <span className="font-semibold">{displayStudentName(r.full_name, Boolean(r.name_keep_exact))}</span>
               {r.student_code && <span className="ml-1.5 font-mono text-xs text-fg-muted">{r.student_code}</span>}
               <span className="block text-xs text-fg-muted">
-                Level {r.level}{r.coach_name ? ` · ${displayCoachName(r.coach_name)}` : ''} · was {r.status_before === 'past' ? 'a past student' : 'current'}
+                {levelLabel(r.level)}{r.coach_name ? ` · ${displayCoachName(r.coach_name)}` : ''} · was {r.status_before === 'past' ? 'a past student' : 'current'}
                 {' · '}deleted {when(r.deleted_at)}{r.deleted_by_name ? ` by ${r.deleted_by_name}` : ''}
               </span>
             </span>

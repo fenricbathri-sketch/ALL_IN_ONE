@@ -24,6 +24,7 @@ import { monthLabel, todayISO } from '../schedule/shared';
 import { useBatchTypes } from '../academy/batchTypes';
 import { nameList } from '../../../shared/academyConfig';
 import { Assigned, Fill, Suggestion, VacantBatch, VacantBoard, vacantBatches } from './api';
+import { levelText } from '../../../shared/levels';
 
 const refreshEverywhere = () => {
   invalidateShared();
@@ -165,7 +166,7 @@ const BatchCard: React.FC<{
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-semibold">{b.weekday}s {clock12(b.start)}</span>
           <span>{displayCoachName(b.coach_name)}</span>
-          {b.level && <Badge>{b.level}</Badge>}
+          {b.level && <Badge>{levelText(b.level)}</Badge>}
           <Badge tone="primary">{b.batch_type_name}</Badge>
           <Badge tone={b.open_seats > 0 ? 'success' : 'warning'} title={`Capacity ${b.capacity}`}>{seatsText(b)}</Badge>
         </div>
@@ -208,7 +209,7 @@ const BatchCard: React.FC<{
                 <StudentName id={s.student_id}><span className="font-medium">{s.student_name}</span></StudentName>
                 {s.student_code && <span className="ml-1 text-xs text-fg-muted font-mono">{s.student_code}</span>}
                 <div className="text-xs text-fg-muted flex flex-wrap items-center gap-1.5 mt-0.5">
-                  <span>{s.level}</span>
+                  <span>{levelText(s.level)}</span>
                   <Badge tone="success">Needs {s.remaining_needed} class{s.remaining_needed === 1 ? '' : 'es'}</Badge>
                   <span>fits {s.classes}{s.covers_all_needed ? ' — all they need' : ''}</span>
                   {s.own_coach && <Badge>Their coach</Badge>}
@@ -354,7 +355,7 @@ const ManualDialog: React.FC<{ month: string; batch: VacantBatch | null; onClose
   const ready = Boolean(student) && reason.trim().length >= 3 && picked.size > 0 && (!needAck || ackTimes) && (!needApart || apart);
   return (
     <Modal open size="md" onClose={onClose} title="Manual override"
-      description={`${batch.weekday}s ${clock12(batch.start)} · ${displayCoachName(batch.coach_name)} · ${batch.level} ${batch.batch_type_name}`}
+      description={`${batch.weekday}s ${clock12(batch.start)} · ${displayCoachName(batch.coach_name)} · ${levelText(batch.level)} ${batch.batch_type_name}`}
       footer={<><Button variant="secondary" onClick={onClose}>Close</Button>
         <Button variant="primary" loading={busy} disabled={!ready} onClick={go}>Add the student</Button></>}>
       <div className="space-y-3">

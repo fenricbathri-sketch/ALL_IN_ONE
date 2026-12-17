@@ -14,6 +14,7 @@ import { StudentProfileButton } from '../features/students/StudentPanel';
 import { BarChart, C, ChartCard, MeterList, SegmentedBar } from '../components/charts';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { academyToday } from '../../shared/zone';
+import { levelLabel } from '../../shared/levels';
 
 type Tab = 'students' | 'coaches';
 
@@ -69,7 +70,7 @@ const ContactsBody: React.FC = () => {
       setRows(
         list.rows.map((r) =>
           tab === 'students'
-            ? { id: r.student_id, full_name: r.full_name, sub: `Level ${r.level}${r.student_code ? ` · ${r.student_code}` : ''}${r.status === 'past' ? ' · past' : ''}`, photo_url: r.photo_url, filled: r.filled, total: r.total, missing_required: r.missing_required || [], raw: r }
+            ? { id: r.student_id, full_name: r.full_name, sub: `${levelLabel(r.level)}${r.student_code ? ` · ${r.student_code}` : ''}${r.status === 'past' ? ' · past' : ''}`, photo_url: r.photo_url, filled: r.filled, total: r.total, missing_required: r.missing_required || [], raw: r }
             : { id: r.profile_id, full_name: r.full_name, sub: `${r.designation || (r.role === 'coach' ? 'Coach' : r.role === 'admin' ? 'Admin' : 'Super Admin')} · ${r.username}`, photo_url: r.photo_url, filled: r.filled, total: r.total, missing_required: r.missing_required || [], raw: r }
         )
       );

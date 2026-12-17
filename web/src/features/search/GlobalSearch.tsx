@@ -5,6 +5,8 @@ import { useAuth } from '../../app/AuthContext';
 import { COACH_MORE, COACH_NAV, STAFF_NAV } from '../../app/nav';
 import { getSupabase } from '../../lib/supabase';
 import { cx, useDialogFocus } from '../../components/ui';
+import { levelLabel } from '../../../shared/levels';
+import { hasTournaments } from '../../../shared/basics';
 
 interface Hit {
   id: string;
@@ -59,7 +61,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
         id: `s-${s.id}`,
         kind: 'student',
         label: s.full_name,
-        detail: `Level ${s.level}${s.student_code ? ` · ${s.student_code}` : ''}${s.status === 'past' ? ' · past' : ''}`,
+        detail: `${levelLabel(s.level)}${s.student_code ? ` · ${s.student_code}` : ''}${s.status === 'past' ? ' · past' : ''}`,
         to: `/students/${s.id}`,
       }));
       if (isStaff) {
@@ -78,7 +80,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
   }, [q, open, isStaff]);
 
   const pages: Hit[] = useMemo(() => {
-    const nav = isStaff ? STAFF_NAV : [...COACH_NAV, ...COACH_MORE.map((m) => ({ ...m }))];
+    const nav = isStaff ? STAFF_NAV.filter((i) => !i.tournaments || hasTournaments()) : [...COACH_NAV, ...COACH_MORE.map((m) => ({ ...m }))];
     const base: Hit[] = nav.map((n: any) => ({ id: `p-${n.path}`, kind: 'page', label: n.label, to: n.path, locked: Boolean(n.lock) }));
     const actions: Hit[] = isStaff
       ? [

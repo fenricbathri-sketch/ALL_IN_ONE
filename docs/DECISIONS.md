@@ -743,3 +743,7 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-12-17 — (Step 7a) "Today" follows the time zone of the academy everywhere, also in the engine on a server that runs in UTC. — Before, the engine took the server's date: between 00:00 and 05:30 in India it was still on yesterday.
 - 2026-12-17 — (Step 7a) Changing the zone never moves a class. — A class at 17:00 is a plain 17:00; only "today", "over" and the printed times change.
 - 2026-12-17 — (Step 7a) The server reads the zone again every five minutes; one zone per process. — Enough for one academy. Step 9 (many academies) has to pass it along per request; the comment in `web/shared/zone.ts` says so.
+- 2026-12-17 — (Step 7b) "Level 3" stays the key of a level in data and in sentences of the engine; names are shown by the pages, calendars and Excel files (`web/shared/levels.ts`, `scheduler/app/outputs/level_names.py`). — A name can change; a saved sentence or plan must not.
+- 2026-12-17 — (Step 7c) Class reports and Coach attendance keep Sunday–Saturday whatever the first day of the week is. — The owner chose that (CQ3, question 103); following the setting (Monday) would change Clevermate's reports.
+- 2026-12-17 — (Step 7c) Another first day of the week marks built months as out of date. — It changes how classes are spread; the standard (Monday) changes nothing.
+- 2026-12-17 — (Step 7d) With tournaments off, the tab and the page "Tournament ages" leave the menu but still open by their address. — Tournaments already played stay readable.

@@ -30,6 +30,7 @@ from app.config import (
     normalize_batch_type, batch_types_compatible, batch_max_capacity, tournament_eligibility
 )
 from app.engine.closures import regular_class_day
+from app.engine.weeks import days_into_week
 from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.rule_engine import (
     get_active_config, resolve_coach_canonical_name, is_coach_qualified,
@@ -437,14 +438,14 @@ class _PlanContext:
         return self.coach_month_count.get(canonical_coach_name(coach), 0) >= m_max
 
     def week_of(self, d_str: str) -> int:
-        """0-based week of the month; weeks end on Sunday."""
+        """0-based week of the month, in the academy's weeks."""
         d = datetime.strptime(d_str, "%Y-%m-%d").date()
         first = date(self.year, self.mo, 1)
-        return ((d - first).days + first.weekday()) // 7
+        return ((d - first).days + days_into_week(first, self.cfg)) // 7
 
     def week_targets(self, needed: int) -> Dict[int, int]:
         """
-        Quota spread evenly over the weeks that still have usable dates (weeks end Sunday; past weeks, break weeks
+        Quota spread evenly over the weeks that still have usable dates (past weeks, break weeks
         and weeks before the start date get nothing); the remainder goes to the earliest weeks. A mid-month joiner
         is never squeezed into the last days: the plan stops at the weekly share and the rest goes to Attention.
         """

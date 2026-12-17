@@ -36,6 +36,7 @@ import { C, SegmentedBar } from '../../components/charts';
 import { useLatest } from '../../lib/useLatest';
 import { useBatchTypes } from '../academy/batchTypes';
 import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
+import { daysIntoWeek } from '../../../shared/week';
 
 type SectionId = 'schedule' | AbsenceSection | 'students' | 'compensation' | 'vacant';
 const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' | 'compensation' | 'vacant' }[] = [
@@ -77,11 +78,11 @@ const GROUPS = [
 ] as const;
 const PAGE = 30;
 
-/** The earlier scheduler: week of the month (Monday-based) of a date, for the week chips. */
+/** The week of the month of a date, for the week chips. */
 function weekOfMonth(d: string) {
   const dt = new Date(`${d}T00:00:00`);
   const first = new Date(dt.getFullYear(), dt.getMonth(), 1);
-  return Math.floor((dt.getDate() + ((first.getDay() + 6) % 7) - 1) / 7) + 1;
+  return Math.floor((dt.getDate() + daysIntoWeek((first.getDay() + 6) % 7) - 1) / 7) + 1;
 }
 const itemDates = (it: AcItem): string[] => [it.date, ...(it.dates || []), ...(it.best_fix?.items || []).map((x: any) => x.date)].filter(Boolean);
 const itemCoaches = (it: AcItem): string[] =>

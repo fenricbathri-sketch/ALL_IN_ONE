@@ -16,6 +16,7 @@ import { displayStudentName } from '../../../shared/names';
 import { AcademicMonth, AcademicProfile, ClassStatus, SyllabusMark, Timeline, TopicStatus, fetchAcademicMonth, fetchAcademicProfile, fetchTimeline } from './academicProfile';
 import { MarkDialog } from './SyllabusCard';
 import { BarChart, C, ChartCard, ChartEmpty, Donut, Meter, pct, slot } from '../../components/charts';
+import { levelLabel, showsLevelNames } from '../../../shared/levels';
 
 const dmy = (d?: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -179,7 +180,7 @@ const HeaderCard: React.FC<{ h: NonNullable<AcademicProfile['header']> }> = ({ h
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-base font-semibold text-fg">{displayStudentName(h.full_name, h.name_keep_exact)}</span>
         {h.student_code && <span className="font-mono text-xs text-fg-muted">{h.student_code}</span>}
-        <Badge tone="primary">Level {h.level}{h.level_name ? ` · ${h.level_name}` : ''}{h.level_unresolved ? ' (to confirm)' : ''}</Badge>
+        <Badge tone="primary">{levelLabel(h.level, h.level_name)}{h.level_unresolved ? ' (to confirm)' : ''}</Badge>
         {h.batch_type && <Badge><BatchTypeName code={h.batch_type} />{h.batch ? ` · ${h.batch}` : ''}</Badge>}
         <Badge tone={h.status === 'current' ? 'success' : 'neutral'}>{h.status === 'current' ? 'Current' : `Past${h.left_on ? ` · left ${dmy(h.left_on)}` : ''}`}</Badge>
       </div>
@@ -216,7 +217,7 @@ const SyllabusSection: React.FC<{ p: AcademicProfile; studentId: string; staff: 
   return (
     <Card>
       <CardHeader
-        title={`Syllabus · Level ${s.current_level} – ${s.level_name}`}
+        title={`Syllabus · ${levelLabel(s.current_level, s.level_name, ' – ')}`}
         subtitle={`Any order · “Other” never counts${s.level_since ? ` · at this level since ${dmy(s.level_since)}` : ''}`}
         action={staff ? <Button size="sm" icon={<CheckCircle2 className="w-4 h-4" />} onClick={() => setMarking(true)}>Mark as learned</Button> : undefined}
       />
@@ -247,7 +248,7 @@ const SyllabusSection: React.FC<{ p: AcademicProfile; studentId: string; staff: 
       )}
       {s.extra.length > 0 && (
         <Sub title="Extra topics (other levels; not in the %)">
-          {s.extra.map((x) => <li key={x.topic_id}>{x.name} <span className="text-fg-muted">· Level {x.level} · {dmy(x.done_on)}{x.removed ? ' · removed from syllabus' : ''}</span></li>)}
+          {s.extra.map((x) => <li key={x.topic_id}>{x.name} <span className="text-fg-muted">· {levelLabel(x.level)} · {dmy(x.done_on)}{x.removed ? ' · removed from syllabus' : ''}</span></li>)}
         </Sub>
       )}
       {s.other.length > 0 && (
@@ -257,7 +258,7 @@ const SyllabusSection: React.FC<{ p: AcademicProfile; studentId: string; staff: 
       )}
       {s.removed.length > 0 && (
         <Sub title="Learned, later removed from the syllabus">
-          {s.removed.map((x, i) => <li key={i}>{x.name} <span className="text-fg-muted">· Level {x.level} · {dmy(x.done_on)}</span></li>)}
+          {s.removed.map((x, i) => <li key={i}>{x.name} <span className="text-fg-muted">· {levelLabel(x.level)} · {dmy(x.done_on)}</span></li>)}
         </Sub>
       )}
       {s.marks.length > 0 && (
@@ -399,11 +400,11 @@ const TournamentSection: React.FC<{ t: NonNullable<AcademicProfile['tournaments'
       <CardHeader icon={<Trophy className="w-4 h-4" />} title="Outside tournaments" subtitle="District, state and FIDE (from Records). Every result counts." />
       <div className="mb-3">
         {tg.target === null ? (
-          <p className="text-sm text-fg-muted">No target set for Level {tg.level}. {tg.count} played at this level{tg.since ? ` since ${dmy(tg.since)}` : ''}.</p>
+          <p className="text-sm text-fg-muted">No target set for {levelLabel(tg.level)}. {tg.count} played at this level{tg.since ? ` since ${dmy(tg.since)}` : ''}.</p>
         ) : (
           <>
             <div className="flex justify-between text-sm mb-1">
-              <span className="text-fg">Level {tg.level} target: <b className="tabular-nums">{tg.count} of {tg.target}</b>{met ? ' ✓' : ''}</span>
+              <span className="text-fg">{levelLabel(tg.level)} target: <b className="tabular-nums">{tg.count} of {tg.target}</b>{met ? ' ✓' : ''}</span>
               <span className="text-fg-muted text-xs">{tg.since ? `since ${dmy(tg.since)}` : ''}</span>
             </div>
             <Meter value={tg.count} max={tg.target || 1} tone={met ? 'good' : 'accent'} ariaLabel="Tournament target" />
@@ -498,7 +499,7 @@ const TimelineSection: React.FC<{ studentId: string }> = ({ studentId }) => {
                           ].filter(Boolean).join(' · ')}
                         </Badge>
                       )}
-                      {m.levels.length > 0 && <Badge tone="warning">Level {m.levels.join(' → ')}</Badge>}
+                      {m.levels.length > 0 && <Badge tone="warning">{showsLevelNames() ? m.levels.map((n) => levelLabel(n)).join(' → ') : `Level ${m.levels.join(' → ')}`}</Badge>}
                     </div>
                   </li>
                 );

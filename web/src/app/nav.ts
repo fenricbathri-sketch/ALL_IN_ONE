@@ -18,6 +18,8 @@ export interface NavItem {
   /** Only shown to staff accounts that also have the Coach role. */
   coachOnly?: boolean;
   superAdminOnly?: boolean;
+  /** Only while the academy has tournaments (Settings → Academy Configuration → Tournaments). */
+  tournaments?: boolean;
   /** Group G: only for attendance approvers (Super Admins + the Admins a Super Admin chose). */
   approverOnly?: boolean;
   /** Group G: only for accounts that are NOT approvers (they follow their own requests instead). */
@@ -42,7 +44,7 @@ export const STAFF_NAV: NavItem[] = [
   { path: '/fees', label: 'Fees', icon: BadgeIndianRupee, group: 'Records', lock: 'fees' },
   { path: '/achievements', label: 'Achievements', icon: Trophy, group: 'Records', lock: 'records' },
   { path: '/contacts', label: 'Contacts', icon: Contact, group: 'Records', lock: 'contacts' },
-  { path: '/age-groups', label: 'Tournament ages', icon: Cake, group: 'Records', lock: 'contacts' },
+  { path: '/age-groups', label: 'Tournament ages', icon: Cake, group: 'Records', lock: 'contacts', tournaments: true },
   { path: '/audit', label: 'Audit log', icon: ScrollText, group: 'System' },
   { path: '/settings', label: 'Settings', icon: Settings, group: 'System', lock: 'settings' },
 ];

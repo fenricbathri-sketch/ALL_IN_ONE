@@ -9,6 +9,7 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { didNotArrive } from '../../lib/reads';
 import { todayISO } from '../../features/schedule/shared';
 import { academyZone } from '../../../shared/zone';
+import { daysIntoWeek } from '../../../shared/week';
 
 const STATUS_COLOR: Record<string, string> = { pending: C.warning, approved: C.good, partially_approved: slot(0), rejected: C.critical, withdrawn: C.muted };
 
@@ -123,11 +124,11 @@ const RequestCharts: React.FC<{ rows: AttendanceRequest[]; onStatus: (s: string)
   const keys = ['pending', 'approved', 'partially_approved', 'rejected', 'withdrawn'];
   const parts = keys.map((k) => ({ key: k, label: STATUS_LABEL[k as keyof typeof STATUS_LABEL] || k, value: rows.filter((r) => r.status === k).length, color: STATUS_COLOR[k] })).filter((p) => p.value > 0);
   const today = new Date(`${todayISO()}T00:00:00`);
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const firstDay = new Date(today);
+  firstDay.setDate(today.getDate() - daysIntoWeek((today.getDay() + 6) % 7));
   const weeks = Array.from({ length: 8 }, (_, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() - 7 * (7 - i));
+    const d = new Date(firstDay);
+    d.setDate(firstDay.getDate() - 7 * (7 - i));
     return d;
   });
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

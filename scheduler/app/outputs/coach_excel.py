@@ -1,4 +1,5 @@
 from app.branding import ACADEMY_NAME
+from app.outputs.level_names import shown
 import io
 from app.lazy import LazyModule
 
@@ -32,7 +33,7 @@ def generate_coach_individual_excel(coach_name: str, scheduled_classes: List[Dic
             "Date": cls.get("date"),
             "Day": cls.get("day"),
             "Time Slot": cls.get("time_slot"),
-            "Student Level": cls.get("student_level"),
+            "Student Level": shown(cls.get("student_level")),
             "Batch Type": cls.get("batch_type"),
             "Total Students": len(stu_ids),
             "Assigned Students": formatted_students
@@ -45,7 +46,7 @@ def generate_coach_individual_excel(coach_name: str, scheduled_classes: List[Dic
                 "Class Date": cls.get("date"),
                 "Day": cls.get("day"),
                 "Time Slot": cls.get("time_slot"),
-                "Level": cls.get("student_level"),
+                "Level": shown(cls.get("student_level")),
                 "Batch Type": cls.get("batch_type")
             })
 
@@ -91,7 +92,7 @@ def generate_coach_whatsapp_msg(coach_name: str, scheduled_classes: List[Dict[st
             formatted = ", ".join([f"{n} ({sid})" for n, sid in zip(stu_names, stu_ids)])
             lines.append(f"📌 *Class {idx}: {cls.get('day')} ({cls.get('date')})*")
             lines.append(f"⏰ *Time:* {cls.get('time_slot')}")
-            lines.append(f"🎓 *Level:* {cls.get('student_level')} (Batch {cls.get('batch_type')})")
+            lines.append(f"🎓 *Level:* {shown(cls.get('student_level'))} (Batch {cls.get('batch_type')})")
             lines.append(f"👥 *Students ({len(stu_ids)}):* {formatted}")
             lines.append("")
 

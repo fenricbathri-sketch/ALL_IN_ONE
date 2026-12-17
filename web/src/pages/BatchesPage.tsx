@@ -25,6 +25,7 @@ import { CoachName } from '../features/coaches/CoachPanel';
 import { WEEKDAYS } from '../../shared/academyConfig';
 import { StudentName, StudentNames } from '../features/students/StudentPanel';
 import { zoned } from '../../shared/zone';
+import { levelLabel, levelText } from '../../shared/levels';
 
 interface Batch {
   batch_id: string;
@@ -139,7 +140,7 @@ export const BatchesPage: React.FC = () => {
               <FilterBar>
                 <Input aria-label="Search" placeholder="Search batch, trainer, level…" className="w-64" value={q} onChange={(e) => setQ(e.target.value)} />
                 <Select aria-label="Batch type" className="w-auto" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{types.all.filter((b) => b.active !== false || typeCodes.includes(b.engine_code)).map((b) => <option key={b.code} value={b.engine_code}>{b.name}</option>)}</Select>
-                <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{(config?.levels || []).filter((l) => l.active || levels.includes(`Level ${l.number}`)).map((l) => <option key={l.number} value={`Level ${l.number}`}>Level {l.number}</option>)}</Select>
+                <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{(config?.levels || []).filter((l) => l.active || levels.includes(`Level ${l.number}`)).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number)}</option>)}</Select>
                 <Select aria-label="Status" className="w-auto" value={stat} onChange={(e) => setStat(e.target.value)}><option value="">Any status</option>{Object.keys(TONE).map((s) => <option key={s}>{s}</option>)}</Select>
               </FilterBar>
               {rows.length === 0 ? (
@@ -156,7 +157,7 @@ export const BatchesPage: React.FC = () => {
                           <div><div className="font-semibold">{b.batch_name}</div><div className="text-xs text-fg-muted font-mono">{b.batch_id}</div></div>
                           <Badge tone={TONE[st]}>{st}</Badge>
                         </div>
-                        <div className="text-xs text-fg-muted">{b.level} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? <CoachName name={b.fixed_trainer} /> : 'not fixed'}</div>
+                        <div className="text-xs text-fg-muted">{levelText(b.level)} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? <CoachName name={b.fixed_trainer} /> : 'not fixed'}</div>
                         <div className="text-xs"><StudentNames people={((b.student_ids || []) as string[]).slice(0, 8).map((id) => ({ code: id, label: displayStudentName(String(nameOf.get(id) || id)) }))} />{(b.student_ids || []).length > 8 ? ' …' : ''}</div>
                         <div className="flex gap-1 pt-1">
                           <Button size="sm" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing(b)}>Edit</Button>
@@ -224,8 +225,8 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
           <Field label="Name" htmlFor="bf-name" required hint={`The standard pattern, e.g. “${types.main.engine_code} Level 3 Batch 1”`}><Input id="bf-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label="Batch ID" htmlFor="bf-id" hint="Leave empty to generate"><Input id="bf-id" value={f.id} disabled={Boolean(batch)} onChange={(e) => set('id', e.target.value)} /></Field>
           <Field label="Batch type" htmlFor="bf-type"><Select id="bf-type" value={type.engine_code} onChange={(e) => set('type', e.target.value)}>{types.all.filter((b) => b.active !== false || b.code === type.code).map((b) => <option key={b.code} value={b.engine_code}>{b.name} ({batchSizeText(b)})</option>)}</Select></Field>
-          <Field label="Level" htmlFor="bf-level" required><Select id="bf-level" value={f.level} onChange={(e) => set('level', e.target.value)}><option value="">Choose a level</option>{(config?.levels || []).filter((l) => l.active || l.number === levelNum).map((l) => <option key={l.number} value={`Level ${l.number}`}>Level {l.number} · {l.name}</option>)}</Select></Field>
-          <Field label="Fixed trainer" htmlFor="bf-tr" hint={levelNum ? `Coaches who teach Level ${levelNum}` : undefined}><Select id="bf-tr" value={f.trainer} onChange={(e) => set('trainer', e.target.value)}><option value="Unassigned">Not fixed</option>{eligible.map((c) => <option key={c.profile_id} value={c.engine_key}>{displayCoachName(c.full_name, c.name_keep_exact)}</option>)}</Select></Field>
+          <Field label="Level" htmlFor="bf-level" required><Select id="bf-level" value={f.level} onChange={(e) => set('level', e.target.value)}><option value="">Choose a level</option>{(config?.levels || []).filter((l) => l.active || l.number === levelNum).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}</option>)}</Select></Field>
+          <Field label="Fixed trainer" htmlFor="bf-tr" hint={levelNum ? `Coaches who teach ${levelLabel(levelNum)}` : undefined}><Select id="bf-tr" value={f.trainer} onChange={(e) => set('trainer', e.target.value)}><option value="Unassigned">Not fixed</option>{eligible.map((c) => <option key={c.profile_id} value={c.engine_key}>{displayCoachName(c.full_name, c.name_keep_exact)}</option>)}</Select></Field>
           <div className="grid grid-cols-2 gap-2"><Field label="Minimum" htmlFor="bf-min"><Input id="bf-min" inputMode="numeric" value={f.min} placeholder={String(type.min_size)} onChange={(e) => set('min', e.target.value.replace(/\D/g, ''))} /></Field><Field label="Maximum" htmlFor="bf-max"><Input id="bf-max" inputMode="numeric" value={f.max} placeholder={String(type.max_size)} onChange={(e) => set('max', e.target.value.replace(/\D/g, ''))} /></Field></div>
         </div>
         <Field label="Weekly slots" htmlFor="bf-slots" hint={`One per line, e.g. “${WEEKDAYS[1]} 06:00 PM”`}><Textarea id="bf-slots" rows={2} value={f.slots} onChange={(e) => set('slots', e.target.value)} /></Field>

@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Card, CardHeader, cx, Field, Input, Select, Toggl
 import { openingText, SlotWindow, WEEKDAYS, WEEKDAYS_SHORT } from '../../../../shared/academyConfig';
 import { zonesToChoose } from '../../../../shared/zone';
 import { Chips, ErrorLine, num, numOrEmpty, SetupCard, TimeInput } from './parts';
+import { levelCode } from '../../../../shared/levels';
 
 const NAMES = ['Morning', 'Afternoon', 'Evening', 'Day', 'Late', 'Extra'];
 const MONDAY_TO_SATURDAY = [0, 1, 2, 3, 4, 5];
@@ -33,14 +34,20 @@ export const HoursCard: React.FC<SetupCard> = ({ draft, up, err }) => {
   return (
     <Card>
       <CardHeader title="Opening hours" subtitle="Every weekday has its own opening windows. No class runs in the gap between two windows; a weekday without a window in use is a day off." />
-      {draft.basics && (
-        <Field label="Time zone" htmlFor="ac-zone" className="max-w-sm mb-3" error={err('basics.timezone')}
+      {draft.basics && (<div className="mb-3 grid gap-3 sm:grid-cols-2">
+        <Field label="Time zone" htmlFor="ac-zone" error={err('basics.timezone')}
           hint="What “today” and every printed time follow. Class times stay as they are written: a class at 17:00 stays at 17:00.">
           <Select id="ac-zone" value={draft.basics.timezone} onChange={(e) => up((d) => void (d.basics!.timezone = e.target.value))}>
             {zonesToChoose(draft.basics.timezone).map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}
           </Select>
         </Field>
-      )}
+        <Field label="First day of the week" htmlFor="ac-week" error={err('basics.week_starts_on')}
+          hint="For week views, the spread of classes over a month and a coach’s most classes a week. Class reports and Coach attendance always run Sunday to Saturday.">
+          <Select id="ac-week" value={draft.basics.week_starts_on} onChange={(e) => up((d) => void (d.basics!.week_starts_on = Number(e.target.value)))}>
+            {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          </Select>
+        </Field>
+      </div>)}
       {(err('hours') || err('windows')) && <Alert tone="danger">{err('hours') || err('windows')}</Alert>}
       <div className="grid gap-1.5 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7" role="group" aria-label="Weekday">
         {WEEKDAYS.map((name, d) => {
@@ -87,7 +94,7 @@ export const HoursCard: React.FC<SetupCard> = ({ draft, up, err }) => {
                 <Chips label={`${w.name}: batch types`} value={w.batch_types} onChange={(v) => edit(i, { batch_types: v })}
                   options={draft.batch_types.filter((b) => b.active !== false).map((b) => ({ id: b.code, name: b.name || b.code }))} />
                 <Chips label={`${w.name}: levels`} value={w.levels} onChange={(v) => edit(i, { levels: v })}
-                  options={draft.levels.filter((l) => l.active).map((l) => ({ id: l.number, name: `L${l.number}` }))} />
+                  options={draft.levels.filter((l) => l.active).map((l) => ({ id: l.number, name: levelCode(l.number) }))} />
               </div>
             </details>
           </fieldset>

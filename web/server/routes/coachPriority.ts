@@ -15,6 +15,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { academyToday } from '../../shared/zone';
+import { levelLabel } from '../../shared/levels';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIERS = ['PRIMARY', 'NORMAL', 'LAST_RESORT'];
@@ -77,13 +78,13 @@ export async function fallbackOp(actor: string, level: number, op: string, profi
   let next: string[];
   let flagged: Flagged[] = [];
   if (op === 'add') {
-    if (at >= 0) throw new HttpError(409, `This coach is already listed for Level ${level}.`, 'duplicate');
+    if (at >= 0) throw new HttpError(409, `This coach is already listed for ${levelLabel(level)}.`, 'duplicate');
     const why = await priorityDeps.addRefusal(profile);
     if (why) throw new HttpError(422, why, 'invalid_input');
     const p = clamp(position ?? cur.length + 1, 1, cur.length + 1);
     next = [...cur.slice(0, p - 1), profile, ...cur.slice(p - 1)];
   } else {
-    if (at < 0) throw new HttpError(404, `This coach is not listed for Level ${level}.`, 'not_found');
+    if (at < 0) throw new HttpError(404, `This coach is not listed for ${levelLabel(level)}.`, 'not_found');
     if (op === 'move') {
       if (position === null) throw new HttpError(422, 'Give the new place (1 = first).', 'invalid_input');
       const rest = cur.filter((x) => x !== profile);

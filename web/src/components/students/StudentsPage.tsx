@@ -31,6 +31,7 @@ import { ForceDeleteDialog } from '../../features/forceDelete/ForceDeleteDialog'
 import { forceApi } from '../../features/forceDelete/api';
 import { refreshLiveVersion } from '../../lib/useLiveVersion';
 import { DeletedStudent, DeletedStudents, SoftDeleteDialog, trashApi } from '../../features/students/StudentTrash';
+import { levelLabel, showsLevelNames } from '../../../shared/levels';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -74,7 +75,7 @@ const FideCell: React.FC<{ s: Student }> = ({ s }) => (
 
 const levelBadge = (level: number) => {
   const tone = level <= 3 ? 'bg-success-50 text-success-700 border-success-200' : level <= 6 ? 'bg-primary-50 text-primary-700 border-primary-200' : level <= 8 ? 'bg-primary-50 text-primary-700 border-primary-200' : 'bg-warning-50 text-warning-800 border-warning-200';
-  return <span className={`inline-block px-2 py-0.5 rounded-full border text-xs font-semibold whitespace-nowrap ${tone}`}>Level {level}</span>;
+  return <span className={`inline-block px-2 py-0.5 rounded-full border text-xs font-semibold whitespace-nowrap ${tone}`}>{levelLabel(level)}</span>;
 };
 
 const ChessId: React.FC<{ site: 'chesscom' | 'lichess'; username: string | null }> = ({ site, username }) => {
@@ -321,7 +322,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           </div>
           <select id="students-level-filter" aria-label="Level" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} className={filterSel}>
             <option value="all">All levels</option>
-            {levels.map((l) => <option key={l} value={String(l)}>Level {l}{levelNames[l] ? ` · ${levelNames[l]}` : ''}</option>)}
+            {levels.map((l) => <option key={l} value={String(l)}>{levelLabel(l, levelNames[l])}</option>)}
           </select>
           <select id="students-type-filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={filterSel} aria-label="Batch type">
             <option value="all">All batch types</option>
@@ -419,7 +420,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                     <td className="px-3 py-2"><FideCell s={s} /></td>
                     <td className="px-3 py-2">
                       {levelBadge(s.level)}
-                      {levelNames[s.level] && <div className="mt-0.5 text-xs text-neutral-500 whitespace-nowrap">{levelNames[s.level]}</div>}
+                      {!showsLevelNames() && levelNames[s.level] && <div className="mt-0.5 text-xs text-neutral-500 whitespace-nowrap">{levelNames[s.level]}</div>}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{fmtDate(s.joining_date)}</td>
                     <td className="px-3 py-2">{coachName(s.assigned_coach_id) ? displayCoachName(coachName(s.assigned_coach_id)) : <span className="text-neutral-400">Not assigned</span>}</td>
@@ -473,7 +474,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                   </div>
                   <div className="text-right shrink-0">
                     {levelBadge(s.level)}
-                    {levelNames[s.level] && <div className="mt-0.5 text-xs text-neutral-500">{levelNames[s.level]}</div>}
+                    {!showsLevelNames() && levelNames[s.level] && <div className="mt-0.5 text-xs text-neutral-500">{levelNames[s.level]}</div>}
                   </div>
                 </div>
                 <div className="grid grid-cols-[80px_1fr] gap-x-2 gap-y-1">

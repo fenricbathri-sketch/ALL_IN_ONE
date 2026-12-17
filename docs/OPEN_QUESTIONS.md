@@ -333,7 +333,7 @@ brackets.**
 **Group K — Coach Attendance, phase K1 (2026-12-07).** Built with the defaults in brackets; nothing waits on these.
 
 102. **Ad-hoc classes an Admin adds by hand, and cover classes, count as REGULAR.** Coach Attendance counts a class as EXTRA when `is_compensation` is set (owner 2026-12-07: at least one make-up "C" student); nothing in the schedule tells an Admin's one-off extra class or a cover apart from a new student's regular class added mid-month (CQ4 says those are regular). [Default: REGULAR. If they should be EXTRA, the class editor needs an "extra class" switch that sets `kind = 'extra'` — the attendance side already reads it.]
-103. **Coach Attendance weeks run Sunday–Saturday (CQ3), the Schedule's Week view Monday–Sunday.** Should they match? [Default: Sunday–Saturday on Coach Attendance only; one constant changes it.]
+103. **Coach Attendance weeks run Sunday–Saturday (CQ3), the Schedule's Week view Monday–Sunday.** Should they match? [Default: Sunday–Saturday on Coach Attendance and class reports; the first day of the week in Settings (step 7c) does not change them.]
 104. **A late student-attendance approval after the month has ended doesn't change the coach's suggested status** (that month is frozen). [Default: an Admin verifies such a class by hand; the drawer shows what the students' attendance said when the month closed.]
 105. **Should a coach see their own attendance record and percentage?** [Default: no — Admin + Super Admin only (CQ2); coaches keep seeing their classes on Today and Schedule as before.]
 106. **Should Settings → Force delete by page list "Coach attendance" as its own page?** [Default: no — the records go with a coach's force delete, with the classes of a force-deleted student, and with Clear all.]

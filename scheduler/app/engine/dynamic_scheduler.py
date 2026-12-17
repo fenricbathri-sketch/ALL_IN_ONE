@@ -40,15 +40,17 @@ def normalize_slot_string(slot_str: str) -> str:
     return s
 
 def weekly_partition(target_dates: List[date], config: Any = None) -> List[List[date]]:
-    """Splits the dates into calendar weeks that end on Sunday (also when Sunday is the academy's weekly day off and not in the list)."""
+    """Splits the dates into the academy's weeks (also when the last weekday, normally Sunday, is a day off and not in the list)."""
     from app.engine.closures import weekly_day_off
-    no_sundays = weekly_day_off("Sunday", config)
+    from app.engine.weeks import first_day, last_weekday
+    last = last_weekday(config)
+    no_last_day = weekly_day_off(last, config)
     weeks: List[List[date]] = [[]]
     for i, d_obj in enumerate(target_dates):
-        if no_sundays and weeks[-1] and d_obj.isocalendar()[:2] != weeks[-1][-1].isocalendar()[:2]:
+        if no_last_day and weeks[-1] and first_day(d_obj, config) != first_day(weeks[-1][-1], config):
             weeks.append([])
         weeks[-1].append(d_obj)
-        if get_day_name(d_obj) == "Sunday" and i < len(target_dates) - 1:
+        if get_day_name(d_obj) == last and i < len(target_dates) - 1:
             weeks.append([])
     return [w for w in weeks if w]
 

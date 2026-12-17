@@ -9,6 +9,7 @@ import { StudentName } from '../../features/students/StudentPanel';
 import { BarChart, C, ChartCard } from '../../components/charts';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { didNotArrive } from '../../lib/reads';
+import { levelText } from '../../../shared/levels';
 
 /** Coach: my published classes for a month, grouped by day, with a calendar (.ics) download. */
 export const MySchedulePage: React.FC = () => {
@@ -88,11 +89,11 @@ export const MySchedulePage: React.FC = () => {
                   <li key={s.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="font-medium text-fg w-20">{clock(s.start_time)}</span>
                     <span className="flex-1 min-w-0 text-fg">
-                      {s.batch_label || s.level_name}
+                      {s.batch_label || levelText(s.level_name)}
                       <span className="block text-xs text-fg-muted truncate">{s.students.length ? s.students.map((x, i) => <React.Fragment key={x.id}>{i ? ', ' : ''}<StudentName id={x.id}>{displayStudentName(x.full_name)}</StudentName>{x.compensation ? ' (C)' : ''}</React.Fragment>) : 'No students listed'}</span>
                     </span>
                     {s.kind === 'tournament' && <Badge tone="warning">Tournament</Badge>}
-                    {s.level_name && <Badge>{s.level_name}</Badge>}
+                    {s.level_name && <Badge>{levelText(s.level_name)}</Badge>}
                   </li>
                 ))}
               </ul>

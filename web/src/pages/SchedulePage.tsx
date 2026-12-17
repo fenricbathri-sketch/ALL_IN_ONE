@@ -18,6 +18,7 @@ import { TournamentsPanel } from '../features/absences/TournamentsPanel';
 import { rememberedMonth } from '../lib/scheduleMonth';
 import { SCHEDULE_TAB_LIST } from '../lib/navigation';
 import { NotFoundPage } from '../app/guards';
+import { hasTournaments } from '../../shared/basics';
 
 type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'waiting' | 'changes' | 'capacity' | 'tournaments' | 'holidays';
 
@@ -58,7 +59,7 @@ export const SchedulePage: React.FC = () => {
       <Tabs<Tab>
         value={tab as Tab}
         onChange={(t) => go(t)}
-        tabs={SCHEDULE_TAB_LIST.map(([id, label]) => ({ id, label }))}
+        tabs={SCHEDULE_TAB_LIST.filter(([id]) => id !== 'tournaments' || id === tab || hasTournaments()).map(([id, label]) => ({ id, label }))}
       />
       {tab !== 'holidays' && <MonthBar month={month} onMonth={pickMonth} />}
       {tab === 'day' && <DayPlanner date={date} onDate={setDate} />}

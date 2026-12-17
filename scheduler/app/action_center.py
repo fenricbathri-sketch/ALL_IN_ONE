@@ -750,7 +750,8 @@ def _week_dates(month: str, week_start: Optional[str]) -> List[date]:
     else:
         t = clock.today()
         first = t if (t.year, t.month) == (y, mo) else date(y, mo, 1)
-    first = first - timedelta(days=first.weekday())
+    from app.engine.weeks import first_day
+    first = first_day(first)
     return [first + timedelta(days=i) for i in range(7)]
 
 

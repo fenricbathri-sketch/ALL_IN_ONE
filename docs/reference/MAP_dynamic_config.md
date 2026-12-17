@@ -76,12 +76,13 @@ and `curriculum_levels.level_number`. `default_academy()` gives the one academy'
 | Template | `web/shared/academyTemplates/clevermate_standard.json`: the configuration of a migrated database, checked by a test |
 | Settings pages | `web/src/features/settings/`: `AcademyConfigSettings.tsx` (day Open / Closed switches exist; Friday removed in step 1), `EnginePolicySettings.tsx`, `EngineExplained.tsx` (hand-written, with "12"), `EngineSettings.tsx`, `LearningSuggestions.tsx` |
 | Levels (step 2) | `levelList(names, used)` in `web/src/types.ts` (the academy's levels and those students still have); `levelSpan`, `MAX_LEVEL` in `web/shared/levels.ts` |
-| Level names | Clevermate's levels have names, but pages show "Level N": setting `basics.level_display` |
+| Level names (step 7) | `levelLabel`, `levelText`, `levelCode`, `levelTitle` in `web/shared/levels.ts` follow `basics.level_display`; never write "Level " + number in a page |
+| Basics (step 7) | `web/shared/basics.ts` sets time zone, week, level names and "has tournaments" in one go |
 | Chart colours | 8 slots, `web/src/components/charts/core.ts:8` |
 | Tournaments | `web/server/routes/tournaments.ts:40-49` |
 
 **Time zone (step 7a):** `web/shared/zone.ts` (`academyToday`, `academyMonth`, `academyMinutes`, `dayStart`, `zoned`, `zoneLabel`). The server
-loads it in `ensureAcademyZone` (`server/core/config.ts`, called by `handleApiRequest`), the browser in `src/features/academy/zone.ts` at
+loads it in `ensureAcademyBasics` (`server/core/config.ts`, called by `handleApiRequest`), the browser in `src/features/academy/basics.ts` at
 sign-in. Database: `public.academy_tz()` (`20261231235000_time_zone.sql` has the latest bodies of the 15 functions and 5 views that use it).
 
 ## 4. Engine (`scheduler/app`)

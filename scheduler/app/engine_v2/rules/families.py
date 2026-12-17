@@ -244,12 +244,13 @@ def _in_a_row(ctx, p):
 
 def week_dates(day) -> List[str]:
     from datetime import timedelta
-    monday = day - timedelta(days=day.weekday())
-    return [(monday + timedelta(days=k)).isoformat() for k in range(7)]
+    from app.engine.weeks import first_day
+    first = first_day(day)
+    return [(first + timedelta(days=k)).isoformat() for k in range(7)]
 
 
 def _weekly(ctx, p):
-    """H9 upgrade 9: a coach's most classes in a week, Monday–Sunday (Coaches → Scheduling rules)."""
+    """H9 upgrade 9: a coach's most classes in one of the academy's weeks (Coaches → Scheduling rules)."""
     if p.is_tournament or is_non_teaching_staff(p.coach) or p.coach not in ctx.coaches:
         return None
     mx = getattr(ctx.coaches[p.coach], "max_per_week", None)
@@ -492,7 +493,7 @@ RULES: List[Rule] = [
          sentence="A new class never makes a coach teach more classes back to back than their limit (H9 upgrade 9)."),
     Rule("COACH_WEEKLY_CAP", "Coach's classes a week", "coach", "hard", WITH_REASON, _weekly,
          lambda f: f"{f['coach']} already has {f['count']} classes in the week of {f['week']} (most {f['max']}).", applies_to="new_class",
-         sentence="A new class never takes a coach over their weekly limit, Monday to Sunday (H9 upgrade 9)."),
+         sentence="A new class never takes a coach over their weekly limit, counted in the academy's weeks (H9 upgrade 9)."),
     Rule("COACH_PREFERRED_HOURS", "Coach's preferred timing", "coach", "soft", WITH_REASON, _preferred_hours,
          lambda f: f"{f['when']} is outside {f['coach']}'s preferred timing (inside their general availability).",
          applies_to="new_class", sentence="Preferred timing is used first; general availability is allowed."),

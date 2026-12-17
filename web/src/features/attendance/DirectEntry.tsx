@@ -9,6 +9,7 @@ import { ClassSession, clock, sessionsApi } from '../sessions/api';
 import { DatePicker, todayISO } from '../schedule/shared';
 import type { CoachDirectoryEntry } from '../../types';
 import { StudentProfileButton } from '../students/StudentPanel';
+import { levelText } from '../../../shared/levels';
 
 /**
  * Admin / Super Admin: record attendance directly (bypasses the coach request). Same anti-double-count
@@ -86,7 +87,7 @@ export const DirectEntry: React.FC = () => {
               <option value="">Not in the schedule (enter time)</option>
               {sessions.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {clock(s.start_time)} · {displayCoachName(s.coach_name)} · {s.batch_label || s.level_name}
+                  {clock(s.start_time)} · {displayCoachName(s.coach_name)} · {s.batch_label || levelText(s.level_name)}
                 </option>
               ))}
             </Select>
