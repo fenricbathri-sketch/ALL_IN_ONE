@@ -19,8 +19,8 @@ export const academyConfigRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/academy-config',
     auth: 'staff',
-    // Read by every form (batch types, levels, hours): stays open to staff when Settings is locked — the configuration
-    // itself is not secret (the browser may read academy_config_json() too). Changing it needs the Settings PIN.
+    // Read by every form (batch types, levels, hours): stays open to staff when Settings is locked. Changing it needs the
+    // Settings PIN. It carries the engine rules, so a coach never gets it (the database refuses a browser too).
     summary: 'Academy Configuration (batch types, levels, hours, morning, tournaments, quota) — read by every form',
     handler: async () => ok({ success: true, config: await getAcademyConfig() }),
   },
@@ -81,6 +81,36 @@ export const academyConfigRoutes: RouteDef[] = [
       const { data: people } = ids.length ? await admin.from('profiles').select('id, full_name').in('id', ids) : { data: [] as any[] };
       const names = new Map((people || []).map((p: any) => [p.id, p.full_name]));
       return ok({ success: true, versions: (data || []).map((v: any) => ({ ...v, changed_by_name: names.get(v.changed_by) || null })) });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/academy-config/versions/:version',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'The configuration of one version, to go back to it (through the same check and save)',
+    handler: async (ctx) => {
+      const version = Number(ctx.params.version);
+      if (!Number.isInteger(version) || version < 1 || version > 2_000_000_000) throw new HttpError(400, 'Choose a version from the history.');
+      const { data, error } = await getAdmin().from('academy_config_versions').select('config').eq('version', version).maybeSingle();
+      if (error) throw new HttpError(500, 'Could not load this version.');
+      if (!data?.config) throw new HttpError(404, 'There is no such version.', 'not_found');
+      return ok({ success: true, version, config: data.config });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/academy-config/engine-rules',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'The engine rules with their names, meanings, limits and standard values (saved as a part of the configuration)',
+    handler: async () => {
+      const { data, error } = await getAdmin()
+        .from('academy_engine_rules')
+        .select('key, rule_group, name, meaning, kind, default_value, min_value, max_value, options, advanced, value')
+        .order('sort_order');
+      if (error) throw new HttpError(500, 'Could not load the engine rules.');
+      return ok({ success: true, rules: data || [] });
     },
   },
 ];

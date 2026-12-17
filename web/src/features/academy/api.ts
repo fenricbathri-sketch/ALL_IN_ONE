@@ -78,4 +78,24 @@ export async function saveAcademyConfig(config: AcademyConfig, version: number, 
   }
 }
 
+export const getConfigVersion = (version: number) => apiFetch<{ config: AcademyConfig }>(`/api/academy-config/versions/${version}`).then((r) => r.config);
+
+/** One engine rule as the database describes it (table academy_engine_rules). {main} and {shared} in a name are the academy's batch types. */
+export interface EngineRule {
+  key: string;
+  rule_group: string;
+  name: string;
+  meaning: string;
+  kind: 'switch' | 'whole' | 'decimal' | 'choice' | 'times' | 'times_by_day' | 'weekdays' | 'months';
+  default_value: unknown;
+  min_value: number | null;
+  max_value: number | null;
+  options: string[] | null;
+  /** Changed by a Super Admin only. */
+  advanced: boolean;
+  value: unknown;
+}
+
+export const listEngineRules = () => apiFetch<{ rules: EngineRule[] }>('/api/academy-config/engine-rules').then((r) => r.rules);
+
 export const listConfigVersions = () => apiFetch<{ versions: ConfigVersion[] }>('/api/academy-config/versions').then((r) => r.versions);

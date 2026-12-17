@@ -168,7 +168,9 @@ export const enginePrefsRoutes: RouteDef[] = [
       if (!engineVersionAllowed(version)) {
         throw new HttpError(409, version === 'v2' ? ENGINE_V2_APPLY_OFF_MESSAGE : ENGINE_V2_OFF_MESSAGE, 'not_enabled');
       }
-      await rpc('engine_policy_save', { p_actor: ctx.actor.id, p_policy: checked.json.policy });
+      // Only what was sent: the engine fills a missing rule with its standard, which must not replace the academy's value
+      const sent = Object.fromEntries(Object.entries(checked.json.policy).filter(([k]) => k in policy));
+      await rpc('engine_policy_save', { p_actor: ctx.actor.id, p_policy: sent });
       return ok({ success: true, policy: checked.json.policy });
     },
   },

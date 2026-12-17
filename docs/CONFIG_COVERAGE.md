@@ -15,7 +15,7 @@ Every row that reads business data also depends on **the academy it belongs to**
 left (`web/server/lib/fixedValues.test.ts`, `scheduler/tests/test_fixed_values.py`). So the numbers for L and B in the column "Hard-coded spots"
 are the state before step 2. The rows keep their status until step 7, because a row is done only when all its settings are checked.
 **Since step 3 (2026-12-17)** the engine and the integrity check follow the coach rules (C): `scheduler/app/engine/coach_capacity.py`. Their page
-comes in step 6.
+is Settings → Academy Configuration (step 6).
 
 **Hard-coded spots** — lines that name a batch type, level, day, time or time zone (`B:4` = 4 lines). A scan, not a verdict: some are labels that may stay.
 

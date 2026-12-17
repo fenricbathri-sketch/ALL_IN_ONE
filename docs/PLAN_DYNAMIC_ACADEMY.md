@@ -175,11 +175,13 @@ The migration was applied to a throw-away database and the engine's configuratio
 `docs/features/14_dynamic_academy_config.md` §2.7). `build` runs the code of before. The SQL was run once on a throw-away database; the new tests
 (`tests/test_timetable_style.py`) and the golden snapshot were NOT run.
 
-**Continue here (after step 5, 2026-12-17):**
+**Step 6, built:** the Settings pages (model: `docs/features/14_dynamic_academy_config.md` §2.10, migration `20261231234000_settings_pages.sql`).
 
-1. Read `web/.mockcheck/STEP4_FULL_REPORT.md` (Gemini; the prompt is `STEP4_FULL_TEST.md` beside it): the whole suites for 4a to 4d, among them
-   the scheduler tests on Postgres, never run for step 4. Fix what it found before anything else.
-2. Then steps 6 (Settings pages), 7 (every page), 8 (wizard and templates). Stop before step 9 and ask the owner.
+**Continue here (after step 6, 2026-12-17):**
+
+1. Read `web/.mockcheck/STEPS4_6_REPORT.md` (Gemini; the prompt is `STEPS4_6_TEST.md` beside it): the whole suites for 4a to 6, among them
+   the scheduler tests on Postgres and the browser check of the new pages. None of this has been run yet. Fix what it found before anything else.
+2. Then steps 7 (every page) and 8 (wizard and templates). Stop before step 9 and ask the owner.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 

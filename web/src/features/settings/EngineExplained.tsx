@@ -11,7 +11,7 @@ const STAGES = [
   ['1 · Keep what exists', 'A published month is never rebuilt. Next month repeats the latest published month: same weekdays, times and coach for every existing student.'],
   ['2 · Place new students', 'New students (and anyone whose level or batch type changed) are placed around the existing classes: their own level first, a coach qualified for it, inside the academy hours and the coach\'s availability — preferred timing first.'],
   ['3 · Fill classes before opening new ones', 'Joining a class with room is preferred; a new class opens only when none fits. Batch types never mix and a class never goes over its maximum.'],
-  ['4 · Respect the quota', 'Every student gets the academy quota (12) a month, spread evenly over the weeks, one class a day at most. Tournaments count as classes.'],
+  ['4 · Respect the quota', 'Every student gets the monthly classes of the academy or of their batch type, spread evenly over the weeks, one class a day at most. Tournaments count as classes.'],
   ['5 · Say what is left', 'Anything that could not be placed goes to the Action Center with the reason and a way to fix it. Nothing is ever dropped silently.'],
 ];
 

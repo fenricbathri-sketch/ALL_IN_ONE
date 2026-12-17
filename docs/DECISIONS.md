@@ -736,3 +736,7 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-12-17 — (Step 5) **Follow and Mixed lock every class of the last published month**, not single batches with a mark. Follow adds nothing, Mixed fills up to the monthly count. — Classes repeat from the published month already, so no second copy of a timetable is needed; a mark per batch can be added later without changing these two.
 - 2026-12-17 — (Step 5) Follow needs the monthly count "usual weekdays" and the database says so. — With a fixed count the two settings contradict each other: the engine would have to add or drop classes of a timetable it must not touch.
 - 2026-12-17 — (Step 5) The Excel upload is strict only for Follow and Mixed. — For Clevermate the upload stays exactly as it is.
+- 2026-12-17 — (Step 6) Settings shows only settings that already do something. — A switch that saves and changes nothing would mislead an academy; the others follow in step 7.
+- 2026-12-17 — (Step 6) Going back to an older version leaves the engine rules and level names as they are. — They have their own pages, and an old time limit would stop an Admin's save (only a Super Admin may change those).
+- 2026-12-17 — (Step 6) `academy_config_json()` is for the server only. — It carries the engine rules, and a coach's browser could have asked the database for it directly.
+- 2026-12-17 — (Step 6) Saving the engine version sends and stores only the version. — The engine fills whatever is missing with its standard, which would have gone over the academy's own rules.

@@ -17,8 +17,10 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/absences/reschedule/preview` | — | — | ✓ | ✓ | Preview make-up classes for one or many cases (checked by the engine, nothing saved) |
 | `GET` | `/api/academy-config` | — | — | ✓ | ✓ | Academy Configuration (batch types, levels, hours, morning, tournaments, quota) — read by every form |
 | `PUT` | `/api/academy-config` | — | — | 🔒 settings | 🔒 settings | Save the configuration (version check, impact confirmation, audited) |
+| `GET` | `/api/academy-config/engine-rules` | — | — | 🔒 settings | 🔒 settings | The engine rules with their names, meanings, limits and standard values (saved as a part of the configuration) |
 | `POST` | `/api/academy-config/preview` | — | — | 🔒 settings | 🔒 settings | Check a proposed configuration: errors and what it would affect (changes nothing) |
 | `GET` | `/api/academy-config/versions` | — | — | 🔒 settings | 🔒 settings | Configuration history (who changed what, when, why) |
+| `GET` | `/api/academy-config/versions/:version` | — | — | 🔒 settings | 🔒 settings | The configuration of one version, to go back to it (through the same check and save) |
 | `GET` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Own teaching hours (what the scheduling engine uses), the Admin's preferred timing (read-only) and the academy hours for the editor |
 | `PUT` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after |
 | `PUT` | `/api/account/display` | — | ✓ | ✓ | ✓ | Own text size and font style (100–175 %, standard / easy to read, bold); follows the person to every device; audited |

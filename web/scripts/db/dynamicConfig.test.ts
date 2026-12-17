@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createTestDb, MIGRATIONS_DIR, TestDb } from './harness';
 import { ENGINE_CONFIG_FILE } from './engineConfig';
+import { configFromVersion } from '../../shared/academyConfig';
 
 const MIGRATION = '20261231180000_dynamic_config_model.sql';
 const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -216,6 +217,8 @@ test('only staff change the configuration, and only through the server', async (
       await assert.rejects(t.as(user, `update public.${table} set ${column} = ${column}`), /permission denied/, table);
     }
   }
+  // the document has the engine rules in it: a signed-in browser gets it from the server only
+  for (const user of [admin, coach]) await assert.rejects(t.as(user, `select public.academy_config_json()`), /permission denied/);
   await assert.rejects(t.anon(`select public.academy_config_json()`), /permission denied/);
 });
 
@@ -269,4 +272,21 @@ test('an academy with its own settings keeps every one of them; only the Friday 
   } finally {
     await own.close();
   }
+});
+
+test('going back to an older version: checked and saved like any change', async () => {
+  const first = await cfg();
+  const added = await save({
+    ...first,
+    levels: [...first.levels, { ...first.levels[0], number: 48, name: 'zz test level', sort_order: 99, short_code: 'ZZ' }],
+    scheduling: { ...first.scheduling, monthly_quota: 9 },
+  }, first.version);
+  assert.equal(added.ok, true, JSON.stringify(added));
+  const old = (await t.service<any>(`select config from public.academy_config_versions where version = $1`, [first.version]))[0].config;
+  const back = await save(configFromVersion(old, added.config), added.version);
+  assert.equal(back.ok, true, JSON.stringify(back));
+  assert.equal(back.config.scheduling.monthly_quota, first.scheduling.monthly_quota);
+  assert.equal(back.config.levels.find((l: any) => l.number === 48).active, false, 'a level added since is hidden, not removed');
+  assert.deepEqual(back.config.windows, first.windows);
+  assert.deepEqual(back.config.engine_rules, added.config.engine_rules);
 });

@@ -206,3 +206,18 @@ carries `{key: value}`; a save may name only some rules. The Settings page of st
 The keys exist, but the engine can't follow them yet, so the database refuses them with a clear message instead of saving a setting that does
 nothing: an own class length of a batch type or a window (empty, or the same as the academy's), and more than one class a day for a student.
 The check is `app_private.cfg_check_not_built`; building one means taking its part out there. The academy's own class length works.
+
+### 2.10 The Settings pages (since step 6)
+
+| Page | Shows | Files |
+|---|---|---|
+| Settings → Academy Configuration | Levels, Batch types, Opening hours, Coach rules, Tournaments, Monthly classes, Timetable style, History: one draft, one check, one save | `AcademyConfigSettings.tsx`, `academySetup/*` |
+| Settings → Engine rules | Every row of `academy_engine_rules` by group, with its limits and "back to the standard"; which engine builds is a card of its own | `EngineRulesEditor.tsx`, `EnginePolicySettings.tsx` |
+
+- Both are behind the Settings PIN and save through `academy_config_save`. Every message of the check is listed at the save bar with its place, so
+  none can point at nothing. Time limits (`advanced`) are changed by a Super Admin only.
+- **Going back to an older version** fills the draft (`configFromVersion` in `web/shared/academyConfig.ts`); it is then checked and saved like
+  any change. What the old version does not know keeps its value. A level or batch type added since is hidden. Level names and engine rules stay.
+- **Not on the page, because nothing follows them yet:** time zone, first day of the week, level shown as number or name, short level names,
+  rating ranges, the grand tournament's date rule, online / offline, "a tournament counts as a class" (it always does).
+- The browser can't ask the database for the document any more (it has the engine rules in it); a coach's page gets it without them.

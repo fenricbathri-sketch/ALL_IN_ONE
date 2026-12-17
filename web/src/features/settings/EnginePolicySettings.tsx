@@ -1,39 +1,26 @@
 /**
- * Settings → Engine rules (Group H, H2): the policy of the new engine (golden hour Q65, held seats, make-ups, churn budget
- * Q69, the solver's weights with plain labels), the "guess preferred times" job (dry run first; never over an answer a
- * parent confirmed) and the rule book in plain words (every hard rule once, and whether it can ever be overridden).
+ * Settings → Engine rules (Group H, H2): the academy's engine rules (EngineRulesEditor), which engine builds and the comparison of the
+ * two, the "guess preferred times" job (dry run first; never over an answer a parent confirmed) and the rule book in plain words
+ * (every hard rule once, and whether it can ever be overridden).
  * Behind the Settings PIN like the rest of Settings; every save is audited by the database.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Save, Wand2 } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Select, Spinner, Toggle, toast, RefreshButton } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Select, Spinner, toast, RefreshButton } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
-import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
+import { clock12 } from '../../../shared/academyConfig';
 import { screenMonth } from '../../lib/scheduleMonth';
 import { monthLabel } from '../schedule/shared';
 import { useBatchTypes } from '../academy/batchTypes';
-import { classWords } from '../../../shared/academyConfig';
 import { ENGINE_V2_APPLY, ENGINE_V2_SHADOW } from '../../../shared/features';
 import { StudentName } from '../students/StudentPanel';
-
-interface Weight { value: number; label: string }
-type Policy = Record<string, any> & { weights?: Record<string, Weight> };
-
-/** The engine holds seats only in classes of the academy's main type (golden.py), so its name is in the first label. */
-const numbers = (mainType: string): [string, string, string][] => [
-  ['held_seats_per_golden_group_batch', classWords(`Seats held in each golden ${mainType} class`), 'For students who can only come at the golden time'],
-  ['release_days_before', 'Release a held seat … days before the class', 'When nobody is waiting'],
-  ['release_if_batch_below', 'Release a held seat when the class would be under', 'Students'],
-  ['churn_moves_per_month', 'Moves of existing students a month (most)', 'Each move approved by an Admin (Q69)'],
-  ['churn_months_per_student', 'A student is moved at most once in … months', 'Q69'],
-  ['break_hold_days', 'Hold a seat on a break for … days', '0 = freed at once (the academy\'s rule)'],
-  ['fair_months_back', 'Fair across months: look back … months', '1–3; a student short in these months goes first'],
-];
+import { EngineRulesEditor } from './EngineRulesEditor';
 
 export const EnginePolicySettings: React.FC = () => (
   <div className="space-y-4">
-    <PolicyEditor />
+    <EngineRulesEditor />
+    {ENGINE_V2_SHADOW && <EngineVersion />}
     {ENGINE_V2_SHADOW && <CompareEngines />}
     {ENGINE_V2_SHADOW && <SwitchoverCheck />}
     <InferPrefs />
@@ -41,133 +28,50 @@ export const EnginePolicySettings: React.FC = () => (
   </div>
 );
 
-const PolicyEditor: React.FC = () => {
-  const { main } = useBatchTypes();
-  const [defaults, setDefaults] = useState<Policy | null>(null);
-  const [draft, setDraft] = useState<Policy | null>(null);
+/** Which engine builds the months: a switch of the installation, not a rule of the academy (undo never changes it). */
+const EngineVersion: React.FC = () => {
+  const [saved, setSaved] = useState<string | null>(null);
+  const [version, setVersion] = useState('v1');
   const [error, setError] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const load = () => apiFetch<{ policy: Policy; defaults: Policy }>('/api/settings/engine-policy')
-    .then((r) => { setDefaults(r.defaults); setDraft({ ...r.defaults, ...r.policy, weights: { ...r.defaults.weights, ...(r.policy.weights || {}) } }); })
-    .catch((e) => setError(e.message));
-  useEffect(() => { void load(); }, []);
-  const set = (k: string, v: unknown) => setDraft((d) => (d ? { ...d, [k]: v } : d));
-  const golden = (day: string) => ((draft?.golden_slots || {})[day] || []) as string[];
+  useEffect(() => {
+    apiFetch<{ policy: { engine_version?: string } }>('/api/settings/engine-policy')
+      .then((r) => {
+        setSaved(r.policy.engine_version || 'v1');
+        setVersion(r.policy.engine_version || 'v1');
+      })
+      .catch((e) => setError(e.message));
+  }, []);
   const save = async () => {
-    if (!draft) return;
     setBusy(true);
+    setError(null);
     setMsg(null);
     try {
-      await apiFetch('/api/settings/engine-policy', { method: 'PUT', body: { policy: draft } });
-      setMsg({ tone: 'success', text: 'Engine policy saved (audited). The new engine uses it from its next run; today\'s engine is unchanged.' });
-      await load();
+      await apiFetch('/api/settings/engine-policy', { method: 'PUT', body: { policy: { engine_version: version } } });
+      setSaved(version);
+      setMsg('Saved (audited). It counts from the next build.');
     } catch (e: any) {
-      setMsg({ tone: 'danger', text: e.message });
+      setError(e.message);
     } finally {
       setBusy(false);
     }
   };
   return (
     <Card>
-      <CardHeader title="New engine policy" subtitle="Used by the new engine (Engine v2) as it is built. Today's engine does not read it yet."
-        action={<Button variant="primary" icon={<Save className="w-4 h-4" />} loading={busy} disabled={!draft} onClick={save}>Save</Button>} />
-      {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
-      {error && <Alert tone="danger">{error}</Alert>}
-      {!draft || !defaults ? (!error && <Spinner label="Loading the policy…" />) : (
-        <div className="space-y-4">
-          {ENGINE_V2_SHADOW && (
-          <Field label="Engine version" htmlFor="ep-version"
-            hint={`v1 builds every month today. Shadow: v1 still builds; after each build and each change to a built draft month the new engine works the same month out beside it, applying nothing — see "Compare v1 and v2". ${ENGINE_V2_APPLY ? 'v2: the new engine places new students. ' : 'v2 comes with the switch-over check (engine phase H8). '}v1 stays one click away.`}>
-            <Select id="ep-version" value={draft.engine_version || 'v1'} onChange={(e) => set('engine_version', e.target.value)}>
-              <option value="v1">v1 — today's engine (default)</option>
-              <option value="shadow">Shadow — v1 builds, v2 is compared beside it</option>
-              <option value="v2" disabled={!ENGINE_V2_APPLY}>{ENGINE_V2_APPLY ? 'v2 — the new engine places new students' : 'v2 — after the switch-over check (H8)'}</option>
-            </Select>
-          </Field>
-          )}
-          <fieldset className="rounded-md border border-border p-3 space-y-3">
-            <legend className="px-1 text-xs font-medium">Golden hour</legend>
-            <Toggle checked={draft.golden_enabled !== false} onChange={(v) => set('golden_enabled', v)} label="Protect the golden hour"
-              description="The time most parents want: students who can only come then get it first" />
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-              {WEEKDAYS.slice(0, 6).map((d) => (
-                <Field key={d} label={d} htmlFor={`gh-${d}`}>
-                  <Input id={`gh-${d}`} type="time" step={1800} value={golden(d)[0] || ''} disabled={draft.golden_enabled === false}
-                    onChange={(e) => set('golden_slots', { ...(draft.golden_slots || {}), [d]: e.target.value ? [e.target.value] : [] })} />
-                </Field>
-              ))}
-            </div>
-            <Field label="Flexible students: try these times first" htmlFor="gh-order" hint={`In this order, comma separated (24-hour), e.g. ${(defaults.flexible_order || []).join(', ')}`}>
-              <Input id="gh-order" value={(draft.flexible_order || []).join(', ')}
-                onChange={(e) => set('flexible_order', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} />
-            </Field>
-            <Toggle checked={!!draft.flexible_order_auto} onChange={(v) => set('flexible_order_auto', v)} label="Auto order by pressure"
-              description="Flexible students fill the time with the least demand from 'only this time' students first" />
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <Field label="Protection for flexible students" htmlFor="gh-strength" hint="The extra cost of a golden seat for someone who could come at another time">
-                <Select id="gh-strength" value={draft.protection_strength || 'normal'} onChange={(e) => set('protection_strength', e.target.value)}>
-                  <option value="strong">Strong</option>
-                  <option value="normal">Normal</option>
-                  <option value="off">Off (only the order above)</option>
-                </Select>
-              </Field>
-              <Field label="Quiet weekday after … days" htmlFor="gh-quiet" hint="No 'only this time' request for that long: the extra cost is lowered">
-                <Input id="gh-quiet" inputMode="numeric" value={String(draft.pressure_quiet_days ?? '')}
-                  onChange={(e) => set('pressure_quiet_days', e.target.value === '' ? 1 : Number(e.target.value.replace(/\D/g, '')))} />
-              </Field>
-              <Field label="Quiet weekday: cost ×" htmlFor="gh-qf" hint="e.g. 0.5 halves it">
-                <Input id="gh-qf" inputMode="decimal" value={String(draft.pressure_quiet_factor ?? '')}
-                  onChange={(e) => set('pressure_quiet_factor', e.target.value === '' ? 0 : Number(e.target.value))} />
-              </Field>
-              <Field label="Someone waiting: cost ×" htmlFor="gh-wf" hint="While that weekday's golden waiting list is not empty">
-                <Input id="gh-wf" inputMode="decimal" value={String(draft.pressure_waiting_factor ?? '')}
-                  onChange={(e) => set('pressure_waiting_factor', e.target.value === '' ? 0 : Number(e.target.value))} />
-              </Field>
-            </div>
-            <div>
-              <p className="text-sm font-medium">Release mode</p>
-              <p className="text-xs text-fg-muted mb-2">Opens the held seats to every student on these weekdays or in these months. Each seat opened this way is logged in the engine's result.</p>
-              <div className="flex flex-wrap gap-3">
-                {WEEKDAYS.slice(0, 6).map((d) => {
-                  const on = ((draft.release_mode_weekdays || []) as string[]).includes(d);
-                  return (
-                    <label key={d} className="inline-flex items-center gap-1.5 text-sm">
-                      <input type="checkbox" checked={on} disabled={draft.golden_enabled === false}
-                        onChange={(e) => set('release_mode_weekdays', e.target.checked
-                          ? [...(draft.release_mode_weekdays || []), d] : (draft.release_mode_weekdays || []).filter((x: string) => x !== d))} />
-                      {d}
-                    </label>
-                  );
-                })}
-              </div>
-              <Field label="Months (YYYY-MM, comma separated)" htmlFor="gh-rm-months" className="mt-2">
-                <Input id="gh-rm-months" placeholder="e.g. 2027-01" value={(draft.release_mode_months || []).join(', ')} disabled={draft.golden_enabled === false}
-                  onChange={(e) => set('release_mode_months', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} />
-              </Field>
-            </div>
-          </fieldset>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {numbers(main.name).map(([k, l, h]) => (
-              <Field key={k} label={l} htmlFor={`ep-${k}`} hint={h}>
-                <Input id={`ep-${k}`} inputMode="numeric" value={String(draft[k] ?? '')} onChange={(e) => set(k, e.target.value === '' ? 0 : Number(e.target.value.replace(/\D/g, '')))} />
-              </Field>
-            ))}
-            <div className="sm:col-span-2 lg:col-span-3">
-              <Toggle checked={draft.fair_across_months !== false} onChange={(v) => set('fair_across_months', v)} label="Fair across months"
-                description="A student the new engine could not give every class goes first next month. Priority only, never an extra class." />
-            </div>
-            <Field label="Make-up classes" htmlFor="ep-makeup">
-              <Select id="ep-makeup" value={draft.makeup_policy || 'within_month'} onChange={(e) => set('makeup_policy', e.target.value)}>
-                <option value="within_month">Within the same month</option>
-                <option value="next_month">Next month is fine</option>
-                <option value="none">No make-ups</option>
-              </Select>
-            </Field>
-          </div>
-          {/* The costs of the new engine's month plan are engine rules too (cost_…); their page comes with build step 6. */}
-          <p className="text-xs text-fg-muted">The weights that decide which options are offered first are the scoring weights in Engine settings at the top of this page.</p>
-        </div>
+      <CardHeader title="Engine version" subtitle="Which engine builds the months. v1 stays one click away."
+        action={<Button variant="primary" icon={<Save className="w-4 h-4" />} loading={busy} disabled={!saved || saved === version} onClick={save}>Save</Button>} />
+      {msg && <Alert tone="success" className="mb-3">{msg}</Alert>}
+      {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
+      {!saved ? (!error && <Spinner label="Loading…" />) : (
+        <Field label="Engine version" htmlFor="ep-version"
+          hint={`v1 builds every month today. Shadow: v1 still builds; after each build and each change to a built draft month the new engine works the same month out beside it, applying nothing — see "Compare v1 and v2". ${ENGINE_V2_APPLY ? 'v2: the new engine places new students.' : 'v2 comes with the switch-over check (engine phase H8).'}`}>
+          <Select id="ep-version" value={version} onChange={(e) => setVersion(e.target.value)}>
+            <option value="v1">v1 — today's engine (default)</option>
+            <option value="shadow">Shadow — v1 builds, v2 is compared beside it</option>
+            <option value="v2" disabled={!ENGINE_V2_APPLY}>{ENGINE_V2_APPLY ? 'v2 — the new engine places new students' : 'v2 — after the switch-over check (H8)'}</option>
+          </Select>
+        </Field>
       )}
     </Card>
   );

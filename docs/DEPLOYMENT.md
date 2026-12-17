@@ -168,6 +168,7 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
   - **A correct report for this file alone:** 1 new table (`public.academy_engine_rules`, 74 rows); 1 new column (`academy_settings.move_classes_of_closed_days`, on); changed values only in `scheduler.data_version`; in the configuration only lines that start with "new", all in `engine_rules` or `scheduling.move_classes_of_closed_days`. Where `value` differs from `default_value`, it must be a number you changed yourself.
 - **Dynamic academy, step 4d (2026-12-17).** Migration `20261231230000_not_built_yet.sql` (after 20261231220000): settings the engine can't follow yet are refused. Two functions only; no table, row, value or engine setting changes, so a correct report for this file alone is empty. Order as in step 1.
 - **Dynamic academy, step 5 (2026-12-17).** Migration `20261231233000_timetable_style.sql` (after 20261231230000): the timetable style. Functions only, so a correct report for this file alone is empty. Order as in step 1. Nothing changes for Clevermate: its style stays "Build".
+- **Dynamic academy, step 6 (2026-12-17).** Migration `20261231234000_settings_pages.sql` (after 20261231233000): a signed-in browser may no longer call `academy_config_json()`. One right is taken away, no rows change, so a correct report is empty. The web server never used that way in, so the order is as in step 1.
 
 ## 6. Keeping the Railway bill under $0.50
 

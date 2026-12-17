@@ -36,7 +36,10 @@ const SettingsEditor: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
   useEffect(() => {
-    if (state.status === 'ready') setDraft(JSON.parse(JSON.stringify((state.data as any).engine_settings || {})));
+    if (state.status !== 'ready') return;
+    // The scoring weights are engine rules (the card below): saved from here, an old copy would go over a newer value
+    const { objective_weights: _rules, ...settings } = JSON.parse(JSON.stringify((state.data as any).engine_settings || {}));
+    setDraft(settings);
   }, [state]);
 
   const save = async () => {
@@ -61,7 +64,7 @@ const SettingsEditor: React.FC = () => {
     <Card>
       <CardHeader
         title="Engine settings"
-        subtitle="Batch capacities, scoring weights and tournament slots. Changes affect new placements only; protected months are never reshuffled."
+        subtitle="The engine's own technical settings. Sizes, hours and tournaments are in Academy Configuration; how it decides is in the rules below. Changes affect new placements only; protected months are never reshuffled."
         action={
           <Button variant="primary" icon={<Save className="w-4 h-4" />} loading={busy} onClick={() => setConfirmSave(true)} disabled={!draft}>
             Save

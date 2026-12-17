@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { displayCoachName, displayStudentName, studentLabel, titleCase } from '../../shared/names';
 import {
-  AcademyConfig, availabilityPresets, availabilityProblems, availabilitySummary, batchTypeName, clock12, endAfterStart, normalizeAvailability,
+  AcademyConfig, availabilityPresets, availabilityProblems, availabilitySummary, batchTypeName, clock12, configFromVersion, endAfterStart, normalizeAvailability,
   startTimes, windowBounds,
 } from '../../shared/academyConfig';
 
@@ -88,4 +88,27 @@ test('Part C1: choosing a From time sets To one hour later, clamped to closing t
   assert.equal(endAfterStart(['17:00', '17:30', '18:00', '18:30'], '17:30'), '18:30');
   assert.equal(endAfterStart(['17:00', '17:30', '18:00'], '17:30'), '18:00', 'clamped to the last option');
   assert.equal(endAfterStart(monday, '17:00', 120), '19:00');
+});
+
+test('an older version over the configuration of now: what it does not know stays, what was added since is hidden', () => {
+  const level = (number: number, more = {}) => ({ number, name: `Level ${number}`, sort_order: number, isolated: false, tournament_day: 'none' as const, tournament_group: null, active: true, ...more });
+  const grand = { enabled: false, groups: [], starts: '09:00', ends: '15:00' };
+  const old = { ...config, levels: [level(1, { name: 'Old name', tournament_day: 'friday' }), level(2, { tournament_day: 'sunday' })], tournaments: { mode: 'manual', grand } } as any as AcademyConfig;
+  const now = {
+    ...config, version: 7, engine_rules: { cost_join: -5 }, levels: [level(1), level(2), level(3)],
+    batch_types: [...config.batch_types, { ...config.batch_types[2], code: 'D', engine_code: 'D', name: 'Duo' }],
+    windows: [{ weekday: 0, name: 'Late', opens: '10:00', closes: '12:00', kind: 'standard', class_minutes: null, slot_step_minutes: null, batch_types: [], levels: [], active: true }],
+    coach_rules: { one_class_at_a_time: false, max_parallel_classes: 3, max_students_at_once: null, parallel_same_level_only: false },
+    scheduling: { ...config.scheduling, monthly_quota: 8, move_classes_of_closed_days: false },
+    tournaments: { mode: 'automatic', auto_from: '2027-02', grand: { ...grand, enabled: true, date_rule: 'last_saturday' } },
+  } as any as AcademyConfig;
+  const back = configFromVersion(old, now);
+  assert.deepEqual(back.levels.map((l) => [l.number, l.name, l.tournament_day, l.active]), [[1, 'Level 1', 'none', true], [2, 'Level 2', 'sunday', true], [3, 'Level 3', 'none', false]]);
+  assert.deepEqual(back.batch_types.map((b) => [b.code, b.active]), [['I', true], ['S', true], ['G', true], ['D', false]]);
+  assert.deepEqual([back.version, back.scheduling.monthly_quota, back.scheduling.move_classes_of_closed_days, back.coach_rules?.max_parallel_classes], [7, 12, false, 3]);
+  assert.deepEqual([back.tournaments.mode, back.tournaments.auto_from, back.tournaments.grand.enabled, back.tournaments.grand.date_rule], ['manual', '2027-02', false, 'last_saturday']);
+  assert.deepEqual(back.engine_rules, { cost_join: -5 });
+  assert.deepEqual(startTimes(back, 0), startTimes(config, 0), 'a version without windows gives its hours as windows');
+  assert.equal(back.windows?.filter((w) => w.kind === 'permission_only' && w.active).length, 0, 'the morning was off');
+  assert.deepEqual(configFromVersion(now, now).windows, now.windows);
 });

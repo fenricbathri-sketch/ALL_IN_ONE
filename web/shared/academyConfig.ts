@@ -153,6 +153,48 @@ export function tournamentEligibility(config: AcademyConfig | null | undefined, 
   return { eligible: true, text: `Plays the Sunday tournament${rule.tournament_group ? ` (group ${rule.tournament_group})` : ''}, own level only — inside the monthly classes.` };
 }
 
+/**
+ * An older version put over the configuration of now, to go back to it ("undo"). What the old version does not know keeps its value; a
+ * level or batch type added since is hidden, not removed. Level names stay (they are changed in Curriculum), and so do the engine rules
+ * (they have their own page), the first month of automatic tournaments and whether the setup is done.
+ */
+export function configFromVersion(old: AcademyConfig, now: AcademyConfig): AcademyConfig {
+  const kept = <T extends object>(before: T | undefined, current: T | undefined): T | undefined => (current ? { ...current, ...before } : before);
+  return {
+    ...now,
+    batch_types: now.batch_types.map((b) => {
+      const was = old.batch_types.find((x) => x.code === b.code);
+      return was ? { ...b, active: true, ...was } : { ...b, active: false };
+    }),
+    levels: now.levels.map((l) => {
+      const was = old.levels.find((x) => x.number === l.number);
+      if (!was) return { ...l, active: false };
+      return { ...l, ...was, name: l.name, tournament_day: was.tournament_day === 'sunday' ? 'sunday' : 'none' };
+    }),
+    hours: old.hours,
+    morning: old.morning,
+    windows: old.windows ?? windowsOf(old),
+    class_minutes: old.class_minutes,
+    slot_step_minutes: old.slot_step_minutes,
+    basics: now.basics && { ...now.basics, ...old.basics, setup_done: now.basics.setup_done },
+    coach_rules: kept(old.coach_rules, now.coach_rules),
+    timetable: kept(old.timetable, now.timetable),
+    scheduling: { ...now.scheduling, ...old.scheduling },
+    tournaments: { ...now.tournaments, ...old.tournaments, auto_from: now.tournaments.auto_from, grand: { ...now.tournaments.grand, ...old.tournaments.grand } },
+  };
+}
+
+/** The opening windows of a version from before there were windows, from its hours and morning (as app_private.cfg_windows_with_hours). */
+function windowsOf(c: AcademyConfig): SlotWindow[] {
+  const all = { class_minutes: null, slot_step_minutes: null, batch_types: [], levels: [] };
+  return [
+    ...c.morning.days.map((d): SlotWindow => ({ ...all, weekday: d, name: 'Morning', opens: c.morning.opens, closes: c.morning.closes, kind: 'permission_only', active: c.morning.enabled })),
+    ...c.hours.filter((h) => h.is_open && h.opens && h.closes).map((h): SlotWindow => ({
+      ...all, weekday: h.weekday, name: h.opens! >= '16:00' ? 'Evening' : h.opens! >= '12:00' ? 'Afternoon' : 'Day', opens: h.opens!, closes: h.closes!, kind: 'standard', active: true,
+    })),
+  ].sort((a, b) => a.weekday - b.weekday || a.opens.localeCompare(b.opens));
+}
+
 export interface ImpactItem {
   key: string;
   severity: 'block' | 'confirm' | 'info';
