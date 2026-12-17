@@ -556,7 +556,7 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
     One issue per weekly slot (weekday, start, coach) and rule, naming the dates it happens on.
     """
     from app.config import active_config, batch_max_capacity, batch_type_config, is_isolated_level, level_rule, shares_class
-    from app.engine.time_utils import is_approved_slot_exception
+    from app.engine.time_utils import closing_minutes, is_approved_slot_exception
     cfg = config or active_config()
     label = month_label(month)
     found: Dict[Tuple[str, str, str, str], Dict[str, Any]] = {}
@@ -586,8 +586,8 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
         by_coach_day[(coach, str(cls.get("date", "")))].append(cls)
         start = _slot_minutes(cls.get("time_slot"))
         weekday = _class_weekday(cls)
-        latest = str((cfg.latest_class_end or {}).get(weekday) or ("15:00" if weekday == "Sunday" else "21:00"))
-        close = int(latest[:2]) * 60 + int(latest[3:5])
+        close = closing_minutes(weekday, start, cfg)
+        close = 21 * 60 if close is None else close
         if (start + (cfg.class_duration_minutes or 60) > close
                 and not any(is_approved_slot_exception(x, weekday, str(cls.get("time_slot", "")).split("-")[0].strip(), cfg) for x in sids)):
             closing = f"{(close // 60) % 12 or 12}:{close % 60:02d} {'AM' if close < 720 else 'PM'}"

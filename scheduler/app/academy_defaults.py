@@ -71,6 +71,9 @@ ADDED_SETTINGS: Dict[str, Any] = {
     "regular_classes_on_sunday": STANDARD["scheduling"]["regular_classes_on_sunday"],
     **{f"batch_types.*.{k}": v for k, v in BATCH_TYPE_RULES.items()},
     "hidden_batch_types": {},
+    "open_ranges": {},
+    # the start times too: as themselves and as the parameters of their rule
+    **{f"{place}weekday_slot_table.*.*.{k}": [] for place in ("", "rules_registry.*.params.") for k in ("batch_types", "levels")},
     # the tournament rules are in the configuration twice: as themselves and as the parameters of their rule
     **{f"{place}.{k}": STANDARD["tournaments"][k]
        for place in ("tournament_rules", "rules_registry.*.params") for k in ("enabled", "sunday_enabled", "per_student_per_month")},

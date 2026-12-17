@@ -320,5 +320,163 @@
   ]
  },
  "tournaments_auto_from": "2027-01",
- "version": 3
+ "version": 3,
+ "windows": [
+  {
+   "active": false,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "08:00",
+   "kind": "permission_only",
+   "levels": [],
+   "name": "Morning",
+   "opens": "06:00",
+   "slot_step_minutes": null,
+   "weekday": 0
+  },
+  {
+   "active": true,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "21:00",
+   "kind": "standard",
+   "levels": [],
+   "name": "Evening",
+   "opens": "17:00",
+   "slot_step_minutes": null,
+   "weekday": 0
+  },
+  {
+   "active": false,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "08:00",
+   "kind": "permission_only",
+   "levels": [],
+   "name": "Morning",
+   "opens": "06:00",
+   "slot_step_minutes": null,
+   "weekday": 1
+  },
+  {
+   "active": true,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "21:00",
+   "kind": "standard",
+   "levels": [],
+   "name": "Evening",
+   "opens": "17:00",
+   "slot_step_minutes": null,
+   "weekday": 1
+  },
+  {
+   "active": false,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "08:00",
+   "kind": "permission_only",
+   "levels": [],
+   "name": "Morning",
+   "opens": "06:00",
+   "slot_step_minutes": null,
+   "weekday": 2
+  },
+  {
+   "active": true,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "21:00",
+   "kind": "standard",
+   "levels": [],
+   "name": "Evening",
+   "opens": "17:00",
+   "slot_step_minutes": null,
+   "weekday": 2
+  },
+  {
+   "active": false,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "08:00",
+   "kind": "permission_only",
+   "levels": [],
+   "name": "Morning",
+   "opens": "06:00",
+   "slot_step_minutes": null,
+   "weekday": 3
+  },
+  {
+   "active": true,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "21:00",
+   "kind": "standard",
+   "levels": [],
+   "name": "Evening",
+   "opens": "17:00",
+   "slot_step_minutes": null,
+   "weekday": 3
+  },
+  {
+   "active": false,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "08:00",
+   "kind": "permission_only",
+   "levels": [],
+   "name": "Morning",
+   "opens": "06:00",
+   "slot_step_minutes": null,
+   "weekday": 4
+  },
+  {
+   "active": true,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "21:00",
+   "kind": "standard",
+   "levels": [],
+   "name": "Evening",
+   "opens": "17:00",
+   "slot_step_minutes": null,
+   "weekday": 4
+  },
+  {
+   "active": false,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "08:00",
+   "kind": "permission_only",
+   "levels": [],
+   "name": "Morning",
+   "opens": "06:00",
+   "slot_step_minutes": null,
+   "weekday": 5
+  },
+  {
+   "active": true,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "21:00",
+   "kind": "standard",
+   "levels": [],
+   "name": "Evening",
+   "opens": "17:00",
+   "slot_step_minutes": null,
+   "weekday": 5
+  },
+  {
+   "active": true,
+   "batch_types": [],
+   "class_minutes": null,
+   "closes": "15:00",
+   "kind": "standard",
+   "levels": [],
+   "name": "Day",
+   "opens": "09:00",
+   "slot_step_minutes": null,
+   "weekday": 6
+  }
+ ]
 }

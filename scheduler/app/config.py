@@ -150,10 +150,13 @@ class SundayConfig(BaseModel):
     excluded_tournament_levels: List[str] = ["Basic 1", "Intermediate 2"]
 
 class SlotRule(BaseModel):
-    """One 60-minute class start on a weekday. standard=False means permission-only (explicit request needed)."""
+    """One class start on a weekday. standard=False means permission-only (explicit request needed)."""
     start: str
     standard: bool = True
     note: str = ""
+    # Only these may use the start (the limits of its opening window, docs/features/14 §2.4); empty = all
+    batch_types: List[str] = []
+    levels: List[str] = []
 
 class ApprovedSlotException(BaseModel):
     """A slot that is otherwise never offered, approved for one student record only."""
@@ -858,6 +861,9 @@ class SystemConfig(BaseModel):
     latest_class_end: Dict[str, str] = Field(default_factory=lambda: {
         **{day: "21:00" for day in WEEKDAY_NAMES[:6]}, "Sunday": "15:00"
     })
+    # The academy's opening windows of a weekday ([["09:00", "12:00"], ["17:00", "21:00"]]) when there is a break between them: a
+    # class must end before the break too. A weekday that is not here has no break, and latest_class_end says it all.
+    open_ranges: Dict[str, List[List[str]]] = Field(default_factory=dict)
     class_duration_minutes: int = 60
     # One student's (or a shared record's) approved class outside the slot table; none by default
     approved_slot_exceptions: List[ApprovedSlotException] = Field(default_factory=list)

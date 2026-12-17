@@ -24,7 +24,8 @@ it: `app_settings.academy_name`, saved by `update_academy_settings`.
 
 Since step 1 the latest bodies of `_json`, `_errors`, `_save` and `_preview` are in `20261231180000_dynamic_config_model.sql`, made of one
 function per topic (`app_private.cfg_read_*`, `cfg_check_*`, `cfg_write_*`); `cfg_complete` fills in what an older page leaves out.
-`_impact` and `engine_config_json` are still the ones in the table.
+`engine_config_json` is still the one in the table. The latest bodies of `cfg_read_hours`, `cfg_check_hours`, `cfg_write_hours`, `cfg_complete` and
+`academy_config_impact` are in `20261231210000_slot_windows.sql` (step 4b).
 
 **Rights.** `academy_config_errors` is for the server only since step 1 (it tells whether an account is active). `app_private` is closed to public, anon and authenticated, so a function that uses a helper there must be `security definer`.
 
@@ -32,7 +33,8 @@ function per topic (`app_private.cfg_read_*`, `cfg_check_*`, `cfg_write_*`); `cf
 
 | Setting | Read by |
 |---|---|
-| `academy_hours` | academy_config_json / save, availability_errors, scheduler.students_view_write |
+| `academy_slot_windows` | cfg_read_hours, cfg_open, the integrity check `outside_hours` |
+| `academy_hours` (a copy of the windows since step 4b) | availability_errors, scheduler.students_view_write |
 | `morning_*` | academy_config_impact / json / save, availability_errors, coach_scheduling_save, demo_remove, demo_seed, students_view_write |
 | `engine_policy` | engine_churn_check, engine_policy_get, engine_policy_save, view scheduler.engine_policy |
 
@@ -177,6 +179,8 @@ the class id (`…_2`), in the effective schedule by `date||start||coach||class 
 | `web/scripts/db/dynamicConfig.test.ts` | the new settings: read, saved, kept, refused, audited, rights; the template file; an academy with its own settings |
 | `web/scripts/db/dryRun.test.ts` | `npm run db:migrate:dry` says what the migration really does and keeps nothing |
 | `web/scripts/db/levelsAndTypes.test.ts` | step 2: same rows for the engine and same IDs as before; levels and types added, ordered, hidden; nothing in use is hidden |
+| `web/scripts/db/slotWindows.test.ts` | step 4b: windows from today's hours and morning, pages that know only those, breaks, refusals, rights |
+| `scheduler/tests/test_slot_windows.py` | step 4b: start times per window, breaks, windows for some types and levels, in both engines |
 | `web/server/lib/levelsAndTypes.test.ts` | the look-ups and sentences with made-up types |
 | `web/server/lib/fixedValues.test.ts`, `scheduler/tests/test_fixed_values.py` | the guards: fixed values left in the code, may only go down |
 | `scheduler/tests/test_levels_and_types.py` (academy: `made_up_academy.py`) | 12 levels and 5 types build a month in both engines; the rule `block` |

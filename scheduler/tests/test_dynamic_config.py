@@ -21,9 +21,7 @@ on_postgres = pytest.mark.skipif(bool(PG_URL), reason="reads an empty SQLite dat
 def document(name="current", change=None):
     with open(golden.CONFIGS[name], encoding="utf-8") as f:
         cm = json.load(f)
-    if change:
-        change(cm)
-    return cm
+    return golden.changed(cm, change)
 
 
 def coaches():

@@ -10,7 +10,7 @@ import { Copy, Plus, X } from 'lucide-react';
 import { Button, Field, Input, Select, Toggle, toast } from '../../components/ui';
 import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
 import { copyToClipboard } from '../../lib/reportUtils';
-import { AcademyConfig, Availability, clock12, normalizeAvailability, WEEKDAYS, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
+import { AcademyConfig, Availability, clock12, normalizeAvailability, startTimes, WEEKDAYS, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
 import { useAcademyName } from '../../lib/branding';
 
 export interface TempChange { start: string; end: string; note: string; availability: Availability }
@@ -31,23 +31,9 @@ export const EMPTY_PREFS: TimePrefs = {
   temporary_overrides: [], source: null, source_note: null, exists: false,
 };
 
-const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const toHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-
-/** Every start time the academy offers on some day (from the hours in Academy Configuration, + morning when on). */
-export function academyStarts(config: AcademyConfig): string[] {
-  const out = new Set<string>();
-  const step = config.slot_step_minutes || 60;
-  const len = config.class_minutes || 60;
-  for (const h of config.hours || []) {
-    if (!h.is_open || !h.opens || !h.closes) continue;
-    for (let m = toMin(h.opens); m + len <= toMin(h.closes); m += step) out.add(toHHMM(m));
-  }
-  if (config.morning?.enabled && config.morning.opens && config.morning.closes) {
-    for (let m = toMin(config.morning.opens); m + len <= toMin(config.morning.closes); m += step) out.add(toHHMM(m));
-  }
-  return [...out].sort();
-}
+/** Every start time the academy offers on some day (from its opening windows, the permission-only ones too). */
+export const academyStarts = (config: AcademyConfig): string[] =>
+  [...new Set(WEEKDAYS.flatMap((_, d) => startTimes(config, d, true)))].sort();
 
 const firstName = (name: string) => (name || '').trim().split(/\s+/).find((w) => w.replace(/\./g, '').length >= 3) || 'your child';
 

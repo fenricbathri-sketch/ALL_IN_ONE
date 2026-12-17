@@ -11,7 +11,7 @@ from app.config import (
 )
 from app.engine.coach_capacity import CoachDays, busy_of_row, parallel_on
 from app.engine.time_utils import (
-    check_student_start_slot, is_approved_slot_exception, get_slot_rules,
+    check_student_start_slot, closing_minutes, is_approved_slot_exception, get_slot_rules,
     parse_window_list, normalize_start_time, format_minutes_to_slot_time
 )
 
@@ -336,7 +336,9 @@ def check_operating_hours(
     start_str = format_minutes_to_slot_time(start_min)
     if any(is_approved_slot_exception(sid, day_name, start_str, cfg) for sid in (student_ids or [])):
         return True, ""
-    earliest, latest = get_operating_window(day_name, cfg)
+    earliest, _ = get_operating_window(day_name, cfg)
+    latest = closing_minutes(day_name, start_min, cfg)
+    latest = 21 * 60 if latest is None else latest
     end_min = start_min + cfg.class_duration_minutes
     if start_min < earliest:
         return False, f"Operating hours violation: the first class on {day_name} starts at {format_minutes_to_time(earliest)}. Class starts at {format_minutes_to_time(start_min)}."

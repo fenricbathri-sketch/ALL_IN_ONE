@@ -65,7 +65,8 @@ test('Clevermate: the engine gets the same rows, and new students the same IDs, 
     const now = await rows(db.db);
     const plain = (x: any) => x.map((r: any) => ({ ...r, config: undefined }));
     for (const v of ['students', 'engine_join_history', 'engine_waiting_list']) assert.deepEqual(plain(now[v]), plain(had[v]), v);
-    assert.deepEqual(JSON.parse(now.clevermate_config[0].config), JSON.parse(had.clevermate_config[0].config));
+    const { windows, ...config } = JSON.parse(now.clevermate_config[0].config);       // (the windows came later, with step 4)
+    assert.deepEqual(config, JSON.parse(had.clevermate_config[0].config));
     assert.deepEqual([(await add(db.db, 'Test Next Squad', 4, 'L')).student_code, (await add(db.db, 'Test Next Group', 3, 'G')).student_code], ['CMS4003', 'CMG3003']);
     // the same words mean the same types
     for (const [word, code] of [['g', 'G'], ['S', 'S'], ['l', 'S'], [' squad ', 'S'], ['Individual', 'I'], ['Pair', null], ['', null], [null, null]])

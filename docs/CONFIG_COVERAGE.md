@@ -1102,3 +1102,4 @@ From a database with all 94 migrations applied.
 | DT66 | `scheduler.historical_coaches` | `(coach_name)` | not checked |
 | DT67 | `scheduler.schedules` | `(schedule_id)` | not checked |
 | DT68 | `scheduler.student_prefs` | `(student_id)` | not checked |
+| DT69 | `public.academy_slot_windows` | `(academy_id, weekday, name)` | has `academy_id` (step 4b) |

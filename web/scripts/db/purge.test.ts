@@ -246,7 +246,7 @@ test('clear all: also holidays, curriculum and Action Center marks; accounts, co
     // each person's private note (only its writer may ever read it: never copied into a snapshot — it goes with its account)
     'public.private_notes',
     // academy and engine settings, level names, the curriculum's ten level slots
-    'public.academies', 'public.academy_settings', 'public.academy_hours', 'public.academy_batch_types', 'public.academy_config_versions',
+    'public.academies', 'public.academy_settings', 'public.academy_hours', 'public.academy_slot_windows', 'public.academy_batch_types', 'public.academy_config_versions',
     'public.academy_logo', 'public.app_settings', 'public.engine_policy', 'public.level_names', 'public.level_tournament_targets',
     'public.curriculum_levels', 'public.curriculum_state', 'public.mail_settings', 'scheduler.active_metadata', 'public.dashboard_links',
     // PINs, locks and recovery

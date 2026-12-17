@@ -57,6 +57,23 @@ export interface DayHours {
   closes: string | null;
 }
 
+/** A named opening window of a weekday (Morning, Evening or the academy's own names). */
+export interface SlotWindow {
+  weekday: number;
+  name: string;
+  opens: string;
+  closes: string;
+  /** permission_only: for students who prefer Morning or have a standing exception. */
+  kind: 'standard' | 'permission_only';
+  /** null = the academy's class length and distance between start times. */
+  class_minutes: number | null;
+  slot_step_minutes: number | null;
+  /** Only these may use the window; empty = all. */
+  batch_types: BatchCode[];
+  levels: number[];
+  active: boolean;
+}
+
 export interface AcademyConfig {
   version: number;
   batch_types: BatchTypeConfig[];
@@ -65,6 +82,8 @@ export interface AcademyConfig {
   class_minutes: number;
   slot_step_minutes: number;
   morning: { enabled: boolean; days: number[]; opens: string; closes: string };
+  /** The one place for opening times: `hours` and `morning` are worked out from these (a day's first opening to its last closing). */
+  windows?: SlotWindow[];
   basics?: {
     mode: 'online' | 'offline' | 'hybrid';
     timezone: string;
@@ -168,28 +187,44 @@ export function morningOn(config: AcademyConfig, weekday: number): boolean {
   return config.morning.enabled && config.morning.days.includes(weekday);
 }
 
-/** Class start times the academy offers on a weekday (normal hours, plus the morning window when asked and on). */
+type OpenWindow = Pick<SlotWindow, 'opens' | 'closes' | 'kind' | 'slot_step_minutes'>;
+/**
+ * The opening windows in use on a weekday, in time order (the permission-only ones when asked). A configuration from before there
+ * were windows has its hours and morning instead.
+ */
+export function dayWindows(config: AcademyConfig, weekday: number, includeMorning = false): OpenWindow[] {
+  if (config.windows) {
+    return config.windows
+      .filter((w) => w.weekday === weekday && w.active && (includeMorning || w.kind === 'standard'))
+      .sort((a, b) => a.opens.localeCompare(b.opens));
+  }
+  const out: OpenWindow[] = [];
+  if (includeMorning && morningOn(config, weekday)) out.push({ opens: config.morning.opens, closes: config.morning.closes, kind: 'permission_only', slot_step_minutes: null });
+  const h = dayHours(config, weekday);
+  if (h?.is_open && h.opens && h.closes) out.push({ opens: h.opens, closes: h.closes, kind: 'standard', slot_step_minutes: null });
+  return out;
+}
+
+/** "5:00 PM–9:00 PM", or each window of a day with several ("" = closed). */
+export const openingText = (config: AcademyConfig, weekday: number): string =>
+  dayWindows(config, weekday).map((w) => `${clock12(w.opens)}–${clock12(w.closes)}`).join(', ');
+
+/** Class start times the academy offers on a weekday (plus the permission-only windows when asked). */
 export function startTimes(config: AcademyConfig, weekday: number, includeMorning = false): string[] {
   const out: string[] = [];
-  const add = (opens: string, closes: string) => {
-    for (let t = toMinutes(opens); t + config.class_minutes <= toMinutes(closes); t += config.slot_step_minutes) out.push(fromMinutes(t));
-  };
-  if (includeMorning && morningOn(config, weekday)) add(config.morning.opens, config.morning.closes);
-  const h = dayHours(config, weekday);
-  if (h?.is_open && h.opens && h.closes) add(h.opens, h.closes);
+  for (const w of dayWindows(config, weekday, includeMorning)) {
+    for (let t = toMinutes(w.opens); t + config.class_minutes <= toMinutes(w.closes); t += w.slot_step_minutes ?? config.slot_step_minutes) out.push(fromMinutes(t));
+  }
   return out;
 }
 
 /** Every boundary a window may start or end at on a weekday (for the window pickers). */
 export function windowBounds(config: AcademyConfig, weekday: number, includeMorning = false): string[] {
   const set = new Set<string>();
-  const add = (opens: string, closes: string) => {
-    for (let t = toMinutes(opens); t <= toMinutes(closes); t += Math.min(config.slot_step_minutes, 30)) set.add(fromMinutes(t));
-    set.add(closes);
-  };
-  if (includeMorning && morningOn(config, weekday)) add(config.morning.opens, config.morning.closes);
-  const h = dayHours(config, weekday);
-  if (h?.is_open && h.opens && h.closes) add(h.opens, h.closes);
+  for (const w of dayWindows(config, weekday, includeMorning)) {
+    for (let t = toMinutes(w.opens); t <= toMinutes(w.closes); t += Math.min(w.slot_step_minutes ?? config.slot_step_minutes, 30)) set.add(fromMinutes(t));
+    set.add(w.closes);
+  }
   return [...set].sort();
 }
 
@@ -256,7 +291,9 @@ export function availabilityPresets(config: AcademyConfig, opts: { forMorning?: 
         const out = normalizeAvailability(a);
         for (const d of config.morning.days) {
           const k = String(d);
-          if (!out[k].some((w) => w[0] === config.morning.opens)) out[k] = [[config.morning.opens, config.morning.closes], ...out[k]];
+          for (const m of dayWindows(config, d, true).filter((w) => w.kind === 'permission_only')) {
+            if (!out[k].some((w) => w[0] === m.opens)) out[k] = [[m.opens, m.closes], ...out[k]];
+          }
         }
         return normalizeAvailability(out);
       },

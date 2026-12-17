@@ -114,9 +114,15 @@ test('a file that would fail is named, and nothing is kept', async () => {
 });
 
 test('a migration after which the configuration can not be read is reported, and nothing is kept', async () => {
-  const sql = `alter table public.academy_hours drop column academy_id;`;
+  const sql = `alter table public.academy_slot_windows drop column academy_id;`;
   await assert.rejects(dryRun(connection(t.db), dir, [file('1.sql', sql)]), /can't be read afterwards: .*academy_id/);
   assert.ok((await t.db.query<{ c: any }>(`select public.engine_config_json() c`)).rows[0].c.hours.length, 'it can be read again');
+});
+
+test('two opening windows of one weekday are two settings, and the same change of every weekday is one line', async () => {
+  const r = await dryRun(connection(t.db), dir, [file('1.sql', `update public.academy_slot_windows set active = true where name = 'Morning';`)]);
+  assert.equal(r.config.filter((c) => /^windows\.\d Morning\.active$/.test(c.path)).length, 6);
+  assert.ok(describe(r).includes('  changed  windows.*.active = false → true'), describe(r).join('\n'));
 });
 
 test('a file that saves by itself is refused before anything runs', async () => {

@@ -818,7 +818,7 @@ def coach_week_api(coach: str, month: str = Query(...), week_start: Optional[str
         for rule in get_slot_rules(day, cfg):
             st = normalize_start_time(rule.start)
             s_min = parse_time_to_minutes(st)
-            if s_min is None:
+            if s_min is None or (rule.levels and not set(rule.levels) & set(levels)):   # (a window for levels they don't teach)
                 continue
             if several is not None:        # free when one more class of a level and batch type of theirs may start then
                 if not any(several.clash(canon, d_str, several.new(s_min, lvl, bt)) is None for lvl in levels for bt in types):

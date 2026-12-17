@@ -351,14 +351,34 @@ def is_slot_discontinued(weekday: str, start: str, config: Any = None) -> bool:
     target = parse_time_to_minutes(start or "")
     return any(parse_time_to_minutes(s) == target for s in _cfg(config).discontinued_slots.get(weekday, []))
 
+def closing_minutes(weekday: str, start_min: int, config: Any = None) -> Optional[int]:
+    """
+    When a class that starts then must have ended: the day's latest end (9:00 PM; Sunday 3:00 PM). On a weekday with a break
+    between its opening windows: the closing time of the window that opened last before the class.
+    """
+    cfg = _cfg(config)
+    opened = [(_hhmm_to_minutes(a), _hhmm_to_minutes(b)) for a, b in getattr(cfg, "open_ranges", {}).get(weekday, [])]
+    closes = [b for a, b in opened if a <= start_min]
+    return closes[-1] if closes else _hhmm_to_minutes(cfg.latest_class_end.get(weekday, "21:00"))
+
 def ends_within_operating_hours(weekday: str, start: str, config: Any = None) -> bool:
-    """True if a class starting at start ends by the day's latest end (9:00 PM; Sunday 3:00 PM)."""
+    """True if a class starting at start ends in time (closing_minutes)."""
     cfg = _cfg(config)
     start_min = parse_time_to_minutes(start or "")
-    latest = _hhmm_to_minutes(cfg.latest_class_end.get(weekday, "21:00"))
-    if start_min is None or latest is None:
+    latest = closing_minutes(weekday, start_min, cfg) if start_min is not None else None
+    if latest is None:
         return False
     return start_min + cfg.class_duration_minutes <= latest
+
+def window_allows(student: Any, rule: Any, config: Any = None) -> Tuple[bool, str]:
+    """Is the opening window of this start (a SlotRule) for the student's batch type and level? Returns (allowed, reason)."""
+    from app.config import batch_type_label, normalize_batch_type
+    cfg = _cfg(config)
+    if rule.batch_types and normalize_batch_type(_student_field(student, "batch_type"), cfg) not in rule.batch_types:
+        return False, f"only for {' and '.join(batch_type_label(b, cfg) for b in rule.batch_types)} classes"
+    if rule.levels and str(_student_field(student, "student_level") or "").strip() not in rule.levels:
+        return False, f"only for {', '.join(rule.levels)}"
+    return True, ""
 
 def _record_ids(student_id: Optional[str]) -> frozenset:
     """'A1 & A2' and 'A2 & A1' are the same shared record."""
@@ -413,6 +433,9 @@ def check_student_start_slot(student: Any, weekday: str, start: str, config: Any
     rule = get_slot_rule(weekday, start, config)
     if rule is None:
         return False, f"{weekday} {start} is not in the slot table"
+    for_them, only = window_allows(student, rule, config)
+    if not for_them:
+        return False, f"{weekday} {start} is {only}"
     if rule.standard:
         return True, "Standard slot"
     if has_explicit_slot_permission(student, weekday, start, config):

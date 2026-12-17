@@ -96,7 +96,7 @@ The numbers every later step is compared with:
 | Scheduler tests | 739 passed, 1 skipped, 0 failed |
 | KPI gate | 3 of 3 scenarios pass (v1, v2, v2 with coach limits) |
 
-## 7. Where it stands (2026-12-17): steps 1, 2, 3 and 4a done
+## 7. Where it stands (2026-12-17): steps 1, 2, 3, 4a and 4b done
 
 Read before continuing: the prompt, `docs/features/14_dynamic_academy_config.md` (the model) and `docs/reference/MAP_dynamic_config.md`
 (where every fixed value is, and section 4: every place where a class is started).
@@ -156,7 +156,13 @@ recording; nothing was recorded again. The golden run in the table is from after
 unit 240, database 390. Not run: the scheduler tests on Postgres. On the way the golden case `weekdays` caught engine v1 spreading classes
 differently when it doesn't get the dates of a day off, so it still gets them.
 
-**Left in step 4:** 4b named windows, then 4c the engine rules. With 4c comes a switch "Move classes to another day when a weekday closes", ON by
+**Step 4b, built:** migration `20261231210000_slot_windows.sql` (one table). The windows are the one place for opening times; hours and morning
+are worked out from them, so pages, older versions and "undo" keep working. Breaks, own start times, and windows for some batch types and levels
+work in both engines; the page for them comes with step 6. Model: `docs/features/14_dynamic_academy_config.md` §2.4. Results: golden snapshot 547 of
+547 for both configurations; lint clean; the 10 related database test files 66 passed; the 5 related scheduler test files 123 passed, 1 skipped.
+Not run: the whole suites (they come with 4c).
+
+**Left in step 4:** 4c the engine rules. With it comes a switch "Move classes to another day when a weekday closes", ON by
 default (owner, 2026-12-17), for academies that count by usual weekdays (`docs/OPEN_QUESTIONS.md` 116).
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)

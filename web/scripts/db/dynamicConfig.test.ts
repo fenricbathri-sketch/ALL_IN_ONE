@@ -14,9 +14,9 @@ const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
 /** What the engine read before this work began (recorded with the golden snapshot, never written again). */
 const BEFORE = read(path.join(path.dirname(ENGINE_CONFIG_FILE), 'config_before.json'));
 
-/** Everything the document got with step 1; a list entry is "*". */
+/** Everything the document got with step 1 (the opening windows with step 4); a list entry is "*". */
 const NEW_KEYS = [
-  'basics', 'coach_rules', 'timetable',
+  'basics', 'coach_rules', 'timetable', 'windows',
   ...['monthly_quota', 'class_minutes', 'level_mixing', 'can_run_parallel', 'distribution_weight', 'fill_order', 'student_id_prefix', 'active']
     .map((k) => `batch_types.*.${k}`),
   ...['short_code', 'rating_min', 'rating_max'].map((k) => `levels.*.${k}`),
@@ -247,7 +247,7 @@ test('an academy with its own settings keeps every one of them; only the Friday 
     const v = await own.service(`select version, reason, config from public.academy_config_versions order by version desc limit 2`);
     assert.match(v[0].reason, /^Clevermate standard/);
     assert.match(v[1].reason, /no Friday tournament/);
-    assert.deepEqual(v[0].config, await cfg(own), 'the last version is the whole configuration');
+    assert.deepEqual(v[0].config, knownPart(await cfg(own), v[0].config), 'the last version is the whole configuration (the windows say the same again)');
     const a = await own.service(`select metadata from public.audit_logs where action = 'academy_config.updated' order by id desc limit 2`);
     const friday = a.map((x: any) => x.metadata).find((m: any) => m.changes.levels);
     assert.equal(level({ levels: friday.changes.levels.from }, 8).tournament_day, 'friday');
@@ -256,7 +256,7 @@ test('an academy with its own settings keeps every one of them; only the Friday 
     // Once more: nothing changes
     const done = await cfg(own);
     await own.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, MIGRATION), 'utf8'));
-    assert.deepEqual(await cfg(own), done);
+    assert.deepEqual(await cfg(own), without(done, 'windows'));   // (this file's reader is from before the windows)
     assert.equal((await own.service(`select count(*)::int n from public.academy_config_versions where version > $1`, [done.version]))[0].n, 0);
   } finally {
     await own.close();

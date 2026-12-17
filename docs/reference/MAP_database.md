@@ -38,6 +38,7 @@ RLS is enabled on every table listed. Unless the table is noted as having a poli
 | `recovery_contacts` | Super Admin recovery e-mail + verify token hash | none | `recovery_set_email` / `recovery_verify_email` |
 | `academies` | single row `0000…0001` = `default_academy()` | active | — |
 | `academy_batch_types`, `academy_hours`, `academy_settings` (has `version`, `tournaments_auto_from`) | academy configuration | active (123000000:131-137) | `academy_config_save` (SR) |
+| `academy_slot_windows` | named opening windows per weekday, the source of `academy_hours` and the morning columns | active (231210000) | `academy_config_save` → `cfg_write_hours` |
 | `academy_config_versions` | config snapshots, append-only | none | `academy_config_save` |
 | `level_names` | legacy level name ↔ 1–10 | active | migration only |
 | `live_counters` | name → version (accounts / attendance / class_logs) | none | triggers `bump_accounts_version`, `bump_live_counter` |

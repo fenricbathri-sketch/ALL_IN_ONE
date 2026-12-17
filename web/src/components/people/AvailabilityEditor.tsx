@@ -7,7 +7,7 @@ import React, { useMemo } from 'react';
 import { Copy, Plus, X } from 'lucide-react';
 import { Button, cx, Select } from '../ui';
 import {
-  AcademyConfig, Availability, availabilityPresets, availabilityProblems, clock12, dayHours, endAfterStart, morningOn, normalizeAvailability,
+  AcademyConfig, Availability, availabilityPresets, availabilityProblems, clock12, dayHours, endAfterStart, morningOn, normalizeAvailability, openingText,
   WEEKDAYS, windowBounds,
 } from '../../../shared/academyConfig';
 
@@ -85,7 +85,7 @@ export const AvailabilityEditor: React.FC<{
               <div className="w-24 shrink-0 pt-1.5">
                 <div className="text-sm font-medium text-fg">{name}</div>
                 <div className="text-xs text-fg-muted">
-                  {closed ? 'Closed' : h?.is_open ? `${clock12(h.opens)}–${clock12(h.closes)}` : 'Morning only'}
+                  {closed ? 'Closed' : h?.is_open ? openingText(config, d) : 'Morning only'}
                 </div>
               </div>
               <div className="flex-1 min-w-[14rem] space-y-1.5">

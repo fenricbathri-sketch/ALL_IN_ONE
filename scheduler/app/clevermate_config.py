@@ -10,7 +10,7 @@ this module turns them into the engine's SystemConfig:
   * any number of levels "Level 1", "Level 2", … (stable keys; names live in the curriculum), isolated levels, engine mode
   * any number of batch types with the academy's sizes; the engine keeps its own code per type (Squad = "L"), hidden types
     only so older classes keep their name and size
-  * the slot table generated from the academy hours (+ morning starts, permission-only, for Morning students)
+  * the slot table generated from the academy's opening windows (permission-only ones for Morning students)
   * coach qualification / priority, windows, daily and monthly limits, preferred timing from the coach accounts
   * tournament rules (each level its own Sunday tournament), coordinator / exclusions from settings (empty by default)
   * the quota mode (fixed 12) and the pattern source (the latest locked month)
@@ -56,6 +56,32 @@ def _starts(opens: int, closes: int, duration: int, step: int) -> List[int]:
     return out
 
 
+def windows_from_hours(hours: List[Dict[str, Any]], morning: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The opening windows of a configuration from before there were windows: its hours and its morning."""
+    plain = {"class_minutes": None, "slot_step_minutes": None, "batch_types": [], "levels": [], "active": True}
+    out = [{"weekday": int(h["weekday"]), "name": "Open", "opens": h["opens"], "closes": h["closes"], "kind": "standard", **plain}
+           for h in hours if h.get("is_open") and h.get("opens") and h.get("closes")]
+    if morning["enabled"] and morning["opens"] and morning["closes"]:
+        out += [{"weekday": int(d), "name": "Morning", "opens": morning["opens"], "closes": morning["closes"], "kind": "permission_only", **plain}
+                for d in morning["days"]]
+    return out
+
+
+def _joined(windows: List[Dict[str, Any]]) -> List[List[int]]:
+    """The times the windows cover; windows that follow each other without a break are one."""
+    out: List[List[int]] = []
+    for a, b in sorted((_minutes(w["opens"]), _minutes(w["closes"])) for w in windows):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def _hhmm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
 def engine_code(batch_type: Dict[str, Any]) -> str:
     """The engine's code of one of the academy's batch types. It never changes, so classes already stored stay right."""
     standard = {b["code"]: b["engine_code"] for b in STANDARD["batch_types"]}
@@ -90,27 +116,31 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         labels[code] = b["name"]
         spellings.update({word: code for word in (b["code"], *(b.get("aliases") or []))})
 
-    # Hours → slot table (+ morning starts, permission-only, granted to Morning students)
-    hours = {int(h["weekday"]): h for h in cm.get("hours", [])}
-    morning = cm["morning"]
-    m_days = set(int(d) for d in morning["days"]) if morning["enabled"] else set()
-    m_open, m_close = _minutes(morning["opens"]), _minutes(morning["closes"])
+    # Opening windows → slot table (the starts of a permission-only window are for Morning students and standing exceptions)
+    windows = cm.get("windows")
+    if windows is None:
+        windows = windows_from_hours(cm.get("hours") or [], cm["morning"])
+    in_use: Dict[int, List[Dict[str, Any]]] = {wd: [] for wd in range(7)}
+    for w in sorted(windows, key=lambda w: _minutes(w["opens"])):
+        if w.get("active", True):
+            in_use[int(w["weekday"])].append(w)
+    standard = {wd: [w for w in ws if w["kind"] == "standard"] for wd, ws in in_use.items()}
     slot_table: Dict[str, List[SlotRule]] = {}
     latest_end: Dict[str, str] = {}
+    open_ranges: Dict[str, List[List[str]]] = {}
     weekday_labels: List[str] = []
     sunday_labels: List[str] = []
     for wd, day in enumerate(WEEKDAY_NAMES):
         rules: List[SlotRule] = []
-        h = hours.get(wd) or {}
-        if wd in m_days and m_open is not None and m_close is not None:
-            rules += [SlotRule(start=_clock(t), standard=False, note=MORNING_NOTE) for t in _starts(m_open, m_close, duration, step)]
-        if h.get("is_open") and h.get("opens") and h.get("closes"):
-            rules += [SlotRule(start=_clock(t), standard=True) for t in _starts(_minutes(h["opens"]), _minutes(h["closes"]), duration, step)]
-            latest_end[day] = h["closes"]
-        elif wd in m_days and m_close is not None:
-            latest_end[day] = morning["closes"]
-        else:
-            latest_end[day] = "00:00"
+        for w in in_use[wd]:
+            only = {"batch_types": [codes.get(b, b) for b in w.get("batch_types") or []], "levels": [f"Level {n}" for n in w.get("levels") or []]}
+            rules += [SlotRule(start=_clock(t), standard=w["kind"] == "standard", note="" if w["kind"] == "standard" else MORNING_NOTE, **only)
+                      for t in _starts(_minutes(w["opens"]), _minutes(w["closes"]), duration, int(w.get("slot_step_minutes") or step))]
+        latest_end[day] = max((w["closes"] for w in in_use[wd]), default="00:00")
+        # (a morning window before the usual hours is not a break: its starts are permission-only anyway)
+        first = min((w["opens"] for w in standard[wd]), default="")
+        if len(_joined([w for w in in_use[wd] if w["opens"] >= first])) > 1:
+            open_ranges[day] = [[_hhmm(a), _hhmm(b)] for a, b in _joined(in_use[wd])]
         slot_table[day] = rules
         target = sunday_labels if day == "Sunday" else weekday_labels
         for r in rules:
@@ -118,7 +148,9 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
             if lab not in target:
                 target.append(lab)
     sat = [_label(_minutes_from_clock(r.start), duration) for r in slot_table.get("Saturday", []) if r.standard]
-    sunday, usual_sunday = hours.get(6) or {}, STANDARD["hours"][6]
+    usual_sunday = STANDARD["hours"][6]          # (a closed Sunday has no hours)
+    sunday_opens = min((w["opens"] for w in standard[6]), default=usual_sunday["opens"])
+    sunday_closes = max((w["closes"] for w in standard[6]), default=usual_sunday["closes"])
 
     # Coaches: qualification / priority, windows, limits, preferred timing (accounts only; name-only Excel trainers
     # keep their master-data limits)
@@ -179,7 +211,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         eligible_batch_types=[codes.get(b, b) for b in t["batch_types"]],
         groups=[TournamentGroup(group_id=g, levels=v) for g, v in groups.items()],
         sunday_slots=[_clock(_minutes(x)) for x in t["sunday_slots"]],
-        hard_cutoff=sunday.get("closes") or usual_sunday["closes"],  # (a closed Sunday has no hours)
+        hard_cutoff=sunday_closes,
         min_size=int(t["min_size"]),
         max_size=int(t["max_size"]),
         friday_levels=[f"Level {l['number']}" for l in levels if l.get("tournament_day") == "friday"],
@@ -229,14 +261,15 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         sunday_slots=sunday_labels,
         saturday_peak_slots=sat,
         sunday_rules=SundayConfig(
-            start_time=sunday.get("opens") or usual_sunday["opens"],
-            max_end_time=sunday.get("closes") or usual_sunday["closes"],
+            start_time=sunday_opens,
+            max_end_time=sunday_closes,
             excluded_tournament_coaches=excluded,
             excluded_tournament_levels=[f"Level {l['number']}" for l in levels if l.get("tournament_day") != "sunday"],
         ),
         weekday_slot_table=slot_table,
         discontinued_slots={},
         latest_class_end=latest_end,
+        open_ranges=open_ranges,
         class_duration_minutes=duration,
         approved_slot_exceptions=[],
         coach_schedule_limits=limits,
@@ -248,7 +281,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         rules_registry=_registry(base),
     )
     cfg.sync_to_rules_registry()
-    _describe_rules(cfg, cm)
+    _describe_rules(cfg, cm, standard)
     return cfg
 
 
@@ -271,7 +304,7 @@ def _registry(base: Optional[SystemConfig]):
     return rules
 
 
-def _describe_rules(cfg: SystemConfig, cm: Dict[str, Any]):
+def _describe_rules(cfg: SystemConfig, cm: Dict[str, Any], windows: Dict[int, List[Dict[str, Any]]]):
     """Rule texts that describe THIS academy (the reference academy's texts name its people and levels)."""
     types = list(cfg.batch_types.values())[::-1]            # (an academy lists its smallest classes first)
     shared = [b for b in types if b.max_capacity > 1]
@@ -283,15 +316,13 @@ def _describe_rules(cfg: SystemConfig, cm: Dict[str, Any]):
     exceptions = "".join(f" {text.format(' and '.join(names))}." for p, text in policy.items()
                          if (names := [b.name for b in shared if b.under_size_policy == p]))
     own_quota = ", ".join(f"{b.name} {b.monthly_quota}" for b in types if b.monthly_quota)
-    sun = next((h for h in cm.get("hours", []) if int(h["weekday"]) == 6), {}) or {}
-    mon = next((h for h in cm.get("hours", []) if int(h["weekday"]) == 0), {}) or {}
     quota = cm["scheduling"]["monthly_quota"]
-    hrs = lambda h: f"{h.get('opens')}–{h.get('closes')}" if h.get("is_open") else "closed"
+    hrs = lambda wd: " and ".join(f"{_hhmm(a)}–{_hhmm(b)}" for a, b in _joined(windows[wd])) or "closed"
     texts = {
         "RULE_BATCH_CAPACITY": f"Students per class by batch type: {sizes}. Over the maximum is never allowed.",
-        "RULE_SUNDAY_TOURNAMENT": f"Sunday classes run {hrs(sun)}. Tournaments only for the levels marked in Academy Configuration.",
+        "RULE_SUNDAY_TOURNAMENT": f"Sunday classes run {hrs(6)}. Tournaments only for the levels marked in Academy Configuration.",
         "RULE_COACH_PRIORITY": "Each level is taught only by the coaches listed for it (Coaches), tried in that order.",
-        "RULE_OPERATING_TIME_SLOTS": f"Classes start inside the academy hours (Monday {hrs(mon)}, Sunday {hrs(sun)}, as configured per day) "
+        "RULE_OPERATING_TIME_SLOTS": f"Classes start inside the academy hours (Monday {hrs(0)}, Sunday {hrs(6)}, as configured per day) "
                                      f"and end by closing time. Morning starts only for students who prefer Morning.",
         "RULE_STUDENT_MONTHLY_QUOTA": f"Every student gets {quota} classes a month (tournaments included), spread evenly over the weeks."
                                       + (f" Own number: {own_quota}." if own_quota else ""),

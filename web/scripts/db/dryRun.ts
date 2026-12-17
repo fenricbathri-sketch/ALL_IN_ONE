@@ -35,12 +35,12 @@ export interface DryRunReport {
 interface Table { rows: number; columns: string[]; sums: (string | null)[] }
 interface State { tables: Map<string, Table>; hidden: string[]; config: Map<string, string>; problems: Record<string, string> }
 
-/** Every setting by its path. An entry of a list is named by its code, number or weekday: levels.3.name */
+/** Every setting by its path. An entry of a list is named by its code, number or weekday (and name): levels.3.name, windows.0 Evening.opens */
 function settings(value: any, at = ''): [string, string][] {
   const join = (key: unknown) => (at ? `${at}.${key}` : String(key));
   const isObject = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
   if (Array.isArray(value) && value.some(isObject)) {
-    return value.flatMap((v, i) => settings(v, join(v?.code ?? v?.number ?? v?.weekday ?? i)));
+    return value.flatMap((v, i) => settings(v, join(v?.code ?? v?.number ?? (v?.weekday === undefined ? i : [v.weekday, v.name].filter((x) => x !== undefined).join(' ')))));
   }
   if (isObject(value)) return Object.entries(value).flatMap(([k, v]) => settings(v, join(k)));
   return [[at, JSON.stringify(value)]];
@@ -151,7 +151,7 @@ export function describe(r: DryRunReport): string[] {
   const groups = new Map<string, string[]>();
   for (const c of r.config) {
     const kind = c.before === undefined ? 'new' : c.after === undefined ? 'removed' : 'changed';
-    const at = c.path.replace(/^(batch_types|levels|hours|closures)\.[^.]+/, '$1.*');
+    const at = c.path.replace(/^(batch_types|levels|hours|windows|closures)\.[^.]+/, '$1.*');
     const value = PEOPLE.test(c.path) ? '(not shown)' : kind === 'changed' ? `${c.before} → ${c.after}` : c.after ?? c.before!;
     const key = `${kind.padEnd(8)} ${at}`;
     groups.set(key, [...(groups.get(key) ?? []), value]);

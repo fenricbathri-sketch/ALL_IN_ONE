@@ -29,6 +29,21 @@
     {"weekday": 6, "is_open": true, "opens": "09:00", "closes": "15:00"}
   ],
   "morning": {"enabled": false, "days": [0, 1, 2, 3, 4, 5], "opens": "06:00", "closes": "08:00"},
+  "windows": [
+    {"weekday": 0, "name": "Morning", "opens": "06:00", "closes": "08:00", "kind": "permission_only", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": false},
+    {"weekday": 0, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 1, "name": "Morning", "opens": "06:00", "closes": "08:00", "kind": "permission_only", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": false},
+    {"weekday": 1, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 2, "name": "Morning", "opens": "06:00", "closes": "08:00", "kind": "permission_only", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": false},
+    {"weekday": 2, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 3, "name": "Morning", "opens": "06:00", "closes": "08:00", "kind": "permission_only", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": false},
+    {"weekday": 3, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 4, "name": "Morning", "opens": "06:00", "closes": "08:00", "kind": "permission_only", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": false},
+    {"weekday": 4, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 5, "name": "Morning", "opens": "06:00", "closes": "08:00", "kind": "permission_only", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": false},
+    {"weekday": 5, "name": "Evening", "opens": "17:00", "closes": "21:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true},
+    {"weekday": 6, "name": "Day", "opens": "09:00", "closes": "15:00", "kind": "standard", "class_minutes": null, "slot_step_minutes": null, "batch_types": [], "levels": [], "active": true}
+  ],
   "coach_rules": {"one_class_at_a_time": true, "max_parallel_classes": 2, "max_students_at_once": null, "parallel_same_level_only": true},
   "tournaments": {
     "enabled": true,

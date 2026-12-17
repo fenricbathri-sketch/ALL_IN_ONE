@@ -139,15 +139,16 @@ export const CHECKS: Check[] = [
   },
   {
     id: 'outside_hours', area: 'Schedule rules', severity: 'violation',
-    title: 'A class starts or ends outside the academy hours (Mon–Sat 5–9 PM, Sun 9 AM–3 PM, morning window when on)',
-    sql: `with cfg as (select * from public.academy_settings where id = 1)
+    title: 'A class starts or ends outside the academy\'s opening windows (Academy Configuration)',
+    sql: `with open as (   -- windows that follow each other without a break are one
+            select w.weekday, range_agg(int4range((extract(epoch from w.opens) / 60)::int, (extract(epoch from w.closes) / 60)::int)) as times
+            from public.academy_slot_windows w where w.active group by w.weekday)
           select s.session_key || ' · ' || s.class_date || ' ' || s.start_time || '–' || ${END('s')} as row
-          from ${LIVE} cross join cfg
-          left join public.academy_hours h on h.weekday = extract(isodow from s.class_date)::int - 1
+          from ${LIVE}
+          left join open o on o.weekday = extract(isodow from s.class_date)::int - 1
           where s.status = 'scheduled' and not ${EXC('s')}
-            and not (coalesce(h.is_open, false) and s.start_time >= h.opens and ${END('s')} <= h.closes)
-            and not (cfg.morning_enabled and (extract(isodow from s.class_date)::int - 1) = any(cfg.morning_days)
-                     and s.start_time >= cfg.morning_opens and ${END('s')} <= cfg.morning_closes)`,
+            and not coalesce(o.times @> int4range((extract(epoch from s.start_time) / 60)::int,
+                                                  greatest((extract(epoch from ${END('s')}) / 60)::int, (extract(epoch from s.start_time) / 60)::int + 1)), false)`,
   },
   {
     id: 'coach_daily_cap', area: 'Schedule rules', severity: 'violation',

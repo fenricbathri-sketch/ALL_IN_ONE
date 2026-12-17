@@ -16,6 +16,7 @@ from app.engine.dynamic_scheduler import weekly_partition
 from app.engine.tournaments import _share_of, build_sunday_tournaments, tournaments_auto_for
 from app.models.coach import CoachModel
 from app.models.student import StudentModel
+from bench import golden_snapshot as golden
 from tests import made_up_academy as academy
 from tests.test_absolute_v3_rules import fresh_db  # noqa: F401
 from tests.test_clevermate_profile import DAYS, cm, coach  # noqa: F401
@@ -28,11 +29,14 @@ FEBRUARY = [date(2027, 2, 1) + timedelta(days=n) for n in range(28)]
 SUNDAYS = [d for d in FEBRUARY if d.weekday() == SUN]
 
 
-def document(closed=(), tournaments=None, **scheduling):
-    doc = academy.document(**scheduling)
-    for h in doc["hours"]:
-        if h["weekday"] in closed:
+def close(cm, weekdays):
+    for h in cm["hours"]:
+        if h["weekday"] in weekdays:
             h["is_open"] = False
+
+
+def document(closed=(), tournaments=None, **scheduling):
+    doc = golden.changed(academy.document(**scheduling), lambda cm: close(cm, closed))
     doc["tournaments"].update(tournaments or {})
     return doc
 
@@ -109,7 +113,7 @@ def change_document(change):
 
 
 def close_tuesday(doc):
-    doc["hours"][1]["is_open"] = False
+    golden.changed(doc, lambda cm: close(cm, [1]))
 
 
 @pytest.mark.parametrize("engine", ["v1", "v2"])

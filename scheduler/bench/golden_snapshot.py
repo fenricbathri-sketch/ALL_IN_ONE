@@ -224,6 +224,17 @@ def _class_line(c: Dict[str, Any]) -> str:
             f"{','.join(c['student_ids'])}{tour}{warn}")
 
 
+def changed(cm: Dict[str, Any], change: Optional[Callable[[Dict[str, Any]], None]]) -> Dict[str, Any]:
+    """The configuration with the change. The changes below are written as hours and morning; a document with opening windows
+    gets them there too, as the database does for a page that does not know windows."""
+    if change:
+        change(cm)
+        if "windows" in cm:
+            from app.clevermate_config import windows_from_hours
+            cm["windows"] = windows_from_hours(cm["hours"], cm["morning"])
+    return cm
+
+
 def build_case(academy: str, month: Tuple[int, int], change: Optional[Callable[[Dict[str, Any]], None]] = None):
     """Every class of one month built by one engine, and every student left short with the reason."""
     def run(config: Dict[str, Any], engine: str) -> Dict[str, Any]:
@@ -237,9 +248,7 @@ def build_case(academy: str, month: Tuple[int, int], change: Optional[Callable[[
         from app.engine.scheduler import run_scheduler
         from app.models.coach import CoachModel
         from app.models.student import StudentModel
-        cm = json.loads(json.dumps(config))
-        if change:
-            change(cm)
+        cm = changed(json.loads(json.dumps(config)), change)
         data = json.load(open(ACADEMIES, encoding="utf-8"))[academy]
         cfg = build_clevermate_config(cm, data["coaches"])
         m.set_current_config(cfg)

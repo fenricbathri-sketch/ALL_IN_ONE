@@ -75,28 +75,33 @@ The academy's name stays in Settings → Academy (`app_settings.academy_name`).
 
 Batch types never mix. Which types play tournaments is `tournaments.batch_types` (one place only).
 
-### 2.4 `hours`, `morning` and `windows` (`academy_hours`, `academy_settings`; `academy_slot_windows` from build step 4)
+### 2.4 `windows`, `hours` and `morning` (`academy_slot_windows`; copies in `academy_hours` and `academy_settings`)
 
-Until build step 4, `hours` (one opening and closing time per weekday) and `morning` are the only source, as today, and `windows` does not
-exist. The rest of this section describes step 4.
-
-`hours[].is_open` is the weekly day-off switch. **Since step 4** nothing of any kind is planned on a weekday without opening hours, also not a
-class repeated from a published month. With a fixed monthly count (`quota_mode` `fixed`, the standard) its students get their count on other
-days; with `usual_weekdays` their classes on that weekday just fall away, and the count is smaller. Every part of the engine asks
-`scheduler/app/engine/closures.py`, where a day off is a holiday of the whole academy. A published month itself never changes, and an Admin
-may still add a class by hand with a reason. `windows` is a list per weekday:
+**`windows` is the one place for opening times** (since build step 4b): any number of named windows per weekday.
 
 | Key | Meaning |
 |---|---|
-| `weekday`, `name`, `opens`, `closes` | Any number per day: Morning, Afternoon, Evening or own names; they never overlap |
+| `weekday`, `name` | 0 = Monday … 6 = Sunday. Morning, Afternoon, Evening or the academy's own name, once per weekday |
+| `opens`, `closes` | "HH:MM". Windows in use never overlap; one may start where another ends |
 | `kind` | `standard`, or `permission_only` (only students who prefer mornings or have an exception) |
-| `class_minutes`, `slot_step_minutes` | Empty = the academy's `class_minutes` and `slot_step_minutes` (60 and 60) |
+| `class_minutes`, `slot_step_minutes` | Length of a class, distance between start times; empty = the academy's (60 and 60) |
 | `batch_types`, `levels` | Only these may use the window; empty = all |
 | `active` | Off = kept, but not used |
 
-Standard: Monday–Saturday 17:00–21:00, Sunday 09:00–15:00, and a switched-off permission-only Morning window 06:00–08:00
-Monday–Saturday. From step 4 on, `hours[].opens` / `closes` and `morning` are derived from the windows and stay in the document for older
-readers.
+Standard: Monday–Saturday Evening 17:00–21:00, Sunday Day 09:00–15:00, and a switched-off permission-only Morning 06:00–08:00 Monday–Saturday.
+
+- **Days off.** A weekday without a window in use is a weekly day off. Nothing of any kind is planned on it, also not a class repeated from a
+  published month. With a fixed monthly count (`quota_mode` `fixed`, the standard) its students get their count on other days; with
+  `usual_weekdays` their classes on that weekday just fall away, and the count is smaller. Every part of the engine asks
+  `scheduler/app/engine/closures.py`, where a day off is a holiday of the whole academy. A published month itself never changes, and an Admin
+  may still add a class by hand with a reason.
+- **Breaks.** Between two windows with a break no class may start or run. Windows that follow each other without a break count as one. The
+  availability of students and coaches is still checked from the first opening to the last closing of a day.
+- **`hours` and `morning` are worked out from the windows** (first opening to last closing of the standard windows; the permission-only ones)
+  and stay in the document for pages, older versions and "undo" that know only them. When such a page changes them, the change goes into the
+  windows. It is refused only where it can't be clear which window is meant: "This day has several opening windows."
+- `academy_hours` and the morning columns of `academy_settings` are copies for the database's own functions (`availability_errors`,
+  `students_view_write`). Only `cfg_write_hours` writes them.
 
 ### 2.5 `coach_rules` (`academy_settings`; per coach in `coach_scheduling`)
 
