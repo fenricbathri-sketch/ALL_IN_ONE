@@ -41,16 +41,17 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+      {data?.enabled === false && <Alert tone="info">Tournaments are switched off for this academy. The ones already planned are still listed here.</Alert>}
+      {data?.enabled !== false && <div className="flex flex-wrap items-center gap-2">
         <Button icon={<Plus className="w-4 h-4" />} onClick={() => (setForm('manual'), setMsg(null))}>Tournament</Button>
         {data?.grand?.enabled !== false && <Button variant="secondary" icon={<Trophy className="w-4 h-4" />} onClick={() => (setForm('grand'), setMsg(null))}>Grand tournament</Button>}
-      </div>
+      </div>}
       {err && <Alert tone="danger">{err}</Alert>}
       {msg && <Alert tone="success">{msg}</Alert>}
-      {data && (
+      {data && data.enabled !== false && (
         <Card className="text-sm space-y-1">
-          <div><b>Mode:</b> {data.mode === 'manual' ? 'Manual — the academy creates every tournament' : 'Automatic — the engine builds the Sunday tournaments'}</div>
-          {data.mode !== 'manual' && (
+          <div><b>Mode:</b> {data.sunday_enabled === false ? 'No regular Sunday tournaments — add a tournament by hand when you want one' : data.mode === 'manual' ? 'Manual — the academy creates every tournament' : 'Automatic — the engine builds the Sunday tournaments'}</div>
+          {data.sunday_enabled !== false && data.mode !== 'manual' && (
             <div className="text-fg-muted">
               Each eligible level plays its own Sunday tournament, 1 hour at {data.sunday_slots.map((s) => clock12(s)).join(', ')}, run by the level's coach, inside the 12 classes.
               {autoFrom ? (month < autoFrom ? <> The engine builds them from <b>{monthLabel(autoFrom)}</b>; {monthLabel(month)} keeps its published classes (add tournaments by hand here).</> : <> Built by the engine since {monthLabel(autoFrom)}.</>) : null}

@@ -37,10 +37,14 @@ def normalize_slot_string(slot_str: str) -> str:
         return f"{format_minutes_to_slot_time(start_min)} – {format_minutes_to_slot_time(end_min)}"
     return s
 
-def weekly_partition(target_dates: List[date]) -> List[List[date]]:
-    """Splits the dates into calendar weeks that end on Sunday."""
+def weekly_partition(target_dates: List[date], config: Any = None) -> List[List[date]]:
+    """Splits the dates into calendar weeks that end on Sunday (also when Sunday is the academy's weekly day off and not in the list)."""
+    from app.engine.closures import weekly_day_off
+    no_sundays = weekly_day_off("Sunday", config)
     weeks: List[List[date]] = [[]]
     for i, d_obj in enumerate(target_dates):
+        if no_sundays and weeks[-1] and d_obj.isocalendar()[:2] != weeks[-1][-1].isocalendar()[:2]:
+            weeks.append([])
         weeks[-1].append(d_obj)
         if get_day_name(d_obj) == "Sunday" and i < len(target_dates) - 1:
             weeks.append([])
@@ -212,11 +216,13 @@ class NewStudentPlacer:
         sid = student.student_id
         d_str = d_obj.strftime("%Y-%m-%d")
         day = get_day_name(d_obj)
+        from app.engine.closures import coach_closed, regular_class_day
+        if not regular_class_day(day, self.config):       # a weekly day off, or a Sunday kept for tournaments
+            return []
         level, b_type = student.student_level, normalize_batch_type(student.batch_type)
         starts = self._allowed_starts(student, day)
         pref = student.get_day_preference(day)
         # Clevermate: a coach on declared leave that date takes no class (academy holidays never reach the placer)
-        from app.engine.closures import coach_closed
         coach_filter = [c for c in coach_filter if not coach_closed(d_str, c, self.config)]
         allowed_coaches = set(coach_filter)
         excluded_tournament = tournament_excluded_coaches(self.config)
@@ -489,7 +495,7 @@ class NewStudentPlacer:
 
     def _weeks(self, student: StudentModel, dates: List[date]) -> List[List[date]]:
         usable = set(self._usable(student, dates))
-        return [w for w in ([d for d in w if d in usable] for w in weekly_partition(dates)) if w]
+        return [w for w in ([d for d in w if d in usable] for w in weekly_partition(dates, self.config)) if w]
 
     def _note(self, student: StudentModel, ops: list, main_coach: str):
         """Writes on every class how the student came into it."""

@@ -37,7 +37,13 @@ from app.engine.dynamic_scheduler import PlacementState, weekly_partition
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, is_slot_in_preference, parse_time_to_minutes
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-PLAN_DAYS = WEEKDAYS[:6]           # Q78: the engine plans regular classes Monday–Saturday only
+PLAN_DAYS = WEEKDAYS[:6]           # Q78: the engine plans regular classes Monday–Saturday only, unless the academy wants Sundays too
+
+
+def plan_days(config: Any) -> List[str]:
+    """The weekdays engine v2 plans regular classes on: Sunday only when "Regular classes on Sunday" is ON. (A weekly day off
+    needs nothing here: no student has a start time on it.)"""
+    return list(WEEKDAYS) if getattr(config, "regular_classes_on_sunday", None) is True else list(PLAN_DAYS)
 
 # Costs per class (positive = avoided). The labels and owner-editable values live in the engine policy (H2).
 DEFAULT_COSTS = {
@@ -182,7 +188,7 @@ class GoldenContext:
     def summary(self) -> Dict[str, Any]:
         return {"times": {wd: [format_minutes_to_slot_time(t) for t in sorted(v)] for wd, v in self.starts.items()},
                 "factors": {wd: f for wd, f in self.factors.items() if wd in self.starts and f != 1.0},
-                "orders": {wd: [format_minutes_to_slot_time(t) for t in o] for wd, o in self.orders.items() if wd in PLAN_DAYS}}
+                "orders": {wd: [format_minutes_to_slot_time(t) for t in o] for wd, o in self.orders.items() if wd in PLAN_DAYS or wd in self.starts}}
 
 
 def golden_context(policy: Any, today: date, month: str, strict_requests=None, waiting=None) -> Optional[GoldenContext]:
@@ -260,10 +266,11 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     for d in dates:
         if d.isoformat() >= today_iso:
             wd_dates[get_day_name(d)].append(d.isoformat())
-    weeks = max(1, len(weekly_partition(dates)))
+    weeks = max(1, len(weekly_partition(dates, config)))
     notes: List[str] = []
 
     # ── Students ────────────────────────────────────────────────────────────────
+    days = plan_days(config)
     sins: List[StudentIn] = []
     for st in students:
         sid = st.student_id
@@ -281,7 +288,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
         by_wd: Dict[str, List[str]] = {}
         starts_wd: Dict[str, List[int]] = {}
         extra: Dict[str, List[int]] = {}
-        for wd in PLAN_DAYS:
+        for wd in days:
             if not st.is_available_on_day(wd) and not overrides:
                 continue
             starts = sorted({parse_time_to_minutes(t) for t in student_day_starts(dump, wd, config)} - {None})
@@ -343,7 +350,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
             if not cls.members or _is_tournament_class(cls, config):
                 continue
             wd = cls.day or get_day_name(date.fromisoformat(d_str))
-            if wd not in PLAN_DAYS:
+            if wd not in days:
                 continue
             groups[(wd, cls.start_min, cls.coach_key)].append(cls)
     weekly = [(wd, start, coach, clss) for (wd, start, coach) in sorted(groups, key=lambda k: (WEEKDAYS.index(k[0]), k[1], k[2]))
@@ -381,7 +388,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     for (bt, lvl) in sorted(needs, key=lambda k: (batch_type_rank(k[0], config), level_number(k[1], config) or 99, k[0], k[1])):
         studs = needs[(bt, lvl)]
         for coach in rules.qualified_coaches(lvl):
-            for wd in PLAN_DAYS:
+            for wd in days:
                 wd_all = [d for d in wd_dates.get(wd, []) if not coach_closed(d, coach, config)]
                 if not wd_all:
                     continue
@@ -422,7 +429,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     if golden is not None:
         # The fill order of flexible students per weekday: the policy's, or lowest pressure first ("auto": strict
         # demand at that time / seats there)
-        for wd in PLAN_DAYS:
+        for wd in days:
             pressure: Dict[int, float] = {}
             if getattr(golden.policy, "flexible_order_auto", False):
                 for t in sorted({x.start for x in sessions if x.weekday == wd}):
@@ -431,7 +438,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                     pressure[t] = demand / seats
             golden.orders[wd] = G.flexible_order(golden.policy, pressure)
     for s in active:
-        candidates = [sess for wd in PLAN_DAYS if wd in s.dates_by_wd for t in s.starts_by_wd[wd]
+        candidates = [sess for wd in days if wd in s.dates_by_wd for t in s.starts_by_wd[wd]
                       for sess in sess_index.get((wd, t, s.btype), [])]
         for sess in sorted(candidates, key=lambda x: x.idx):
             level_rank = 0

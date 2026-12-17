@@ -384,7 +384,10 @@ def _ends_by_closing(ctx, p):
 
 
 def _sunday_regular(ctx, p):
-    """Owner, Q78: the engine plans only tournaments on a Sunday; a regular Sunday class is made by hand."""
+    """Owner, Q78: the engine plans only tournaments on a Sunday; a regular Sunday class is made by hand.
+    "Regular classes on Sunday" ON (docs/features/14 §2.7) ends that."""
+    if getattr(ctx.config, "regular_classes_on_sunday", None) is True:       # the academy teaches on Sundays too
+        return None
     return {"date": p.date_str} if (p.weekday == "Sunday" and not p.is_tournament) else None
 
 

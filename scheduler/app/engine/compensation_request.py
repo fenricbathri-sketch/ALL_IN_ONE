@@ -26,7 +26,7 @@ import re
 from collections import defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from app.config import batch_max_capacity, batch_type_label, batch_type_rank, is_one_on_one, level_number, normalize_batch_type
+from app.config import active_config, batch_max_capacity, batch_type_label, batch_type_rank, is_one_on_one, level_number, normalize_batch_type
 from app.engine.compensation import _unit_option, candidate_units
 from app.engine.reason_text import explain_rejections
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
@@ -87,7 +87,7 @@ def normalise_windows(windows: Any, sunday_override: bool) -> Dict[str, List[Tup
             pairs.append((a, b))
         if pairs:
             out[day] = sorted(pairs)
-    if out.get("Sunday") and not sunday_override:
+    if out.get("Sunday") and not sunday_override and active_config().regular_classes_on_sunday is not True:
         raise RequestError("Sunday is kept for tournaments: turn on the Sunday override to use Sunday times.")
     if not out:
         raise RequestError("Give at least one day with a time the student can come.")
@@ -143,6 +143,7 @@ def scan(student: Dict[str, Any], month: str, count: Any, windows: Any, sunday_o
     n = check_count(count)
     wins = normalise_windows(windows, bool(sunday_override))
     ctx = _PlanContext(with_windows(student, wins), classes, month)
+    ctx.any_day = bool(sunday_override)
     cfg = ctx.cfg
     sid = student.get("student_id")
     source = "schedule" if ctx.existing_coach else None

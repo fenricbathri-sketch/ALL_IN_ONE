@@ -96,7 +96,7 @@ The numbers every later step is compared with:
 | Scheduler tests | 739 passed, 1 skipped, 0 failed |
 | KPI gate | 3 of 3 scenarios pass (v1, v2, v2 with coach limits) |
 
-## 7. Where it stands (2026-12-17): steps 1, 2 and 3 done, step 4 begun
+## 7. Where it stands (2026-12-17): steps 1, 2, 3 and 4a done
 
 Read before continuing: the prompt, `docs/features/14_dynamic_academy_config.md` (the model) and `docs/reference/MAP_dynamic_config.md`
 (where every fixed value is, and section 4: every place where a class is started).
@@ -151,8 +151,13 @@ rule in SQL in the integrity check. How it works: `docs/features/14_dynamic_acad
 `bench/golden_snapshot.py` now holds those two answers (a break's `applied_on`, the day completed classes are counted to) to the day of the
 recording; nothing was recorded again. The golden run in the table is from after that fix; the whole SQLite suite was not repeated after it.
 
-**Step 4, begun** in the separate copy `Clevermate-step4`: weekly days off, "Regular classes on Sunday" and the tournament switches are built, not
-tested. Left: named windows, then the engine rules.
+**Step 4a, built:** weekly days off, "Regular classes on Sunday" and the tournament switches (`engine/closures.py`, `engine/tournaments.py`). Results
+(2026-12-17): golden snapshot 547 of 547 for both configurations; scheduler tests on SQLite 908 passed, 2 skipped; lint clean; offline security 54,
+unit 240, database 390. Not run: the scheduler tests on Postgres. On the way the golden case `weekdays` caught engine v1 spreading classes
+differently when it doesn't get the dates of a day off, so it still gets them.
+
+**Left in step 4:** 4b named windows, then 4c the engine rules. With 4c comes a switch "Move classes to another day when a weekday closes", ON by
+default (owner, 2026-12-17), for academies that count by usual weekdays (`docs/OPEN_QUESTIONS.md` 116).
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 
@@ -163,8 +168,8 @@ tested. Left: named windows, then the engine rules.
 | Closed Sunday after a published month | all 8 regular classes stay, no tournament | no tournament (it has no regular Sunday class) |
 
 All classes that stay are exact repeats from the published month (same time, coach and students); nothing new is placed there. Step 4 has to
-stop them, which is a change of behaviour with its own test: the golden snapshot can't notice it, because the Clevermate standard has every
-day open.
+stop them, which is a change of behaviour with its own test: the golden snapshot can't notice it: the Clevermate standard has every
+day open, and its one case with a closed weekday (`weekdays`) has no published month before it.
 
 **For every step that takes a field out of the engine's configuration** (step 4: `friday_levels`, `friday_slot`): `original_form` must put
 the old value back, or every built month turns "Out of date".

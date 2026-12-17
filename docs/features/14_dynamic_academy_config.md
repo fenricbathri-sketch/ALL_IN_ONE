@@ -80,9 +80,11 @@ Batch types never mix. Which types play tournaments is `tournaments.batch_types`
 Until build step 4, `hours` (one opening and closing time per weekday) and `morning` are the only source, as today, and `windows` does not
 exist. The rest of this section describes step 4.
 
-`hours[].is_open` is the weekly day-off switch: nothing of any kind is to be planned on a closed weekday. **That is the target of step 4,
-not how it works today:** both engines place no new class and no automatic tournament on a closed weekday, but classes repeated from a
-published month stay there (measured in `docs/PLAN_DYNAMIC_ACADEMY.md`, section 7). `windows` is a list per weekday:
+`hours[].is_open` is the weekly day-off switch. **Since step 4** nothing of any kind is planned on a weekday without opening hours, also not a
+class repeated from a published month. With a fixed monthly count (`quota_mode` `fixed`, the standard) its students get their count on other
+days; with `usual_weekdays` their classes on that weekday just fall away, and the count is smaller. Every part of the engine asks
+`scheduler/app/engine/closures.py`, where a day off is a holiday of the whole academy. A published month itself never changes, and an Admin
+may still add a class by hand with a reason. `windows` is a list per weekday:
 
 | Key | Meaning |
 |---|---|
@@ -135,6 +137,14 @@ weeks that share the most students belong together (`weekly_tracks`). So next mo
 | `grand` | `enabled`, `groups`, `starts`, `ends`, `date_rule` (`by_hand` or e.g. last Saturday) | on, 3–6 and 7–10, 19:00–20:30, by hand |
 
 A class on any day can be marked "Tournament class" by hand while the master switch is on.
+
+**Since step 4:** `enabled` off = the engine builds none, nobody is asked for a tournament place, and none can be added by hand (the planned
+ones stay listed). `sunday_enabled` off = no regular Sunday tournaments, but one can be added by hand. `per_student_per_month`: a level then
+plays only that many Sundays, spread over the month and the same ones for the whole level, so there are enough players.
+
+**Regular classes on Sunday** (`scheduling.regular_classes_on_sunday`): empty = each engine as before (v2 none, v1 when everybody is free);
+off = none in either engine, also no repeated one, only tournaments; on = both engines plan Sundays like other days. Staff can always ask for a
+Sunday make-up with the Sunday override.
 
 ### 2.7 `scheduling` and `timetable` (`academy_settings`)
 

@@ -1,0 +1,162 @@
+"""
+Weekly days off, "Regular classes on Sunday" and the tournament switches (build step 4, docs/features/14_dynamic_academy_config.md
+§2.4, §2.6, §2.7). The Clevermate standard has every day open; of the golden snapshot only the case `weekdays` has a
+closed weekday, on a first month without a published one before it.
+"""
+import json
+from collections import Counter
+from datetime import date, timedelta
+
+import pytest
+
+from app.clevermate_config import build_clevermate_config
+from app.config import tournament_eligibility
+from app.engine.closures import academy_closed, closure_for, regular_class_day, regular_dates, weekly_day_off
+from app.engine.dynamic_scheduler import weekly_partition
+from app.engine.tournaments import _share_of, build_sunday_tournaments, tournaments_auto_for
+from app.models.coach import CoachModel
+from app.models.student import StudentModel
+from tests import made_up_academy as academy
+from tests.test_absolute_v3_rules import fresh_db  # noqa: F401
+from tests.test_clevermate_profile import DAYS, cm, coach  # noqa: F401
+from tests.test_h5_events import MONTH, _lock_month
+from tests.test_levels_and_types import build
+from tests.test_parallel_classes import api, install, pupils, weekly  # noqa: F401
+
+WED, SUN = 2, 6
+FEBRUARY = [date(2027, 2, 1) + timedelta(days=n) for n in range(28)]
+SUNDAYS = [d for d in FEBRUARY if d.weekday() == SUN]
+
+
+def document(closed=(), tournaments=None, **scheduling):
+    doc = academy.document(**scheduling)
+    for h in doc["hours"]:
+        if h["weekday"] in closed:
+            h["is_open"] = False
+    doc["tournaments"].update(tournaments or {})
+    return doc
+
+
+def config(**kw):
+    return build_clevermate_config(document(**kw), academy.coaches())
+
+
+def staff():
+    """Two coaches for Level 3, free every day with room for more classes."""
+    return [coach(f"TRAINER{n}", {"Level 3": n}, caps=(4,) * 7, monthly_max=200) for n in (1, 2)]
+
+
+def month_of(cm, engine, people, **kw):  # noqa: F811
+    res = build(cm(build_clevermate_config(document(**kw), staff())), people, engine, staff=staff())
+    assert res.accountability_passed
+    return res.scheduled_classes
+
+
+# ─────────────────────────── the questions every part of the engine asks ───────────────────────────
+
+def test_a_weekday_without_hours_is_a_day_off():
+    cfg = config(closed=[WED])
+    assert [d for d in DAYS if weekly_day_off(d, cfg)] == ["Wednesday"]
+    assert academy_closed("2027-02-03", cfg) and not academy_closed("2027-02-04", cfg)
+    assert closure_for("2027-02-03", "TRAINER1", cfg)["scope"] == "academy"
+    assert not any(weekly_day_off(d, config()) for d in DAYS)
+
+
+@pytest.mark.parametrize("button, regular", [(None, True), (False, False), (True, True)])
+def test_the_sunday_button(button, regular):
+    cfg = config(regular_classes_on_sunday=button)
+    assert regular_class_day("Sunday", cfg) is regular and regular_class_day("Monday", cfg)
+    assert len(regular_dates(FEBRUARY, cfg)) == (28 if regular else 24)
+    assert not weekly_day_off("Sunday", cfg), "kept for tournaments is not closed"
+
+
+def test_weeks_stay_weeks_when_sunday_is_a_day_off():
+    cfg = config(closed=[SUN])
+    weeks = weekly_partition([d for d in FEBRUARY if d.weekday() != SUN], cfg)
+    assert [len(w) for w in weeks] == [6, 6, 6, 6]
+
+
+# ─────────────────────────── building a month, both engines ───────────────────────────
+
+@pytest.mark.parametrize("engine", ["v1", "v2"])
+def test_nothing_is_planned_on_a_day_off(cm, engine):  # noqa: F811
+    got = month_of(cm, engine, pupils(8), closed=[WED])
+    assert got and not [c for c in got if c.day == "Wednesday"]
+
+
+def everyday_pupils(n=8):
+    return pupils(n, days=["Saturday", "Sunday"])
+
+
+@pytest.mark.parametrize("engine, button, sundays", [("v1", False, False), ("v1", True, True), ("v2", None, False), ("v2", False, False), ("v2", True, True)])
+def test_regular_classes_on_sunday(cm, engine, button, sundays):  # noqa: F811
+    """Students who are free on Saturday and Sunday only need both days for their count."""
+    got = month_of(cm, engine, everyday_pupils(), regular_classes_on_sunday=button, tournaments={"enabled": False})
+    assert got and bool([c for c in got if c.day == "Sunday"]) is sundays, Counter(c.day for c in got)
+
+
+def change_document(change):
+    """The academy's settings change after a month was published."""
+    import app.main as m
+    from app.storage.database import get_connection
+    conn = get_connection()
+    doc = json.loads(conn.execute("SELECT value FROM active_metadata WHERE key = 'clevermate_config'").fetchone()[0])
+    change(doc)
+    conn.execute("INSERT OR REPLACE INTO active_metadata (key, value) VALUES ('clevermate_config', ?)", (json.dumps(doc),))
+    conn.commit()
+    conn.close()
+    m.ensure_active_data()
+
+
+def close_tuesday(doc):
+    doc["hours"][1]["is_open"] = False
+
+
+@pytest.mark.parametrize("engine", ["v1", "v2"])
+def test_a_published_class_is_not_repeated_on_a_new_day_off(api, engine):  # noqa: F811
+    """March has Tuesday classes; then Tuesday becomes a day off: April has none, and the students get their count on other days."""
+    people = pupils(4)
+    install(people, weekly("A", people))
+    _lock_month(MONTH)
+    change_document(close_tuesday)
+    r = api.post("/api/schedule/run", json={"year": 2030, "month": 4, "engine": engine})
+    assert r.status_code == 200, r.text
+    april = r.json()["scheduled_classes"]
+    assert april and not [c for c in april if c["day"] == "Tuesday"]
+    per = Counter(sid for c in april for sid in c["student_ids"])
+    assert len(per) == len(people) and len(set(per.values())) == 1 and min(per.values()) >= 4, per
+
+
+def test_the_draft_leaves_out_a_new_day_off(api):  # noqa: F811
+    people = pupils(4)
+    install(people, weekly("A", people))
+    change_document(close_tuesday)
+    r = api.post("/api/baseline/generate-next-month", json={"source_month": MONTH, "target_year": 2030, "target_month": 4})
+    assert r.status_code == 200, r.text
+    from app.storage.database import get_draft_baseline_db
+    assert not (get_draft_baseline_db("2030-04") or {}).get("classes_data")
+
+
+# ─────────────────────────── the tournament switches ───────────────────────────
+
+@pytest.mark.parametrize("switches, builds, plays", [
+    ({}, True, (True, "Sunday")), ({"enabled": False}, False, (False, None)), ({"sunday_enabled": False}, False, (True, None))])
+def test_the_tournament_switches(switches, builds, plays):
+    """Everything off: nobody plays. Only the Sunday ones off: a student may still play one that was added by hand."""
+    doc = document(tournaments={"mode": "automatic", **switches})
+    doc["tournaments_auto_from"] = "2027-01"
+    cfg = build_clevermate_config(doc, academy.coaches())
+    assert tournaments_auto_for("2027-02", cfg) is builds
+    assert tournament_eligibility("Level 3", "POD", cfg)[:2] == plays
+
+
+@pytest.mark.parametrize("most, days", [(None, [7, 14, 21, 28]), (4, [7, 14, 21, 28]), (2, [14, 28]), (1, [21]), (0, [])])
+def test_most_tournaments_a_month(most, days):
+    assert [d.day for d in _share_of(SUNDAYS, most)] == days
+
+
+def test_a_student_plays_at_most_the_number_of_the_academy(cm):  # noqa: F811
+    cfg = cm(build_clevermate_config(document(tournaments={"mode": "automatic", "per_student_per_month": 2}), staff()))
+    people = [StudentModel(**p) for p in pupils(6, days=DAYS)]
+    classes, counts, _ = build_sunday_tournaments(people, [CoachModel(**c) for c in staff()], FEBRUARY, cfg, [], today=date(2027, 1, 20))
+    assert len({c.date for c in classes}) == 2 and set(counts.values()) == {2} and len(counts) == 6

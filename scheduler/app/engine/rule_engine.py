@@ -364,6 +364,8 @@ def check_tournament_eligibility(level: str, batch_type: str, day_name: str, con
         return False, f"{reason}."
     if t_day == day_name:
         return True, ""
+    if t_day is None:
+        return False, f"{reason}."
     if t_day == "Friday" and day_name == "Sunday":
         return False, f"{lvl} students are never eligible for Sunday tournaments (Friday tournament only)."
     if day_name == "Friday":

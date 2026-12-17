@@ -199,7 +199,7 @@ export const holidays = {
 };
 
 export const tournaments = {
-  month: (month: string) => apiFetch<{ auto_from: string | null; mode: string; sunday_slots: string[]; grand: any; academy: any[]; sessions: any[] }>(`/api/tournaments?month=${month}`),
+  month: (month: string) => apiFetch<{ auto_from: string | null; mode: string; sunday_slots: string[]; enabled: boolean; sunday_enabled: boolean; grand: any; academy: any[]; sessions: any[] }>(`/api/tournaments?month=${month}`),
   plan: (b: TournamentInput) => post<{ plan: TournamentPlan }>('/api/tournaments/plan', b),
   preview: (b: TournamentInput & { add_student_ids: string[]; skip_student_ids: string[] }) =>
     post<{ change_set_id: string; title: string; date: string; groups: { label: string; coach: string; players: number; converted: number; added: number }[]; classes_changed: number }>('/api/tournaments/preview', b),

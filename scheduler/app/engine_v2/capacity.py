@@ -25,6 +25,7 @@ from app.config import CoachDayWindow, CoachScheduleLimits, batch_max_capacity, 
 from app.engine.coach_capacity import Busy, clash, parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, get_slot_rules, parse_time_to_minutes
 from app.engine_v2 import events as E
+from app.engine_v2.solver.model import plan_days
 
 WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 MAX_STUDENTS = 40           # planned per what-if / hiring solve (the furthest behind first), as the Action Center's joint plan
@@ -99,7 +100,7 @@ def apply_to(config: Any, coaches: List[Any], policy: Any, lever: Dict[str, Any]
     elif kind == "level_apart":
         config.level_mixing = "mixed"            # one level apart when nothing else fits, for this trial only
     elif kind == "release_golden":
-        policy.release_mode_weekdays = list(lever.get("weekdays") or WEEK)
+        policy.release_mode_weekdays = list(lever.get("weekdays") or plan_days(config))
     else:                                         # add_coach: a virtual coach (nobody is hired by this)
         levels = [str(x) for x in lever.get("levels") or []]
         if not levels:
@@ -114,7 +115,7 @@ def add_virtual_coach(config: Any, coaches: List[Any], name: str, levels: List[s
     from app.models.coach import CoachModel
     name = canonical_coach_name(name)
     cap = max(1, min(int(daily_cap or 4), 8))
-    windows = windows or {wd: [w] for wd in WEEK if (w := _academy_window(config, wd))}
+    windows = windows or {wd: [w] for wd in plan_days(config) if (w := _academy_window(config, wd))}
     config.coach_schedule_limits[name] = CoachScheduleLimits(
         days={wd: CoachDayWindow(windows=list(windows.get(wd, [])), daily_cap=cap if windows.get(wd) else 0) for wd in WEEK + ["Sunday"]})
     for lv in levels:
@@ -214,7 +215,7 @@ def hire(month: str, max_coaches: int = 3, ctx: Optional[E.Ctx] = None, missing:
         helped = sum(1 for sid, got in after["placed_by_student"].items() if got > prev["placed_by_student"].get(sid, 0))
         full = after["students_fully_placed"] - prev["students_fully_placed"]
         took = after["new_classes_by_coach"].get(lever["name"], 0)
-        hours = ", ".join(f"{wd[:3]} {w}" for wd in WEEK if (w := _academy_window(ctx.config, wd)))
+        hours = ", ".join(f"{wd[:3]} {w}" for wd in plan_days(ctx.config) if (w := _academy_window(ctx.config, wd)))
         advice.append({"coach": lever["name"], "levels": levels, "hours": hours, "students_helped": helped, "students_completed": full,
                        "classes_added": gain, "classes_taught": took,
                        "text": f"A new coach for {', '.join(levels)} (academy hours, up to 4 classes a day) would place {gain} more class"
@@ -289,7 +290,7 @@ def capacity(month: str, ctx: Optional[E.Ctx] = None, missing: Optional[List[Dic
         if not s:
             continue
         per = {}
-        for wd in WEEK:
+        for wd in plan_days(ctx.config):
             if wd not in next_of:
                 continue
             ts = sorted({parse_time_to_minutes(x) for x in student_day_starts(s, wd, ctx.config)} - {None})
@@ -320,7 +321,7 @@ def capacity(month: str, ctx: Optional[E.Ctx] = None, missing: Optional[List[Dic
                "text": None if (free or seats) else _plain(level, wd, slot, states)}
         rows.append(row)
         cells[(level, wd, t)] = row
-    rows.sort(key=lambda r: (not r["no_coach_available"], -(r["students"] - r["supply"]), r["level"], WEEK.index(r["weekday"]), r["start"]))
+    rows.sort(key=lambda r: (not r["no_coach_available"], -(r["students"] - r["supply"]), r["level"], (WEEK + ["Sunday"]).index(r["weekday"]), r["start"]))
 
     # the three gap kinds, per student
     gaps = {"no_coach": [], "batches_full": [], "window_too_narrow": []}

@@ -39,7 +39,9 @@ async function planInput(ctx: RouteContext) {
     throw new HttpError(409, `${monthOf(date)} has no schedule yet. Build it on Month plans first; then the tournament replaces that day's classes.`, 'not_built');
   }
   const cfg = await getAcademyConfig();
+  if (cfg.tournaments?.enabled === false) throw new HttpError(409, 'Tournaments are switched off in Settings → Academy Configuration.', 'tournaments_off');
   const grand: any = cfg.tournaments?.grand || {};
+  if (kind === 'grand' && grand.enabled === false) throw new HttpError(409, 'The grand tournament is switched off in Settings → Academy Configuration.', 'tournaments_off');
   const start = String(b.start_time || (kind === 'grand' ? grand.starts : '') || '');
   const end = String(b.end_time || (kind === 'grand' ? grand.ends : '') || '');
   if (!TIME.test(start) || !TIME.test(end) || end <= start) throw new HttpError(400, 'Give a start and end time (HH:MM), end after start.');
@@ -91,6 +93,7 @@ export const tournamentRoutes: RouteDef[] = [
         success: true,
         auto_from: cfg?.tournaments?.auto_from || null, mode: cfg?.tournaments?.mode, sunday_slots: cfg?.tournaments?.sunday_slots || [],
         grand: cfg?.tournaments?.grand || null,
+        enabled: cfg?.tournaments?.enabled !== false, sunday_enabled: cfg?.tournaments?.sunday_enabled !== false,
         academy: (own.data || []).map((t: any) => ({ ...t, players: (t.tournament_students || []).length, tournament_students: undefined })),
         sessions: (sess.data || []).map((s: any) => ({ ...s, players: (s.class_session_students || []).length, class_session_students: undefined })),
       });

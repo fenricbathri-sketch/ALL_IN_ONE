@@ -473,18 +473,23 @@ def batch_max_capacity(batch_type: Optional[str], config: Optional["SystemConfig
 
 def tournament_eligibility(level: Optional[str], batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> Tuple[bool, Optional[str], str]:
     """
-    Returns (eligible, tournament_day, reason). tournament_day is 'Sunday' or 'Friday' when eligible.
+    Returns (eligible, tournament_day, reason). tournament_day is 'Sunday' or 'Friday' when eligible; None when the academy has
+    no regular tournaments (docs/features/14 §2.6), so the student only plays the ones added by hand.
     Only the batch types and levels the academy lets play (reference academy: not Individual, not Basic 1; Intermediate 2 on Friday).
     """
     cfg = config or DEFAULT_CONFIG
     rules = cfg.tournament_rules
     lvl = str(level or "").strip()
     b_type = normalize_batch_type(batch_type, cfg)
+    if not rules.enabled:
+        return False, None, "The academy has no tournaments"
     if b_type not in rules.eligible_batch_types:
         return False, None, f"{batch_type_label(b_type, cfg)} batch students never participate in tournaments" if is_one_on_one(b_type, cfg) \
             else f"Batch type '{batch_type}' is not eligible for tournaments"
     if lvl in rules.friday_levels:
         return True, "Friday", f"{lvl} plays the Friday {rules.friday_slot} tournament"
+    if lvl in rules.eligible_levels and not rules.sunday_enabled:
+        return True, None, "The academy has no regular Sunday tournaments; a tournament can be added by hand"
     if lvl in rules.eligible_levels:
         return True, "Sunday", "Sunday tournament eligible"
     if lvl == "Basic 1":

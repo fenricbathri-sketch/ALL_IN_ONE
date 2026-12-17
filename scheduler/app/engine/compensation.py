@@ -327,6 +327,8 @@ def tournament_plan(d_str: str, levels: List[str], batch_types: List[str], start
     problems = []
     if d_str < today:
         problems.append("The date has passed.")
+    if not cfg.tournament_rules.enabled:
+        problems.append("Tournaments are switched off in Academy Configuration.")
     by_student_today = defaultdict(list)
     for c in classes:
         if c.get("date") == d_str:

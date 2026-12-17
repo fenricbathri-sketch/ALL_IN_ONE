@@ -29,6 +29,7 @@ from app.config import (
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility,
     normalize_batch_type, batch_types_compatible, batch_max_capacity, tournament_eligibility
 )
+from app.engine.closures import regular_class_day
 from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.rule_engine import (
     get_active_config, resolve_coach_canonical_name, is_coach_qualified,
@@ -346,6 +347,7 @@ class _PlanContext:
         # The reference academy keeps Sunday free for the tournament. Clevermate: the Sunday tournament is a class of its own (the
         # student then already has a class that Sunday), so a regular Sunday class is fine on any other Sunday.
         self.sunday_tournament_student = t_ok and t_day == "Sunday" and getattr(self.cfg, "profile", "") != "clevermate"
+        self.any_day = False        # True: staff asked for a Sunday class although the academy keeps Sundays for tournaments
         self._starts_cache = {}
         self.existing_coach = self._existing_coach(all_classes)
 
@@ -639,6 +641,8 @@ def check_new_class_feasibility(
         return False, "class_already_that_day"
     if day_name == "Sunday" and ctx.sunday_tournament_student:
         return False, "sunday_tournament_student"
+    if not getattr(ctx, "any_day", False) and not regular_class_day(day_name, cfg):
+        return False, "no_regular_classes"
     s_min = parse_time_to_minutes(start)
     if s_min is None:
         return False, "outside_hours"

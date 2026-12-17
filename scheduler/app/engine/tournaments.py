@@ -25,7 +25,10 @@ from app.engine.closures import academy_closed, coach_closed
 
 
 def tournaments_auto_for(month: Optional[str], config: SystemConfig) -> bool:
-    """Whether the engine builds the Sunday tournaments of this month."""
+    """Whether the engine builds the Sunday tournaments of this month (both switches of the academy on, automatic mode)."""
+    rules = getattr(config, "tournament_rules", None)
+    if rules is not None and not (rules.enabled and rules.sunday_enabled):
+        return False
     start = getattr(config, "tournaments_auto_from", None)
     return (getattr(config, "profile", "") == "clevermate" and getattr(config, "tournament_mode", "automatic") == "automatic"
             and bool(start) and bool(month) and str(month)[:7] >= str(start)[:7])
@@ -66,6 +69,17 @@ def student_sunday_starts(student: Any, config: SystemConfig) -> List[int]:
     return [m for m in _tournament_starts(config) if m in free]
 
 
+def _share_of(sundays: List[date], most: Optional[int]) -> List[date]:
+    """
+    The month's Sundays with a tournament when a student plays at most `most` a month: spread evenly, the same ones for a
+    whole level, so a tournament has enough players. None = every Sunday.
+    """
+    n = len(sundays)
+    if most is None or most >= n:
+        return sundays
+    return [sundays[(2 * i + 1) * n // (2 * most)] for i in range(most)]
+
+
 def build_sunday_tournaments(students: List[Any], coaches: List[Any], m_dates: List[date], config: SystemConfig,
                              existing: List[Any], today: Optional[date] = None
                              ) -> Tuple[List[Any], Dict[str, int], Dict[str, str]]:
@@ -82,7 +96,8 @@ def build_sunday_tournaments(students: List[Any], coaches: List[Any], m_dates: L
     rules = config.tournament_rules
     today = today or clock_today()
     duration = config.class_duration_minutes
-    sundays = [d for d in m_dates if d.weekday() == 6 and d >= today and not academy_closed(d.isoformat(), config)]
+    sundays = [d for d in _share_of([d for d in m_dates if d.weekday() == 6 and not academy_closed(d.isoformat(), config)],
+                                    rules.per_student_per_month) if d >= today]
     starts = _tournament_starts(config)
     out_classes: List[Any] = []
     counts: Dict[str, int] = defaultdict(int)

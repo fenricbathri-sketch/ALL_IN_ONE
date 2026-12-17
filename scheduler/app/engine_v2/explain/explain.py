@@ -9,7 +9,7 @@ explain_gap        why classes are missing, coach by coach, e.g. "Tue and Thu at
                    under its minimum) — plus the smallest changes that would open a class (levers).
 
 Nothing names a coach or a student in code; everything comes from the data. Sundays are tournaments (Q78), so no
-regular Sunday class is ever suggested.
+regular Sunday class is suggested, unless the academy wants regular classes on Sunday (plan_days).
 """
 from collections import Counter, defaultdict
 from datetime import date
@@ -140,10 +140,11 @@ WORDS_ONE = {"teaches then": "already teaches then", "daily limit": "is at the d
 def explain_gap(s, mm, state, rules, config, got) -> Dict[str, Any]:
     """Why the student is short, per (weekday, time) the student can still come, coach by coach (plain words)."""
     from app.engine.closures import coach_closed
+    from app.engine_v2.solver.model import plan_days
     coaches = rules.qualified_coaches(s.level)
     busy_days = {d for d, _ in got}
     per_slot: Dict[Tuple[str, int], Dict[str, str]] = {}
-    for wd in WEEKDAYS[:6]:
+    for wd in plan_days(config):
         free_dates = [d for d in s.dates_by_wd.get(wd, []) if d not in busy_days and not state.student_busy(s.sid, d)]
         if not free_dates:
             continue

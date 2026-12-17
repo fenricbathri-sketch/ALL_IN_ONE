@@ -390,7 +390,7 @@ def build_attention_issues(
             # A student of the academy who is not free at a Sunday tournament start gets regular classes only (owner, N8)
             if eligible and t_day == "Sunday" and not reference_academy and not student_sunday_starts(s, config or active_config()):
                 eligible = False
-            if eligible and not engine_builds_tournaments and sid not in in_tournament:
+            if eligible and t_day and not engine_builds_tournaments and sid not in in_tournament:
                 issues.append(_make_issue(_issue_id("TOURNAMENT", month, sid), "TOURNAMENT_REQUIRED", "action",
                                           f"{who}: {'new ' if new_student else ''}{s.get('student_level')} student — add them to a {t_day} tournament in {label} ({reason}).",
                                           student_id=sid, student_name=name))

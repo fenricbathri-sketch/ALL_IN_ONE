@@ -337,7 +337,8 @@ def recurring_monthly_quota(pattern: Optional[Dict[str, Any]], year: int, month:
     if not pattern:
         return 0
     _, last = calendar.monthrange(year, month)
-    month_dates = [datetime.date(year, month, d) for d in range(1, last + 1)]
+    from app.engine.closures import regular_dates
+    month_dates = regular_dates(datetime.date(year, month, d) for d in range(1, last + 1))
     return len(recurring_dates(pattern.keys(), month_dates))
 
 def get_recurring_patterns(absolute_source: Optional[Dict[str, Any]] = None):
@@ -405,14 +406,17 @@ def project_recurring_classes(
     student_ids: List[str],
     dates: List[datetime.date],
     student_map: Optional[Dict[str, StudentModel]] = None,
-    info_map: Optional[Dict[str, Dict[str, Any]]] = None
+    info_map: Optional[Dict[str, Dict[str, Any]]] = None,
+    config: Optional[SystemConfig] = None
 ) -> list:
     """
     Existing students' classes in a generated month: one class on every date whose weekday recurs for the
     student, at the pattern's (time, coach). Students sharing (date, time, coach) share one class, or one of the coach's
-    classes at that time (_pattern_tracks).
+    classes at that time (_pattern_tracks). A weekday without regular classes (a weekly day off, a Sunday kept for tournaments)
+    is left out, whatever the published month had then.
     """
     from app.engine.batch_builder import EngineClass
+    from app.engine.closures import regular_dates
     from app.engine.time_utils import parse_time_to_minutes
     student_map = student_map or {}
     info_map = info_map or {}
@@ -423,7 +427,7 @@ def project_recurring_classes(
         m = _member_from(sid, sid, student_map, info_map)
         return normalize_batch_type(m.batch_type), str(m.level or "")
     tracks = _pattern_tracks(patterns, student_ids, kind_of)
-    for d_obj in dates:
+    for d_obj in regular_dates(dates, config):
         d_str = d_obj.strftime("%Y-%m-%d")
         day = d_obj.strftime("%A")
         for sid in sorted(student_ids):

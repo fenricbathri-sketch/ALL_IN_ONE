@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional
 from app.config import canonical_coach_name
 from app.engine.time_utils import format_minutes_to_slot_time, parse_time_to_minutes
 from app.engine_v2 import events as E
+from app.engine_v2.solver.model import plan_days
 
 WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 MAX_TRIALS = 10
@@ -85,7 +86,7 @@ def candidates(ctx: E.Ctx, sid: str, need: int) -> List[Dict[str, Any]]:
     rctx = E._rule_ctx(ctx, ctx.classes)
     qualified = NewPlacementCoachRules(ctx.coach_models, ctx.config, ctx.derived).qualified_coaches(level)
     next_of = C._next_dates(ctx)
-    for wd in WEEK:
+    for wd in plan_days(ctx.config):
         d = next_of.get(wd)
         if not d:
             continue
@@ -127,7 +128,7 @@ def candidates(ctx: E.Ctx, sid: str, need: int) -> List[Dict[str, Any]]:
             add("student_times", ("times",), lever_rank=rank, student=relaxed, text=f"{name} comes at any time on the days they are free",
                 ask="Students → Preferred times (ask the family through the academy)")
     # 3) the student comes on one more weekday (that day's academy hours)
-    for wd in WEEK:
+    for wd in plan_days(ctx.config):
         if wd not in next_of or (s.get("availability") or {}).get(wd):
             continue
         w = C._academy_window(ctx.config, wd)

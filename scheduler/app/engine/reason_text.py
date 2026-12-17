@@ -8,6 +8,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 REJECTION_TEXT: Dict[str, str] = {
     "tournament_rule": "Tournament classes are planned separately",
     "sunday_tournament_student": "Sunday is their tournament day",
+    "no_regular_classes": "The academy has no regular classes that day",
     "batch_type_mismatch": "Different batch type (batch types never mix)",
     "individual_alone": "{one_on_one} students always have their own class",
     "level_mismatch": "Class is 2 or more levels away",

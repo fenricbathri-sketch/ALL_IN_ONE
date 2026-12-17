@@ -666,9 +666,9 @@ def generate_next_month_draft(
         return str(rec.get("status") or "").upper() != "INACTIVE" and rec.get("is_active") is not False
 
     # Calendar dates for target month grouped by day_name
+    from app.engine.closures import regular_dates      # (no class on a weekly day off or on a Sunday kept for tournaments)
     dates_by_day = defaultdict(list)
-    for d in range(1, target_days + 1):
-        dt = date(target_year, target_month, d)
+    for dt in regular_dates(date(target_year, target_month, d) for d in range(1, target_days + 1)):
         dates_by_day[dt.strftime("%A")].append(dt.strftime("%Y-%m-%d"))
 
     new_classes_map = defaultdict(lambda: {

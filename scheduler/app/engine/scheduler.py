@@ -476,14 +476,15 @@ def _run_engine(
     for month, m_dates in _month_segments(target_dates):
         protected = get_protected_month_source(month, source)
         if protected is None and clevermate:
-            # Declared holidays: no class is generated on a day the academy is closed
-            from app.engine.closures import academy_closed
-            m_dates = [d for d in m_dates if not academy_closed(d.strftime("%Y-%m-%d"), config)]
+            # Declared holidays: no class is generated on a day the academy is closed. The dates of a weekly day off stay in the
+            # list (nothing is planned on them): engine v1 shares a student's classes over the weeks by their number of dates
+            from app.engine.closures import declared_holiday
+            m_dates = [d for d in m_dates if not declared_holiday(d.strftime("%Y-%m-%d"), config)]
         segments.append((month, m_dates, protected is not None))
         if protected is not None:
             existing.extend(replay_protected_classes(protected, m_dates, student_map))
         else:
-            projected = project_recurring_classes(patterns, recurring_ids, m_dates, student_map, info_map)
+            projected = project_recurring_classes(patterns, recurring_ids, m_dates, student_map, info_map, config)
             if clevermate:
                 from app.engine.closures import coach_closed
                 from app.engine.tournaments import build_sunday_tournaments, replace_regular_on_tournament_days, tournaments_auto_for
@@ -503,7 +504,9 @@ def _run_engine(
             existing.extend(projected)
     _flag_recurring_coaches(existing, coaches)
     any_protected = any(p for _, _, p in segments)
+    from app.engine.closures import regular_dates, weekly_day_off
     generated_dates = [d for _, m_dates, p in segments if not p for d in m_dates]
+    class_dates = regular_dates(generated_dates, config)       # without days off and Sundays kept for tournaments
 
     # 2. New placements (new students and explicit reschedules), only in generated months: a protected month is
     #    an exact replay, so a new student there is added through the exception flow, never by the generator
@@ -523,7 +526,7 @@ def _run_engine(
                     allowed[s.student_id] = generated_set
                 to_place.append(s)
             elif kind == "reschedule":
-                own_dates = recurring_dates(patterns[s.student_id].keys(), generated_dates)
+                own_dates = recurring_dates(patterns[s.student_id].keys(), class_dates)
                 quotas[s.student_id] = len(own_dates)
                 allowed[s.student_id] = {d.strftime("%Y-%m-%d") for d in generated_dates}
                 to_place.append(s)
@@ -537,7 +540,7 @@ def _run_engine(
     run_short: Dict[str, Dict[str, int]] = {}      # H9 upgrade 3: what each month of this run could not give (v2)
     v2_policy = None
     for m_dates in month_runs:
-        m_quotas = {sid: len(recurring_dates(patterns[sid].keys(), m_dates)) for sid in quotas}
+        m_quotas = {sid: len(recurring_dates(patterns[sid].keys(), regular_dates(m_dates, config))) for sid in quotas}
         m_place = list(to_place)
         m_allowed = dict(allowed)
         # New students already playing this month's Sunday tournaments: the placer adds only the rest of the quota
@@ -564,7 +567,9 @@ def _run_engine(
                 m_owed = dict(owed)
             else:
                 m_owed = HZ.owed_for(mk, v2_policy, run_short) if mk and clevermate else {}
-            state, m_placement, v2_info = solve_new_students(m_place, coaches, m_dates, config, running, derived, m_quotas, m_allowed,
+            # v2 plans by start times, and a student may have one granted on a weekly day off: those dates are left out
+            v2_dates = [d for d in m_dates if not (clevermate and weekly_day_off(d.strftime("%A"), config))]
+            state, m_placement, v2_info = solve_new_students(m_place, coaches, v2_dates, config, running, derived, m_quotas, m_allowed,
                                                              time_limit=v2_time_limit, policy=v2_policy, owed=m_owed)
             v2_info["month"] = mk
             v2_info["owed"] = {"students": sum(1 for v in m_owed.values() if v > 0), "classes": sum(m_owed.values())}
@@ -607,7 +612,7 @@ def _run_engine(
     for s in students:
         sid = s.student_id
         kind = kinds[sid]
-        own_generated = len(recurring_dates(patterns.get(sid, {}).keys(), generated_dates))
+        own_generated = len(recurring_dates(patterns.get(sid, {}).keys(), class_dates))
         if kind == "new":
             res = placement.get(sid, {})
             if sid in protected_only:
@@ -811,7 +816,7 @@ def collect_engine_issues(
             eligible, t_day, _ = tournament_eligibility(s.student_level, s.batch_type, config)
             if eligible and auto_tournaments:
                 pass  # the engine builds the Sunday tournaments itself (Clevermate, automatic mode)
-            elif eligible:
+            elif eligible and t_day:
                 group = tournament_group_for_level(s.student_level, config)
                 where = f"Sunday tournament group {group}" if t_day == "Sunday" else f"Friday {config.tournament_rules.friday_slot} tournament"
                 add(f"ENG_TOURNAMENT_{sid}", "TOURNAMENT_REQUIREMENT", "action",
@@ -824,7 +829,7 @@ def collect_engine_issues(
         from app.engine.dynamic_scheduler import derive_all_coach_availability
         names = {x.student_id: x.student_name for x in students}
         projected = project_recurring_classes(patterns, rec_ids, m_dates, {x.student_id: x for x in students},
-                                              source.get("students", {}))
+                                              source.get("students", {}), config)
         _split_oversized_tournaments(projected, coaches, config)
         seen_split = set()
         for r in _split_oversized_regular(projected, coaches, config, patterns,
@@ -855,7 +860,7 @@ def collect_engine_issues(
                         f"({pat['pair_count']} of {pat['occurrences']} {day}s; the earlier time wins a tie).", sid, pat["coach_name"])
 
         flagged = {}
-        for cls in project_recurring_classes(patterns, rec_ids, m_dates):
+        for cls in project_recurring_classes(patterns, rec_ids, m_dates, config=config):
             if is_non_teaching_staff(cls.coach_key):
                 flagged.setdefault((cls.coach_key, "COORDINATOR_CLASS", "info"), cls)
             elif coaches and cls.coach_key not in active:

@@ -41,7 +41,7 @@ from app.config import may_start_class
 from app.engine.dynamic_scheduler import PlacementState
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name
 from app.engine_v2.solver.cpsat import class_weights, solve_month_model
-from app.engine_v2.solver.model import PLAN_DAYS, GoldenContext, StudentIn, build_month_model, costs_from_policy, golden_context
+from app.engine_v2.solver.model import GoldenContext, StudentIn, build_month_model, costs_from_policy, golden_context, plan_days
 
 ENGINE_LABEL = "Engine v2"
 # The second (date-by-date) answer is worked out only for months up to this much work: students x their dates x their
@@ -552,7 +552,7 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
         if state.student_busy(s.sid, d):
             continue
         wd = get_day_name(date.fromisoformat(d))
-        if wd not in PLAN_DAYS:
+        if wd not in plan_days(config):
             continue
         starts = _starts_on(s, d, wd)
         best, best_key = None, None
