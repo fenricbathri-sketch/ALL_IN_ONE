@@ -30,7 +30,6 @@ from app.engine_v2 import events as E
 from app.engine_v2.solver.model import plan_days
 
 WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-MAX_TRIALS = 10
 PER_KIND = 3                 # candidates tried per kind of change
 SIZE = {"one_more_class": 1, "coach_hour": 2, "another_day": 3, "student_times": 4, "permission_slot": 4, "level_apart": 5}
 SIZE_WORDS = {1: "one more class for a coach", 2: "one coach hour", 3: "one more day for the student",
@@ -143,7 +142,7 @@ def candidates(ctx: E.Ctx, sid: str, need: int) -> List[Dict[str, Any]]:
     return out
 
 
-def try_candidate(ctx: E.Ctx, sid: str, need: int, c: Dict[str, Any], time_limit: float = 2.0) -> Optional[int]:
+def try_candidate(ctx: E.Ctx, sid: str, need: int, c: Dict[str, Any], time_limit: float) -> Optional[int]:
     """The classes the solver places for this student with the one change `c` (None when the change can't be made)."""
     from app.engine_v2.capacity import apply_lever
     if "lever" in c:
@@ -156,10 +155,13 @@ def try_candidate(ctx: E.Ctx, sid: str, need: int, c: Dict[str, Any], time_limit
     return _placed(trial, sid, need, time_limit)
 
 
-def smallest_change(month: str, student_id: str, max_trials: int = MAX_TRIALS, time_limit: float = 2.0,
+def smallest_change(month: str, student_id: str, max_trials: Optional[int] = None, time_limit: Optional[float] = None,
                     ctx: Optional[E.Ctx] = None) -> Dict[str, Any]:
     t0 = time.perf_counter()
     ctx = ctx or E.cached_context(month)
+    limits = ctx.board.policy
+    max_trials = limits.limit_change_trials if max_trials is None else max_trials
+    time_limit = limits.limit_change_seconds if time_limit is None else time_limit
     s = ctx.students.get(student_id)
     if s is None:
         raise ValueError(f"Student {student_id} is not on the current student list.")

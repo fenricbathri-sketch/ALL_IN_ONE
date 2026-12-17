@@ -23,9 +23,6 @@ from typing import Any, Dict, Iterable, List, Optional, Set
 from app.config import main_batch_type
 from app.engine_v2.prefs.models import WEEKDAYS, to_minutes
 
-ORDER_COSTS = [0, 10, 25]
-OTHER_TIME_COST = 40
-
 
 def enabled(policy: Any) -> bool:
     return bool(policy is not None and getattr(policy, "golden_enabled", True))
@@ -125,7 +122,8 @@ def time_parts(kind: str, ranked: List[int], rank_weight: float, start: int, wee
         parts["time_choice"] = int(round(rank_costs[min(idx, 3)] * rank_weight))
     else:
         idx = order.index(start) if start in order else None
-        parts["time_choice"] = ORDER_COSTS[idx] if idx is not None and idx < len(ORDER_COSTS) else OTHER_TIME_COST
+        costs = (0, policy.order_cost_2nd, policy.order_cost_3rd)
+        parts["time_choice"] = costs[idx] if idx is not None and idx < 3 else policy.order_cost_other
     if is_golden(golden, weekday, start):
         prem = int(round(base_premium(kind, policy) * factors.get(weekday, 1.0)))
         if prem:

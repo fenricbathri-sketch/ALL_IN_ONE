@@ -149,6 +149,13 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
       throw new HttpError(409, `Version ${draft.version} has ${blocking} blocking problem${blocking === 1 ? '' : 's'}. Fix them (see the validation report) before activating it.`, 'blocking_errors');
     }
   }
+  // The scoring weights are engine rules of the academy now: saved (with a version and an audit line) in the database, where the
+  // engine reads them. The rest of the engine's settings goes on to the engine.
+  if (method === 'POST' && rest === 'engine/settings' && ctx.body?.objective_weights && typeof ctx.body.objective_weights === 'object') {
+    const { objective_weights: weights, ...others } = ctx.body;
+    await rpc('engine_rules_save', { p_actor: ctx.actor.id, p_rules: Object.fromEntries(Object.entries(weights).map(([k, v]) => [`score_${k}`, v])) });
+    ctx.body = others;
+  }
   const seats = batchSeatsChanged(method, rest, ctx.body);
   if (method === 'POST' && rest === 'master/batches' && ctx.body && typeof ctx.body === 'object') ctx.body.remove_from_other_batches = true;
   const r = await schedulerFetch(forward, {

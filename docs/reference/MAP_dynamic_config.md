@@ -7,7 +7,8 @@ marked. Use it to find what a step has to change; the checklist of pages, routes
 
 `public.academy_config_json()` → `public.engine_config_json()` (adds the coaches' keys and the closures) → view
 `scheduler.clevermate_config` → `load_clevermate_config_db` → `build_clevermate_config(cm, coaches, base)` → `SystemConfig`.
-In SQLite (tests) the same document is in table `active_metadata`, key `clevermate_config`; the engine's rules are under `engine_policy`.
+In SQLite (tests) the same document is in table `active_metadata`, key `clevermate_config`; which engine builds is under `engine_policy`, as are the rules when the
+document has no `engine_rules`.
 
 `SystemConfig` has two profiles: `clevermate` (live) and `reference` (the old academy the early tests use). The academy's name is not part of
 it: `app_settings.academy_name`, saved by `update_academy_settings`.
@@ -25,7 +26,9 @@ it: `app_settings.academy_name`, saved by `update_academy_settings`.
 Since step 1 the latest bodies of `_json`, `_errors`, `_save` and `_preview` are in `20261231180000_dynamic_config_model.sql`, made of one
 function per topic (`app_private.cfg_read_*`, `cfg_check_*`, `cfg_write_*`); `cfg_complete` fills in what an older page leaves out.
 `engine_config_json` is still the one in the table. The latest bodies of `cfg_read_hours`, `cfg_check_hours`, `cfg_write_hours`, `cfg_complete` and
-`academy_config_impact` are in `20261231210000_slot_windows.sql` (step 4b).
+`academy_config_impact` are in `20261231210000_slot_windows.sql` (step 4b), except `cfg_complete`: that one, `cfg_json`, the three functions of
+`scheduling`, `academy_config_errors`, `academy_config_save`, `engine_policy_*` and `engine_churn_check` are in `20261231220000_engine_rules.sql`
+(step 4c). Always copy from the newest file: an older copy of the save function calls helpers that are gone.
 
 **Rights.** `academy_config_errors` is for the server only since step 1 (it tells whether an account is active). `app_private` is closed to public, anon and authenticated, so a function that uses a helper there must be `security definer`.
 
@@ -36,7 +39,8 @@ function per topic (`app_private.cfg_read_*`, `cfg_check_*`, `cfg_write_*`); `cf
 | `academy_slot_windows` | cfg_read_hours, cfg_open, the integrity check `outside_hours` |
 | `academy_hours` (a copy of the windows since step 4b) | availability_errors, scheduler.students_view_write |
 | `morning_*` | academy_config_impact / json / save, availability_errors, coach_scheduling_save, demo_remove, demo_seed, students_view_write |
-| `engine_policy` | engine_churn_check, engine_policy_get, engine_policy_save, view scheduler.engine_policy |
+| `academy_engine_rules` | cfg_read_engine_rules, engine_policy_json (the old shape), engine_churn_check; the engine: `app/engine_rules.py` |
+| `engine_policy` (only which engine builds) | engine_policy_json, engine_policy_save |
 
 **Since step 2** (`20261231190000_dynamic_levels_and_types.sql`) the two lists below check only the form (levels 1–50, codes of 1–4 letters).
 Whether a level or type exists is checked where it is written. `public.batch_type_code(text)` finds a type; `academy_config_impact` blocks

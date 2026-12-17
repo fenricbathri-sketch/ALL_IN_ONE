@@ -337,8 +337,8 @@ def recurring_monthly_quota(pattern: Optional[Dict[str, Any]], year: int, month:
     if not pattern:
         return 0
     _, last = calendar.monthrange(year, month)
-    from app.engine.closures import regular_dates
-    month_dates = regular_dates(datetime.date(year, month, d) for d in range(1, last + 1))
+    from app.engine.closures import counted_dates
+    month_dates = counted_dates(datetime.date(year, month, d) for d in range(1, last + 1))
     return len(recurring_dates(pattern.keys(), month_dates))
 
 def get_recurring_patterns(absolute_source: Optional[Dict[str, Any]] = None):

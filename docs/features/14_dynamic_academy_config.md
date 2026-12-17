@@ -92,7 +92,8 @@ Standard: Monday–Saturday Evening 17:00–21:00, Sunday Day 09:00–15:00, and
 
 - **Days off.** A weekday without a window in use is a weekly day off. Nothing of any kind is planned on it, also not a class repeated from a
   published month. With a fixed monthly count (`quota_mode` `fixed`, the standard) its students get their count on other days; with
-  `usual_weekdays` their classes on that weekday just fall away, and the count is smaller. Every part of the engine asks
+  `usual_weekdays` the switch `scheduling.move_classes_of_closed_days` decides: on (the standard), they get as many classes on other days; off,
+  the classes of that weekday fall away and are not owed. A holiday of one date is not moved in that mode. Every part of the engine asks
   `scheduler/app/engine/closures.py`, where a day off is a holiday of the whole academy. A published month itself never changes, and an Admin
   may still add a class by hand with a reason.
 - **Breaks.** Between two windows with a break no class may start or run. Windows that follow each other without a break count as one. The
@@ -159,12 +160,27 @@ Sunday make-up with the Sunday override.
 | `level_mixing` | `straight` (own level only) or `mixed` (one level apart when nothing else fits) | `straight` |
 | `tournaments_count_in_quota` | A tournament uses one class of the quota | yes |
 | `max_classes_per_student_per_day` | | 1 |
+| `move_classes_of_closed_days` | With `usual_weekdays`: the classes of a weekday the academy closes move to other days (off = they fall away) | yes |
 | `regular_classes_on_sunday` | yes = both engines plan Sundays; no = neither does; empty = as each engine does today (v2 none, v1 a free Sunday hour) | empty |
 | `timetable.style` | `build`, `follow` (the uploaded timetable is locked and repeated), `mixed` (locked batches first) | `build` |
 | `timetable.new_students_policy` | `engine_places` or `fill_free_seats_first` | `engine_places` |
 
-### 2.8 `engine_rules` (`academy_engine_rules`, one row per rule; from build step 4)
+### 2.8 `engine_rules` (`academy_engine_rules`, one row per rule)
 
-Until then the rules stay in `engine_policy` and in the engine's own settings. Each row holds the rule's key, group, name, plain meaning, kind, default, smallest and largest value, and the academy's value. The Settings
-page lists the rows; nothing is written by hand. The document carries `{key: value}`. The earlier `engine_policy` row and the engine's own
-"objective weights" move here.
+Each row holds the rule's key, group, name, plain meaning, kind, default, smallest and largest value, and the academy's value. The document
+carries `{key: value}`; a save may name only some rules. The Settings page of step 6 lists the rows, so a new rule needs no page work.
+
+| Group | What | Keys |
+|---|---|---|
+| `golden_hour` | Golden and flexible times, held seats, premiums | `golden_*`, `flexible_*`, `premium_*`, … |
+| `moves`, `months` | How often a student is moved, make-up classes, months planned ahead | `churn_*`, `makeup_policy`, `months_ahead`, … |
+| `plan_costs` | What the month plan of engine v2 avoids (higher = worse) | `cost_*` |
+| `suggestions` | Points for suggestions and the Action Center (higher = better) | `score_*` |
+| `limits` | Search limits; only a Super Admin changes them | `limit_*` |
+
+- `cost_*` and `score_*` stay two lists: they drive two different parts and their numbers can't be compared.
+- **Which engine builds (v1, shadow, v2) is not a rule.** It stays in `public.engine_policy`, so undoing a configuration never switches the engine.
+- Changing a rule makes no built month "Out of date", as before. `move_classes_of_closed_days` does: it changes how many classes there are.
+- The engine reads the rules from the configuration (`scheduler/app/engine_rules.py`). The earlier ways in still work and write the same rows:
+  `engine_policy_get` / `_save`, the view `scheduler.engine_policy`, and the weights of the engine settings (`engine_rules_save`).
+- A coach never gets the rules.

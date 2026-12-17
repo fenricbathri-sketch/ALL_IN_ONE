@@ -64,7 +64,7 @@ DEFAULT_COSTS = {
 
 
 def costs_from_policy(policy: Any) -> Dict[str, int]:
-    """The policy's weights (plain labels in Settings) mapped onto the solver's costs; unknown keys keep the default."""
+    """The policy's weights mapped onto the solver's costs, then the academy's own costs (engine rules cost_…)."""
     out = dict(DEFAULT_COSTS)
     w = getattr(policy, "weights", None) or {}
 
@@ -78,7 +78,7 @@ def costs_from_policy(policy: Any) -> Dict[str, int]:
         v = val(w_key)
         if v is not None:
             out[cost_key] = int(round(sign * v))
-    return out
+    return {**out, **{k: v for k, v in (getattr(policy, "costs", None) or {}).items() if k in out}}
 
 
 @dataclass

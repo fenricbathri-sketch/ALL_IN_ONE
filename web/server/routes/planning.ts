@@ -135,7 +135,7 @@ export const planningRoutes: RouteDef[] = [
     summary: 'The next 2–3 months planned together (fair across months) → a queued engine task (Admins / Super Admins; nothing saved)',
     handler: async (ctx) => {
       const n = Number(ctx.body?.months ?? 3);
-      if (!Number.isInteger(n) || n < 2 || n > 3) throw new HttpError(400, 'Plan 2 or 3 months.');
+      if (!Number.isInteger(n) || n < 2 || n > 6) throw new HttpError(400, 'Plan 2 to 6 months.');   // (the engine stops at the rule months_ahead)
       const r = await enginePost<any>('/api/v2/planning/horizon', { month: month(ctx.body?.month), months: n }, ctx.actor, 'start the months ahead');
       return ok({ success: true, task_id: r.task?.task_id });
     },

@@ -21,8 +21,6 @@ import time
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-OWED_CAP = 8                      # the most classes carried for one student (two months of a typical 4-a-month student)
-MAX_MONTHS = 3
 
 _guard = threading.local()
 
@@ -81,7 +79,7 @@ def owed_for(month: str, policy: Any = None, known: Optional[Dict[str, Dict[str,
             short = published_shortfall(prev)
         for sid, k in short.items():
             if k > 0:
-                out[sid] = min(OWED_CAP, out.get(sid, 0) + int(k))
+                out[sid] = min(int(getattr(policy, "owed_classes_cap", 8)), out.get(sid, 0) + int(k))
     return out
 
 
@@ -115,8 +113,8 @@ def plan(month: str, months: int = 3, fair: Optional[bool] = None) -> Dict[str, 
     from app.engine_v2.api import load_policy
     from app.engine_v2.shadow import _bounds, _inputs, month_kpis
     from app.routers.schedule import engine_students
-    months = max(2, min(MAX_MONTHS, int(months or 3)))
     policy = load_policy()
+    months = max(2, min(policy.months_ahead, int(months or 3)))
     use_fair = enabled(policy) if fair is None else bool(fair)
     policy = policy.model_copy(update={"fair_across_months": use_fair})
     t0 = time.perf_counter()

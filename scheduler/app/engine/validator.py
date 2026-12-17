@@ -59,8 +59,8 @@ def _recurring_allowance(student_ids: List[str], start_date_str: str, end_date_s
         patterns, _ = derive_recurring_patterns(src.get("classes", []), src.get("routine_overrides"))
     except Exception:
         return {}
-    from app.engine.closures import regular_dates
-    dates = regular_dates(generate_date_range(s_date, e_date))
+    from app.engine.closures import counted_dates
+    dates = counted_dates(generate_date_range(s_date, e_date))
     return {sid: len(recurring_dates(patterns[sid].keys(), dates)) for sid in student_ids if sid in patterns}
 
 def _is_protected_range(start_date_str: str, end_date_str: str) -> bool:

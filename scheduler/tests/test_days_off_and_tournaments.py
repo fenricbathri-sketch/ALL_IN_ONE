@@ -131,6 +131,28 @@ def test_a_published_class_is_not_repeated_on_a_new_day_off(api, engine):  # noq
     assert len(per) == len(people) and len(set(per.values())) == 1 and min(per.values()) >= 4, per
 
 
+@pytest.mark.parametrize("engine", ["v1", "v2"])
+@pytest.mark.parametrize("move, classes", [(True, 5), (False, 0)])
+def test_classes_by_usual_weekday_when_the_weekday_closes(api, engine, move, classes):  # noqa: F811
+    """The count is the number of Tuesdays (April 2030 has 5). Tuesday closes: they get 5 classes on other days, or none when the
+    academy switched that off."""
+    people = pupils(4)
+    install(people, weekly("A", people))
+    _lock_month(MONTH)
+
+    def change(doc):
+        close_tuesday(doc)
+        doc["scheduling"].update(quota_mode="usual_weekdays", move_classes_of_closed_days=move)
+    change_document(change)
+    r = api.post("/api/schedule/run", json={"year": 2030, "month": 4, "engine": engine})
+    assert r.status_code == 200, r.text
+    april = r.json()["scheduled_classes"]
+    assert not [c for c in april if c["day"] == "Tuesday"]
+    per = Counter(sid for c in april for sid in c["student_ids"])
+    assert {p["student_id"]: per[p["student_id"]] for p in people} == {p["student_id"]: classes for p in people}
+    assert r.json()["unscheduled_students_count"] == 0, "classes that fall away are not owed"
+
+
 def test_the_draft_leaves_out_a_new_day_off(api):  # noqa: F811
     people = pupils(4)
     install(people, weekly("A", people))

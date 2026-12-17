@@ -165,8 +165,7 @@ const PolicyEditor: React.FC = () => {
               </Select>
             </Field>
           </div>
-          {/* Q98 (owner 2026-12-02: "do whatever"): the policy's own weights list is not read by any engine code, so it is no longer
-              shown here (the saved values are kept untouched). The weights that rank the options are Engine settings → scoring weights. */}
+          {/* The costs of the new engine's month plan are engine rules too (cost_…); their page comes with build step 6. */}
           <p className="text-xs text-fg-muted">The weights that decide which options are offered first are the scoring weights in Engine settings at the top of this page.</p>
         </div>
       )}

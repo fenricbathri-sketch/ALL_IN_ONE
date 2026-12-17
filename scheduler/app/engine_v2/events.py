@@ -42,8 +42,6 @@ from app.engine.coach_capacity import parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, parse_time_to_minutes
 
 TIME_TARGET = 1.5          # seconds for any event (07 §2 "Event repair (any of the event types) < 1.5 s")
-SOLVE_LIMIT = 0.8          # CP-SAT's share of it
-CAPACITY_BATCH = 6         # new capacity: the students furthest behind first, this many per repair (ask again for the next)
 
 TYPES: Dict[str, Dict[str, str]] = {
     "break_started": {"kind": "seats_freed", "label": "Break started"},
@@ -317,7 +315,7 @@ def _engine_classes(ctx: Ctx, drop: Optional[Set[Tuple[str, str]]] = None, add: 
 
 
 def run_solver(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: Optional[Set[Tuple[str, str]]] = None,
-               add: Optional[Set[Tuple[str, str]]] = None, time_limit: float = SOLVE_LIMIT, second_answer: Optional[bool] = None):
+               add: Optional[Set[Tuple[str, str]]] = None, time_limit: Optional[float] = None, second_answer: Optional[bool] = None):
     """
     The v2 solver (rule book H3, golden hour H4) for only the students in `needs` (classes to ADD around the ones they
     keep), every other class locked, on the month's dates from from_date (never today or earlier).
@@ -342,13 +340,14 @@ def run_solver(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: Optional[S
         return None
     allowed = {s.student_id: {d.isoformat() for d in dates} for s in students}
     state, res, info = solve_new_students(students, ctx.coach_models, dates, ctx.config, existing, ctx.derived, needs, allowed,
-                                          time_limit=time_limit, policy=ctx.board.policy, today=ctx.today,
+                                          time_limit=ctx.board.policy.limit_repair_seconds if time_limit is None else time_limit,
+                                          policy=ctx.board.policy, today=ctx.today,
                                           second_answer=(len(students) <= 2) if second_answer is None else second_answer)
     return state, res, info, before, needs
 
 
 def neighbourhood_solve(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: Optional[Set[Tuple[str, str]]] = None,
-                        add: Optional[Set[Tuple[str, str]]] = None, time_limit: float = SOLVE_LIMIT,
+                        add: Optional[Set[Tuple[str, str]]] = None, time_limit: Optional[float] = None,
                         reason: str = "Repair") -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
     Places only the students in `needs`, everything else locked (run_solver). Returns (apply-many ops, info).
@@ -746,7 +745,7 @@ def _capacity(ctx: Ctx, ev: Dict[str, Any]) -> Dict[str, Any]:
         short[sid] = need
     if not short:
         return _result(ctx, ev, f"New coach {_title(coach)}: nobody is short of classes this month." if coach else "Nobody is short of classes this month.")
-    picked = dict(sorted(short.items(), key=lambda kv: (-kv[1], kv[0]))[:CAPACITY_BATCH])
+    picked = dict(sorted(short.items(), key=lambda kv: (-kv[1], kv[0]))[:ctx.board.policy.limit_repair_students])
     ops, info = neighbourhood_solve(ctx, picked, tomorrow, reason=f"New capacity ({_title(coach) or 'coach'}): placed by the engine")
     why = [f"{len(short)} student{'s' if len(short) != 1 else ''} short of classes this month"
            + (f" at levels Coach {_title(coach)} teaches" if model is not None else "")

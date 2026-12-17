@@ -13,6 +13,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.academy_defaults import ENGINE_RULES as STD
+
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -180,6 +182,22 @@ class EnginePolicy(BaseModel):
     pressure_quiet_factor: float = 0.5
     pressure_waiting_factor: float = 1.5
     weights: Dict[str, Weight] = Field(default_factory=default_weights)
+    # Rules the policy page does not know (docs/features/14 §2.8): followed by the engine, never in an answer
+    costs: Dict[str, int] = Field(default_factory=dict, exclude=True)          # solver costs that are not standard
+    order_cost_2nd: int = Field(default=STD["order_cost_2nd"], exclude=True)
+    order_cost_3rd: int = Field(default=STD["order_cost_3rd"], exclude=True)
+    order_cost_other: int = Field(default=STD["order_cost_other"], exclude=True)
+    owed_classes_cap: int = Field(default=STD["owed_classes_cap"], exclude=True)
+    months_ahead: int = Field(default=STD["months_ahead"], exclude=True)
+    limit_build_seconds: float = Field(default=STD["limit_build_seconds"], exclude=True)
+    limit_joint_students: int = Field(default=STD["limit_joint_students"], exclude=True)
+    limit_joint_seconds: float = Field(default=STD["limit_joint_seconds"], exclude=True)
+    limit_what_if_students: int = Field(default=STD["limit_what_if_students"], exclude=True)
+    limit_what_if_seconds: float = Field(default=STD["limit_what_if_seconds"], exclude=True)
+    limit_repair_seconds: float = Field(default=STD["limit_repair_seconds"], exclude=True)
+    limit_repair_students: int = Field(default=STD["limit_repair_students"], exclude=True)
+    limit_change_trials: int = Field(default=STD["limit_change_trials"], exclude=True)
+    limit_change_seconds: float = Field(default=STD["limit_change_seconds"], exclude=True)
 
     @field_validator("release_mode_weekdays")
     @classmethod

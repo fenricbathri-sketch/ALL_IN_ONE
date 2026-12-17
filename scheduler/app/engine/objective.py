@@ -14,30 +14,17 @@ Higher is better. The default weights keep the owner's priority order:
   7. coach priority
   8. balanced coach load (soft)
   9. finishing date (Finish soonest ranks this first)
-Weights are editable in Settings (engine settings key "objective_weights"); labels below are what the page shows.
+Weights are engine rules (score_…, app/engine_rules.py) and reach this module as the engine settings' "objective_weights"; the labels
+below are what the page shows.
 """
 from dataclasses import dataclass, field, asdict
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from app.academy_defaults import ENGINE_RULES
 from app.config import main_batch_type, shares_class
+from app.engine_rules import score_weights
 
-DEFAULT_WEIGHTS: Dict[str, float] = {
-    "classes_covered": 1000.0,
-    "joins_batch": 60.0,
-    "new_class": -60.0,
-    "solo_new_class": -40.0,
-    "level_apart": -120.0,
-    "one_off_class": -150.0,
-    "one_off_hours": -5.0,
-    "same_coach": 15.0,
-    "same_routine": 10.0,
-    "extra_weekly_slot": -12.0,
-    "extra_coach": -25.0,
-    "preference": 6.0,
-    "coach_priority": -3.0,
-    "coach_load": -2.0,
-    "finish_day": -0.5,
-}
+DEFAULT_WEIGHTS: Dict[str, float] = score_weights(ENGINE_RULES)
 
 WEIGHT_LABELS: Dict[str, str] = {
     "classes_covered": "Each missing class covered",

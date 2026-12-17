@@ -763,6 +763,11 @@ class SystemConfig(BaseModel):
     # Followed from build step 4 on. Sunday: None = not chosen, each engine as before; False = none; True = both engines
     max_classes_per_student_per_day: int = STANDARD["scheduling"]["max_classes_per_student_per_day"]
     regular_classes_on_sunday: Optional[bool] = STANDARD["scheduling"]["regular_classes_on_sunday"]
+    # Classes that follow the usual weekdays: the ones of a weekday the academy closes move to other days (False: they fall away)
+    move_classes_of_closed_days: bool = STANDARD["scheduling"]["move_classes_of_closed_days"]
+    # The academy's engine rules (app/engine_rules.py); empty = from before there were any. Never in a dump, so they are not part of
+    # a build's fingerprint, as before
+    engine_rules: Dict[str, Any] = Field(default_factory=dict, exclude=True)
 
     student_levels: List[str] = [
         "Basic 1",

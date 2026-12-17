@@ -22,6 +22,7 @@ import json
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.academy_defaults import BATCH_TYPE_RULES, STANDARD, with_standard
+from app.engine_rules import rules_of, score_weights
 from app.config import (
     CONFIG_SCHEMA_VERSION, BatchConfig, CoachDayWindow, CoachParallel, CoachRules, CoachScheduleLimits, SlotRule, SundayConfig, SystemConfig,
     TimetableRules, TournamentConfig, TournamentGroup, WEEKDAY_NAMES, canonical_coach_name, get_default_rules_registry
@@ -238,11 +239,13 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         profile="clevermate",
         config_schema_version=CONFIG_SCHEMA_VERSION,
         config_version=cm.get("version"),
+        engine_rules=rules_of(cm) or {},
         coach_rules=CoachRules(**cm["coach_rules"]),
         coach_parallel=own_parallel,
         timetable=TimetableRules(**cm["timetable"]),
         max_classes_per_student_per_day=sch["max_classes_per_student_per_day"],
         regular_classes_on_sunday=sch["regular_classes_on_sunday"],
+        move_classes_of_closed_days=bool(sch["move_classes_of_closed_days"]),
         student_levels=names,
         level_groups=level_groups,
         isolated_levels=isolated,
@@ -381,8 +384,10 @@ def apply_clevermate_profile(coaches: List[Dict[str, Any]], base: Optional[Syste
 
 
 def refresh_engine_settings(cfg: SystemConfig):
-    """The informational parts of the engine settings follow the academy (tuning weights are kept)."""
+    """The engine settings follow the academy: class sizes, tournament times and the scoring weights of its engine rules."""
     from app.engine.suggestion_engine import ENGINE_SETTINGS
+    if cfg.engine_rules:
+        ENGINE_SETTINGS["objective_weights"].update(score_weights(cfg.engine_rules))
     rules = cfg.tournament_rules
     ENGINE_SETTINGS["capacities"] = {
         **{code: {"min": b.min_capacity, "max": b.max_capacity, "name": b.name} for code, b in cfg.batch_types.items()},

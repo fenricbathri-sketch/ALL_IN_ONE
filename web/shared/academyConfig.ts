@@ -76,6 +76,8 @@ export interface SlotWindow {
 
 export interface AcademyConfig {
   version: number;
+  /** The engine rules {key: value}; names, meanings and limits are in the table academy_engine_rules. Never sent to a coach. */
+  engine_rules?: Record<string, unknown>;
   batch_types: BatchTypeConfig[];
   levels: LevelConfig[];
   hours: DayHours[];
@@ -128,6 +130,8 @@ export interface AcademyConfig {
     max_classes_per_student_per_day?: number;
     /** null = not chosen yet: each engine as it is today (docs/features/14 §2.7). */
     regular_classes_on_sunday?: boolean | null;
+    /** With `usual_weekdays`: the classes of a weekday the academy closes move to other days (false = they fall away). */
+    move_classes_of_closed_days?: boolean;
   };
   timetable?: {
     style: 'build' | 'follow' | 'mixed';

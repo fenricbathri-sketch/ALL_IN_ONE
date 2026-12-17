@@ -681,7 +681,8 @@ export const accountRoutes: RouteDef[] = [
     summary: 'Own teaching hours (what the scheduling engine uses), the Admin\'s preferred timing (read-only) and the academy hours for the editor',
     handler: async (c) => {
       const [mine, config] = await Promise.all([rpc<any>('coach_own_availability', { p_actor: c.actor.id }), getAcademyConfig()]);
-      return ok({ success: true, ...(mine || { is_coach: false }), config });
+      const { engine_rules: _staffOnly, ...shown } = config;          // how the engine decides is for staff
+      return ok({ success: true, ...(mine || { is_coach: false }), config: shown });
     },
   },
   {

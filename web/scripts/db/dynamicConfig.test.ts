@@ -14,14 +14,15 @@ const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'));
 /** What the engine read before this work began (recorded with the golden snapshot, never written again). */
 const BEFORE = read(path.join(path.dirname(ENGINE_CONFIG_FILE), 'config_before.json'));
 
-/** Everything the document got with step 1 (the opening windows with step 4); a list entry is "*". */
+/** Everything the document got with step 1 (opening windows and engine rules with step 4); a list entry is "*". */
 const NEW_KEYS = [
-  'basics', 'coach_rules', 'timetable', 'windows',
+  'basics', 'coach_rules', 'timetable', 'windows', 'engine_rules',
   ...['monthly_quota', 'class_minutes', 'level_mixing', 'can_run_parallel', 'distribution_weight', 'fill_order', 'student_id_prefix', 'active']
     .map((k) => `batch_types.*.${k}`),
   ...['short_code', 'rating_min', 'rating_max'].map((k) => `levels.*.${k}`),
   'tournaments.enabled', 'tournaments.sunday_enabled', 'tournaments.per_student_per_month', 'tournaments.grand.date_rule',
   'scheduling.max_classes_per_student_per_day', 'scheduling.regular_classes_on_sunday',
+  'scheduling.move_classes_of_closed_days',
 ];
 
 const isObject = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -88,7 +89,7 @@ function ownSettings(c: any): any {
   Object.assign(level(n, 3), { short_code: 'TS', rating_min: 400, rating_max: 900 });
   Object.assign(n.tournaments, { enabled: false, sunday_enabled: false, per_student_per_month: 2 });
   n.tournaments.grand.date_rule = 'last_saturday';
-  Object.assign(n.scheduling, { max_classes_per_student_per_day: 2, regular_classes_on_sunday: true });
+  Object.assign(n.scheduling, { max_classes_per_student_per_day: 2, regular_classes_on_sunday: true, move_classes_of_closed_days: false });
   return n;
 }
 
@@ -256,7 +257,9 @@ test('an academy with its own settings keeps every one of them; only the Friday 
     // Once more: nothing changes
     const done = await cfg(own);
     await own.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, MIGRATION), 'utf8'));
-    assert.deepEqual(await cfg(own), without(done, 'windows'));   // (this file's reader is from before the windows)
+    const older: any = without(structuredClone(done), 'windows', 'engine_rules');     // (this file's reader is from before step 4)
+    delete older.scheduling.move_classes_of_closed_days;
+    assert.deepEqual(await cfg(own), older);
     assert.equal((await own.service(`select count(*)::int n from public.academy_config_versions where version > $1`, [done.version]))[0].n, 0);
   } finally {
     await own.close();

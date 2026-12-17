@@ -725,3 +725,10 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-12-17 — (Step 4b) A change of the hours on a day with several windows is refused with the reason, unless it closes or opens the whole day. — It can't be clear which window is meant, and guessing would change times nobody looked at.
 - 2026-12-17 — (Step 4b) Windows that follow each other without a break count as one. Availability is checked from the first opening to the last closing; only class times have to lie inside a window. — A student who writes "14:00–21:00" on a day with a break at 16:00 made no mistake.
 - 2026-12-17 — (Step 4b) The integrity check reads the windows itself; its title no longer names fixed hours. — It said "Mon–Sat 5–9 PM" for every academy.
+- 2026-12-17 — (Step 4c) **The engine rules are rows in one table and a topic of the configuration.** — One save, one version and one audit line as for every other setting, and the page can list them without knowing them.
+- 2026-12-17 — (Step 4c) Values tuned before are taken over once: the engine policy and the suggestion weights. Names the engine never read, and values of the wrong kind, stay out. — The engine ignored them, so taking them over would change results.
+- 2026-12-17 — (Step 4c) The weights of the old policy become costs with the opposite sign, and "extra weekly class" has the standard 12, not the 30 shown before. — 12 is what the engine used.
+- 2026-12-17 — (Step 4c) Which engine builds (v1, shadow, v2) stays outside the configuration. — Undoing a setting must never switch the engine.
+- 2026-12-17 — (Step 4c) Search limits (`limit_*`) are changed by a Super Admin only. — A wrong one makes builds slow or incomplete.
+- 2026-12-17 — (Step 4c) `friday_levels` and `friday_slot` stay in the engine's configuration until step 10. — They are always empty for an academy with a configuration; only the made-up reference academy of the oldest tests uses them.
+- 2026-12-17 — (Step 4c) `move_classes_of_closed_days` is about weekly days off, not single holidays. — The owner's answer to question 116 was about a weekday that closes.

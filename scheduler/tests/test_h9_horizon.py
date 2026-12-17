@@ -27,11 +27,11 @@ def test_weights_break_ties_for_the_student_left_short_and_never_cost_a_class():
 
 
 def test_owed_counts_the_last_months_caps_and_is_off_by_default(fresh_db):
-    from app.engine_v2.horizon import OWED_CAP, owed_for, shortfall_of
+    from app.engine_v2.horizon import owed_for, shortfall_of
     from app.engine_v2.prefs.models import EnginePolicy
     known = {"2030-02": {"A": 3}, "2030-01": {"A": 7, "B": 1}, "2029-12": {"C": 4}}
     on = EnginePolicy(fair_across_months=True)
-    assert owed_for("2030-03", on, known) == {"A": OWED_CAP, "B": 1}, "two months back, capped"
+    assert owed_for("2030-03", on, known) == {"A": on.owed_classes_cap, "B": 1}, "two months back, capped"
     assert owed_for("2030-03", EnginePolicy(fair_across_months=True, fair_months_back=1), known) == {"A": 3}
     assert EnginePolicy().fair_across_months is False and owed_for("2030-03", EnginePolicy(), known) == {}
     assert owed_for("2030-03", on, {}) == {}, "a month that is not published adds nothing"

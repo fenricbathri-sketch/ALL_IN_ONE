@@ -122,10 +122,15 @@ def policy_validate_api(req: PolicyRequest):
 
 def load_policy():
     """The academy's engine policy (saved values over the defaults)."""
+    from app.engine_rules import policy_fields, rules_of
     from app.engine_v2.prefs.models import EnginePolicy
-    from app.storage.database import load_engine_policy_db
+    from app.storage.database import load_clevermate_config_db, load_engine_policy_db
     try:
-        return EnginePolicy(**(load_engine_policy_db() or {}))
+        saved = load_engine_policy_db() or {}
+        rules = rules_of(load_clevermate_config_db())
+        if rules:            # which engine builds is not a rule of the academy: it stays in the old store
+            return EnginePolicy(**policy_fields(rules), **{k: saved[k] for k in ("engine_version",) if k in saved})
+        return EnginePolicy(**saved)
     except Exception:
         return EnginePolicy()
 
@@ -458,7 +463,7 @@ class HorizonRequest(BaseModel):
 def horizon_api(req: HorizonRequest):
     from app.engine.engine_queue import engine_queue
     _month_ok(req.month)
-    n = max(2, min(int(req.months or 3), 3))
+    n = max(2, min(int(req.months or 3), load_policy().months_ahead))
     task = engine_queue.enqueue_task("v2_horizon", {"month": req.month, "months": n, "scope": f"horizon:{req.month}:{n}"})
     return {"task": task.to_dict()}
 

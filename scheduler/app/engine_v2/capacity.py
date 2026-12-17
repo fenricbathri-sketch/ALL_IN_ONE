@@ -28,8 +28,6 @@ from app.engine_v2 import events as E
 from app.engine_v2.solver.model import plan_days
 
 WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-MAX_STUDENTS = 40           # planned per what-if / hiring solve (the furthest behind first), as the Action Center's joint plan
-SOLVE_LIMIT = 4.0
 LEVERS = ("open_hours", "raise_cap", "level_apart", "add_coach", "release_golden")
 
 
@@ -135,13 +133,14 @@ def hire_levels(level: str, config: Any) -> List[str]:
     return [lv for lv in levels_all[max(0, n - 1): n + 2] if not is_isolated_level(lv, config)]
 
 
-def _kpis(ctx: E.Ctx, missing: List[Dict[str, Any]], time_limit: float = SOLVE_LIMIT) -> Dict[str, Any]:
-    picked = {m["student_id"]: m["needed"] for m in missing[:MAX_STUDENTS] if m["student_id"] in ctx.students}
+def _kpis(ctx: E.Ctx, missing: List[Dict[str, Any]]) -> Dict[str, Any]:
+    limits = ctx.board.policy        # the furthest behind first, as the Action Center's joint plan
+    picked = {m["student_id"]: m["needed"] for m in missing[:limits.limit_what_if_students] if m["student_id"] in ctx.students}
     out = {"classes_needed": sum(picked.values()), "classes_placed": 0, "students_fully_placed": 0, "students": len(picked),
            "placed_by_student": {}, "new_classes_by_coach": {}}
     if not picked:
         return out
-    run = E.run_solver(ctx, picked, (ctx.today + timedelta(days=1)).isoformat(), time_limit=time_limit, second_answer=False)
+    run = E.run_solver(ctx, picked, (ctx.today + timedelta(days=1)).isoformat(), time_limit=limits.limit_what_if_seconds, second_answer=False)
     if run is None:
         return out
     state, res, _info, before, wanted = run
@@ -196,7 +195,7 @@ def hire(month: str, max_coaches: int = 3, ctx: Optional[E.Ctx] = None, missing:
     stopped = f"limit of {max_coaches} coaches"
     for i in range(max(1, min(int(max_coaches), 5))):
         short: Counter = Counter()
-        for m in missing[:MAX_STUDENTS]:
+        for m in missing[:ctx.board.policy.limit_what_if_students]:
             got = prev["placed_by_student"].get(m["student_id"], 0)
             if got < m["needed"] and m["student_id"] in ctx.students:
                 short[m["level"]] += m["needed"] - got

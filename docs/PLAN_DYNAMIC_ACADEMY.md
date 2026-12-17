@@ -96,7 +96,7 @@ The numbers every later step is compared with:
 | Scheduler tests | 739 passed, 1 skipped, 0 failed |
 | KPI gate | 3 of 3 scenarios pass (v1, v2, v2 with coach limits) |
 
-## 7. Where it stands (2026-12-17): steps 1, 2, 3, 4a and 4b done
+## 7. Where it stands (2026-12-17): steps 1, 2, 3 and 4 done except own class lengths
 
 Read before continuing: the prompt, `docs/features/14_dynamic_academy_config.md` (the model) and `docs/reference/MAP_dynamic_config.md`
 (where every fixed value is, and section 4: every place where a class is started).
@@ -162,8 +162,20 @@ work in both engines; the page for them comes with step 6. Model: `docs/features
 547 for both configurations; lint clean; the 10 related database test files 66 passed; the 5 related scheduler test files 123 passed, 1 skipped.
 Not run: the whole suites (they come with 4c).
 
-**Left in step 4:** 4c the engine rules. With it comes a switch "Move classes to another day when a weekday closes", ON by
-default (owner, 2026-12-17), for academies that count by usual weekdays (`docs/OPEN_QUESTIONS.md` 116).
+**Step 4c, built:** migration `20261231220000_engine_rules.sql`: the engine rules in one table (golden hour, moves, costs, weights, limits) and the
+switch "Move classes to another day when a weekday closes", ON by default (owner, 2026-12-17, `docs/OPEN_QUESTIONS.md` 116). Model:
+`docs/features/14_dynamic_academy_config.md` §2.8. Results: golden snapshot 547 of 547 for both configurations; lint clean; the related
+database and scheduler test files pass. Not run: the whole suites, and the scheduler tests on Postgres for 4a, 4b and 4c.
+
+**Continue here (stopped 2026-12-17, after 4c):**
+
+1. Own class lengths: `class_minutes` per batch type and per window (type, then window, then academy). It can be saved, but the engine doesn't follow
+   it yet: about 40 uses of `class_duration_minutes`, plus `startTimes` / `windowBounds` in `web/shared/academyConfig.ts`, the end time in
+   `checks.ts` and at publish. If that gets too big, the database refuses an own length with a clear message until it is built.
+2. The same for `max_classes_per_student_per_day` above 1: it can be saved, the engine doesn't follow it. Build it or refuse it.
+3. One prompt file for Gemini with the whole suites for 4b and 4c: scheduler on Postgres first (never run for 4a, 4b, 4c), golden snapshot alone,
+   scheduler on SQLite, KPI gate, `test:db`, `test:offline`, lint. Offline security was not confirmed for 4c.
+4. Then steps 5 (timetable style), 6 (Settings pages), 7 (every page), 8 (wizard and templates). Stop before step 9 and ask the owner.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 

@@ -431,13 +431,14 @@ def _run_engine(
     reschedule_student_ids: Optional[Iterable[str]] = None,
     engine: str = "v1",
     collector: Optional[Dict[str, Any]] = None,
-    v2_time_limit: float = 10.0,
+    v2_time_limit: Optional[float] = None,
     owed: Optional[Dict[str, int]] = None
 ) -> ScheduleResult:
     """engine: 'v1' (today's placer) or 'v2' (Group H, H3: the CP-SAT solver places the same students in the same
     months; everything else — replay, recurring routines, tournaments, accountability — is shared). collector receives
     v2's run information."""
     config = config if config is not None else active_config()
+    from app.engine.closures import weekly_day_off
     from app.engine.dynamic_scheduler import place_new_students, derive_all_coach_availability, build_coach_schedule
 
     if not schedule_id:
@@ -467,7 +468,7 @@ def _run_engine(
                 kinds[s.student_id] = "new"  # preference change from this month (features/06 C2): placed afresh
 
     # 1. Existing classes: exact replay of protected months, recurring patterns elsewhere
-    topups: Dict[str, Dict[str, int]] = {}  # fixed quota: month -> {student: classes still to place}
+    topups: Dict[str, Dict[str, int]] = {}  # month -> {student: classes still to place} (fixed quota, or their weekday is closed now)
     segments = []
     existing = []
     recurring_ids = [sid for sid, k in kinds.items() if k == "recurring"]
@@ -501,12 +502,16 @@ def _run_engine(
                                      derive_all_coach_availability(source.get("classes", []), config))
             if fixed_quota:
                 topups[month] = _fit_recurring_to_quota(projected, recurring_ids, student_map)
+            elif clevermate and config.move_classes_of_closed_days:
+                closed = [d for d in m_dates if weekly_day_off(d.strftime("%A"), config)]
+                moved = {sid: len(recurring_dates(patterns[sid].keys(), closed)) for sid in recurring_ids if closed and sid in student_map}
+                topups[month] = {sid: n for sid, n in moved.items() if n}
             existing.extend(projected)
     _flag_recurring_coaches(existing, coaches)
     any_protected = any(p for _, _, p in segments)
-    from app.engine.closures import regular_dates, weekly_day_off
+    from app.engine.closures import counted_dates
     generated_dates = [d for _, m_dates, p in segments if not p for d in m_dates]
-    class_dates = regular_dates(generated_dates, config)       # without days off and Sundays kept for tournaments
+    class_dates = counted_dates(generated_dates, config)       # the dates of the usual weekdays that count
 
     # 2. New placements (new students and explicit reschedules), only in generated months: a protected month is
     #    an exact replay, so a new student there is added through the exception flow, never by the generator
@@ -540,7 +545,7 @@ def _run_engine(
     run_short: Dict[str, Dict[str, int]] = {}      # H9 upgrade 3: what each month of this run could not give (v2)
     v2_policy = None
     for m_dates in month_runs:
-        m_quotas = {sid: len(recurring_dates(patterns[sid].keys(), regular_dates(m_dates, config))) for sid in quotas}
+        m_quotas = {sid: len(recurring_dates(patterns[sid].keys(), counted_dates(m_dates, config))) for sid in quotas}
         m_place = list(to_place)
         m_allowed = dict(allowed)
         # New students already playing this month's Sunday tournaments: the placer adds only the rest of the quota
@@ -549,7 +554,7 @@ def _run_engine(
             if s_obj is not None and kinds.get(sid) == "new" and sid not in m_quotas:
                 m_quotas[sid] = max(0, int(s_obj.required_classes or 0) - played)
         for sid, missing in (topups.get(month_key(m_dates[0])) or {}).items() if m_dates else []:
-            # Fixed quota: the repeated pattern gave fewer classes than the quota; place the rest (same coach first)
+            # The repeated pattern gave fewer classes than the student should have; place the rest (same coach first)
             s_obj = student_map[sid]
             pat_coach = Counter(p["coach_name"] for p in patterns.get(sid, {}).values()).most_common(1)
             m_place.append(s_obj.model_copy(update={"preferred_coach": pat_coach[0][0]}) if pat_coach and not s_obj.preferred_coach else s_obj)
@@ -570,7 +575,8 @@ def _run_engine(
             # v2 plans by start times, and a student may have one granted on a weekly day off: those dates are left out
             v2_dates = [d for d in m_dates if not (clevermate and weekly_day_off(d.strftime("%A"), config))]
             state, m_placement, v2_info = solve_new_students(m_place, coaches, v2_dates, config, running, derived, m_quotas, m_allowed,
-                                                             time_limit=v2_time_limit, policy=v2_policy, owed=m_owed)
+                                                             time_limit=v2_policy.limit_build_seconds if v2_time_limit is None else v2_time_limit,
+                                                             policy=v2_policy, owed=m_owed)
             v2_info["month"] = mk
             v2_info["owed"] = {"students": sum(1 for v in m_owed.values() if v > 0), "classes": sum(m_owed.values())}
             if mk:
@@ -634,7 +640,7 @@ def _run_engine(
                 tracker.set_required_classes(sid, (s.required_classes if any_protected else 0) + own_generated)
             res = placement.get(sid, {})
             if res.get("reason"):
-                tracker.record_failure_reason(sid, res["reason"] if (fixed_quota and kind == "recurring") else f"RESCHEDULE: {res['reason']}")
+                tracker.record_failure_reason(sid, res["reason"] if kind == "recurring" else f"RESCHEDULE: {res['reason']}")
             elif any_protected:
                 if reference_academy:
                     tracker.record_failure_reason(

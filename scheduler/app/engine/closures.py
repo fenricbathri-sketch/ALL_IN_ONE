@@ -49,6 +49,16 @@ def regular_dates(dates: Iterable[Any], config=None) -> List[Any]:
     return [d for d in dates if days[WEEKDAY_NAMES[d.weekday()]]]
 
 
+def counted_dates(dates: Iterable[Any], config=None) -> List[Any]:
+    """
+    The dates that count for a student whose classes follow their usual weekdays: those with regular classes, and the ones of a
+    weekly day off while the academy moves those classes to other days (scheduling.move_classes_of_closed_days).
+    """
+    cfg = _cfg(config)
+    days = {wd: regular_class_day(wd, cfg) or (cfg.move_classes_of_closed_days and weekly_day_off(wd, cfg)) for wd in WEEKDAY_NAMES}
+    return [d for d in dates if days[WEEKDAY_NAMES[d.weekday()]]]
+
+
 def _day_off(d_str: str, config=None) -> Optional[Dict[str, Any]]:
     """The weekly day off as a closure, or None."""
     try:

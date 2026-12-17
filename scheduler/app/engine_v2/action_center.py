@@ -44,8 +44,6 @@ SECTIONS: List[Tuple[str, str, str]] = [
     ("fyi", "For your info", "Nothing to do now"),
 ]
 WEEK_DAYS = 7
-GLOBAL_MAX = 40            # students planned together in one solve (the furthest behind first)
-GLOBAL_LIMIT = 6.0         # seconds the joint solve may use (a background task, never a page waiting)
 MAX_ALTERNATIVES = 2
 MAX_LEVERS = 3
 
@@ -120,8 +118,8 @@ def compute_together(month: str, version: int, needs: Dict[str, int]) -> Dict[st
     t0 = time.perf_counter()
     try:
         ctx = E.build_context(month)
-        picked = dict(sorted(needs.items(), key=lambda kv: (-kv[1], kv[0]))[:GLOBAL_MAX])
-        run = E.run_solver(ctx, picked, _tomorrow(), time_limit=GLOBAL_LIMIT, second_answer=False)
+        picked = dict(sorted(needs.items(), key=lambda kv: (-kv[1], kv[0]))[:ctx.board.policy.limit_joint_students])
+        run = E.run_solver(ctx, picked, _tomorrow(), time_limit=ctx.board.policy.limit_joint_seconds, second_answer=False)
         by_student: Dict[str, Dict[str, Any]] = {sid: {"placed": 0, "needed": n, "classes": []} for sid, n in picked.items()}
         if run is not None:
             state, res, _info, before, wanted = run

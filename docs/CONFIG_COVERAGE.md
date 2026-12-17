@@ -1103,3 +1103,4 @@ From a database with all 94 migrations applied.
 | DT67 | `scheduler.schedules` | `(schedule_id)` | not checked |
 | DT68 | `scheduler.student_prefs` | `(student_id)` | not checked |
 | DT69 | `public.academy_slot_windows` | `(academy_id, weekday, name)` | has `academy_id` (step 4b) |
+| DT70 | `public.academy_engine_rules` | `(academy_id, key)` | has `academy_id` (step 4c) |

@@ -144,7 +144,7 @@ test('H4: swaps log their moves; the churn budget holds in the database (3 a mon
 });
 
 test('H4: the policy\'s churn numbers are the ones the database checks', async () => {
-  await t.service(`update public.engine_policy set policy = '{"churn_moves_per_month": 1, "churn_months_per_student": 1}'::jsonb where id = 1`);
+  await t.service(`update public.academy_engine_rules set value = '1' where key in ('churn_moves_per_month', 'churn_months_per_student')`);
   try {
     const r = await fn<any>(`public.engine_churn_check($1::jsonb)`, [JSON.stringify([{ student_id: students[4], month: '2030-05' }])]);
     assert.equal(r.ok, true);
@@ -152,6 +152,6 @@ test('H4: the policy\'s churn numbers are the ones the database checks', async (
     const two = await fn<any>(`public.engine_churn_check($1::jsonb)`, [JSON.stringify([{ student_id: students[4], month: '2030-05' }, { student_id: students[3], month: '2030-05' }])]);
     assert.equal(two.ok, false);
   } finally {
-    await t.service(`update public.engine_policy set policy = '{}'::jsonb where id = 1`);
+    await t.service(`update public.academy_engine_rules set value = default_value where key like 'churn%'`);
   }
 });
