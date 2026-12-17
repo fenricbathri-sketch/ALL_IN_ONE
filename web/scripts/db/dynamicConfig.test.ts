@@ -84,12 +84,12 @@ function ownSettings(c: any): any {
   n.basics = { mode: 'hybrid', timezone: 'Asia/Dubai', week_starts_on: 6, level_display: 'name', template_key: 'small_academy', setup_done: false };
   n.coach_rules = { one_class_at_a_time: false, max_parallel_classes: 3, max_students_at_once: 12, parallel_same_level_only: false };
   n.timetable = { style: 'mixed', new_students_policy: 'fill_free_seats_first' };
-  Object.assign(type(n, 'G'), { monthly_quota: 8, class_minutes: 90, level_mixing: 'neighbour_levels', can_run_parallel: true, distribution_weight: 1.5,
+  Object.assign(type(n, 'G'), { monthly_quota: 8, class_minutes: 60, level_mixing: 'neighbour_levels', can_run_parallel: true, distribution_weight: 1.5,
     fill_order: 'balance_sizes', student_id_prefix: 'GRP', active: false });
   Object.assign(level(n, 3), { short_code: 'TS', rating_min: 400, rating_max: 900 });
   Object.assign(n.tournaments, { enabled: false, sunday_enabled: false, per_student_per_month: 2 });
   n.tournaments.grand.date_rule = 'last_saturday';
-  Object.assign(n.scheduling, { max_classes_per_student_per_day: 2, regular_classes_on_sunday: true, move_classes_of_closed_days: false });
+  Object.assign(n.scheduling, { regular_classes_on_sunday: true, move_classes_of_closed_days: false });
   return n;
 }
 
@@ -181,6 +181,10 @@ test('wrong values of the new settings are refused by name', async () => {
     ['tournaments a month', (n) => (n.tournaments.per_student_per_month = 11), 'tournaments.per_student_per_month'],
     ['day of the grand tournament', (n) => (n.tournaments.grand.date_rule = 'fifth_saturday'), 'tournaments.grand_date'],
     ['classes a day', (n) => (n.scheduling.max_classes_per_student_per_day = 5), 'scheduling.max_classes_per_student_per_day'],
+    // not built in the engine yet (cfg_check_not_built)
+    ['own length of a type', (n) => (type(n, 'G').class_minutes = 90), 'batch_types.G.class_minutes'],
+    ['own length of a window', (n) => (n.windows.find((w: any) => w.weekday === 0).class_minutes = 90), 'windows.0'],
+    ['two classes a day', (n) => (n.scheduling.max_classes_per_student_per_day = 2), 'scheduling.max_classes_per_student_per_day'],
     ['classes on Sunday', (n) => (n.scheduling.regular_classes_on_sunday = 'maybe'), 'scheduling.regular_classes_on_sunday'],
     ['timetable style', (n) => (n.timetable.style = 'copy'), 'timetable.style'],
     ['new students', (n) => (n.timetable.new_students_policy = null), 'timetable.new_students_policy'],

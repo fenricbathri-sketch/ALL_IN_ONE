@@ -96,7 +96,7 @@ The numbers every later step is compared with:
 | Scheduler tests | 739 passed, 1 skipped, 0 failed |
 | KPI gate | 3 of 3 scenarios pass (v1, v2, v2 with coach limits) |
 
-## 7. Where it stands (2026-12-17): steps 1, 2, 3 and 4 done except own class lengths
+## 7. Where it stands (2026-12-17): steps 1, 2, 3 and 4 built
 
 Read before continuing: the prompt, `docs/features/14_dynamic_academy_config.md` (the model) and `docs/reference/MAP_dynamic_config.md`
 (where every fixed value is, and section 4: every place where a class is started).
@@ -167,15 +167,15 @@ switch "Move classes to another day when a weekday closes", ON by default (owner
 `docs/features/14_dynamic_academy_config.md` §2.8. Results: golden snapshot 547 of 547 for both configurations; lint clean; the related
 database and scheduler test files pass. Not run: the whole suites, and the scheduler tests on Postgres for 4a, 4b and 4c.
 
-**Continue here (stopped 2026-12-17, after 4c):**
+**Step 4d, built:** migration `20261231230000_not_built_yet.sql`: own class lengths (batch type, window) and more than one class a day for a
+student are refused with a clear message until they are built (`docs/features/14_dynamic_academy_config.md` §2.9, `docs/OPEN_QUESTIONS.md` 117).
+The migration was applied to a throw-away database and the engine's configuration file stayed the same; its tests are written, not run.
 
-1. Own class lengths: `class_minutes` per batch type and per window (type, then window, then academy). It can be saved, but the engine doesn't follow
-   it yet: about 40 uses of `class_duration_minutes`, plus `startTimes` / `windowBounds` in `web/shared/academyConfig.ts`, the end time in
-   `checks.ts` and at publish. If that gets too big, the database refuses an own length with a clear message until it is built.
-2. The same for `max_classes_per_student_per_day` above 1: it can be saved, the engine doesn't follow it. Build it or refuse it.
-3. One prompt file for Gemini with the whole suites for 4b and 4c: scheduler on Postgres first (never run for 4a, 4b, 4c), golden snapshot alone,
-   scheduler on SQLite, KPI gate, `test:db`, `test:offline`, lint. Offline security was not confirmed for 4c.
-4. Then steps 5 (timetable style), 6 (Settings pages), 7 (every page), 8 (wizard and templates). Stop before step 9 and ask the owner.
+**Continue here (after 4d, 2026-12-17):**
+
+1. Read `web/.mockcheck/STEP4_FULL_REPORT.md` (Gemini; the prompt is `STEP4_FULL_TEST.md` beside it): the whole suites for 4a to 4d, among them
+   the scheduler tests on Postgres, never run for step 4. Fix what it found before anything else.
+2. Then steps 5 (timetable style), 6 (Settings pages), 7 (every page), 8 (wizard and templates). Stop before step 9 and ask the owner.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 

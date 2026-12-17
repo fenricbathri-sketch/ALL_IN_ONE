@@ -732,3 +732,4 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-12-17 — (Step 4c) Search limits (`limit_*`) are changed by a Super Admin only. — A wrong one makes builds slow or incomplete.
 - 2026-12-17 — (Step 4c) `friday_levels` and `friday_slot` stay in the engine's configuration until step 10. — They are always empty for an academy with a configuration; only the made-up reference academy of the oldest tests uses them.
 - 2026-12-17 — (Step 4c) `move_classes_of_closed_days` is about weekly days off, not single holidays. — The owner's answer to question 116 was about a weekday that closes.
+- 2026-12-17 — (Step 4d) Own class lengths (batch type, window) and more than one class a day for a student are refused until they are built. — The engine uses one class length in about 45 places in both engines, and Clevermate needs neither; a setting that saves and does nothing would mislead an academy.

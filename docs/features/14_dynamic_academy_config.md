@@ -65,7 +65,7 @@ The academy's name stays in Settings → Academy (`app_settings.academy_name`).
 | `one_on_one` | The coach has only this student | yes / no / no |
 | `under_size_policy` | Fewer than `min_size`: `flag` (allowed, shown in the Action Center), `block` (the engine starts none that small; staff still can, and a class that exists is never closed), `allow` (not shown) | `flag` |
 | `monthly_quota` | Classes a month for this type; empty = the academy's | empty |
-| `class_minutes` | Length for this type; empty = the window's or the academy's | empty |
+| `class_minutes` | Length for this type; empty = the window's or the academy's. **Not built yet, refused (§2.9)** | empty |
 | `level_mixing` | `same_level`, `neighbour_levels`, `any`; empty = the academy's | empty |
 | `can_run_parallel` | May run beside another class of the same coach | no |
 | `distribution_weight` | Above 1: these students are placed earlier | 1 |
@@ -84,7 +84,7 @@ Batch types never mix. Which types play tournaments is `tournaments.batch_types`
 | `weekday`, `name` | 0 = Monday … 6 = Sunday. Morning, Afternoon, Evening or the academy's own name, once per weekday |
 | `opens`, `closes` | "HH:MM". Windows in use never overlap; one may start where another ends |
 | `kind` | `standard`, or `permission_only` (only students who prefer mornings or have an exception) |
-| `class_minutes`, `slot_step_minutes` | Length of a class, distance between start times; empty = the academy's (60 and 60) |
+| `class_minutes`, `slot_step_minutes` | Length of a class, distance between start times; empty = the academy's (60 and 60). An own `class_minutes` is **not built yet, refused (§2.9)** |
 | `batch_types`, `levels` | Only these may use the window; empty = all |
 | `active` | Off = kept, but not used |
 
@@ -159,7 +159,7 @@ Sunday make-up with the Sunday override.
 | `monthly_quota`, `quota_mode` | Classes a month; fixed or following the usual weekdays | 12, `fixed` |
 | `level_mixing` | `straight` (own level only) or `mixed` (one level apart when nothing else fits) | `straight` |
 | `tournaments_count_in_quota` | A tournament uses one class of the quota | yes |
-| `max_classes_per_student_per_day` | | 1 |
+| `max_classes_per_student_per_day` | 1. More is **not built yet, refused (§2.9)** | 1 |
 | `move_classes_of_closed_days` | With `usual_weekdays`: the classes of a weekday the academy closes move to other days (off = they fall away) | yes |
 | `regular_classes_on_sunday` | yes = both engines plan Sundays; no = neither does; empty = as each engine does today (v2 none, v1 a free Sunday hour) | empty |
 | `timetable.style` | `build`, `follow` (the uploaded timetable is locked and repeated), `mixed` (locked batches first) | `build` |
@@ -184,3 +184,9 @@ carries `{key: value}`; a save may name only some rules. The Settings page of st
 - The engine reads the rules from the configuration (`scheduler/app/engine_rules.py`). The earlier ways in still work and write the same rows:
   `engine_policy_get` / `_save`, the view `scheduler.engine_policy`, and the weights of the engine settings (`engine_rules_save`).
 - A coach never gets the rules.
+
+### 2.9 Settings that are refused until they are built (since step 4d)
+
+The keys exist, but the engine can't follow them yet, so the database refuses them with a clear message instead of saving a setting that does
+nothing: an own class length of a batch type or a window (empty, or the same as the academy's), and more than one class a day for a student.
+The check is `app_private.cfg_check_not_built`; building one means taking its part out there. The academy's own class length works.

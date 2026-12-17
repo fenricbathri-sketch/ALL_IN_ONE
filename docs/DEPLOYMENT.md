@@ -166,6 +166,7 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
   - Nothing changes for Clevermate: the windows say what the hours and the morning said. Adding windows gets its page in step 6.
 - **Dynamic academy, step 4c (2026-12-17).** Migration `20261231220000_engine_rules.sql` (after 20261231210000): the engine rules, one new table. It takes over the values saved today, once. So don't change engine settings or the golden hour between the migration and the two deploys: the earlier web app would save the suggestion weights where the new engine no longer looks. Order as in step 1.
   - **A correct report for this file alone:** 1 new table (`public.academy_engine_rules`, 74 rows); 1 new column (`academy_settings.move_classes_of_closed_days`, on); changed values only in `scheduler.data_version`; in the configuration only lines that start with "new", all in `engine_rules` or `scheduling.move_classes_of_closed_days`. Where `value` differs from `default_value`, it must be a number you changed yourself.
+- **Dynamic academy, step 4d (2026-12-17).** Migration `20261231230000_not_built_yet.sql` (after 20261231220000): settings the engine can't follow yet are refused. Two functions only; no table, row, value or engine setting changes, so a correct report for this file alone is empty. Order as in step 1.
 
 ## 6. Keeping the Railway bill under $0.50
 

@@ -27,8 +27,8 @@ Since step 1 the latest bodies of `_json`, `_errors`, `_save` and `_preview` are
 function per topic (`app_private.cfg_read_*`, `cfg_check_*`, `cfg_write_*`); `cfg_complete` fills in what an older page leaves out.
 `engine_config_json` is still the one in the table. The latest bodies of `cfg_read_hours`, `cfg_check_hours`, `cfg_write_hours`, `cfg_complete` and
 `academy_config_impact` are in `20261231210000_slot_windows.sql` (step 4b), except `cfg_complete`: that one, `cfg_json`, the three functions of
-`scheduling`, `academy_config_errors`, `academy_config_save`, `engine_policy_*` and `engine_churn_check` are in `20261231220000_engine_rules.sql`
-(step 4c). Always copy from the newest file: an older copy of the save function calls helpers that are gone.
+`scheduling`, `academy_config_save`, `engine_policy_*` and `engine_churn_check` are in `20261231220000_engine_rules.sql` (step 4c), and
+`academy_config_errors` is in `20261231230000_not_built_yet.sql` (step 4d). Always copy from the newest file: an older copy of the save function calls helpers that are gone.
 
 **Rights.** `academy_config_errors` is for the server only since step 1 (it tells whether an account is active). `app_private` is closed to public, anon and authenticated, so a function that uses a helper there must be `security definer`.
 
