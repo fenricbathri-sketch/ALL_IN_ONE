@@ -4,6 +4,8 @@
  * ("create a class for the student"). Preview → confirm → Undo. An ordinary class (no C — nothing was missed).
  */
 import React, { useEffect, useState } from 'react';
+import { useAcademyConfig } from '../../academy/api';
+import { firstStart } from '../../../../shared/academyConfig';
 import { CalendarClock } from 'lucide-react';
 import { Alert, Badge, Button, Field, Input, Modal, Spinner, cx } from '../../../components/ui';
 import { PersonPicker } from '../../../components/people/PersonPicker';
@@ -20,7 +22,9 @@ export const SingleClassDialog: React.FC<{
   const [studentId, setStudentId] = useState<string | null>(null);
   const [opts, setOpts] = useState<{ options: MakeupOption[]; reasons: string[] } | null>(null);
   const [pick, setPick] = useState<number | 'manual' | null>(null);
-  const [manual, setManual] = useState({ date: '', time: '18:00', coachId: null as string | null });
+  const [manual, setManual] = useState({ date: '', time: null as string | null, coachId: null as string | null });
+  const { config } = useAcademyConfig();
+  const manualTime = manual.time ?? firstStart(config, '18:00');
   const [preview, setPreview] = useState<{ change_set_id: string; title: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -49,7 +53,7 @@ export const SingleClassDialog: React.FC<{
 
   if (!target) return null;
   const chosen = (): any =>
-    pick === 'manual' ? (manual.date && manual.time && manual.coachId ? { kind: 'manual', date: manual.date, start_time: manual.time, coach_id: manual.coachId } : null)
+    pick === 'manual' ? (manual.date && manualTime && manual.coachId ? { kind: 'manual', date: manual.date, start_time: manualTime, coach_id: manual.coachId } : null)
       : typeof pick === 'number' ? opts?.options[pick] : null;
   const doPreview = async () => {
     const option = chosen();
@@ -110,7 +114,7 @@ export const SingleClassDialog: React.FC<{
             <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer"><input type="radio" name="single" checked={pick === 'manual'} onChange={() => setPick('manual')} /> Create a class by hand</label>
             <div className="grid sm:grid-cols-3 gap-2">
               <Field label="Date" htmlFor="sc-date"><Input id="sc-date" type="date" value={manual.date} onChange={(e) => (setManual({ ...manual, date: e.target.value }), setPick('manual'))} /></Field>
-              <Field label="Start" htmlFor="sc-time"><Input id="sc-time" type="time" value={manual.time} onChange={(e) => (setManual({ ...manual, time: e.target.value }), setPick('manual'))} /></Field>
+              <Field label="Start" htmlFor="sc-time"><Input id="sc-time" type="time" value={manualTime} onChange={(e) => (setManual({ ...manual, time: e.target.value }), setPick('manual'))} /></Field>
               <Field label="Coach" htmlFor="sc-coach"><PersonPicker id="sc-coach" kind="coach" value={manual.coachId} onChange={(id) => (setManual({ ...manual, coachId: id }), setPick('manual'))} placeholder="Pick a coach" /></Field>
             </div>
           </div>

@@ -264,6 +264,19 @@ export function startTimes(config: AcademyConfig, weekday: number, includeMornin
   return out;
 }
 
+/** "Regular classes on Sunday" is on: Sunday is a class day like the others, not one kept for tournaments. */
+export const teachesOnSunday = (config: AcademyConfig | null | undefined): boolean => config?.scheduling?.regular_classes_on_sunday === true;
+
+/** The weekdays with regular classes (0 = Monday): those with opening hours, Sunday only when the academy teaches on it. */
+export const classDays = (config: AcademyConfig | null | undefined): number[] =>
+  [0, 1, 2, 3, 4, 5, 6].filter((d) => (d < 6 || teachesOnSunday(config)) && (!config || dayWindows(config, d).length > 0));
+
+/** The start time a form begins with: the usual one when the academy offers it, otherwise its first one on a class day. */
+export function firstStart(config: AcademyConfig | null | undefined, usual: string): string {
+  const all = config ? classDays(config).flatMap((d) => startTimes(config, d)) : [];
+  return !all.length || all.includes(usual) ? usual : all[0];
+}
+
 /** Every boundary a window may start or end at on a weekday (for the window pickers). */
 export function windowBounds(config: AcademyConfig, weekday: number, includeMorning = false): string[] {
   const set = new Set<string>();
@@ -317,10 +330,12 @@ export function availabilityPresets(config: AcademyConfig, opts: { forMorning?: 
   };
   const sun = dayHours(config, 6);
   const weekdayHours = dayHours(config, 0);
+  const named = (config.windows ?? []).filter((w) => w.weekday === 0 && w.active && w.kind === 'standard');
+  const usualWindow = named.length === 1 ? named[0].name : named.length ? 'Monday–Saturday' : 'Evening';
   const presets: AvailabilityPreset[] = [];
   presets.push({
     id: 'evening',
-    label: `Evening${weekdayHours?.is_open ? ` ${clock12(weekdayHours.opens)}–${clock12(weekdayHours.closes)}` : ''}`,
+    label: `${usualWindow}${weekdayHours?.is_open ? ` ${clock12(weekdayHours.opens)}–${clock12(weekdayHours.closes)}` : ''}`,
     hint: 'Monday–Saturday, the normal hours',
     apply: (a) => {
       const out = normalizeAvailability(a);

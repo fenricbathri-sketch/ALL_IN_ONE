@@ -31,6 +31,7 @@ import { applyChangeSet, discardChangeSet, enginePost, engineClock, hhmm, identi
 import type { EngineOp } from '../core/changeSets';
 import { queueResync } from '../core/resync';
 import { getAcademyConfig } from '../core/config';
+import { teachesOnSunday } from '../../shared/academyConfig';
 import { academyBatchCode } from '../../shared/academyConfig';
 import {
   CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, academyToday, liveState, monthLabel,
@@ -100,6 +101,9 @@ function paramsOf(r: any, who: Who, count: number): ScanParams {
   return { student: r.student_id, code: studentCode(who, r.student_id), month: r.scheduling_month, count, windows: r.available_timings || {},
            sunday: Boolean(r.sunday_override), coachKey: who.coachKey(r.existing_coach_id) };
 }
+
+/** Sunday times: with the Admin's override, or always at an academy that teaches on Sundays. */
+const sundayAllowed = async (b: any): Promise<boolean> => b.sunday_override === true || teachesOnSunday(await deps.getAcademyConfig());
 
 /** The engine's dry run (read-only). Suggestions get the coach's Clevermate id and name for the screen. */
 async function engineScan(actor: Actor, p: ScanParams, who: Who, extra: { release_class_ids?: string[]; include_keys?: string[] } = {}) {
@@ -290,7 +294,7 @@ export const compensationRequestRoutes: RouteDef[] = [
     summary: 'Create a compensation request (1–10 classes, day-wise times, Sunday override) — nothing is booked',
     handler: async (ctx) => {
       const b = ctx.body || {};
-      const sunday = b.sunday_override === true;
+      const sunday = await sundayAllowed(b);
       const month = input(() => checkMonth(b.month, deps.today()));
       const count = input(() => checkCount(b.count));
       const timings = input(() => checkTimings(b.windows, sunday));
@@ -308,7 +312,7 @@ export const compensationRequestRoutes: RouteDef[] = [
     summary: 'Edit a compensation request (count, times, Sunday override, note)',
     handler: async (ctx) => {
       const b = ctx.body || {};
-      const sunday = b.sunday_override === true;
+      const sunday = await sundayAllowed(b);
       const count = input(() => checkCount(b.count));
       const timings = input(() => checkTimings(b.windows, sunday));
       const res = await deps.rpc<any>('compensation_request_update', {
@@ -345,7 +349,7 @@ export const compensationRequestRoutes: RouteDef[] = [
           p = paramsOf(r, who, left);
         }
       } else {
-        const sunday = b.sunday_override === true;
+        const sunday = await sundayAllowed(b);
         const student = uuid(b.student_id, 'student id');
         const s = await deps.studentCoach(student);
         if (!s) throw new HttpError(404, 'Student not found.', 'not_found');

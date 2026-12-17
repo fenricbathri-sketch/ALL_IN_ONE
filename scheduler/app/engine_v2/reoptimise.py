@@ -21,6 +21,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from app.config import batch_max_capacity, normalize_batch_type, shares_class
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name, parse_time_to_minutes
 from app.engine.timetable_style import CHURN_STOPPED, locked
+from app.engine_v2.solver.model import plan_days
 
 KINDS = ("merge", "first_time")
 
@@ -139,7 +140,7 @@ def proposals(month: str, today: Optional[date] = None, pending_students: Iterab
         if p is None or p.source != "confirmed" or not p.ranked_starts:
             continue
         want = to_minutes(p.ranked_starts[0])
-        for wd in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"):
+        for wd in plan_days(board.config):
             mine = _weekday_classes(board, sid, wd)
             if not mine or all(parse_time_to_minutes(c.get("time_slot") or "") == want for c in mine):
                 continue

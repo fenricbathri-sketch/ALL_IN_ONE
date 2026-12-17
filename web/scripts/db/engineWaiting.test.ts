@@ -155,3 +155,12 @@ test('H4: the policy\'s churn numbers are the ones the database checks', async (
     await t.service(`update public.academy_engine_rules set value = default_value where key like 'churn%'`);
   }
 });
+
+test('a Sunday list only at an academy that teaches on Sundays (dynamic academy, step 7e)', async () => {
+  const ask = () => fn<any>(`public.engine_waiting_add($1, $2, 6, '10:00', null)`, [admin, students[1]]);
+  assert.equal((await ask()).status, 422);
+  await t.service(`update public.academy_settings set regular_classes_on_sunday = true where id = 1`);
+  const r = await ask();
+  assert.deepEqual([r.ok, r.entry.weekday_name], [true, 'Sunday']);
+  await t.service(`update public.academy_settings set regular_classes_on_sunday = null where id = 1`);
+});

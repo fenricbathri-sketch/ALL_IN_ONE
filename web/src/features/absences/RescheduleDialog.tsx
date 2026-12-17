@@ -4,6 +4,8 @@
  * hand (checked by the engine on Preview). Nothing changes until Confirm; the toast offers Undo.
  */
 import React, { useEffect, useState } from 'react';
+import { useAcademyConfig } from '../academy/api';
+import { firstStart } from '../../../shared/academyConfig';
 import { CalendarClock, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Field, Input, Modal, Spinner, Toggle, cx } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
@@ -24,7 +26,9 @@ export const RescheduleDialog: React.FC<{
   const [err, setErr] = useState<string | null>(null);
   const [data, setData] = useState<{ options: MakeupOption[]; tournaments: MakeupOption[]; reasons: string[] } | null>(null);
   const [pick, setPick] = useState<number | 'manual' | null>(null);
-  const [manual, setManual] = useState<{ date: string; time: string; coachId: string | null }>({ date: '', time: '18:00', coachId: null });
+  const [manual, setManual] = useState<{ date: string; time: string | null; coachId: string | null }>({ date: '', time: null, coachId: null });
+  const { config } = useAcademyConfig();
+  const manualTime = manual.time ?? firstStart(config, '18:00');
   const [step, setStep] = useState<Step>('pick');
   const [preview, setPreview] = useState<{ change_set_id: string; title: string; changes: any[] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,8 +53,8 @@ export const RescheduleDialog: React.FC<{
   const all: MakeupOption[] = [...(data?.options || []), ...(data?.tournaments || [])];
   const chosen = (): MakeupOption | null => {
     if (pick === 'manual') {
-      if (!manual.date || !manual.time || !manual.coachId) return null;
-      return { kind: 'manual', date: manual.date, start_time: manual.time, coach: '', coach_id: manual.coachId } as any;
+      if (!manual.date || !manualTime || !manual.coachId) return null;
+      return { kind: 'manual', date: manual.date, start_time: manualTime, coach: '', coach_id: manual.coachId } as any;
     }
     return typeof pick === 'number' ? all[pick] || null : null;
   };
@@ -149,7 +153,7 @@ export const RescheduleDialog: React.FC<{
                 </label>
                 <div className="grid sm:grid-cols-3 gap-2">
                   <Field label="Date" htmlFor="mk-date"><Input id="mk-date" type="date" value={manual.date} onChange={(e) => (setManual({ ...manual, date: e.target.value }), setPick('manual'))} /></Field>
-                  <Field label="Start" htmlFor="mk-time"><Input id="mk-time" type="time" step={1800} value={manual.time} onChange={(e) => (setManual({ ...manual, time: e.target.value }), setPick('manual'))} /></Field>
+                  <Field label="Start" htmlFor="mk-time"><Input id="mk-time" type="time" step={1800} value={manualTime} onChange={(e) => (setManual({ ...manual, time: e.target.value }), setPick('manual'))} /></Field>
                   <Field label="Coach" htmlFor="mk-coach">
                     <PersonPicker id="mk-coach" kind="coach" value={manual.coachId} onChange={(id) => (setManual({ ...manual, coachId: id }), setPick('manual'))} placeholder="Pick a coach" />
                   </Field>

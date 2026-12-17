@@ -752,3 +752,5 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-12-17 — (Step 8) The wizard may rename levels; the Settings page still doesn't. — A new academy must name its levels in one go; later the Curriculum page stays the one place. Both write the same history and audit lines.
 - 2026-12-17 — (Step 8) The five other templates switch the golden hour off and order the times by demand. — Both name 17:00–21:00 times of Clevermate, which mean nothing with other hours.
 - 2026-12-17 — (Step 8) The time zone is not part of a template. — It belongs to the place of the academy; the wizard asks for it with the opening hours.
+- 2026-12-17 — (Step 7e) An academy with "Regular classes on Sunday" on may give make-up times and waiting lists for Sunday without the override. — There Sunday is a class day like the others. For every other academy, also Clevermate, nothing changes.
+- 2026-12-17 — (Step 7e) The coverage checklist was filled in from each row's dependencies and a new scan, with the status `built`, not `fixed`. — `fixed` promises a test with two configurations, and those tests have not run yet.

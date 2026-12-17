@@ -226,7 +226,7 @@ export const AbsenceSections: React.FC<{ section: AbsenceSection; month: string;
           <div className="space-y-2 text-sm">
             <Alert tone="success">Checked by the engine: {allFor.preview.students} students in {allFor.preview.classes} classes — every rule passes. Nothing is saved until you confirm.</Alert>
             {allFor.preview.without_suggestion > 0 && <Alert tone="warning">{allFor.preview.without_suggestion} students have no suggested slot; reschedule them one by one.</Alert>}
-            <p className="text-fg-muted">One Undo covers all of them. The quota stays 12; each C class uses one class when attended.</p>
+            <p className="text-fg-muted">One Undo covers all of them. The monthly number stays the same; each C class uses one class when attended.</p>
           </div>
         </Modal>
       )}

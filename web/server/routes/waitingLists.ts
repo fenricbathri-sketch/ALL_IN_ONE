@@ -76,7 +76,7 @@ export const waitingListRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const b = ctx.body || {};
       const weekday = Number(b.weekday);
-      if (!Number.isInteger(weekday) || weekday < 0 || weekday > 5) throw new HttpError(400, 'Choose Monday to Saturday.');
+      if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new HttpError(400, 'Choose a weekday.');
       if (!HHMM.test(String(b.start_time || ''))) throw new HttpError(400, 'Start time as HH:MM (24-hour).');
       const note = typeof b.note === 'string' ? b.note.slice(0, 300) : null;
       const r = await rpc<any>('engine_waiting_add', { p_actor: ctx.actor.id, p_student: uuid(b.student_id), p_weekday: weekday, p_start: b.start_time, p_note: note });

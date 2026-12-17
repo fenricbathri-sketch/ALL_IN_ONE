@@ -18,6 +18,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Lightbulb, RefreshCw, UserPlus } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Spinner, cx, RefreshButton } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
+import { firstStart, fromMinutes, toMinutes } from '../../../shared/academyConfig';
 import { useAcademyConfig } from '../academy/api';
 import { monthLabel } from './shared';
 import { StudentName } from '../students/StudentPanel';
@@ -318,7 +319,10 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
   const [coaches, setCoaches] = useState<{ engine_key: string; full_name: string }[]>([]);
   const { config } = useAcademyConfig();
   const levels = (config?.levels || []).filter((l: any) => l.active !== false).map((l: any) => l.name as string);
-  const [lever, setLever] = useState<Record<string, any>>({ type: 'open_hours', weekday: 'Friday', window: '18:00-20:00', cap: 4, levels: [] });
+  const [chosen, setLever] = useState<Record<string, any>>({ type: 'open_hours', weekday: 'Friday', cap: 4, levels: [] });
+  // until the person types hours: two hours from the usual start, or from the academy's first one
+  const from = firstStart(config, '18:00');
+  const lever: Record<string, any> = { window: `${from}-${fromMinutes(toMinutes(from) + 120)}`, ...chosen };
   const whatIf = useTask<WhatIf>();
   const hiring = useTask<Hiring>();
   const ahead = useTask<Horizon>();

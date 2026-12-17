@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { displayCoachName, displayStudentName, studentLabel, titleCase } from '../../shared/names';
 import {
-  AcademyConfig, availabilityPresets, availabilityProblems, availabilitySummary, batchTypeName, clock12, configFromVersion, endAfterStart, normalizeAvailability,
-  startTimes, windowBounds,
+  AcademyConfig, availabilityPresets, availabilityProblems, availabilitySummary, batchTypeName, classDays, clock12, configFromVersion, endAfterStart, firstStart, normalizeAvailability,
+  startTimes, teachesOnSunday, windowBounds,
 } from '../../shared/academyConfig';
 
 const config: AcademyConfig = {
@@ -111,4 +111,17 @@ test('an older version over the configuration of now: what it does not know stay
   assert.deepEqual(startTimes(back, 0), startTimes(config, 0), 'a version without windows gives its hours as windows');
   assert.equal(back.windows?.filter((w) => w.kind === 'permission_only' && w.active).length, 0, 'the morning was off');
   assert.deepEqual(configFromVersion(now, now).windows, now.windows);
+});
+
+test('class days and the start time a form begins with follow the academy', () => {
+  assert.deepEqual([classDays(null), firstStart(null, '18:00')], [[0, 1, 2, 3, 4, 5], '18:00']);
+  const open = (days: number[], opens: string, closes: string, sunday: boolean | null): AcademyConfig => ({
+    ...config, scheduling: { ...config.scheduling, regular_classes_on_sunday: sunday },
+    windows: days.map((d) => ({ weekday: d, name: 'Day', opens, closes, kind: 'standard', class_minutes: null, slot_step_minutes: null, batch_types: [], levels: [], active: true })),
+  });
+  const usual = open([0, 1, 2, 3, 4, 5, 6], '17:00', '21:00', null);
+  assert.deepEqual([classDays(usual), firstStart(usual, '18:00'), teachesOnSunday(usual)], [[0, 1, 2, 3, 4, 5], '18:00', false]);
+  const weekend = open([5, 6], '09:00', '12:00', true);
+  assert.deepEqual([classDays(weekend), firstStart(weekend, '18:00'), teachesOnSunday(weekend)], [[5, 6], '09:00', true]);
+  assert.match(availabilityPresets(open([0, 5], '09:00', '12:00', null))[0].label, /^Day /);
 });

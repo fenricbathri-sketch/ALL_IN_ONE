@@ -152,7 +152,7 @@ export const HolidaysPanel: React.FC = () => {
       <StrictConfirm open={confirm && Boolean(preview)} word="APPLY" confirmLabel="Apply holiday" busy={busy} onClose={() => setConfirm(false)} onConfirm={apply}
         title={`Apply ${preview?.name || 'holiday'}?`}
         message={<>This cancels <b>{preview?.plan.summary.classes}</b> classes on {preview?.dates.map(shortDate).join(', ')} for <b>{preview?.plan.summary.students}</b> students.
-          Coaches' schedules and messages update at once. The quota stays 12; each student goes to Action Center → Holiday compensation
+          Coaches' schedules and messages update at once. The monthly number stays the same; each student goes to Action Center → Holiday compensation
           ({preview?.plan.summary.suggested} with a suggested make-up). Undo is available.</>} />
       <StrictConfirm open={Boolean(undo)} word="UNDO" confirmLabel="Undo holiday" busy={busy} onClose={() => setUndo(null)}
         title={`Undo ${undo?.name || ''}?`}

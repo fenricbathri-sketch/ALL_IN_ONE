@@ -16,7 +16,8 @@ import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Selec
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
-import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
+import { classDays, clock12, firstStart, WEEKDAYS } from '../../../shared/academyConfig';
+import { useAcademyConfig } from '../academy/api';
 import { changeSets } from '../absences/api';
 import { monthLabel } from './shared';
 import { StudentName } from '../students/StudentPanel';
@@ -299,8 +300,12 @@ const BetterPlaces: React.FC<{ month: string }> = ({ month }) => {
 
 const AddEntry: React.FC<{ onAdded: () => Promise<void> }> = ({ onAdded }) => {
   const [student, setStudent] = useState<string | null>(null);
-  const [weekday, setWeekday] = useState('0');
-  const [start, setStart] = useState('19:00');
+  const { config } = useAcademyConfig();
+  const days = classDays(config);
+  const [chosenDay, setWeekday] = useState('0');
+  const weekday = days.includes(Number(chosenDay)) ? chosenDay : String(days[0] ?? 0);
+  const [chosenStart, setStart] = useState<string | null>(null);
+  const start = chosenStart ?? firstStart(config, '19:00');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const add = async () => {
@@ -327,7 +332,7 @@ const AddEntry: React.FC<{ onAdded: () => Promise<void> }> = ({ onAdded }) => {
         </Field>
         <Field label="Weekday" htmlFor="wl-day">
           <Select id="wl-day" value={weekday} onChange={(e) => setWeekday(e.target.value)}>
-            {WEEKDAYS.slice(0, 6).map((d, i) => <option key={d} value={String(i)}>{d}</option>)}
+            {days.map((i) => <option key={i} value={String(i)}>{WEEKDAYS[i]}</option>)}
           </Select>
         </Field>
         <Field label="Start time" htmlFor="wl-start">

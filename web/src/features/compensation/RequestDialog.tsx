@@ -13,6 +13,7 @@ import { useAcademyConfig } from '../academy/api';
 import { addMonths, monthLabel, todayISO } from '../schedule/shared';
 import { CompensationRequest, RequestInput, StudentForm, availabilityToTimings, compensation, timingsCount, timingsToAvailability } from './api';
 import type { Availability } from '../../../shared/academyConfig';
+import { teachesOnSunday } from '../../../shared/academyConfig';
 import { levelLabel } from '../../../shared/levels';
 
 export type FindTarget =
@@ -93,14 +94,16 @@ export const RequestDialog: React.FC<{
 
   const n = Number(count);
   const countOk = count.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 10;
-  const timings = availabilityToTimings(av, sunday);
+  const teaches = teachesOnSunday(config);
+  const onSunday = sunday || teaches;
+  const timings = availabilityToTimings(av, onSunday);
   const hasTimes = timingsCount(timings) > 0;
   const s = ctx?.schedule;
   const blocked = !studentId ? 'Choose the student.' : ctx && s && !s.month_built ? `The ${monthLabel(mo)} schedule is not built yet — build it first (Schedule → Month plans).`
     : ctx?.student.status === 'past' ? 'This student has left the academy.' : null;
   const problem = blocked || (!countOk ? 'Ask for 1 to 10 classes.' : !hasTimes ? 'Give at least one day with a time the student can come.' : null);
 
-  const input = (): RequestInput => ({ student_id: studentId!, month: mo, count: n, windows: timings, sunday_override: sunday, note: note.trim() || undefined });
+  const input = (): RequestInput => ({ student_id: studentId!, month: mo, count: n, windows: timings, sunday_override: onSunday, note: note.trim() || undefined });
 
   const save = async (find: boolean) => {
     if (problem) return setErr(problem);
@@ -108,7 +111,7 @@ export const RequestDialog: React.FC<{
     setErr(null);
     try {
       if (request) {
-        const r = (await compensation.update(request.id, { count: n, windows: timings, sunday_override: sunday, note: note.trim() })).request;
+        const r = (await compensation.update(request.id, { count: n, windows: timings, sunday_override: onSunday, note: note.trim() })).request;
         if (find) onFind({ kind: 'saved', request: r });
         else onSaved(r, 'Request updated.');
       } else if (find) {
@@ -188,10 +191,10 @@ export const RequestDialog: React.FC<{
           </div>
           {config
             ? <AvailabilityEditor config={config} value={av} onChange={(a) => { setAv(a); setTouched(true); }}
-                lockedDays={sunday ? undefined : { 6: 'Sunday is kept for tournaments — turn on the Sunday override to use it.' }} />
+                lockedDays={onSunday ? undefined : { 6: 'Sunday is kept for tournaments — turn on the Sunday override to use it.' }} />
             : <Spinner label="Loading the academy hours…" />}
-          <Toggle checked={sunday} onChange={(v) => { setSunday(v); if (!v) setAv((a) => ({ ...a, '6': [] })); }}
-            label="Sunday override" description="Allow Sunday times for these classes. Sunday tournaments and academy hours still apply." />
+          {!teaches && <Toggle checked={sunday} onChange={(v) => { setSunday(v); if (!v) setAv((a) => ({ ...a, '6': [] })); }}
+            label="Sunday override" description="Allow Sunday times for these classes. Sunday tournaments and academy hours still apply." />}
         </div>
 
         <Field label="Note (optional)" htmlFor="cmp-note" hint="Why the classes are owed (e.g. played a tournament).">
