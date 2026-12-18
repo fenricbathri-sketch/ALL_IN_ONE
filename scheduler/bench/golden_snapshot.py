@@ -40,7 +40,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from bench._common import SCHEDULER_DIR, prepare_env
@@ -982,10 +982,12 @@ def pack(answers: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
 
 def _hold_the_real_day() -> None:
     """Two answers name the computer's real day instead of the pinned clock's (a break's applied_on, the day completed classes are
-    counted to). They get the day of the recording, so the snapshot is the same on every later day."""
+    counted to). They get the day of the recording, so the snapshot is the same on every later day. real_now() keeps its time of day
+    but takes that date, so real_today() (which reads real_now()) and the done list's "at" stamps agree, as they did when recorded."""
     from app.engine import clock
     day = date.fromisoformat(os.environ["GOLDEN_DAY"])          # (main() gives it to every case)
-    clock.real_today = lambda: day
+    real_now = clock.real_now
+    clock.real_now = lambda: datetime.combine(day, real_now().time())
 
 
 def load_snapshot() -> Dict[str, Any]:

@@ -20,7 +20,7 @@ import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentNames } from '../students/StudentPanel';
 import { ScheduleInsights } from './ScheduleInsights';
 import { CoachName } from '../coaches/CoachPanel';
-import { levelText } from '../../../shared/levels';
+import { levelText, levelsInText } from '../../../shared/levels';
 
 type SortKey = 'date' | 'coach' | 'level' | 'size';
 
@@ -66,7 +66,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
         const needle = q.trim().toLowerCase();
         const rows = all
           .filter((c) => (!coach || c.coach_name === coach) && (!level || c.student_level === level) && (!from || c.date >= from) && (!to || c.date <= to)
-            && (!needle || `${c.date} ${c.time_slot} ${c.coach_name} ${c.student_level} ${c.batch_name || ''} ${c.student_names.join(' ')} ${c.student_ids.join(' ')}`.toLowerCase().includes(needle)))
+            && (!needle || `${c.date} ${c.time_slot} ${c.coach_name} ${c.student_level} ${levelText(c.student_level)} ${c.batch_name || ''} ${levelsInText(c.batch_name)} ${c.student_names.join(' ')} ${c.student_ids.join(' ')}`.toLowerCase().includes(needle)))
           .sort((a, b) => {
             const by = { date: 0, coach: a.coach_name.localeCompare(b.coach_name), level: a.student_level.localeCompare(b.student_level, undefined, { numeric: true }), size: b.student_ids.length - a.student_ids.length }[sort as SortKey] || 0;
             return by || a.date.localeCompare(b.date) || slotMinutes(a.time_slot) - slotMinutes(b.time_slot) || a.coach_name.localeCompare(b.coach_name);

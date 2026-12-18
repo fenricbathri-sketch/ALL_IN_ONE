@@ -24,7 +24,7 @@ import { useUrlState } from '../../lib/navigation';
 import { useAcademyConfig } from '../academy/api';
 import { BatchTypeName, useBatchTypes } from '../academy/batchTypes';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
-import { levelsInText } from '../../../shared/levels';
+import { levelText, levelsInText } from '../../../shared/levels';
 import { StudentName } from '../students/StudentPanel';
 import { CoachName } from '../coaches/CoachPanel';
 import { useCoaches } from './lookups';
@@ -143,7 +143,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
           if (changedOnly && !isChanged(c)) return false;
           if (cOnly && !isCompensation(c)) return false;
           if (!needle) return true;
-          return `${c.time_slot} ${c.coach_name} ${c.student_level} ${c.batch_name || ''} ${c.student_names.join(' ')} ${c.student_ids.join(' ')}`.toLowerCase().includes(needle);
+          return `${c.time_slot} ${c.coach_name} ${c.student_level} ${levelText(c.student_level)} ${c.batch_name || ''} ${levelsInText(c.batch_name)} ${c.student_names.join(' ')} ${c.student_ids.join(' ')}`.toLowerCase().includes(needle);
         });
         const dayClasses = all.filter((c) => c.date === date);
         const coaches = [...new Set(all.map((c) => c.coach_name))].sort() as string[];

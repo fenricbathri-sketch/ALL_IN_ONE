@@ -18,6 +18,7 @@ import { apiFetch } from '../../lib/api';
 import { displayCoachName } from '../../../shared/names';
 import { changeSets } from '../absences/api';
 import type { EngineClass } from './engineApi';
+import { levelsInText } from '../../../shared/levels';
 
 interface Cell {
   coach: string; qualified: boolean; current: boolean; free: boolean; needs_reason: boolean; reasons: string[]; notes: string[];
@@ -211,7 +212,7 @@ export const RescheduleDialog: React.FC<{ cls: EngineClass; onClose: () => void;
                               <CalendarClock className="w-4 h-4" aria-hidden />
                               <span className="font-medium">{j.time_slot}</span>
                               <span>{displayCoachName(j.coach)}</span>
-                              {j.batch_name && <Badge tone="neutral">{j.batch_name}</Badge>}
+                              {j.batch_name && <Badge tone="neutral">{levelsInText(j.batch_name)}</Badge>}
                               <span className="text-xs text-fg-muted inline-flex items-center gap-0.5"><Users className="w-3.5 h-3.5" aria-hidden />{j.students}{j.seats_free != null ? ` · ${j.seats_free} free` : ''}</span>
                               {j.ok ? <Badge tone="success">can join</Badge> : <Badge tone="warning">not possible</Badge>}
                             </span>
@@ -246,7 +247,7 @@ export const RescheduleDialog: React.FC<{ cls: EngineClass; onClose: () => void;
                                 {c.knows_students > 0 && <span className="text-xs text-fg-muted">knows the students</span>}
                               </span>
                               {!c.free && c.reasons.length > 0 && <span className="block text-xs mt-0.5">{c.reasons.join(' ')}</span>}
-                              {c.clash && <span className="block text-xs mt-0.5">Busy with the {c.clash.time_slot} class{c.clash.batch_name ? ` (${c.clash.batch_name})` : ''}, {c.clash.students} student{c.clash.students === 1 ? '' : 's'}. To add the students to that class, use “Join an existing class”.</span>}
+                              {c.clash && <span className="block text-xs mt-0.5">Busy with the {c.clash.time_slot} class{c.clash.batch_name ? ` (${levelsInText(c.clash.batch_name)})` : ''}, {c.clash.students} student{c.clash.students === 1 ? '' : 's'}. To add the students to that class, use “Join an existing class”.</span>}
                             </button>
                           </li>
                         );

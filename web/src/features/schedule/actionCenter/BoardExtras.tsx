@@ -12,6 +12,7 @@ import { useLatest } from '../../../lib/useLatest';
 import { useLiveVersion } from '../../../lib/useLiveVersion';
 import { changeSets } from '../../absences/api';
 import { StudentName } from '../../students/StudentPanel';
+import { levelsInText } from '../../../../shared/levels';
 
 interface FixAll {
   change_set_id: string; title: string; classes: number; more: number;
@@ -147,8 +148,8 @@ export const ClashCards: React.FC<{ month: string; onChanged: () => void }> = ({
               <Card className="space-y-2">
                 <p className="text-sm font-semibold break-words">{c.moving.to.coach} is asked for two classes at {c.moving.to.time_slot} on {day(c.moving.to.date)}</p>
                 <div className="grid sm:grid-cols-2 gap-2 text-sm">
-                  <div className="rounded-md border border-border p-2"><span className="text-xs text-fg-muted block">The class to move</span>{c.moving.batch_name || 'Class'} · {c.moving.students} student{c.moving.students === 1 ? '' : 's'}<br />{day(c.moving.date)} {c.moving.time_slot} with {c.moving.coach} → {day(c.moving.to.date)} {c.moving.to.time_slot}</div>
-                  <div className="rounded-md border border-border p-2"><span className="text-xs text-fg-muted block">Already with {c.other.coach} then</span>{c.other.batch_name || 'Class'} · {c.other.students} student{c.other.students === 1 ? '' : 's'}<br />{day(c.other.date)} {c.other.time_slot}</div>
+                  <div className="rounded-md border border-border p-2"><span className="text-xs text-fg-muted block">The class to move</span>{levelsInText(c.moving.batch_name) || 'Class'} · {c.moving.students} student{c.moving.students === 1 ? '' : 's'}<br />{day(c.moving.date)} {c.moving.time_slot} with {c.moving.coach} → {day(c.moving.to.date)} {c.moving.to.time_slot}</div>
+                  <div className="rounded-md border border-border p-2"><span className="text-xs text-fg-muted block">Already with {c.other.coach} then</span>{levelsInText(c.other.batch_name) || 'Class'} · {c.other.students} student{c.other.students === 1 ? '' : 's'}<br />{day(c.other.date)} {c.other.time_slot}</div>
                 </div>
                 {c.reason && <p className="text-xs text-fg-muted">Reason given: {c.reason}{c.created_by_name ? ` (${c.created_by_name})` : ''}</p>}
                 {!w && <Button size="sm" onClick={() => options(c)}>See the ways out</Button>}

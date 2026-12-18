@@ -20,7 +20,7 @@ import { StudentName } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { academyZone } from '../../../shared/zone';
-import { levelLabel, showsLevelNames } from '../../../shared/levels';
+import { levelLabel, levelsInText, showsLevelNames } from '../../../shared/levels';
 
 interface Repair {
   kind: string; label: string; month: string; summary: string; why: string[]; notes: string[]; handled_by: string | null; safe: boolean;
@@ -76,7 +76,7 @@ const RepairView: React.FC<{ r: Repair; csId: string | null; busy: boolean; onAp
         <p className="font-medium">{r.decisions.length} class{r.decisions.length === 1 ? '' : 'es'} need your decision</p>
         <ul className="mt-1 space-y-1 text-sm">
           {r.decisions.map((d, i) => (
-            <li key={i}><strong>{d.class.time_slot} {fmt(d.class.date)} · {d.class.coach}</strong>{d.class.batch_name ? ` (${d.class.batch_name})` : ''}: {d.reason}
+            <li key={i}><strong>{d.class.time_slot} {fmt(d.class.date)} · {d.class.coach}</strong>{d.class.batch_name ? ` (${levelsInText(d.class.batch_name)})` : ''}: {d.reason}
               {d.levers?.length > 0 && <span className="block text-xs text-fg-muted">{d.levers.join(' · ')}</span>}</li>
           ))}
         </ul>
