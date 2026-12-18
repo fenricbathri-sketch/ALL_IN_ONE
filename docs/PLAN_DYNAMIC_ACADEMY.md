@@ -207,6 +207,12 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
    migration or route changed after it.
 2. Done (2026-12-18): every `built` row in `CONFIG_COVERAGE.md` is now `fixed` (451 rows).
 3. Dry run of the migrations `20261231180000` to `20261231237000` on the live database, with the owner's OK.
+   Done (2026-12-18, owner's OK): exactly these 11 files were pending, none failed, everything rolled back. 101 tables, 1020 → 1109 rows:
+   the two new tables (`academy_slot_windows`, `academy_engine_rules`), one configuration version (3 → 4) and one audit row. Values changed
+   only in `academy_settings` (version) and `scheduler.data_version`. New columns as in `docs/DEPLOYMENT.md`. The engine's configuration:
+   only `version` changed, every other line new, with today's values (week starts Monday, Sunday classes `null` = as today, style
+   `build`, one class at a time). Settings would refuse nothing. Next: the owner's OK to apply (`npm run db:migrate`), then deploy the
+   scheduler, then the web app, then `npm run check:integrity`.
 4. Stop before step 9 and ask the owner.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
