@@ -217,7 +217,11 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
    after (old scheduler and web still deployed): the live academy has 0 current students and no published month; every database rule passes;
    FEATURE_MAP 400 ✅, 2 ⚠️ (I1, I2). Two engine ↔ Clevermate findings, all dated 2026-12-15 (the day the old data was deleted), not from these
    migrations: 9 students the engine marks as left without a Student left record, 13 changes shown as applied whose classes the engine no
-   longer holds. `npm run repair:engine-sync` says "repair by hand" for both; waiting for the owner. Next: the owner pushes and deploys the
+   longer holds. `npm run repair:engine-sync` says "repair by hand" for both; waiting for the owner. Looked into (2026-12-18, read only): the 9
+   students are all in the Trash (deleted from the Students page on 2026-12-15, nothing open), so the check now skips the Trash (test
+   prompt `web/.mockcheck/LEFTOVER_CHECK_TEST.md`). The 13 changes (December 2026) point at engine records that are all gone (the engine
+   holds none at all); `change_set_undone` for each, rehearsed and rolled back, marks them undone with one audit row each and touches
+   nothing else. Waiting for the owner's OK to do it for real. Next: the owner pushes and deploys the
    scheduler, then the web app; then `npm run check:integrity` again.
 4. Stop before step 9 and ask the owner.
 

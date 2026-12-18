@@ -76,7 +76,8 @@ export const ENGINE_SYNC_CHECKS: Check[] = [
             from public.audit_logs a where a.action in ('student.moved_to_past', 'student.left') group by a.target_id)
           select s.student_code || ' · left ' || coalesce(s.left_on::text, '?') as row
           from ev join public.students s on s.id::text = ev.target_id
-          where s.status = 'past' and ev.moved is not null and (ev.recorded is null or ev.recorded < ev.moved)`,
+          -- A student in the Trash went past because it was deleted, not because it left: there is nothing to settle
+          where s.status = 'past' and s.deleted_at is null and ev.moved is not null and (ev.recorded is null or ev.recorded < ev.moved)`,
   },
   {
     id: 'reactivated_without_record', area: AREA, severity: 'violation',

@@ -208,6 +208,21 @@ test('one student, one batch: the Clevermate batch follows the engine seat after
   assert.deepEqual(a.map((x) => x.metadata.changes.batch_id), [{ from: null, to: 'B-SEAT' }, { from: 'B-SEAT', to: null }], 'every seat change is audited');
 });
 
+test('a student the engine moved to past is flagged without a Student left record, but not while it is in the Trash', async () => {
+  const gone = await student('Left Kid');
+  const trashed = await student('Trash Kid');
+  for (const s of [gone, trashed]) {
+    await t.service(`select public.write_audit(null, 'student.moved_to_past', 'student', $1, '{"source": "system"}'::jsonb)`, [s]);
+    await t.service(`update public.students set status = 'past' where id = $1`, [s]);
+  }
+  await t.service(`update public.students set deleted_at = now() where id = $1`, [trashed]);
+  const codes = (await t.service<any>(`select id, student_code from public.students where id = any($1::uuid[])`, [[gone, trashed]]));
+  const code = (id: string) => codes.find((c) => c.id === id).student_code;
+  const [r] = await runChecks((sql) => t.service(sql), ['left_without_record']);
+  assert.ok(r.samples.some((x) => x.startsWith(code(gone))), r.samples.join('; '));
+  assert.ok(!r.samples.some((x) => x.startsWith(code(trashed))), 'a deleted student has nothing to settle');
+});
+
 test('the engine ↔ Clevermate checks are part of the integrity check', () => {
   for (const c of ENGINE_SYNC_CHECKS) assert.ok(CHECKS.some((x) => x.id === c.id), c.id);
 });
