@@ -200,9 +200,12 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
    Retest (2026-12-18, `STEPS4_8_RETEST_REPORT.md`): golden 547 of 547, lint 0, unit 255, browser all OK; scheduler SQLite 986 passed
    1 failed, Postgres 973 passed 1 failed, both `test_8_tournament_coach` again. The first fix was incomplete: `test_fixplan_step2.py`
    also builds a configuration with a setter that does nothing, and `tests/conftest.py` put the engine settings back only while the
-   Clevermate profile was active. Now it puts them back after every test. Next: read `web/.mockcheck/STEPS4_8_RETEST2_REPORT.md`
-   (prompt `STEPS4_8_RETEST2.md`).
-2. When the report is clean, turn `built` into `fixed` in `CONFIG_COVERAGE.md`.
+   Clevermate profile was active. Now it puts them back after every test (9d55a90).
+   Second retest (2026-12-18, `STEPS4_8_RETEST2_REPORT.md`, at 9d55a90): the failing test fails at d3366c3 and passes at 9d55a90;
+   scheduler SQLite 987 passed 2 skipped, Postgres 974 passed 15 skipped. Lint, unit, golden and browser were not run again (the commit
+   changes only `scheduler/tests/conftest.py` and this plan); database 417 and offline security 57 are from the first report, and no
+   migration or route changed after it.
+2. Done (2026-12-18): every `built` row in `CONFIG_COVERAGE.md` is now `fixed` (451 rows).
 3. Dry run of the migrations `20261231180000` to `20261231237000` on the live database, with the owner's OK.
 4. Stop before step 9 and ask the owner.
 
