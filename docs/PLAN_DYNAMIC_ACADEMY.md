@@ -196,7 +196,12 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
 1. Done (2026-12-18): `web/.mockcheck/STEPS4_8_REPORT.md`. Every built month identical; golden snapshot 530 of 547 (16 answers with the real
    date, one reworded rule), scheduler tests SQLite 982 passed 4 failed, Postgres 970 passed 3 failed, KPI gate, offline security 57, unit 255,
    database 417 and `dynamicConfig` 9 passed, lint 6 errors, browser: one page too wide and levels by number on four schedule views. All fixed
-   (the list: `web/.mockcheck/egm_lite_checklist.md`). Next: read `web/.mockcheck/STEPS4_8_RETEST_REPORT.md` (prompt `STEPS4_8_RETEST.md`).
+   (the list: `web/.mockcheck/egm_lite_checklist.md`).
+   Retest (2026-12-18, `STEPS4_8_RETEST_REPORT.md`): golden 547 of 547, lint 0, unit 255, browser all OK; scheduler SQLite 986 passed
+   1 failed, Postgres 973 passed 1 failed, both `test_8_tournament_coach` again. The first fix was incomplete: `test_fixplan_step2.py`
+   also builds a configuration with a setter that does nothing, and `tests/conftest.py` put the engine settings back only while the
+   Clevermate profile was active. Now it puts them back after every test. Next: read `web/.mockcheck/STEPS4_8_RETEST2_REPORT.md`
+   (prompt `STEPS4_8_RETEST2.md`).
 2. When the report is clean, turn `built` into `fixed` in `CONFIG_COVERAGE.md`.
 3. Dry run of the migrations `20261231180000` to `20261231237000` on the live database, with the owner's OK.
 4. Stop before step 9 and ask the owner.

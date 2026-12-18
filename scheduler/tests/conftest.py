@@ -85,6 +85,10 @@ def isolate_engine_globals():
     A test may leave a background task running (the what-if, hiring and months-ahead endpoints queue one), and that
     task can activate its academy's Clevermate config after the test's own fixtures have put the old one back. A later
     test whose database has no saved config would keep it. So: wait for the worker, then restore the reference default.
+    The engine settings, the level names and the config cache are put back after EVERY test, not only when the
+    Clevermate profile is still active: a test may build an academy's config with a setter that does nothing
+    (apply_clevermate_profile(..., lambda cfg: None), refresh_engine_settings(...)), which rewrites them (tournament
+    tiers, class sizes) while the profile stays the reference one (test_8_tournament_coach then saw no excluded coach).
     """
     from app.engine.suggestion_engine import ENGINE_SETTINGS
     settings = copy.deepcopy(ENGINE_SETTINGS)
@@ -92,16 +96,16 @@ def isolate_engine_globals():
     _wait_for_engine_queue()
     main = sys.modules.get("app.main")
     if main is not None and main.CURRENT_CONFIG.profile == "clevermate":
-        from app import clevermate_config
         from app.config import DEFAULT_CONFIG
-        main.set_current_config(DEFAULT_CONFIG)
         from app.engine import clock
-        from app.outputs import level_names
+        main.set_current_config(DEFAULT_CONFIG)
         clock.set_zone(None)
-        level_names.set_from({})
-        clevermate_config._CACHE["key"] = None  # the next Clevermate test builds its settings again
-        ENGINE_SETTINGS.clear()
-        ENGINE_SETTINGS.update(settings)
+    from app import clevermate_config
+    from app.outputs import level_names
+    level_names.set_from({})
+    clevermate_config._CACHE["key"] = None  # the next Clevermate test builds its settings again
+    ENGINE_SETTINGS.clear()
+    ENGINE_SETTINGS.update(settings)
 
 
 def _saved_config_row():
