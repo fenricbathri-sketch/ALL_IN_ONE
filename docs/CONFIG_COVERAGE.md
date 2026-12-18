@@ -9,7 +9,7 @@ The work is done when no row says `not checked`.
 
 **Filled in on 2026-12-17 (step 7e), from the list "Depends on" and a new scan, not by opening each row.** `built` = every setting the row depends on is read
 from the configuration since the step named; it becomes `fixed` when the test report of that step is clean. **2026-12-18:** every `built` row is now
-`fixed`: the test of steps 4 to 8 and its two retests are clean (`web/.mockcheck/STEPS4_8_REPORT.md`, `STEPS4_8_RETEST_REPORT.md`, `STEPS4_8_RETEST2_REPORT.md`). `step 9` = one academy per database, which is step 9.
+`fixed`: the test of steps 4 to 8 and its two retests are clean (`web/.mockcheck/STEPS4_8_REPORT.md`, `STEPS4_8_RETEST_REPORT.md`, `STEPS4_8_RETEST2_REPORT.md`). `step 9` = one academy per database, which is step 9. **Owner, 2026-12-18:** step 9 is not built in Clevermate, which is one academy; those rows belong to the multi-branch project and stay as they are here.
 The new scan of the web code, the engine and all functions and rules of a migrated database found eight fixed values that were still in use, all changed in
 step 7e: two sentences with "12", the Sunday lock of make-up times, the weekday list of the waiting lists (page, server, database), start times four forms
 begin with, the name "Evening" of the availability button, and the weekdays in the engine's "first-choice time" proposals.

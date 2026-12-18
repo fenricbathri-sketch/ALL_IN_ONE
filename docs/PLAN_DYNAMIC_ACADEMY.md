@@ -49,14 +49,14 @@ touches what the engine reads from the database: the scheduler tests on Postgres
 | 6 | Settings pages (Part 4) | Academy setup and Engine rules, from the database | Coach refused, Admin without PIN refused, mobile checked |
 | 7 | Every page, route and endpoint (Part 10) | Row by row through the checklist, in groups, each group its own commit | No row says `not checked` |
 | 8 | Setup wizard and 6 templates (Part 5) | Six steps, each can be skipped | Every template builds a month without errors |
-| 9 | Many academies (Part 6) | `academy_id` on the other 68 tables, keys, access rules, server filters, engine memory per academy | Academy A gets nothing from academy B |
+| 9 ✗ | Many academies (Part 6) | **Not in this project (owner, 2026-12-18):** Clevermate is one academy; data for several academies belongs to the separate multi-branch project | — |
 | 10 | Final proof and docs (Parts 9, 10.3) | Hard-code guard, two-configuration tests, browser run over every page, docs | All suites green |
 
 ## 4. Riskiest parts
 
 1. **Batch codes (step 2).** The engine reads a batch type from the first letter of a code or batch name and accepts only G, L and I.
    Two types such as `P` and `POD` would be confused. Clevermate keeps its internal codes, so stored classes stay valid.
-2. **Many academies (step 9).** The engine keeps the configuration, students and coaches of one academy in shared memory. Two academies
+2. **Many academies (step 9, not in this project: see step 9 above).** The engine keeps the configuration, students and coaches of one academy in shared memory. Two academies
    at once would mix unless every run carries its own.
 3. **Live database.** Built and tested on throw-away databases only. Each migration reaches the live database only after the owner's OK.
 
@@ -69,7 +69,7 @@ Answered by the owner on 2026-12-16 (`DECISIONS.md`):
 | D1 | No setting says whether Sunday is a class day. | Add an on/off button "Regular classes on Sunday" (OFF = kept for tournaments, as today), and let each academy choose its weekly days off |
 | D2 | A level can be set to a Friday tournament today. | Remove it. A tournament on another day is added by hand |
 | D3 | Which Sunday tournament times are right? | 9 AM to 12 noon only (starts 9:00, 10:00, 11:00). The old academy's 10:00 / 11:00 / 1:30 PM are removed everywhere |
-| D4 | Stop before step 9, which changes the keys of live tables? | **Still open**: the answer was about closing times. The build stops there and asks again |
+| D4 | Stop before step 9, which changes the keys of live tables? | **Answered 2026-12-18: step 9 is not built here.** Clevermate is one academy; many academies belong to the multi-branch project |
 
 Correction to what this plan said before: only engine v2 leaves Sundays to tournaments. Engine v1 places regular classes on Sundays when
 the student and the coach are free then (27 of 619 in the recorded month). The button therefore has three states: **not pressed yet** = each
@@ -186,7 +186,7 @@ field in Settings → Opening hours.
 every page needs before it prints anything is loaded once at sign-in (`web/shared/basics.ts`).
 
 **Step 8, built:** setup wizard `/setup` and six templates (model: `docs/features/14_dynamic_academy_config.md` §3, migration
-`20261231236000_academy_setup.sql`). Creating an academy and inviting its owner belong to step 9.
+`20261231236000_academy_setup.sql`). Creating an academy and inviting its owner belong to the multi-branch project, not here.
 
 **Step 7e, built:** a new scan of web, engine and database; the eight fixed values still in use now follow the configuration (listed at the top of
 `CONFIG_COVERAGE.md`; migration `20261231237000_sunday_waiting_list.sql`).
@@ -224,7 +224,7 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
    nothing else. Done on the live database with the owner's OK (2026-12-18): 13 undone, 13 `change_set.undone` audit rows, nothing else
    changed. `npm run check:integrity` afterwards: every rule holds; FEATURE_MAP 400 ✅, 2 ⚠️ (I1, I2, open before). Next: the owner pushes and deploys the
    scheduler, then the web app; then `npm run check:integrity` again.
-4. Stop before step 9 and ask the owner.
+4. Step 9 (many academies) is not built here (owner, 2026-12-18): Clevermate is one academy; that work belongs to the multi-branch project.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 
