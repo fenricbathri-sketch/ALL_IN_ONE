@@ -145,12 +145,16 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['*', /^\/api\/security\/(overview|locks\/|recovery-email$)/],
     ['POST', /^\/api\/academy-config\/preview$/],
     ['PUT', /^\/api\/academy-config$/],
-    ['GET', /^\/api\/academy-config\/versions$/],
+    ['GET', /^\/api\/academy-config\/(versions(\/[^/]+)?|engine-rules)$/],
     ['*', /^\/api\/academy-setup$/],
     ['PUT', /^\/api\/coach-priority\//],
   ];
   const settingsApis = all.filter((r) => SETTINGS_APIS.some(([m, re]) => (m === '*' || m === r.method) && re.test(r.path)));
   check(`Every Settings API declares page lock "settings" (${settingsApis.length} routes)`, settingsApis.length >= 12 && settingsApis.every((r) => r.page === 'settings'), settingsApis.filter((r) => r.page !== 'settings').map((r) => `${r.method} ${r.path}`).join(', '));
+  // Dynamic academy (Part 9): a Coach is refused on every configuration route
+  const configRoutes = all.filter((r) => /^\/api\/academy-(config|setup)/.test(r.path));
+  check(`No configuration route is open to a Coach (${configRoutes.length} routes)`, configRoutes.length >= 8 && configRoutes.every((r) => r.auth === 'staff' || r.auth === 'super_admin'),
+    configRoutes.filter((r) => r.auth !== 'staff' && r.auth !== 'super_admin').map((r) => `${r.method} ${r.path}`).join(', '));
   // Force delete (owner 2026-12-04): Super Admin only on every route; the Force delete PIN itself is changed behind the Settings lock
   const force = all.filter((r) => r.path.startsWith('/api/force-delete/'));
   check(`Every Force delete route is Super Admin only (${force.length} routes)`, force.length >= 7 && force.every((r) => r.auth === 'super_admin'), force.filter((r) => r.auth !== 'super_admin').map((r) => `${r.method} ${r.path}`).join(', '));

@@ -10,6 +10,8 @@ from bench import golden_snapshot as golden
 from tests import made_up_academy as academy
 from tests.test_clevermate_profile import DAYS, cm, coach  # noqa: F401
 from tests.test_levels_and_types import build
+from tests.test_parallel_classes import at_once
+from app.engine.rule_engine import parse_time_to_minutes
 
 FOLDER = Path(__file__).resolve().parents[2] / "web" / "shared" / "academyTemplates"
 TEMPLATES = sorted(p.stem for p in FOLDER.glob("*.json"))
@@ -45,3 +47,18 @@ def test_a_template_builds_a_month(name, engine, cm):  # noqa: F811
     codes = {b["engine_code"]: b for b in doc["batch_types"]}
     regular = [c for c in res.scheduled_classes if c.batch_type in codes and not c.tournament]      # (a tournament has its own size)
     assert regular and all(len(c.student_ids) <= codes[c.batch_type]["max_size"] for c in regular)
+    # Part 9: the rules of the template hold in the month it builds (both engines)
+    most_a_day = doc["scheduling"].get("max_classes_per_student_per_day") or 1
+    a_day = Counter((sid, c.date) for c in regular for sid in c.student_ids)
+    assert max(a_day.values()) <= most_a_day, "a student over the classes a day"
+    hours = {DAYS[h["weekday"]]: (parse_time_to_minutes(h["opens"]), parse_time_to_minutes(h["closes"])) for h in doc["hours"] if h["is_open"]}
+    outside = [(c.day, c.time_slot) for c in regular if c.day not in hours
+               or not hours[c.day][0] <= parse_time_to_minutes(c.time_slot.split("–")[0].split("-")[0].strip()) < hours[c.day][1]]
+    assert not outside, f"classes outside the opening hours: {outside[:5]}"
+    rules = doc["coach_rules"]
+    at_one_time = 1 if rules["one_class_at_a_time"] else rules["max_parallel_classes"]
+    assert max(len(v) for v in at_once(regular).values()) <= at_one_time, "a coach over the classes at one time"
+    played = [c for c in res.scheduled_classes if c.tournament]
+    assert all(c.day == "Sunday" for c in played), "a tournament on another day than Sunday"
+    if not (doc["tournaments"]["enabled"] and doc["tournaments"]["sunday_enabled"]):
+        assert not played, "a tournament while the template has none"

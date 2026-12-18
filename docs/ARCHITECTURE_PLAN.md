@@ -327,6 +327,13 @@ v2, adapted to Clevermate's configuration and rules), switched by Settings → E
 proposals are change sets, an adapter writes the v1 records every page already reads. Speed work on today's engine (H1)
 comes first. Not multi-branch.
 
+### 5.x Academy configuration (dynamic academy, 2026-12)
+The academy describes itself in Settings → Academy setup and Engine rules (levels, batch types, opening windows, days off, coach rules,
+tournaments, monthly classes, timetable style, time zone, engine rules); the engine runs only from that document. The model:
+`features/14_dynamic_academy_config.md`; where each value is read: `reference/MAP_dynamic_config.md`; the checklist: `CONFIG_COVERAGE.md`.
+Clevermate's own settings are the template `web/shared/academyTemplates/clevermate_standard.json`, and the golden snapshot proves its answers
+are unchanged. Clevermate is one academy: separate data for several academies belongs to the multi-branch project (owner, 2026-12-18).
+
 ## 6. Frontend (`web/src`)
 
 ### 6.1 Pages (NAVIGATION.md + legacy pages)

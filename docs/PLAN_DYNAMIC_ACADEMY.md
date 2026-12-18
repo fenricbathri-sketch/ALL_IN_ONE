@@ -50,7 +50,7 @@ touches what the engine reads from the database: the scheduler tests on Postgres
 | 7 | Every page, route and endpoint (Part 10) | Row by row through the checklist, in groups, each group its own commit | No row says `not checked` |
 | 8 | Setup wizard and 6 templates (Part 5) | Six steps, each can be skipped | Every template builds a month without errors |
 | 9 ✗ | Many academies (Part 6) | **Not in this project (owner, 2026-12-18):** Clevermate is one academy; data for several academies belongs to the separate multi-branch project | — |
-| 10 | Final proof and docs (Parts 9, 10.3) | Hard-code guard, two-configuration tests, browser run over every page, docs | All suites green |
+| 10 ✅ (built, test pending) | Final proof and docs (Parts 9, 10.3) | Hard-code guard, two-configuration tests, browser run over every page, docs | All suites green |
 
 ## 4. Riskiest parts
 
@@ -225,6 +225,14 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
    changed. `npm run check:integrity` afterwards: every rule holds; FEATURE_MAP 400 ✅, 2 ⚠️ (I1, I2, open before). Next: the owner pushes and deploys the
    scheduler, then the web app; then `npm run check:integrity` again.
 4. Step 9 (many academies) is not built here (owner, 2026-12-18): Clevermate is one academy; that work belongs to the multi-branch project.
+5. **Step 10, built (2026-12-18), not tested yet.** The 75 `step 9` rows of `CONFIG_COVERAGE.md` are `not affected`, so no row is left
+   open. Each template's month is now also checked for classes a day, opening hours, classes at one time and Sunday-only tournaments
+   (`tests/test_templates.py`). The guards count golden-hour and tournament times too (`test_fixed_values.py`, `fixedValues.test.ts`). The
+   offline security suite covers every configuration route (no Coach, Settings PIN). The page walk (`web/.mockcheck/walk.js`) opens 42
+   pages with both academies. Docs: `ARCHITECTURE_PLAN.md` §5.x, `DEPLOYMENT.md`; the security matrix had no change. Not done, on purpose:
+   one test per route file with two configurations. The two-configuration proof is the golden snapshot, the template builds, the database
+   tests of the configuration and the page walk. Next: the owner gives `web/.mockcheck/STEP10_TEST.md` to Gemini (it includes the
+   leftover-check test); read `STEP10_REPORT.md`.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
 

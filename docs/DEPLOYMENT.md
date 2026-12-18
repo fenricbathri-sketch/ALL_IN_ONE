@@ -172,6 +172,7 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
 - **Dynamic academy, step 7a (2026-12-17).** Migration `20261231235000_time_zone.sql` (after 20261231234000): the functions and views that had India time written in them ask `public.academy_tz()`. No rows change: the setting already holds `Asia/Kolkata`. The engine needs the new package `tzdata` (in `scheduler/requirements.txt`; the Docker build installs it).
 - **Dynamic academy, step 8 (2026-12-17).** Migration `20261231236000_academy_setup.sql` (after 20261231235000): two new functions for the setup wizard. No rows change, so a correct report is empty. Nothing changes for Clevermate: its setup is done and it has students, so the wizard never opens and refuses to save.
 - **Dynamic academy, step 7e (2026-12-17).** Migration `20261231237000_sunday_waiting_list.sql` (after 20261231236000): the waiting list accepts Sunday where the academy teaches on Sundays. One wider rule and one function; no rows change, so a correct report is empty. Nothing changes for Clevermate.
+- **Dynamic academy, live (2026-12-18).** The migrations `20261231180000` to `20261231237000` were applied to the live database with the owner's OK, after a clean dry run (`PLAN_DYNAMIC_ACADEMY.md` §7). Still to do: deploy the scheduler, then the web app; until both are live, don't change engine settings, the golden hour or opening hours. Then `npm run check:integrity`.
 
 ## 6. Keeping the Railway bill under $0.50
 

@@ -57,6 +57,16 @@ def test_india_time_goes_with_the_time_zone_setting():
     assert count(r"Asia/Kolkata|\+05:30|\bIST\b") == INDIA_TIME
 
 
+
+def test_golden_hour_times_are_only_in_the_standard():
+    """The golden hour comes from engine_rules.golden_slots; engine v2's model keeps the standard as its default."""
+    assert count(r"\A(?:19:00|0?7:00 ?PM)\Z") == {STANDARD: 7, "config.py": 1, "engine_v2/prefs/models.py": 2}
+
+
+def test_tournament_start_times_are_only_in_the_standard():
+    """Sunday tournaments start at 9, 10 and 11 (owner, 2026-12-16), from tournaments.sunday_slots. The day stays Sunday: the owner's rule."""
+    assert count(r"\A(?:09:00|10:00|11:00|0?9:00 AM|10:00 AM|11:00 AM)\Z") == {STANDARD: 4, "config.py": 10, "engine/coach_availability_service.py": 1}
+
 LETTERS = {
     "academy_defaults.py": 9, "config.py": 11, "constants/batch_naming.py": 12,
     "engine/baseline_service.py": 1, "outputs/monthly_matrix_excel.py": 1,   # (Excel column G)

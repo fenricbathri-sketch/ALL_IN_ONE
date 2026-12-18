@@ -9,7 +9,7 @@ The work is done when no row says `not checked`.
 
 **Filled in on 2026-12-17 (step 7e), from the list "Depends on" and a new scan, not by opening each row.** `built` = every setting the row depends on is read
 from the configuration since the step named; it becomes `fixed` when the test report of that step is clean. **2026-12-18:** every `built` row is now
-`fixed`: the test of steps 4 to 8 and its two retests are clean (`web/.mockcheck/STEPS4_8_REPORT.md`, `STEPS4_8_RETEST_REPORT.md`, `STEPS4_8_RETEST2_REPORT.md`). `step 9` = one academy per database, which is step 9. **Owner, 2026-12-18:** step 9 is not built in Clevermate, which is one academy; those rows belong to the multi-branch project and stay as they are here.
+`fixed`: the test of steps 4 to 8 and its two retests are clean (`web/.mockcheck/STEPS4_8_REPORT.md`, `STEPS4_8_RETEST_REPORT.md`, `STEPS4_8_RETEST2_REPORT.md`). `step 9` = one academy per database, which is step 9. **Owner, 2026-12-18:** step 9 is not built in Clevermate, which is one academy; those 75 rows are `not affected` here (the multi-branch project's work).
 The new scan of the web code, the engine and all functions and rules of a migrated database found eight fixed values that were still in use, all changed in
 step 7e: two sentences with "12", the Sunday lock of make-up times, the weekday list of the waiting lists (page, server, database), start times four forms
 begin with, the name "Evening" of the availability button, and the weekdays in the engine's "first-choice time" proposals.
@@ -28,14 +28,14 @@ is Settings → Academy Configuration (step 6).
 
 **Hard-coded spots** — lines that name a batch type, level, day, time or time zone (`B:4` = 4 lines). A scan, not a verdict: some are labels that may stay.
 
-| Part of the checklist | Rows | Fixed | Not affected | Step 9 | Not checked |
-|---|---|---|---|---|---|
-| Pages, tabs, shared screens and code | 89 | 73 | 16 | 0 | 0 |
-| Web API routes and server code | 296 | 140 | 156 | 0 | 0 |
-| Scheduler endpoints | 153 | 91 | 62 | 0 | 0 |
-| Engine modules | 90 | 85 | 5 | 0 | 0 |
-| Database (2 tables came with step 4) | 138 | 62 | 1 | 75 | 0 |
-| **Total** | **766** | **451** | **240** | **75** | **0** |
+| Part of the checklist | Rows | Fixed | Not affected | Not checked |
+|---|---|---|---|---|
+| Pages, tabs, shared screens and code | 89 | 73 | 16 | 0 |
+| Web API routes and server code | 296 | 140 | 156 | 0 |
+| Scheduler endpoints | 153 | 91 | 62 | 0 |
+| Engine modules | 90 | 85 | 5 | 0 |
+| Database (2 tables came with step 4) | 138 | 62 | 76 | 0 |
+| **Total** | **766** | **451** | **315** | **0** |
 
 ## 1. Pages
 
@@ -960,7 +960,7 @@ From a database with all 94 migrations applied.
 |---|---|---|---|---|
 | DC1 | `academy_batch_types` | `academy_batch_types_code_check` | `((code = ANY (ARRAY['I', 'S', 'G'])))` | fixed (step 2: 1–50, or the academy's own types) |
 | DC2 | `academy_batch_types` | `academy_batch_types_engine_code_check` | `((engine_code = ANY (ARRAY['I', 'L', 'G'])))` | fixed (step 2: 1–50, or the academy's own types) |
-| DC3 | `academy_settings` | `academy_settings_id_check` | `((id = 1))` | step 9 (many academies) |
+| DC3 | `academy_settings` | `academy_settings_id_check` | `((id = 1))` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
 | DC4 | `batch_topics` | `batch_topics_level_number_check` | `(((level_number >= 1) AND (level_number <= 10)))` | fixed (step 2: 1–50, or the academy's own types) |
 | DC5 | `class_handovers` | `class_handovers_level_number_check` | `(((level_number IS NULL) OR ((level_number >= 1) AND (level_number <= 10))))` | fixed (step 2: 1–50, or the academy's own types) |
 | DC6 | `class_sessions` | `class_sessions_batch_type_v2` | `(((batch_type IS NULL) OR (batch_type = ANY (ARRAY['I', 'S', 'G', 'L']))))` | fixed (step 2: 1–50, or the academy's own types) |
@@ -987,12 +987,12 @@ From a database with all 94 migrations applied.
 | DF2 | `public.academy_config_errors` | batch type letters, levels 1–10, Sunday / tournaments | fixed (step 2, 4) |
 | DF3 | `public.academy_config_impact` | batch type letters, weekday, time zone, Sunday / tournaments | fixed (step 2, 4, 7a) |
 | DF4 | `public.academy_config_json` | Sunday / tournaments, single academy row | fixed (step 4); step 9 (many academies) |
-| DF5 | `public.academy_config_preview` | single academy row | step 9 (many academies) |
+| DF5 | `public.academy_config_preview` | single academy row | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
 | DF6 | `public.academy_config_save` | Sunday / tournaments, single academy row | fixed (step 4); step 9 (many academies) |
-| DF7 | `public.app_owner_id` | single academy row | step 9 (many academies) |
+| DF7 | `public.app_owner_id` | single academy row | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
 | DF8 | `public.att_today` | time zone | fixed (step 7a) |
 | DF9 | `public.attendance_review` | time zone | fixed (step 7a) |
-| DF10 | `public.availability_errors` | single academy row | step 9 (many academies) |
+| DF10 | `public.availability_errors` | single academy row | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
 | DF11 | `public.coach_attendance_sync` | batch type letters | fixed (step 2) |
 | DF12 | `public.coach_depart` | time zone | fixed (step 7a) |
 | DF13 | `public.coach_priority_op` | time zone | fixed (step 7a) |
@@ -1002,7 +1002,7 @@ From a database with all 94 migrations applied.
 | DF17 | `public.compensation_timings_ok` | Sunday / tournaments | fixed (step 4) |
 | DF18 | `public.contact_errors` | time zone | fixed (step 7a) |
 | DF19 | `public.demo_seed` | batch type letters, time zone | fixed (step 2, 7a) |
-| DF20 | `public.engine_config_json` | single academy row | step 9 (many academies) |
+| DF20 | `public.engine_config_json` | single academy row | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
 | DF21 | `public.engine_event_capture` | time zone | fixed (step 7a) |
 | DF22 | `public.engine_event_record` | time zone | fixed (step 7a) |
 | DF23 | `public.fees_record_payment` | time zone | fixed (step 7a) |
@@ -1010,10 +1010,10 @@ From a database with all 94 migrations applied.
 | DF25 | `public.fide_history_add` | time zone | fixed (step 7a) |
 | DF26 | `public.ist_today` | time zone | fixed (step 7a) |
 | DF27 | `public.level_history_backfill` | levels 1–10, time zone | fixed (step 2, 7a) |
-| DF28 | `public.live_version` | single academy row | step 9 (many academies) |
+| DF28 | `public.live_version` | single academy row | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
 | DF29 | `public.next_clevermate_id` | batch type letters | fixed (step 2) |
 | DF30 | `public.records_save` | time zone | fixed (step 7a) |
-| DF31 | `public.scheduler_required_classes` | single academy row | step 9 (many academies) |
+| DF31 | `public.scheduler_required_classes` | single academy row | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
 | DF32 | `public.student_break_recorded` | time zone | fixed (step 7a) |
 | DF33 | `public.student_class_statuses` | time zone | fixed (step 7a) |
 | DF34 | `public.student_converted` | batch type letters | fixed (step 2) |
@@ -1036,73 +1036,73 @@ From a database with all 94 migrations applied.
 
 | # | Table | Primary key today | Status |
 |---|---|---|---|
-| DT1 | `app_private.purge_snapshots` | `–` | step 9 (many academies) |
-| DT2 | `public.academies` | `(id)` | step 9 (many academies) |
-| DT3 | `public.academy_batch_types` | `(code)` | step 9 (many academies) |
-| DT4 | `public.academy_config_versions` | `(version)` | step 9 (many academies) |
-| DT5 | `public.academy_hours` | `(weekday)` | step 9 (many academies) |
-| DT6 | `public.academy_logo` | `(id)` | step 9 (many academies) |
-| DT7 | `public.app_secrets` | `(key)` | step 9 (many academies) |
-| DT8 | `public.attendance_audit` | `(id)` | step 9 (many academies) |
-| DT9 | `public.attendance_request_students` | `(request_id, student_id)` | step 9 (many academies) |
-| DT10 | `public.audit_logs` | `(id)` | step 9 (many academies) |
-| DT11 | `public.batch_students` | `(batch_id, student_id)` | step 9 (many academies) |
-| DT12 | `public.batch_topics` | `(id)` | step 9 (many academies) |
-| DT13 | `public.batches` | `(id)` | step 9 (many academies) |
-| DT14 | `public.class_session_students` | `(session_id, student_id)` | step 9 (many academies) |
-| DT15 | `public.coach_level_priority` | `(level, profile_id)` | step 9 (many academies) |
-| DT16 | `public.coach_month_baselines` | `(coach_id, month)` | step 9 (many academies) |
-| DT17 | `public.coach_profiles` | `(user_id)` | step 9 (many academies) |
-| DT18 | `public.coach_scheduling` | `(profile_id)` | step 9 (many academies) |
-| DT19 | `public.curriculum_levels` | `(level_number)` | step 9 (many academies) |
-| DT20 | `public.curriculum_state` | `(id)` | step 9 (many academies) |
-| DT21 | `public.curriculum_topics` | `(id)` | step 9 (many academies) |
-| DT22 | `public.curriculum_versions` | `(version)` | step 9 (many academies) |
-| DT23 | `public.dashboard_links` | `(slot)` | step 9 (many academies) |
-| DT24 | `public.engine_event_repairs` | `(event_id)` | step 9 (many academies) |
-| DT25 | `public.engine_events` | `(id)` | step 9 (many academies) |
-| DT26 | `public.engine_moves` | `(id)` | step 9 (many academies) |
-| DT27 | `public.engine_policy` | `(id)` | step 9 (many academies) |
-| DT28 | `public.engine_waiting_list` | `(id)` | step 9 (many academies) |
-| DT29 | `public.fee_audit` | `(id)` | step 9 (many academies) |
-| DT30 | `public.force_pin_attempts` | `(id)` | step 9 (many academies) |
-| DT31 | `public.level_names` | `(name)` | step 9 (many academies) |
-| DT32 | `public.level_tournament_targets` | `(level_number)` | step 9 (many academies) |
-| DT33 | `public.live_counters` | `(name)` | step 9 (many academies) |
-| DT34 | `public.mail_settings` | `(id)` | step 9 (many academies) |
-| DT35 | `public.owner_pin_resets` | `(id)` | step 9 (many academies) |
-| DT36 | `public.page_locks` | `(page_key)` | step 9 (many academies) |
-| DT37 | `public.page_unlock_sessions` | `(id)` | step 9 (many academies) |
-| DT38 | `public.password_check_attempts` | `(id)` | step 9 (many academies) |
-| DT39 | `public.pin_attempts` | `(id)` | step 9 (many academies) |
-| DT40 | `public.pin_recovery_tokens` | `(id)` | step 9 (many academies) |
-| DT41 | `public.private_notes` | `(user_id)` | step 9 (many academies) |
-| DT42 | `public.purged_identities` | `(id)` | step 9 (many academies) |
-| DT43 | `public.recovery_contacts` | `(profile_id)` | step 9 (many academies) |
-| DT44 | `public.schedule_clash_cards` | `(id)` | step 9 (many academies) |
-| DT45 | `public.security_audit` | `(id)` | step 9 (many academies) |
-| DT46 | `public.student_code_reissues` | `(old_code)` | step 9 (many academies) |
-| DT47 | `public.student_fide_ids` | `(student_id)` | step 9 (many academies) |
-| DT48 | `public.student_id_counters` | `(batch_type, level)` | step 9 (many academies) |
-| DT49 | `public.student_level_history` | `(id)` | step 9 (many academies) |
-| DT50 | `public.student_time_prefs` | `(student_id)` | step 9 (many academies) |
-| DT51 | `public.student_topic_marks` | `(id)` | step 9 (many academies) |
-| DT52 | `public.syllabus_history` | `(id)` | step 9 (many academies) |
-| DT53 | `public.syllabuses` | `(id)` | step 9 (many academies) |
-| DT54 | `public.tournament_students` | `(tournament_id, student_id)` | step 9 (many academies) |
-| DT55 | `public.user_display_prefs` | `(user_id)` | step 9 (many academies) |
-| DT56 | `scheduler.absolute_baselines` | `(id)` | step 9 (many academies) |
-| DT57 | `scheduler.active_metadata` | `(key)` | step 9 (many academies) |
-| DT58 | `scheduler.activity_log` | `(id)` | step 9 (many academies) |
-| DT59 | `scheduler.assignments_layer` | `(id)` | step 9 (many academies) |
-| DT60 | `scheduler.batches` | `(batch_id)` | step 9 (many academies) |
-| DT61 | `scheduler.coach_rules` | `(id)` | step 9 (many academies) |
-| DT62 | `scheduler.data_version` | `(id)` | step 9 (many academies) |
-| DT63 | `scheduler.deleted_records` | `(record_id)` | step 9 (many academies) |
-| DT64 | `scheduler.engine_shadow_runs` | `(id)` | step 9 (many academies) |
-| DT65 | `scheduler.exception_records` | `(id)` | step 9 (many academies) |
-| DT66 | `scheduler.historical_coaches` | `(coach_name)` | step 9 (many academies) |
-| DT67 | `scheduler.schedules` | `(schedule_id)` | step 9 (many academies) |
-| DT68 | `scheduler.student_prefs` | `(student_id)` | step 9 (many academies) |
+| DT1 | `app_private.purge_snapshots` | `–` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT2 | `public.academies` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT3 | `public.academy_batch_types` | `(code)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT4 | `public.academy_config_versions` | `(version)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT5 | `public.academy_hours` | `(weekday)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT6 | `public.academy_logo` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT7 | `public.app_secrets` | `(key)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT8 | `public.attendance_audit` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT9 | `public.attendance_request_students` | `(request_id, student_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT10 | `public.audit_logs` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT11 | `public.batch_students` | `(batch_id, student_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT12 | `public.batch_topics` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT13 | `public.batches` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT14 | `public.class_session_students` | `(session_id, student_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT15 | `public.coach_level_priority` | `(level, profile_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT16 | `public.coach_month_baselines` | `(coach_id, month)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT17 | `public.coach_profiles` | `(user_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT18 | `public.coach_scheduling` | `(profile_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT19 | `public.curriculum_levels` | `(level_number)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT20 | `public.curriculum_state` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT21 | `public.curriculum_topics` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT22 | `public.curriculum_versions` | `(version)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT23 | `public.dashboard_links` | `(slot)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT24 | `public.engine_event_repairs` | `(event_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT25 | `public.engine_events` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT26 | `public.engine_moves` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT27 | `public.engine_policy` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT28 | `public.engine_waiting_list` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT29 | `public.fee_audit` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT30 | `public.force_pin_attempts` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT31 | `public.level_names` | `(name)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT32 | `public.level_tournament_targets` | `(level_number)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT33 | `public.live_counters` | `(name)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT34 | `public.mail_settings` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT35 | `public.owner_pin_resets` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT36 | `public.page_locks` | `(page_key)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT37 | `public.page_unlock_sessions` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT38 | `public.password_check_attempts` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT39 | `public.pin_attempts` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT40 | `public.pin_recovery_tokens` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT41 | `public.private_notes` | `(user_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT42 | `public.purged_identities` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT43 | `public.recovery_contacts` | `(profile_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT44 | `public.schedule_clash_cards` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT45 | `public.security_audit` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT46 | `public.student_code_reissues` | `(old_code)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT47 | `public.student_fide_ids` | `(student_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT48 | `public.student_id_counters` | `(batch_type, level)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT49 | `public.student_level_history` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT50 | `public.student_time_prefs` | `(student_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT51 | `public.student_topic_marks` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT52 | `public.syllabus_history` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT53 | `public.syllabuses` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT54 | `public.tournament_students` | `(tournament_id, student_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT55 | `public.user_display_prefs` | `(user_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT56 | `scheduler.absolute_baselines` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT57 | `scheduler.active_metadata` | `(key)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT58 | `scheduler.activity_log` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT59 | `scheduler.assignments_layer` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT60 | `scheduler.batches` | `(batch_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT61 | `scheduler.coach_rules` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT62 | `scheduler.data_version` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT63 | `scheduler.deleted_records` | `(record_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT64 | `scheduler.engine_shadow_runs` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT65 | `scheduler.exception_records` | `(id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT66 | `scheduler.historical_coaches` | `(coach_name)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT67 | `scheduler.schedules` | `(schedule_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
+| DT68 | `scheduler.student_prefs` | `(student_id)` | not affected (one academy; many academies belong to the multi-branch project, owner 2026-12-18) |
 | DT69 | `public.academy_slot_windows` | `(academy_id, weekday, name)` | fixed (has `academy_id`, step 4b) |
 | DT70 | `public.academy_engine_rules` | `(academy_id, key)` | fixed (has `academy_id`, step 4c) |

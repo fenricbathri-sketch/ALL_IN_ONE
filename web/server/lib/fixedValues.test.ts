@@ -36,6 +36,17 @@ test('no fixed list of levels', () => {
   assert.deepEqual(count(/\[1, 2, 3, 4, 5, 6, 7, 8, 9|[lL]evels? 1 ?(–|-|to|→) ?10/g), {});
 });
 
+test('golden hour and tournament times: only as the first value of a form (the engine reads the configuration)', () => {
+  assert.deepEqual(count(/'(19:00|0?7:00 ?PM)'|"(19:00|0?7:00 ?PM)"/g), {
+    'src/features/absences/TournamentsPanel.tsx': 2,   // a new tournament class by hand starts there until the owner changes it
+    'src/features/schedule/WaitingLists.tsx': 1,       // when the configuration offers no start time at all
+  });
+  assert.deepEqual(count(/'(09:00|10:00|11:00)'|"(09:00|10:00|11:00)"/g), {
+    'src/features/settings/academySetup/HoursCard.tsx': 1,
+    'src/features/settings/academySetup/TournamentsCard.tsx': 1,
+  });
+});
+
 test('India time: only the standard of the time zone setting (the code asks shared/zone.ts)', () => {
   assert.deepEqual(count(/Asia\/Kolkata|330 \* 60_000|5\.5 \* 3600_000|\+05:30/g), INDIA_TIME);
 });
