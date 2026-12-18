@@ -213,6 +213,12 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
    only `version` changed, every other line new, with today's values (week starts Monday, Sunday classes `null` = as today, style
    `build`, one class at a time). Settings would refuse nothing. Next: the owner's OK to apply (`npm run db:migrate`), then deploy the
    scheduler, then the web app, then `npm run check:integrity`.
+   **Applied to the live database (2026-12-18, owner's OK):** all 11 files `done`; a dry run afterwards finds nothing left. Integrity check right
+   after (old scheduler and web still deployed): the live academy has 0 current students and no published month; every database rule passes;
+   FEATURE_MAP 400 ✅, 2 ⚠️ (I1, I2). Two engine ↔ Clevermate findings, all dated 2026-12-15 (the day the old data was deleted), not from these
+   migrations: 9 students the engine marks as left without a Student left record, 13 changes shown as applied whose classes the engine no
+   longer holds. `npm run repair:engine-sync` says "repair by hand" for both; waiting for the owner. Next: the owner pushes and deploys the
+   scheduler, then the web app; then `npm run check:integrity` again.
 4. Stop before step 9 and ask the owner.
 
 **Measured for step 4: what happens on a closed weekday today** (made-up academy, January published, then the weekday closed, February built)
