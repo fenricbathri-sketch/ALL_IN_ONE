@@ -5,6 +5,7 @@ import { engine, EngineClass, EffectiveSchedule } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { addDays, monthOf, slotMinutes, weekStart } from './shared';
+import { levelsInText, levelText } from '../../../shared/levels';
 
 /** Week: coaches × days for the week containing `date` (read-only overview; edit in the Day Planner). */
 export const WeekView: React.FC<{ date: string; onDate: (d: string) => void; onOpenDay: (d: string) => void }> = ({ date, onDate, onOpenDay }) => {
@@ -64,7 +65,7 @@ export const WeekView: React.FC<{ date: string; onDate: (d: string) => void; onO
                             {list.map((c) => (
                               <div key={c.class_id} className="rounded border border-border bg-surface-muted px-1.5 py-1" title={c.student_names.map((n, i) => `${n} (${c.student_ids[i]})`).join(', ')}>
                                 <div className="font-medium text-fg">{c.time_slot}</div>
-                                <div className="text-fg-muted truncate">{c.batch_name || c.student_level} · {c.student_ids.length}</div>
+                                <div className="text-fg-muted truncate">{c.batch_name ? levelsInText(c.batch_name) : levelText(c.student_level)} · {c.student_ids.length}</div>
                               </div>
                             ))}
                           </td>

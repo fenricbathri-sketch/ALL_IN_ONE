@@ -91,9 +91,9 @@ export const HoursCard: React.FC<SetupCard> = ({ draft, up, err }) => {
               <summary className="py-1 text-xs text-fg-muted cursor-pointer">{w.batch_types.length || w.levels.length ? 'Only for some batch types or levels' : 'Open for every batch type and level'}</summary>
               <div className="mt-2 space-y-2">
                 <p className="text-xs text-fg-muted">Choose who may use this window. Nothing chosen = all.</p>
-                <Chips label={`${w.name}: batch types`} value={w.batch_types} onChange={(v) => edit(i, { batch_types: v })}
+                <Chips<string> label={`${w.name}: batch types`} value={w.batch_types} onChange={(v) => edit(i, { batch_types: v })}
                   options={draft.batch_types.filter((b) => b.active !== false).map((b) => ({ id: b.code, name: b.name || b.code }))} />
-                <Chips label={`${w.name}: levels`} value={w.levels} onChange={(v) => edit(i, { levels: v })}
+                <Chips<number> label={`${w.name}: levels`} value={w.levels} onChange={(v) => edit(i, { levels: v })}
                   options={draft.levels.filter((l) => l.active).map((l) => ({ id: l.number, name: levelCode(l.number) }))} />
               </div>
             </details>

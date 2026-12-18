@@ -4,6 +4,7 @@ import { Badge, Button, Input } from '../../components/ui';
 import type { EngineClass } from './engineApi';
 import { BatchTypeName } from '../academy/batchTypes';
 import { academyToday } from '../../../shared/zone';
+import { levelText } from '../../../shared/levels';
 
 export const pad2 = (n: number) => String(n).padStart(2, '0');
 /** Today at the academy. */
@@ -66,7 +67,7 @@ export const DatePicker: React.FC<{ value: string; onChange: (d: string) => void
 
 export const ClassChips: React.FC<{ c: EngineClass }> = ({ c }) => (
   <div className="flex flex-wrap gap-1">
-    <Badge tone="primary">{c.student_level}</Badge>
+    <Badge tone="primary">{levelText(c.student_level)}</Badge>
     <Badge><BatchTypeName code={c.batch_type} /></Badge>
     {(c.is_tournament || c.tournament) && <Badge tone="warning"><Trophy className="w-3 h-3" aria-hidden /> {c.tournament?.label || 'Tournament'}</Badge>}
     {c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : null}

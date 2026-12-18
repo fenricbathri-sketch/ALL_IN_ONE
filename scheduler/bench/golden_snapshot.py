@@ -983,14 +983,9 @@ def pack(answers: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
 def _hold_the_real_day() -> None:
     """Two answers name the computer's real day instead of the pinned clock's (a break's applied_on, the day completed classes are
     counted to). They get the day of the recording, so the snapshot is the same on every later day."""
-    from app.routers import master, month_plans
+    from app.engine import clock
     day = date.fromisoformat(os.environ["GOLDEN_DAY"])          # (main() gives it to every case)
-
-    class RecordedDay(date):
-        @classmethod
-        def today(cls) -> date:
-            return day
-    master.date = month_plans.date = RecordedDay
+    clock.real_today = lambda: day
 
 
 def load_snapshot() -> Dict[str, Any]:

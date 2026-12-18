@@ -24,6 +24,7 @@ import { useUrlState } from '../../lib/navigation';
 import { useAcademyConfig } from '../academy/api';
 import { BatchTypeName, useBatchTypes } from '../academy/batchTypes';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { levelsInText } from '../../../shared/levels';
 import { StudentName } from '../students/StudentPanel';
 import { CoachName } from '../coaches/CoachPanel';
 import { useCoaches } from './lookups';
@@ -240,7 +241,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="font-semibold text-fg flex items-center gap-1"><GripVertical className="w-3.5 h-3.5 text-fg-subtle cursor-grab shrink-0" /> <CoachName name={c.coach_name} /></div>
-                                <div className="text-xs text-fg-muted truncate">{c.batch_name || '—'}</div>
+                                <div className="text-xs text-fg-muted truncate">{levelsInText(c.batch_name) || '—'}</div>
                               </div>
                               <div className="flex flex-col items-end gap-1"><ClassChips c={c} /><ClassMarkers c={c} onReverted={reload} /></div>
                             </div>

@@ -134,7 +134,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
                         <td className="p-2 whitespace-nowrap">{c.day?.slice(0, 3)} {c.date.slice(5)}</td>
                         <td className="whitespace-nowrap">{c.time_slot} <ClassMarkers c={c} onReverted={reload} /></td>
                         <td className="font-medium"><CoachName name={c.coach_name} /></td>
-                        <td>{c.student_level} · <BatchTypeName code={c.batch_type} /></td>
+                        <td>{levelText(c.student_level)} · <BatchTypeName code={c.batch_type} /></td>
                         <td className="text-right pr-3 tabular-nums">{c.student_ids.length}</td>
                         <td className="text-fg-muted max-w-xs"><StudentNames people={c.student_names.map((n, i) => ({ code: c.student_ids[i], label: `${displayStudentName(n)} (${c.student_ids[i]})`, after: c.compensation_for?.[c.student_ids[i]] ? ' C' : '' }))} /></td>
                         <td>{c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : <span className="text-success-700 inline-flex items-center gap-1 text-xs"><CheckCircle2 className="w-3.5 h-3.5" /> Compatible</span>}</td>
@@ -182,7 +182,7 @@ const Board: React.FC<{
                 className="text-left rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs cursor-grab hover:bg-surface-muted"
               >
                 <div className="font-medium">{c.time_slot} · <CoachName name={c.coach_name} /> <ClassMarkers c={c} /></div>
-                <div className="text-fg-muted">{c.student_level} · <BatchTypeName code={c.batch_type} /> · {c.student_ids.length}</div>
+                <div className="text-fg-muted">{levelText(c.student_level)} · <BatchTypeName code={c.batch_type} /> · {c.student_ids.length}</div>
               </button>
             ))}
           </div>

@@ -46,6 +46,10 @@ export const levelText = (text: string | null | undefined): string => {
   return m ? levelLabel(m[1]) : text ?? '';
 };
 
+/** A text with levels in it ("POD Level 3 Batch 1", a batch's name): each "Level 3" as levelLabel shows it. Only while names are shown. */
+export const levelsInText = (text: string | null | undefined): string =>
+  byName ? String(text ?? '').replace(/\bLevel (\d{1,2})\b/g, (_, n: string) => levelLabel(n)) : text ?? '';
+
 /** The level a rating belongs to, by the levels' own ranges (an open end counts as no limit); null when no range fits. */
 export function levelForRating(levels: { number: number; active: boolean; rating_min?: number | null; rating_max?: number | null }[], rating: number | null): number | null {
   if (rating === null || !Number.isFinite(rating)) return null;

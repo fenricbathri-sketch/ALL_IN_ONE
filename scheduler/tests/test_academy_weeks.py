@@ -49,3 +49,14 @@ def test_files_and_messages_show_the_name_of_a_level():
     finally:
         level_names.set_from({})
     assert level_names.shown("Level 3") == "Level 3"
+
+
+def test_the_rule_book_names_the_academys_week():
+    """The sentence of the weekly limit; the standard's is also in the golden snapshot."""
+    from app.engine.reason_text import type_words
+    from app.engine_v2.rules import BY_ID
+    for first, words in ((0, "Monday to Sunday"), (6, "Sunday to Saturday")):
+        doc = document()
+        doc["basics"] = {**(doc.get("basics") or {}), "week_starts_on": first}
+        said = type_words(BY_ID["COACH_WEEKLY_CAP"].sentence, build_clevermate_config(doc, academy.coaches()))
+        assert said == f"A new class never takes a coach over their weekly limit, {words} (H9 upgrade 9)."

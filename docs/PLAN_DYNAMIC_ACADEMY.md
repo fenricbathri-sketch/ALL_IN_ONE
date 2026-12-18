@@ -193,8 +193,10 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
 
 **Continue here (steps 0 to 8 are built, 2026-12-17):**
 
-1. Read `web/.mockcheck/STEPS4_8_REPORT.md` (Gemini; the prompt is `STEPS4_8_TEST.md` beside it): the whole suites for 4a to 8, among them
-   the scheduler tests on Postgres and the browser check of the new pages. None of this has been run yet. Fix what it found before anything else.
+1. Done (2026-12-18): `web/.mockcheck/STEPS4_8_REPORT.md`. Every built month identical; golden snapshot 530 of 547 (16 answers with the real
+   date, one reworded rule), scheduler tests SQLite 982 passed 4 failed, Postgres 970 passed 3 failed, KPI gate, offline security 57, unit 255,
+   database 417 and `dynamicConfig` 9 passed, lint 6 errors, browser: one page too wide and levels by number on four schedule views. All fixed
+   (the list: `web/.mockcheck/egm_lite_checklist.md`). Next: read `web/.mockcheck/STEPS4_8_RETEST_REPORT.md` (prompt `STEPS4_8_RETEST.md`).
 2. When the report is clean, turn `built` into `fixed` in `CONFIG_COVERAGE.md`.
 3. Dry run of the migrations `20261231180000` to `20261231237000` on the live database, with the owner's OK.
 4. Stop before step 9 and ask the owner.

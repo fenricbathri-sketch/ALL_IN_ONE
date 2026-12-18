@@ -493,7 +493,7 @@ RULES: List[Rule] = [
          sentence="A new class never makes a coach teach more classes back to back than their limit (H9 upgrade 9)."),
     Rule("COACH_WEEKLY_CAP", "Coach's classes a week", "coach", "hard", WITH_REASON, _weekly,
          lambda f: f"{f['coach']} already has {f['count']} classes in the week of {f['week']} (most {f['max']}).", applies_to="new_class",
-         sentence="A new class never takes a coach over their weekly limit, counted in the academy's weeks (H9 upgrade 9)."),
+         sentence="A new class never takes a coach over their weekly limit, {week} (H9 upgrade 9)."),
     Rule("COACH_PREFERRED_HOURS", "Coach's preferred timing", "coach", "soft", WITH_REASON, _preferred_hours,
          lambda f: f"{f['when']} is outside {f['coach']}'s preferred timing (inside their general availability).",
          applies_to="new_class", sentence="Preferred timing is used first; general availability is allowed."),

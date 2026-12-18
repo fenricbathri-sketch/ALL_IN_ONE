@@ -37,6 +37,7 @@ import { useLatest } from '../../lib/useLatest';
 import { useBatchTypes } from '../academy/batchTypes';
 import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
 import { daysIntoWeek } from '../../../shared/week';
+import { levelText } from '../../../shared/levels';
 
 type SectionId = 'schedule' | AbsenceSection | 'students' | 'compensation' | 'vacant';
 const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' | 'compensation' | 'vacant' }[] = [
@@ -440,7 +441,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                 {filterBtn('info', 'For your info', counts.fyi ?? 0, 'text-fg-muted')}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{chips.level.map((x) => <option key={x}>{x}</option>)}</Select>
+                <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{chips.level.map((x) => <option key={x} value={x}>{levelText(x)}</option>)}</Select>
                 <Select aria-label="Batch type" className="w-auto" value={btype} onChange={(e) => setBtype(e.target.value)}><option value="">All batch types</option>{chips.type.map((x: string) => <option key={x} value={x}>{types.name(x)}</option>)}</Select>
                 <Select aria-label="Coach" className="w-auto" value={coach} onChange={(e) => setCoach(e.target.value)}><option value="">All coaches</option>{chips.coach.map((x) => <option key={x}>{x}</option>)}</Select>
                 <Select aria-label="Week" className="w-auto" value={weekChip} onChange={(e) => setWeekChip(e.target.value)}><option value="">All weeks</option>{chips.week.map((w) => <option key={w} value={w}>Week {w}</option>)}</Select>

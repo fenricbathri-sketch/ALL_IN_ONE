@@ -16,7 +16,7 @@ import { CoachName } from '../../coaches/CoachPanel';
 import { BatchTypeName } from '../../academy/batchTypes';
 import { useCoaches } from '../lookups';
 import { StudentName, StudentNames } from '../../students/StudentPanel';
-import { levelText } from '../../../../shared/levels';
+import { levelsInText, levelText } from '../../../../shared/levels';
 
 export type MoreId = 'issues' | 'deleted_classes' | 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge' | 'trainer';
 export const MORE_TITLES: Record<MoreId, string> = {
@@ -148,9 +148,9 @@ const DeletedClasses: React.FC<{ month: string; onChanged: () => void }> = ({ mo
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <span>
                         <span className="font-medium">{r.date} · {r.time_slot}</span> · <CoachName name={r.coach_name} />
-                        {r.student_level ? <> · <Badge>{r.student_level}</Badge></> : null}
+                        {r.student_level ? <> · <Badge>{levelText(r.student_level)}</Badge></> : null}
                         {r.batch_type ? <> <Badge><BatchTypeName code={r.batch_type} /></Badge></> : null}
-                        {r.batch_name ? <span className="text-fg-muted"> · {r.batch_name}</span> : null}
+                        {r.batch_name ? <span className="text-fg-muted"> · {levelsInText(r.batch_name)}</span> : null}
                         <span className="block">
                           <StudentNames people={r.student_ids.map((sid) => ({ id: sid, label: name(sid) }))} empty={<span className="text-fg-muted">No students</span>} />
                         </span>
@@ -308,7 +308,7 @@ const Smart: React.FC<{ month: string }> = ({ month }) => {
                 {(o.student_names || []).length > 0 && <div className="text-xs text-fg">Students: <StudentNames people={(o.student_names as string[]).map((n, i) => ({ code: o.student_ids?.[i], label: n }))} /></div>}
                 <div className="text-fg-muted">{o.suggestion || o.impact_summary}</div>
                 <div className="text-xs text-fg-muted">
-                  {o.student_level} · <BatchTypeName code={o.batch_type} /> · {o.student_count ?? (o.student_ids || []).length} students
+                  {levelText(o.student_level)} · <BatchTypeName code={o.batch_type} /> · {o.student_count ?? (o.student_ids || []).length} students
                   {o.potential_seats_saved ? ` · saves ${o.potential_seats_saved} seats` : ''}{o.requires_confirmation ? ' · needs your OK' : ''}
                 </div>
               </li>
@@ -333,7 +333,7 @@ const Merge: React.FC<{ month: string }> = ({ month }) => {
           <ul className="divide-y divide-border text-sm">
             {rows.map((o, i) => (
               <li key={i} className={cx('py-2')}>
-                <div className="font-medium">{o.date} {String(o.time_slot).split('-')[0]} · <CoachName name={o.coach_name} /> · {o.student_level} <BatchTypeName code={o.batch_type} /></div>
+                <div className="font-medium">{o.date} {String(o.time_slot).split('-')[0]} · <CoachName name={o.coach_name} /> · {levelText(o.student_level)} <BatchTypeName code={o.batch_type} /></div>
                 <div className="text-fg-muted">{o.suggestion}</div>
                 {o.potential_seats_saved ? <div className="text-xs text-fg-muted">Would free {o.potential_seats_saved} seat(s)</div> : null}
               </li>

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyBasics, applyBasicsOf, hasTournaments } from '../../shared/basics';
-import { levelCode, levelForRating, levelLabel, levelText, levelTitle, showsLevelNames } from '../../shared/levels';
+import { levelCode, levelForRating, levelLabel, levelsInText, levelText, levelTitle, showsLevelNames } from '../../shared/levels';
 import { dateOfRule, weekStart, weekWords } from '../../shared/week';
 import { academyZone } from '../../shared/zone';
 
@@ -16,6 +16,7 @@ test('the Clevermate standard prints everything as before', () => {
   assert.deepEqual([levelLabel(3), levelLabel(3, 'Tactics Starter'), levelLabel(3, 'Tactics Starter', ' – '), levelCode(3), levelTitle(3, 'Tactics Starter'), levelText('Level 3')],
     ['Level 3', 'Level 3 · Tactics Starter', 'Level 3 – Tactics Starter', 'L3', 'L3 - Tactics Starter', 'Level 3']);
   assert.deepEqual([levelLabel('—'), levelCode(null), levelText(null)], ['Level —', '—', '']);
+  assert.equal(levelsInText('POD Level 3 Batch 1'), 'POD Level 3 Batch 1');
   assert.deepEqual([academyZone(), hasTournaments(), showsLevelNames(), weekWords()], ['Asia/Kolkata', true, false, 'Monday–Sunday']);
   assert.deepEqual(['2026-03-09', '2026-03-15'].map(weekStart), ['2026-03-09', '2026-03-09']);
 });
@@ -25,6 +26,8 @@ test('levels by name; a level without a name keeps its number; the short name is
   assert.deepEqual([levelLabel(1), levelLabel(1, 'Starter'), levelTitle(2, 'Club'), levelText('Level 2'), levelText('Basic 1'), levelLabel(7)],
     ['Beginner', 'Starter', 'Club', 'Club', 'Basic 1', 'Level 7']);
   assert.deepEqual([levelCode(1), levelCode(2)], ['BEG', 'L2']);
+  assert.deepEqual([levelsInText('POD Level 1 Batch 2'), levelsInText('Level 2 · Level 7'), levelsInText('Level 12'), levelsInText(null)],
+    ['POD Beginner Batch 2', 'Club · Level 7', 'Level 12', '']);
 });
 
 test('a week that starts on Sunday or Saturday', () => {

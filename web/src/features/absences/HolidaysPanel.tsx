@@ -12,6 +12,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, Spinner, StrictCo
 import type { Column } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { displayCoachName } from '../../../shared/names';
+import { levelsInText, levelText } from '../../../shared/levels';
 import { Holiday, HolidayPlanClass, changeSets, clock12, holidays, shortDate } from './api';
 import { todayISO } from '../schedule/shared';
 import { StudentName } from '../students/StudentPanel';
@@ -184,7 +185,7 @@ const PlanView: React.FC<{ preview: Preview; onApply: () => void; onDiscard: () 
             <li key={c.class_id} className="px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{shortDate(c.date)} {clock12(c.time_slot)}</span>
-                <span className="text-fg-muted">{displayCoachName(c.coach)} · {c.batch_name || c.student_level}</span>
+                <span className="text-fg-muted">{displayCoachName(c.coach)} · {c.batch_name ? levelsInText(c.batch_name) : levelText(c.student_level)}</span>
                 {c.is_tournament && <Badge tone="warning"><Trophy className="w-3 h-3" aria-hidden /> Tournament</Badge>}
                 <Badge>{c.students.length} student{c.students.length === 1 ? '' : 's'}</Badge>
               </div>

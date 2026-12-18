@@ -43,5 +43,5 @@ def test_a_template_builds_a_month(name, engine, cm):  # noqa: F811
     got = Counter(sid for c in res.scheduled_classes for sid in c.student_ids)
     assert got == {p["student_id"]: quota for p in people}
     codes = {b["engine_code"]: b for b in doc["batch_types"]}
-    regular = [c for c in res.scheduled_classes if c.batch_type in codes]
+    regular = [c for c in res.scheduled_classes if c.batch_type in codes and not c.tournament]      # (a tournament has its own size)
     assert regular and all(len(c.student_ids) <= codes[c.batch_type]["max_size"] for c in regular)

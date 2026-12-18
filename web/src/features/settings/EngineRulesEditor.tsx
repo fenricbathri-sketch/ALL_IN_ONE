@@ -144,8 +144,8 @@ const RuleInput: React.FC<{ rule: EngineRule; name: string; value: any; disabled
       return (
         <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {WEEKDAYS.map((d, i) => (
-            <label key={d} className="space-y-1 text-xs text-fg-muted">{WEEKDAYS_SHORT[i]}
-              <TextList id={i === 0 ? id : `${id}-${i}`} label={`${name}, ${d}`} placeholder="None" value={value?.[d] || []} disabled={disabled} onChange={(v) => {
+            <label key={d} className="min-w-0 space-y-1 text-xs text-fg-muted">{WEEKDAYS_SHORT[i]}
+              <TextList id={i === 0 ? id : `${id}-${i}`} label={`${name}, ${d}`} placeholder="None" className="w-full" value={value?.[d] || []} disabled={disabled} onChange={(v) => {
                 const { [d]: _was, ...rest } = value || {};
                 onChange(v.length ? Object.fromEntries(WEEKDAYS.filter((x) => x === d || rest[x]).map((x) => [x, x === d ? v : rest[x]])) : rest);
               }} />
@@ -159,10 +159,10 @@ const RuleInput: React.FC<{ rule: EngineRule; name: string; value: any; disabled
 };
 
 /** A list written with commas. The text stays as typed until the field is left. */
-const TextList: React.FC<{ id: string; label: string; placeholder: string; value: string[]; disabled: boolean; onChange: (v: string[]) => void }> = ({ id, label, placeholder, value, disabled, onChange }) => {
+const TextList: React.FC<{ id: string; label: string; placeholder: string; value: string[]; disabled: boolean; onChange: (v: string[]) => void; className?: string }> = ({ id, label, placeholder, value, disabled, onChange, className = 'w-full sm:w-52' }) => {
   const [text, setText] = useState<string | null>(null);
   return (
-    <Input id={id} aria-label={label} placeholder={placeholder} className="w-full sm:w-52" value={text ?? value.join(', ')} disabled={disabled}
+    <Input id={id} aria-label={label} placeholder={placeholder} className={className} value={text ?? value.join(', ')} disabled={disabled}
       onChange={(e) => {
         setText(e.target.value);
         onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean));

@@ -59,7 +59,7 @@ export const TournamentsCard: React.FC<SetupCard> = ({ draft, up, err }) => {
               </div>
             </Field>
             <Field label="Batch types that play" error={err('tournaments.batch_types')}>
-              <Chips label="Batch types that play" value={t.batch_types} onChange={(v) => set({ batch_types: v })}
+              <Chips<string> label="Batch types that play" value={t.batch_types} onChange={(v) => set({ batch_types: v })}
                 options={draft.batch_types.filter((b) => b.active !== false).map((b) => ({ id: b.code, name: b.name || b.code }))} />
             </Field>
             <Field label="Coordinator (optional)" hint="No coordinator: each level's coach runs that level's tournaments." error={err('tournaments.coordinator')}>
@@ -86,7 +86,7 @@ export const TournamentsCard: React.FC<SetupCard> = ({ draft, up, err }) => {
                 {t.grand.groups.map((levels, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-medium w-16">Group {i + 1}</span>
-                    <Chips label={`Grand tournament group ${i + 1}`} value={levels} onChange={(v) => grand((g) => void (g.groups[i] = v.sort((a, b) => a - b)))}
+                    <Chips<number> label={`Grand tournament group ${i + 1}`} value={levels} onChange={(v) => grand((g) => void (g.groups[i] = v.sort((a, b) => a - b)))}
                       options={draft.levels.filter((l) => l.active).map((l) => ({ id: l.number, name: levelCode(l.number) }))} />
                     <Button size="sm" variant="ghost" icon={<X className="w-4 h-4" />} onClick={() => grand((g) => void g.groups.splice(i, 1))}>Remove</Button>
                   </div>

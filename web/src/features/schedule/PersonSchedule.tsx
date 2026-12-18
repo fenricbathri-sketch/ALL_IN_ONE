@@ -26,7 +26,7 @@ import { lifecycle as studentLifecycle, niceDate, type PausedClass } from '../st
 import { splitTimetables, timetableRows } from './timetables';
 import { StudentName } from '../students/StudentPanel';
 import { CoachName } from '../coaches/CoachPanel';
-import { levelText } from '../../../shared/levels';
+import { levelsInText, levelText } from '../../../shared/levels';
 
 /**
  * Fix round 1 (4.1): the banner of a student on break — "On break from … — classes paused" and their paused schedule
@@ -126,7 +126,7 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="text-lg font-semibold"><StudentName code={rec.student_id}><PersonName kind="student" name={rec.student_name} code={rec.student_id} /></StudentName></div>
-                  <div className="text-sm text-fg-muted">{rec.student_level} · <BatchTypeName code={rec.batch_type} /></div>
+                  <div className="text-sm text-fg-muted">{levelText(rec.student_level)} · <BatchTypeName code={rec.batch_type} /></div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {onBreak ? <Badge tone="warning">On break · paused schedule</Badge>
@@ -236,7 +236,7 @@ const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onRe
               <td className="py-1.5 pr-3 whitespace-nowrap">{c.day?.slice(0, 3)} {c.date.slice(5)}</td>
               <td className="pr-3 whitespace-nowrap">{c.time_slot}</td>
               {coachCol ? <td className="pr-3 font-medium"><CoachName name={c.coach_name} /></td> : <td className="pr-3 tabular-nums">{c.student_ids.length}</td>}
-              <td className="pr-3">{c.batch_name || c.student_level} · <BatchTypeName code={c.batch_type} /></td>
+              <td className="pr-3">{c.batch_name ? levelsInText(c.batch_name) : levelText(c.student_level)} · <BatchTypeName code={c.batch_type} /></td>
               <td className="space-x-1">
                 <ClassMarkers c={c} onReverted={onReverted} />
                 {studentCode && c.compensation_for?.[studentCode] ? <span className="text-xs text-success-800">{c.compensation_for[studentCode].missed_label ? `C for ${c.compensation_for[studentCode].missed_label}` : 'C'}</span> : null}

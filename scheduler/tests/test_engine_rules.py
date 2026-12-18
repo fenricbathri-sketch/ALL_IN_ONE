@@ -2,6 +2,7 @@
 The engine rules (build step 4c, docs/features/14_dynamic_academy_config.md §2.8): the standard is what the code did before, a
 changed rule reaches the engine, and an academy from before there were rules keeps its old stores.
 """
+import copy
 import json
 import os
 
@@ -58,7 +59,7 @@ def document(**rules):
 
 
 def test_the_scoring_weights_follow_the_academy():
-    before = dict(ENGINE_SETTINGS["objective_weights"])
+    before = copy.deepcopy(ENGINE_SETTINGS)         # (the refresh writes class sizes and tournament settings too)
     try:
         refresh_engine_settings(build_clevermate_config(document(score_same_coach=99), academy.coaches()))
         assert get_weights(ENGINE_SETTINGS) == {**DEFAULT_WEIGHTS, "same_coach": 99.0}
@@ -66,8 +67,8 @@ def test_the_scoring_weights_follow_the_academy():
         refresh_engine_settings(build_clevermate_config(document(), academy.coaches()))
         assert get_weights(ENGINE_SETTINGS)["same_coach"] == 7.0, "no rules yet: the engine's own saved settings stay"
     finally:
-        ENGINE_SETTINGS["objective_weights"].clear()
-        ENGINE_SETTINGS["objective_weights"].update(before)
+        ENGINE_SETTINGS.clear()
+        ENGINE_SETTINGS.update(before)
 
 
 @pytest.mark.skipif(using_postgres(), reason="Postgres: the stores are written by the web (web/scripts/db/engineRules.test.ts)")
