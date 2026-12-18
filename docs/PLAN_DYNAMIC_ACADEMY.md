@@ -221,7 +221,8 @@ every page needs before it prints anything is loaded once at sign-in (`web/share
    students are all in the Trash (deleted from the Students page on 2026-12-15, nothing open), so the check now skips the Trash (test
    prompt `web/.mockcheck/LEFTOVER_CHECK_TEST.md`). The 13 changes (December 2026) point at engine records that are all gone (the engine
    holds none at all); `change_set_undone` for each, rehearsed and rolled back, marks them undone with one audit row each and touches
-   nothing else. Waiting for the owner's OK to do it for real. Next: the owner pushes and deploys the
+   nothing else. Done on the live database with the owner's OK (2026-12-18): 13 undone, 13 `change_set.undone` audit rows, nothing else
+   changed. `npm run check:integrity` afterwards: every rule holds; FEATURE_MAP 400 ✅, 2 ⚠️ (I1, I2, open before). Next: the owner pushes and deploys the
    scheduler, then the web app; then `npm run check:integrity` again.
 4. Stop before step 9 and ask the owner.
 
