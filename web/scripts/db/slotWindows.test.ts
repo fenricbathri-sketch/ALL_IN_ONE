@@ -70,6 +70,7 @@ test('an academy with its own hours keeps them: a closed day with a morning, mor
     const now = await cfg(own);
     const { engine_rules, ...known } = withoutWindows(now);              // (the engine rules came one migration later)
     const { move_classes_of_closed_days, ...scheduling } = known.scheduling;
+    known.batch_types = known.batch_types.map(({ cover_max_classes, ...b }: any) => b);   // (same coach per type, 20261231239000)
     assert.deepEqual({ ...known, scheduling }, had, 'nothing else in the document changed, not even the version');
     assert.deepEqual(short(now).filter((s: string) => /^[1256]/.test(s)),
       ['1 Morning 07:00-09:00 ask', '1 Evening 17:00-21:00', '2 Morning 07:00-09:00 ask', '5 Afternoon 13:30-18:00']);

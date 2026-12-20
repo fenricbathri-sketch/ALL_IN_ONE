@@ -1,5 +1,5 @@
 from app.engine import clock
-from app.engine.closures import coach_may_differ
+from app.engine.closures import coach_closed, coach_may_differ
 from app.config import active_config
 import uuid
 from datetime import date, datetime
@@ -10,7 +10,7 @@ from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass, CoachCommunicationSlot
 from app.config import (
-    SystemConfig, DEFAULT_CONFIG, WEEKDAY_NAMES, batch_max_capacity, batch_type_rank, canonical_coach_name, level_number, may_start_class,
+    SystemConfig, DEFAULT_CONFIG, WEEKDAY_NAMES, batch_max_capacity, placement_rank, canonical_coach_name, level_number, may_start_class,
     normalize_batch_type
 )
 from app.engine.time_utils import (
@@ -20,7 +20,7 @@ from app.engine.time_utils import (
 from app.engine.coach_selector import NewPlacementCoachRules, is_sunday_tournament_slot, tournament_excluded_coaches
 from app.engine.batch_builder import EngineClass, ClassMember
 from app.engine.coach_capacity import Busy, busy_of_class, clash, parallel_on, too_many_students, with_student
-from app.engine.coach_load import COVER_CLASSES, COVER_COACHES, counted_day, seat_order
+from app.engine.coach_load import counted_day, cover_limit, cover_pools, seat_order
 from app.engine.accountability import AccountabilityTracker
 from app.engine.timetable_style import seats_first
 from app.utils.time_utils import parse_time_slot_sort_key
@@ -394,14 +394,19 @@ class NewStudentPlacer:
                 self.state.remove_member(cls, student_id)
                 self.state.remove_class(cls)
 
+    def _cover(self, student_id: str, primary: Optional[str]) -> Counter:
+        """coach -> the student's counted cover classes: not with the main coach, not on Sunday, not a substitute for the main coach's leave."""
+        return Counter(c.coach_key for c in self.state.own_classes(student_id)
+                       if c.coach_key != primary and not coach_may_differ(c.day, self.config) and not coach_closed(c.date, primary, self.config))
+
     def _plan(self, student: StudentModel, member: ClassMember, quota: int, weeks: List[List[date]],
               primary: str, others: List[str]) -> Tuple[list, Dict[str, Any]]:
-        """Greedy plan with one main coach; Sundays may use another coach (coach_may_differ), and the last 1-3 classes the main coach
-        cannot take go to at most 2 others."""
+        """Greedy plan with one main coach; Sundays may use another coach (coach_may_differ), and what the main coach cannot take goes
+        to ONE other coach, for at most the batch type's "most classes a second coach may give" (coach_load.cover_pools). A date
+        the main coach is on leave may go to any coach: a one-day substitute, not counted."""
         ops: list = []
         chosen: Set[str] = set()
-        cover = Counter(c.coach_key for c in self.state.own_classes(student.student_id)
-                        if c.coach_key != primary and not coach_may_differ(c.day, self.config))
+        cover = self._cover(student.student_id, primary)
         targets = balanced_weekly_targets(quota, weeks)
         all_dates = [d for w in weeks for d in w]
         self._period_dates = all_dates
@@ -414,9 +419,15 @@ class NewStudentPlacer:
             opt = self._best(student, dates, [primary], chosen, pattern, weekly_slots)
             if opt is None:
                 opt = self._best(student, [d for d in dates if d in sundays], others, chosen, pattern, weekly_slots)
-            if opt is None and allow_cover and sum(cover.values()) < COVER_CLASSES:
-                # a coach who covers already comes first, so as few coaches as possible share the rest
-                for pool in ([c for c in others if c in cover], others if len(cover) < COVER_COACHES else []):
+            if opt is None and allow_cover:      # the main coach's leave: a one-day substitute, not counted (the cover coach first)
+                leave = [d for d in dates if d not in sundays and coach_closed(d.isoformat(), primary, self.config)]
+                for pool in ([c for c in others if c in cover], others):
+                    opt = opt or self._best(student, leave, pool, chosen, pattern, weekly_slots)
+                if opt is not None:
+                    opt.is_exception = True
+            if opt is None and allow_cover:
+                # the one cover coach the batch type allows (coach_load.cover_pools), the one who covers already first
+                for pool in cover_pools(cover, others, student.batch_type, self.config):
                     opt = opt or self._best(student, [d for d in dates if d not in sundays], pool, chosen, pattern, weekly_slots)
                 if opt is not None:
                     opt.is_exception = True
@@ -639,25 +650,44 @@ class NewStudentPlacer:
 
     def fill_gaps(self, todo: List[Tuple[StudentModel, int, List[date]]], results: Dict[str, Dict[str, Any]]):
         """
-        Nobody stays short while a coach still has a matching hour or a free seat: the classes that the main coach and the cover
-        classes left open go to the coach who can take the most of them, then the next one. The student furthest behind goes first.
+        Nobody stays short while a coach the batch type allows still has a matching hour or a free seat: the classes that the main coach
+        and the cover classes left open go to the main coach or the one cover coach (coach_load.cover_pools), the one who can take the
+        most first; any other coach only on a date the main coach is on leave (a one-day substitute). The student furthest behind goes first.
         """
         short = [(st, q, dates) for st, q, dates in todo if str(results[st.student_id].get("reason") or "").startswith("NO_VALID_SLOT")]
-        for student, quota, dates in sorted(short, key=lambda x: (results[x[0].student_id]["placed"] / max(1, x[1]), placement_order_key(x[0]))):
+        for student, quota, dates in sorted(short, key=lambda x: (placement_rank(x[0].batch_type), results[x[0].student_id]["placed"] / max(1, x[1]), placement_order_key(x[0]))):
             sid, result = student.student_id, results[student.student_id]
             member = ClassMember(sid, student.student_name, student.student_level, student.batch_type)
             weeks, month = self._weeks(student, dates), dates[0].strftime("%Y-%m") if dates else ""
             while result["placed"] < quota:
                 best, best_key = None, None
-                for coach in self.rules.qualified_coaches(student.student_level):
-                    ops, stats = self._plan(student, member, quota - result["placed"], weeks, coach, [])
+                qualified = self.rules.qualified_coaches(student.student_level)
+                main = self.state.home_coach(sid)
+                cover = self._cover(sid, main)
+                allowed = {c for pool in cover_pools(cover, [c for c in qualified if c != main], student.batch_type, self.config) for c in pool}
+                limit = cover_limit(student.batch_type, self.config)
+                need = quota - result["placed"]
+
+                def scope(coach: str) -> Tuple[List[List[date]], int]:
+                    if main is None or coach == main:
+                        return weeks, need
+                    if coach in allowed:
+                        return weeks, need if limit is None else min(need, max(0, limit - sum(cover.values())))
+                    return [[d for d in w if coach_closed(d.isoformat(), main, self.config)] for w in weeks], need
+
+                for coach in qualified:
+                    w, n = scope(coach)
+                    if n <= 0 or not any(w):
+                        continue
+                    ops, stats = self._plan(student, member, n, w, coach, [])
                     self._undo(ops, sid)
                     key = (-stats["placed"], stats["adjacent"], -stats["joins"], self._coach_rank(coach, student, month), coach)
                     if stats["placed"] and (best_key is None or key < best_key):
                         best, best_key = coach, key
                 if best is None:
                     break
-                ops, stats = self._plan(student, member, quota - result["placed"], weeks, best, [])
+                w, n = scope(best)
+                ops, stats = self._plan(student, member, n, w, best, [])
                 result["coach"] = result["coach"] or best
                 self._note(student, ops, result["coach"])
                 result["placed"] += stats["placed"]
@@ -668,8 +698,9 @@ class NewStudentPlacer:
 
 
 def placement_order_key(student: StudentModel) -> Tuple[int, int, str]:
-    """Deterministic order: the batch types' own order (config.batch_type_rank); lower levels first; then student id."""
-    return (batch_type_rank(student.batch_type), level_number(student.student_level) or 99, student.student_id)
+    """Deterministic order: whose batch type gets the coach hours first (config.placement_rank: Individual, Squad, Group); lower
+    levels first; then student id."""
+    return (placement_rank(student.batch_type), level_number(student.student_level) or 99, student.student_id)
 
 def place_new_students(
     students: List[StudentModel],

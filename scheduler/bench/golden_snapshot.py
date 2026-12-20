@@ -50,6 +50,19 @@ SNAPSHOT = os.path.join(HERE, "snapshot.json.gz")
 ACADEMIES = os.path.join(HERE, "academies.json")
 CONFIGS = {"before": os.path.join(HERE, "config_before.json"), "current": os.path.join(HERE, "config_current.json")}
 
+
+def seeded(config: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    config_before.json predates settings whose Clevermate value a migration seeds once and that differs from the value a missing
+    setting gets: give them as that migration does (only where the document has none), so the "before" check still proves the
+    engine accepts the old document. cover_max_classes: 20261231239000 (owner 2026-12-20; Individual none, Squad 2, Group 3).
+    """
+    from app.academy_defaults import STANDARD
+    cover = {b["code"]: b["cover_max_classes"] for b in STANDARD["batch_types"]}
+    for b in config.get("batch_types") or []:
+        b.setdefault("cover_max_classes", cover.get(b["code"]))
+    return config
+
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 PUBLISHED, OPEN_MONTH = "2027-01", "2027-02"
 BEFORE_PUBLISHING, NOW = "2026-12-21T09:00", "2027-01-12T10:30"
@@ -1046,6 +1059,8 @@ def main() -> None:
     if args.case:                                            # a child: one case, answers to --out
         with open(CONFIGS[args.config], encoding="utf-8") as f:
             config = json.load(f)
+        if args.config == "before":
+            config = seeded(config)
         answers = CASES[args.case](config)
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump(answers, f, ensure_ascii=False, default=str)

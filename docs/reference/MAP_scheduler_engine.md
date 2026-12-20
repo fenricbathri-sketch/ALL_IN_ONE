@@ -349,6 +349,8 @@ Singleton `engine_queue` worker thread; `enqueue_task` merges a queued task of s
 | Holidays / coach leave | `closures.py`; applied `scheduler.py:428–441`, `dynamic_scheduler.py:197`, `option_builder.py:132`, `tournaments.py:85,102`, `compensation.holiday_plan` |
 | Breaks / left | `student_status.py`; `effective_schedule_service.py:225–239,521–551`; `rule_engine.py:566` |
 | Compensation ("C") classes | marker `compensation_for` merged `effective_schedule_service.py:299`, not counted `:590`; search `compensation.py`, `compensation_request.py` |
+| Same coach per batch type (owner 2026-12-20) | `engine/coach_load.py` `COVER_COACHES = 1`, `cover_limit` (the type's `cover_max_classes`, None = no limit), `cover_pools`; used by v2 `place.py` `_fill` / `_sweep` / `_rescue` (+ pack), v1 `dynamic_scheduler.py`, `compensation.py` (`over_coach_rule`), `compensation_request.py`, `option_builder.py`; reason in `engine_v2/explain/explain.py`; Sundays (`closures.coach_may_differ`) and a one-day leave substitute do not count. Setting: web migration `20261231239000`, Settings → Batch types |
+| Placement order when coach hours are scarce (Q120) | `config.placement_rank` (highest distribution weight, then smallest classes: Individual, Squad, Group); v2 `model.py`, `place.py` `_dated_answer` / `short_order`, v1 `dynamic_scheduler.py`. `batch_type_rank` keeps the order of names in sentences |
 | v1 vs v2 | `scheduler._run_engine(engine=…)` `:505–527`; v2 code in `app/engine_v2/` (solver/place.py, horizon.py, api.load_policy) |
 | Objective / KPIs | `objective.py` weights; KPI gate lives in `scheduler/bench/` (outside this folder) |
 | Accountability (zero silent drops) | `accountability.py`; `scheduler.py:550–600` |

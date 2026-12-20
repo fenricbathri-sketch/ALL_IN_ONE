@@ -30,7 +30,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from app.config import batch_max_capacity, batch_type_config, batch_type_label, batch_type_rank, level_number, level_rule, main_batch_type, may_start_class, normalize_batch_type
+from app.config import batch_max_capacity, batch_type_config, batch_type_label, placement_rank, level_number, level_rule, main_batch_type, may_start_class, normalize_batch_type
 from app.engine.coach_capacity import busy_of_class, limits_of, may_run_beside, weekly_tracks
 from app.engine.coach_load import START
 from app.engine.coach_selector import NewPlacementCoachRules
@@ -108,7 +108,7 @@ class StudentIn:
     possible: int = 0
     reason: Optional[str] = None
     owed: int = 0                               # H9 upgrade 3: classes short in the last months (priority only, never extra classes)
-    type_rank: int = 0                          # whose batch type is placed first (config.batch_type_rank)
+    type_rank: int = 0                          # whose batch type is placed first (config.placement_rank)
     weight: float = 1.0                         # the batch type's distribution weight: what a class of this student is worth
 
 
@@ -336,7 +336,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                         preferred_days=set(p.preferred_days) if p is not None else set(),
                         avoid_back_to_back=bool(p is not None and p.avoid_back_to_back), model=st, extra_dates=extra,
                         kind=G.student_kind(strict, ranked, gstarts), owed=int((owed or {}).get(sid, 0) or 0),
-                        type_rank=batch_type_rank(btype, config), weight=batch_type_config(btype, config).distribution_weight if btype else 1.0)
+                        type_rank=placement_rank(btype, config), weight=batch_type_config(btype, config).distribution_weight if btype else 1.0)
         if q <= 0:
             sin.reason = "QUOTA_NOT_GIVEN: No monthly class count was given for this student, so nothing was placed."
         elif lnum is None:
@@ -400,7 +400,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
         needs[(s.btype, s.level)].append(s)
     coach_day_cap: Dict[Tuple[str, str], int] = {}
     cap_cache: Dict[Tuple[str, str, int], int] = {}
-    for (bt, lvl) in sorted(needs, key=lambda k: (batch_type_rank(k[0], config), level_number(k[1], config) or 99, k[0], k[1])):
+    for (bt, lvl) in sorted(needs, key=lambda k: (placement_rank(k[0], config), level_number(k[1], config) or 99, k[0], k[1])):
         studs = needs[(bt, lvl)]
         for coach in rules.qualified_coaches(lvl):
             for wd in days:

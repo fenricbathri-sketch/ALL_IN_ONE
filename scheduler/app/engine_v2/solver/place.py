@@ -41,7 +41,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from app.engine.batch_builder import ClassMember, EngineClass
 from app.engine.coach_selector import NewPlacementCoachRules
 from app.config import may_start_class
-from app.engine.coach_load import COVER_CLASSES, COVER_COACHES, seat_order
+from app.engine.coach_load import cover_limit, cover_pools, seat_order
 from app.engine.dynamic_scheduler import PlacementState, coach_may_differ
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name
 from app.engine_v2.solver.cpsat import class_weights, solve_month_model
@@ -350,10 +350,11 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
             add(s, d, cls)
             seats.log(cls, s.sid, why, "weekly routine")
 
-    # ── Layer 2: make-ups (strict students first, then the student furthest behind) ──
+    # ── Layer 2: make-ups (strict students first, then by batch type: Individual, Squad, Group — config.placement_rank, owner
+    #    2026-12-20 — then the student furthest behind) ──
     def short_order():
         return sorted((s for s in mm.students if s.reason is None and len(placed[s.sid]) < s.quota),
-                      key=lambda s: (0 if s.strict else 1, len(placed[s.sid]) / max(1, s.quota), -s.owed, s.idx))
+                      key=lambda s: (0 if s.strict else 1, s.type_rank, len(placed[s.sid]) / max(1, s.quota), -s.owed, s.idx))
     def rescue(s: StudentIn):
         r = _rescue(s, placed, state, rules, config, add, level_ok, checks, seats) if s.sid not in kept else None
         if r:
@@ -365,11 +366,19 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
             rescue(s)
 
     # ── Rescue: another main coach for a new student who is short or needs cover (free seats only; nobody moves), then the sweep ──
-    covered = [s for s in mm.students if s.reason is None and len(placed[s.sid]) >= s.quota and _cover_of(s, state.home_coach(s.sid), state, config)]
+    covered = [s for s in mm.students if s.reason is None and len(placed[s.sid]) >= s.quota and _cover_of(s, state.home_coach(s.sid), state, config, checks)]
     for s in short_order() + covered:
         rescue(s)
     for s in short_order():
         _sweep(s, placed, state, rules, config, add, level_ok, checks, seats)
+    # ── Pack: a new student alone in their own new classes moves, whole, to a coach whose classes have free seats (owner 2026-12-20:
+    #    "new students go into vacant batches first"); same number of classes, one coach, nobody else moves ──
+    info["packed"] = []
+    for s in sorted((s for s in mm.students if s.reason is None and s.sid not in kept and placed[s.sid]),
+                    key=lambda s: (sum(1 for _, c in placed[s.sid] if len(c.members) > 1) / len(placed[s.sid]), s.idx)):
+        r = _rescue(s, placed, state, rules, config, add, level_ok, checks, seats, pack=True)
+        if r:
+            info["packed"].append(r)
     _close_small(mm, placed, state, rules, config, level_ok, checks, before, seats)
     info["merged"] = _merge(mm, placed, state, rules, config, month, seats)
 
@@ -627,16 +636,21 @@ def _free_dates(s: StudentIn, state: PlacementState, config) -> List[str]:
             if not state.student_busy(s.sid, d) and get_day_name(date.fromisoformat(d)) in days]
 
 
-def _cover_of(s: StudentIn, main: Optional[str], state: PlacementState, config) -> Counter:
-    """coach -> the student's classes with somebody else than the main coach (Sundays may have another coach: coach_may_differ)."""
-    return Counter(c.coach_key for c in state.own_classes(s.sid) if c.coach_key != main and not coach_may_differ(c.day, config))
+def _cover_of(s: StudentIn, main: Optional[str], state: PlacementState, config, checks: Optional["_BuildChecks"] = None) -> Counter:
+    """
+    coach -> the student's classes with somebody else than the main coach. Not counted: Sundays (coach_may_differ) and, with checks, a
+    one-day substitute on a date the main coach is on leave (owner 2026-12-20).
+    """
+    return Counter(c.coach_key for c in state.own_classes(s.sid) if c.coach_key != main and not coach_may_differ(c.day, config)
+                   and not (checks is not None and main is not None and checks.closed(c.date, main)))
 
 
 def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level_ok: Set[str], checks: "_BuildChecks",
           primary_override: Optional[str] = None, seats: Optional[GoldenSeats] = None):
     """
     Make-ups on the student's free dates. The main coach takes every class they have a free seat or a free hour for, spread over the
-    weeks; only what is left then goes to others: at most 3 classes with at most 2 coaches (coach_load.py).
+    weeks; only what is left then goes to ONE other coach, for at most the batch type's "most classes a second coach may give"
+    (coach_load.cover_pools). A date the main coach is on leave may go to any coach: a one-day substitute, not counted.
     primary_override: the main coach to build around (the rescue tries each qualified coach).
     """
     from app.engine.weeks import first_day
@@ -661,37 +675,65 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
         for d in list(week):
             if len(got) < s.quota and per_week[week[d]] < most:
                 main = one(d, [main] if main else candidates) or main
-    cover = _cover_of(s, main, state, config)
+    cover = _cover_of(s, main, state, config, checks)
+    others = [c for c in candidates if c != main]
     for d in list(week):
-        if main is None or len(got) >= s.quota or sum(cover.values()) >= COVER_CLASSES:
+        if main is None or len(got) >= s.quota:
             return
-        coach = one(d, [c for c in candidates if c in cover])      # a coach who covers already, so that as few as possible share the rest
-        if coach is None and len(cover) < COVER_COACHES:
-            coach = one(d, [c for c in candidates if c != main])
-        if coach:
-            cover[coach] += 1
+        if checks.closed(d, main):              # the main coach's leave: a one-day substitute, the cover coach first
+            one(d, [c for c in others if c in cover]) or one(d, others)
+            continue
+        for pool in cover_pools(cover, others, s.btype, config):
+            coach = one(d, pool)
+            if coach:
+                cover[coach] += 1
+                break
 
 
 def _sweep(s: StudentIn, placed, state: PlacementState, rules, config, add, level_ok: Set[str], checks: "_BuildChecks",
            seats: Optional[GoldenSeats] = None) -> int:
     """
-    Nobody stays short while a coach still has a matching hour or a free seat: what the main coach and the cover classes left open goes
-    to the coach who can take the most of it, then to the next one. Returns the classes placed.
+    Nobody stays short while a coach the batch type allows still has a matching hour or a free seat: what the main coach and the cover
+    classes left open goes to the main coach or the one cover coach (coach_load.cover_pools: never a third coach, at most the batch
+    type's limit of cover classes), the coach who can take the most of it first. A date the main coach is on leave may go to any coach (a
+    one-day substitute, not counted). Returns the classes placed.
     """
     got, n0 = placed[s.sid], len(placed[s.sid])
     while len(got) < s.quota:
+        main = state.home_coach(s.sid)
+        cover = _cover_of(s, main, state, config, checks)
+        allowed = {c for pool in cover_pools(cover, [c for c in rules.qualified_coaches(s.level) if c != main], s.btype, config) for c in pool}
+        limit = cover_limit(s.btype, config)
+        room = None if limit is None else max(0, limit - sum(cover.values()))
         routine = {(c.day, c.start_min) for c in state.own_classes(s.sid)}
         dates, best, best_key = _free_dates(s, state, config), None, None
+
+        def counted(coach: str, d: str) -> bool:      # a cover class that counts toward the limit
+            return main is not None and coach != main and not checks.closed(d, main)
+
+        def usable(coach: str) -> List[str]:
+            if main is None or coach == main or coach in allowed:
+                return dates
+            return [d for d in dates if checks.closed(d, main)]
+
         for coach in _in_waves(s, rules, state, dates):
-            can = [x for x in (_best_on(s, d, [coach], routine, state, rules, config, level_ok, checks, seats) for d in dates) if x]
-            key = (min(len(can), s.quota - len(got)), sum(1 for x in can if x[0] == "join"))
-            if can and (best_key is None or key > best_key):
+            can = [(d, x) for d, x in ((d, _best_on(s, d, [coach], routine, state, rules, config, level_ok, checks, seats)) for d in usable(coach)) if x]
+            n_cov = sum(1 for d, _ in can if counted(coach, d))
+            n = len(can) - n_cov + (n_cov if room is None else min(n_cov, room))
+            key = (min(n, s.quota - len(got)), sum(1 for _, x in can if x[0] == "join"))
+            if n and (best_key is None or key > best_key):
                 best, best_key = coach, key
         before = len(got)
-        for d in dates if best else []:
-            found = _best_on(s, d, [best], routine, state, rules, config, level_ok, checks, seats) if len(got) < s.quota else None
+        for d in usable(best) if best else []:
+            if len(got) >= s.quota:
+                break
+            if counted(best, d) and room is not None and room <= 0:
+                continue
+            found = _best_on(s, d, [best], routine, state, rules, config, level_ok, checks, seats)
             if found:
                 _take(s, d, found, state, add, seats)
+                if counted(best, d) and room is not None:
+                    room -= 1
         if len(got) == before:
             break
     return len(got) - n0
@@ -726,20 +768,28 @@ def _restore(s: StudentIn, old: List[Tuple[str, EngineClass, bool]], placed, sta
 
 
 def _rescue(s: StudentIn, placed, state: PlacementState, rules, config, add, level_ok: Set[str], checks: "_BuildChecks",
-            seats: Optional[GoldenSeats] = None) -> Optional[Dict[str, Any]]:
+            seats: Optional[GoldenSeats] = None, pack: bool = False) -> Optional[Dict[str, Any]]:
     """
     The right main coach for a student who is short, or who needs others to cover: every qualified coach is tried, on free seats and
     free coach hours only (no other student moves). The coach giving the most classes wins, then the one who teaches most of them, then
     the one with more free seats, then the order for new classes (coach_load.py); the answer the student already has stays when no
     coach gives more. Every trial is undone exactly, so the order of trials changes nothing.
+    pack: also a student who has everything with one coach. Another coach wins only with as many classes, as many with the main coach
+    and more of them shared with other students (free seats in classes that are there), so a lone new class closes.
     """
     got = placed[s.sid]
     used = Counter(c.coach_key for _, c in got)
     primary = used.most_common(1)[0][0] if used else None
+    shared = lambda: sum(1 for _, c in placed[s.sid] if len(c.members) > 1)
     score = lambda main, joined: (len(got), sum(1 for _, c in got if c.coach_key == main), joined)
-    if s.reason or score(primary, 0)[:2] == (s.quota, s.quota):
+    if s.reason or (not pack and score(primary, 0)[:2] == (s.quota, s.quota)) or (pack and shared() == len(got)):
         return None
-    best, best_coach = (*score(primary, 0)[:2], len(got)), None       # (a tie keeps the answer)
+    if pack and primary is not None:      # packing never leaves the coach the student leaves under their minimum (as consolidate.py)
+        month = got[0][0][:7]
+        alone = sum(1 for _, c in got if c.coach_key == primary and len(c.members) == 1)
+        if state.coach_counted[(primary, month)] - alone < rules.loads(month).minimum(primary):
+            return None
+    best, best_coach = (*score(primary, 0)[:2], shared() if pack else len(got)), None       # (a tie keeps the answer)
     for coach in _in_waves(s, rules, state, _free_dates(s, state, config) + [d for d, _ in got]):
         if coach == primary:
             continue

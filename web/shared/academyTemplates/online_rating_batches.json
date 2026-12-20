@@ -12,8 +12,8 @@
     {"number": 7, "name": "1800 and above", "short_code": "1800+", "sort_order": 7, "rating_min": 1800, "rating_max": 3500, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true}
   ],
   "batch_types": [
-    {"code": "I", "name": "Individual", "engine_code": "I", "aliases": [], "sort_order": 1, "min_size": 1, "max_size": 1, "one_on_one": true, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": false, "distribution_weight": 1, "fill_order": "fill_existing_first", "student_id_prefix": null, "active": true},
-    {"code": "G", "name": "Group", "engine_code": "G", "aliases": [], "sort_order": 2, "min_size": 5, "max_size": 12, "one_on_one": false, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": false, "distribution_weight": 1, "fill_order": "fill_existing_first", "student_id_prefix": null, "active": true}
+    {"code": "I", "name": "Individual", "engine_code": "I", "aliases": [], "sort_order": 1, "min_size": 1, "max_size": 1, "one_on_one": true, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": false, "distribution_weight": 1, "fill_order": "fill_existing_first", "cover_max_classes": null, "student_id_prefix": null, "active": true},
+    {"code": "G", "name": "Group", "engine_code": "G", "aliases": [], "sort_order": 2, "min_size": 5, "max_size": 12, "one_on_one": false, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": false, "distribution_weight": 1, "fill_order": "fill_existing_first", "cover_max_classes": null, "student_id_prefix": null, "active": true}
   ],
   "hours": [
     {"weekday": 0, "is_open": true, "opens": "17:00", "closes": "21:00"},

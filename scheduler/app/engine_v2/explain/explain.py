@@ -147,34 +147,58 @@ def _blocker(coach: str, wd: str, t: int, d: str, s, state, rules, config) -> st
 WORDS = {"teaches then": "already teach then", "daily limit": "are at their daily limit", "monthly limit": "are at their monthly limit",
          "does not work then": "do not work then", "full": "have a full class then", "on leave": "are on leave",
          "other class": "teach a class of another level or batch type then", "tournament only": "take tournaments only",
-         "too few students": "are free then, but too few students can come for a new class"}
+         "too few students": "are free then, but too few students can come for a new class",
+         "third coach": "are free then, but would be a third coach for the student (never allowed)",
+         "cover limit": "are free then, but the second coach already has all the classes this batch type allows"}
 WORDS_ONE = {"teaches then": "already teaches then", "daily limit": "is at the daily limit", "monthly limit": "is at the monthly limit",
              "does not work then": "does not work then", "full": "has a full class then", "on leave": "is on leave",
              "other class": "teaches a class of another level or batch type then", "tournament only": "takes tournaments only",
-             "too few students": "is free then, but too few students can come for a new class"}
+             "too few students": "is free then, but too few students can come for a new class",
+             "third coach": "is free then, but would be a third coach for the student (never allowed)",
+             "cover limit": "is free then, but the second coach already has all the classes this batch type allows"}
 
 
 def explain_gap(s, mm, state, rules, config, got) -> Dict[str, Any]:
     """Why the student is short, per (weekday, time) the student can still come, coach by coach (plain words)."""
     from app.engine.closures import coach_closed
     from app.engine_v2.solver.model import plan_days
+    from app.engine.coach_load import cover_pools
+    from app.engine_v2.solver.place import _BuildChecks, _cover_of
     coaches = rules.qualified_coaches(s.level)
     busy_days = {d for d, _ in got}
     per_slot: Dict[Tuple[str, int], Dict[str, str]] = {}
+    # the batch type's same-coach rule (owner 2026-12-20): a free coach who is neither the main nor the one allowed cover coach
+    main = state.home_coach(s.sid)
+    cover = _cover_of(s, main, state, config, _BuildChecks(config))
+    allowed = {c for pool in cover_pools(cover, [c for c in coaches if c != main], s.btype, config) for c in pool}
+
+    def ruled(c: str, d: str, why: str) -> str:
+        if main is None or c == main or c in allowed or why not in ("free", "free seat") or coach_closed(d, main, config):
+            return why
+        return "cover limit" if c in cover else "third coach"
+
     for wd in plan_days(config):
         free_dates = [d for d in s.dates_by_wd.get(wd, []) if d not in busy_days and not state.student_busy(s.sid, d)]
         if not free_dates:
             continue
         d = free_dates[0]
         for t in s.starts_by_wd.get(wd, []):
-            per_slot[(wd, t)] = {c: ("on leave" if coach_closed(d, c, config) else _blocker(c, wd, t, d, s, state, rules, config))
+            per_slot[(wd, t)] = {c: ("on leave" if coach_closed(d, c, config) else ruled(c, d, _blocker(c, wd, t, d, s, state, rules, config)))
                                  for c in coaches}
     if not coaches:
         return {"kind": "no coach", "text": f"No coach is listed for {s.level} (Coaches → levels).", "levers": []}
     if not per_slot:
+        # Every date the student can come already has their class: the count is more than their own days give. Coaches are not the
+        # limit, so say the numbers (owner 2026-12-20: "No free day is left" read like a coach shortage).
+        own = len({d for v in s.dates_by_wd.values() for d in v} | set(s.extra_dates))
+        per_day = int(getattr(config, "max_classes_per_student_per_day", 1) or 1)
+        sunday = "" if getattr(config, "regular_classes_on_sunday", None) is True else ", no regular class on Sunday"
         return {"kind": "window too narrow",
-                "text": f"No free day is left this month that fits the student's days and times ({days_text(list(s.dates_by_wd)) or 'none'}).",
-                "levers": ["Ask the family for another day or time"]}
+                "text": (f"The student's days ({days_text(list(s.dates_by_wd)) or 'none'}) give only {own} class date(s) left this month "
+                         f"({per_day} class a day{sunday}), and {s.quota} are needed. Every one of those dates has their class; "
+                         f"more coaches cannot add any."),
+                "levers": ["Ask the family for another day",
+                           "Settings → Monthly classes: count by the usual weekdays (as many as the month has)"]}
     by_time_reason: Dict[Tuple[int, tuple], List[str]] = defaultdict(list)
     for (wd, t), reasons in per_slot.items():
         by_time_reason[(t, tuple(sorted(reasons.items())))].append(wd)
@@ -192,7 +216,9 @@ def explain_gap(s, mm, state, rules, config, got) -> Dict[str, Any]:
             else:
                 bits.append(f"{_names(names)} {(WORDS if len(names) > 1 else WORDS_ONE).get(why, why)}")
         sentences.append(f"{days_text(days)} at {short_time(t)}: " + "; ".join(bits))
-    if kinds["too few students"]:
+    if kinds["third coach"] + kinds["cover limit"] and not kinds["free"] + kinds["free seat"]:
+        kind = "same coach rule"
+    elif kinds["too few students"]:
         kind = "too few students"
     elif kinds["full"] + kinds["free seat"] + kinds["free"] > kinds["does not work then"] + kinds["teaches then"] + kinds["daily limit"]:
         kind = "classes full"
@@ -203,7 +229,9 @@ def explain_gap(s, mm, state, rules, config, got) -> Dict[str, Any]:
     head = {"no coach at those hours": f"No coach is free for {s.level} at the student's times.",
             "classes full": f"The {s.level} classes at the student's times are full.",
             "window too narrow": f"The student's days and times are narrow ({days_text(list(s.dates_by_wd))}).",
-            "too few students": class_too_small_text(s.btype, config) if kind == "too few students" else ""}[kind]
+            "too few students": class_too_small_text(s.btype, config) if kind == "too few students" else "",
+            "same coach rule": f"The student keeps one main coach and at most one other (Settings → Batch types → Most classes from a second coach); "
+                               f"the coaches free at their times would break that."}[kind]
     levers, seen = [], set()
     for (wd, t), reasons in sorted(per_slot.items(), key=lambda kv: (WEEKDAYS.index(kv[0][0]), kv[0][1])):
         for coach, why in sorted(reasons.items()):

@@ -53,9 +53,32 @@ def _unit_option(u: Dict[str, Any], month: str) -> Dict[str, Any]:
     }
 
 
+def coach_scope(student_id: str, btype: str, classes: Iterable[Dict[str, Any]], config: Any = None) -> Optional[Tuple[str, set]]:
+    """
+    (main coach, the coaches who may teach the student one more class this month without breaking the batch type's same-coach rule)
+    (owner 2026-12-20): the main coach and the one cover coach (coach_load.cover_pools); "*" in the set = any new coach may still cover.
+    None = any coach (no class yet). Leave substitutes and Sundays are not counted, as in the build.
+    """
+    from collections import Counter
+    from app.engine.closures import coach_may_differ
+    from app.engine.coach_load import cover_pools
+    cfg = config or active_config()
+    mine = [c for c in classes if student_id in (c.get("student_ids") or []) and not (c.get("tournament") or c.get("is_tournament"))
+            and not coach_may_differ(str(c.get("day") or ""), cfg)]
+    used = Counter(canonical_coach_name(c.get("coach_name")) for c in mine)
+    if not used:
+        return None
+    main = max(sorted(used), key=lambda k: used[k])
+    cover = Counter(canonical_coach_name(c.get("coach_name")) for c in mine
+                    if canonical_coach_name(c.get("coach_name")) != main and not coach_closed(str(c.get("date"))[:10], main, cfg))
+    others = sorted(k for k in used if k != main)
+    return main, {main, *(k for pool in cover_pools(cover, others + ["*"], btype, cfg) for k in pool)}
+
+
 def _rank(o: Dict[str, Any], missed: Dict[str, Any], btype: str, order: Tuple[int, int] = (0, 0)) -> Tuple:
-    """The coach of the missed class first; then, with another coach, a free seat before a new class (a one-on-one class is always new),
-    the earliest date, the usual weekday and time. order: the coach's place for one more class (coach_load.py), between equal ones."""
+    """The coach of the missed class first; then a coach the batch type's same-coach rule allows ("over_coach_rule" last, still shown for a
+    choice by hand); then, with another coach, a free seat before a new class (a one-on-one class is always new), the earliest date,
+    the usual weekday and time. order: the coach's place for one more class (coach_load.py), between equal ones."""
     m_coach = canonical_coach_name(missed.get("coach") or "")
     m_start = parse_time_to_minutes(missed.get("time_slot") or "") or 0
     m_day = ""
@@ -66,6 +89,7 @@ def _rank(o: Dict[str, Any], missed: Dict[str, Any], btype: str, order: Tuple[in
     o_start = parse_time_to_minutes(o.get("start_time") or "") or 0
     return (
         0 if canonical_coach_name(o["coach"]) == m_coach else 1,
+        1 if o.get("over_coach_rule") else 0,
         1 if o.get("needs_ok") else 0,
         0 if (shares_class(btype) and not o["is_new_slot"]) else 1,
         o["date"],
@@ -118,8 +142,12 @@ def single_class_options(student_id: str, missed: Dict[str, Any], months: List[s
     for month in months:
         eff = (effs or {}).get(month) or m.get_effective_schedule(month)
         ctx = _PlanContext(s_obj, eff.get("scheduled_classes", []), month)
+        scope = coach_scope(student_id, btype, eff.get("scheduled_classes", []), ctx.cfg)
         for u in candidate_units(ctx, rejections, exclude_dates=exclude_dates, extra_closures=extra_closures):
             o = _unit_option(u, month)
+            if scope is not None and "*" not in scope[1] and canonical_coach_name(o["coach"]) not in scope[1] \
+                    and not coach_closed(o["date"], scope[0], ctx.cfg):
+                o["over_coach_rule"] = True
             orders.setdefault((month, o["coach"]), ctx.new_class_order(o["coach"]))
             if o["is_new_slot"] and (o["coach"], o["date"], o["start_time"]) in reserved["new"]:
                 continue

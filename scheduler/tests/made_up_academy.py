@@ -25,7 +25,7 @@ def document(types=None, levels=None, **scheduling):
         cm = json.load(f)
     like = cm["batch_types"][0]
     cm["batch_types"] = [{**like, "code": code, "engine_code": code, "name": name, "min_size": low, "max_size": high, "one_on_one": high == 1,
-                          "aliases": aliases, "sort_order": i, **(types or {}).get(code, {})}
+                          "aliases": aliases, "sort_order": i, "cover_max_classes": None if high == 1 else 3, **(types or {}).get(code, {})}
                          for i, (code, name, low, high, aliases) in enumerate(TYPES, 1)]
     level = cm["levels"][-1]
     cm["levels"] = [{**level, "number": n, "name": f"Stage {n}", "short_code": f"L{n}", "sort_order": place, "isolated": n == 1,

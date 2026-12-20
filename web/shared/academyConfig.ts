@@ -31,6 +31,8 @@ export interface BatchTypeConfig {
   can_run_parallel?: boolean;
   distribution_weight?: number;
   fill_order?: 'fill_existing_first' | 'balance_sizes';
+  /** The most classes ONE second coach may give a student in a month when the main coach cannot (never a third coach); null = no limit. */
+  cover_max_classes?: number | null;
   /** null = CM + the code. */
   student_id_prefix?: string | null;
   active?: boolean;

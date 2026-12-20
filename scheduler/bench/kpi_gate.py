@@ -52,6 +52,11 @@ def run(name: str) -> Dict[str, Any]:
     sc = SCENARIOS[name]
     cm = _template_config(None)
     cm["tournaments"] = {"mode": "manual"}
+    # the Clevermate standard's same-coach rule (owner 2026-12-20): most classes from a second coach, Individual none / Squad 2 / Group 3
+    from app.academy_defaults import STANDARD
+    cover = {b["code"]: b["cover_max_classes"] for b in STANDARD["batch_types"]}
+    for b in cm["batch_types"]:
+        b["cover_max_classes"] = cover.get(b["code"])
     students, coaches = synthetic_academy(sc["students"], sc["coaches"], cm, seed=sc["seed"])
     cfg = build_clevermate_config(cm, coaches)
     limits = sc["limits"] or {}

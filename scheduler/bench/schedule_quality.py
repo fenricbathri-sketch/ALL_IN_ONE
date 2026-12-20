@@ -35,7 +35,7 @@ from bench.bench_v1 import _template_config, month_bounds, synthetic_academy
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 CAP_KEYS = {d: f"{d[:3].lower()}_max" for d in DAYS}
 BEFORE, NOW = "2026-12-21T09:00", "2027-01-20T09:00"
-COVER_CLASSES, COVER_COACHES = 3, 2          # the owner's rule: 1–3 leftover classes with 1–2 other coaches
+# the owner's rule (2026-12-20): one main coach, ONE cover coach; at most the batch type's cover_max_classes (coach_load.py)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -176,6 +176,7 @@ class Month:
 def measure(res: Dict[str, Any], students: List[Dict[str, Any]], coaches: List[Dict[str, Any]], cfg: Any, first: datetime.date, last: datetime.date,
             before: List[Dict[str, Any]], seconds: float, names: bool) -> Dict[str, Any]:
     from app.config import batch_max_capacity, batch_type_config, level_number, normalize_batch_type
+    from app.engine.coach_load import COVER_COACHES, cover_limit
     from app.engine.suggestion_engine import student_day_starts
     month = Month(coaches, cfg, first, last)
     people = {s["student_id"]: s for s in students}
@@ -227,7 +228,8 @@ def measure(res: Dict[str, Any], students: List[Dict[str, Any]], coaches: List[D
         rest = sum(n.values()) - n.most_common(1)[0][1]
         if len(n) == 1:
             one += 1
-        elif rest <= COVER_CLASSES and len(n) - 1 <= COVER_COACHES and rest < n.most_common(1)[0][1]:
+        elif len(n) - 1 <= COVER_COACHES and rest < n.most_common(1)[0][1] and \
+                (cover_limit(people.get(sid, {}).get("batch_type"), cfg) is None or rest <= cover_limit(people.get(sid, {}).get("batch_type"), cfg)):
             cover += 1
         else:
             scattered += 1

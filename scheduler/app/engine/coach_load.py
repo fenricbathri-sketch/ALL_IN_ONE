@@ -28,8 +28,28 @@ START, UNDER_80, UNDER_85, UNDER_90, UNDER_100, FULL, LAST_RESORT = range(7)
 STEPS = ((80, UNDER_80), (85, UNDER_85), (90, UNDER_90), (100, UNDER_100))      # (below this percentage, the wave)
 LIGHT_COACH_CLASSES = 5                                                         # fewer than this is "almost no classes"
 
-# A student has one main coach. Only the last 1-3 classes the main coach cannot take go to 1-2 others.
-COVER_CLASSES, COVER_COACHES = 3, 2
+# A student has one main coach. What the main coach cannot take goes to ONE other coach, never a third (owner, 2026-12-20), for at most
+# the batch type's "most classes a second coach may give" (Settings → Batch types; the standard: Individual no limit, Squad 2, Group 3).
+# Sundays (coach_may_differ) and a one-day substitute while the main coach is on leave do not count.
+COVER_COACHES = 1
+
+
+def cover_limit(batch_type: Any, config: Any) -> Optional[int]:
+    """The most classes the one cover coach may take for one student in a month: the batch type's setting, None = no limit."""
+    kind = batch_type_config(batch_type, config)
+    value = getattr(kind, "cover_max_classes", None)
+    return None if value is None else max(0, int(value))
+
+
+def cover_pools(cover: Dict[str, int], others: List[str], batch_type: Any, config: Any) -> List[List[str]]:
+    """
+    The coaches who may take one more class the main coach cannot, in the order to ask them: the cover coach the student has already,
+    then (only while they have none) any other. [] when the cover limit is reached. cover: coach -> counted cover classes.
+    """
+    limit = cover_limit(batch_type, config)
+    if limit is not None and sum(cover.values()) >= limit:
+        return []
+    return [[c for c in others if c in cover], [c for c in others if c not in cover] if len(cover) < COVER_COACHES else []]
 
 
 def seat_order(batch_type: Any, students: int, config: Any) -> int:

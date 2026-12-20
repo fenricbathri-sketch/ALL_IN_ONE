@@ -13,6 +13,8 @@ from typing import Any, Dict, List
 BATCH_TYPE_RULES: Dict[str, Any] = {
     "monthly_quota": None, "class_minutes": None, "level_mixing": None, "can_run_parallel": False,
     "distribution_weight": 1, "fill_order": "fill_existing_first", "under_size_policy": "flag",
+    # the most classes ONE second coach may give a student in a month; None = no limit (coach_load.cover_limit, owner 2026-12-20)
+    "cover_max_classes": None,
 }
 
 STANDARD: Dict[str, Any] = {
@@ -20,8 +22,8 @@ STANDARD: Dict[str, Any] = {
     "slot_step_minutes": 60,
     "batch_types": [
         {"code": "I", "name": "Individual", "engine_code": "I", "min_size": 1, "max_size": 1, **BATCH_TYPE_RULES},
-        {"code": "S", "name": "Squad", "engine_code": "L", "min_size": 4, "max_size": 4, **BATCH_TYPE_RULES},
-        {"code": "G", "name": "Group", "engine_code": "G", "min_size": 7, "max_size": 8, **BATCH_TYPE_RULES},
+        {"code": "S", "name": "Squad", "engine_code": "L", "min_size": 4, "max_size": 4, **BATCH_TYPE_RULES, "cover_max_classes": 2},
+        {"code": "G", "name": "Group", "engine_code": "G", "min_size": 7, "max_size": 8, **BATCH_TYPE_RULES, "cover_max_classes": 3},
     ],
     "hours": [{"weekday": d, "is_open": True, "opens": "17:00", "closes": "21:00"} for d in range(6)]
     + [{"weekday": 6, "is_open": True, "opens": "09:00", "closes": "15:00"}],

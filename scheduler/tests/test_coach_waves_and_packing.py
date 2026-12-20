@@ -13,6 +13,8 @@ Tests 1–12 for the 2026-12-20 scheduling fixes (web/.fixcheck/HANDOVER.md, Ste
  10. COACH_NOT_SET_UP issue detection (levels/hours/both/ready/inactive/tournament-only).
  11. Build summary fields (classes_merged, coaches_not_set_up) present only when non-empty.
  12. rank_coaches_multi when a coach is busy on the first date (fix 1b).
+ 14-15. Same coach per batch type (owner 2026-12-20): with no limit the one cover coach fills every missing class, with a limit
+        (3 here) it takes at most that many and a third coach is never used; a substitute for the main coach's leave does not count. (v2 results are read after the pack pass.)
 """
 import copy
 import json
@@ -34,7 +36,7 @@ from app.models.coach import CoachModel
 from app.models.student import StudentModel
 from app.outputs.attention_issues import coach_setup_issues
 from tests import made_up_academy as academy
-from tests.test_absolute_v3_rules import fresh_db, install_absolute  # noqa: F401
+from tests.test_absolute_v3_rules import fresh_db, install_absolute, unscheduled  # noqa: F401
 from tests.test_clevermate_profile import DAYS, cm, coach, student  # noqa: F401
 from tests.test_h5_events import MONTH, _lock_month, h5, install, stu, weekly  # noqa: F401
 from tests.test_j1_compensation import recommended, scan, times
@@ -231,7 +233,7 @@ def test_5_partial_main_plus_cover_coaches_reach_full_quota(cm, engine):  # noqa
     counts = Counter(c.coach_name.upper() for c in got)
     assert counts["MAIN"] == 8
     others = {k: v for k, v in counts.items() if k != "MAIN"}
-    assert sum(others.values()) == 2 and 1 <= len(others) <= 2
+    assert sum(others.values()) == 2 and len(others) == 1           # ONE cover coach, never a third (owner 2026-12-20)
 
 
 @pytest.mark.parametrize("engine", ["v1", "v2"])
@@ -577,3 +579,111 @@ def test_12_rank_coaches_multi_with_coach_unavailable_on_first_date():
     assert [r.coach_id for r in res.ranked] == ["BRAVO", "ALPHA"]
     assert res.chosen == "BRAVO"
     assert len(res.ranked[0].sort_key[2]) == len(res.ranked[1].sort_key[2]) == 9
+
+
+# ─────────────────────────── 13. Pack pass (owner 2026-12-20) ───────────────────────────
+
+@pytest.mark.parametrize("alpha_min, moves", [(0, True), (10, False)])
+def test_13_pack_new_student_alone_moves_to_free_seat_coach_left_keeps_minimum(cm, fresh_db, monkeypatch, alpha_min, moves):  # noqa: F811
+    # The routine solver groups small cases by itself, so the test forces what busy months produce: N_NEW gets a weekly class of
+    # their own with ALPHA (Tuesdays) while BETA's kept Tuesday class at the same hour has free seats. The pack pass moves N_NEW
+    # there, whole, unless ALPHA (12 classes, 4 of them N_NEW's) would fall under their minimum: 10 here (the default floor is 5).
+    from app.engine_v2.solver import place
+    real = place.solve_month_model
+
+    def alone_with_alpha(mm, **kw):
+        sol = real(mm, **kw)
+        s = next(s for s in mm.students if s.sid == "N_NEW")
+        sol.chosen[s.idx] = [oi for oi in mm.by_student[s.idx]
+                             if (mm.sessions[mm.options[oi].sess].kind, mm.sessions[mm.options[oi].sess].coach.upper()) == ("new", "ALPHA")][:1]
+        assert sol.chosen[s.idx], "the model offers N_NEW a new ALPHA class"
+        return sol
+    monkeypatch.setattr(place, "solve_month_model", alone_with_alpha)
+    packed = []
+    real_rescue = place._rescue
+
+    def spy(*a, pack=False, **k):
+        r = real_rescue(*a, pack=pack, **k)
+        if pack and r:
+            packed.append(r)
+        return r
+    monkeypatch.setattr(place, "_rescue", spy)
+
+    one_hour = ["18:00-19:00"]
+    staff = [_staff_entry("ALPHA", {"Level 3": 1}, {"Tuesday": one_hour, "Wednesday": one_hour, "Thursday": one_hour}, monthly_min=alpha_min),
+             _staff_entry("BETA", {"Level 3": 2}, {"Tuesday": one_hour})]
+    cfg = cm(build_clevermate_config(academy.document(), staff))
+    tue, wed, thu = (_pod_student(f"E_{d[:3].upper()}", days=(d,), required=4) for d in ("Tuesday", "Wednesday", "Thursday"))
+    install_absolute([tue, wed, thu], weekly("Tuesday", "06:00 PM", "BETA", [tue], month=(2027, 1))
+                     + weekly("Wednesday", "06:00 PM", "ALPHA", [wed], month=(2027, 1))
+                     + weekly("Thursday", "06:00 PM", "ALPHA", [thu], month=(2027, 1)), month="2027-01")
+    _lock_month("2027-01")
+    new = _pod_student("N_NEW", days=("Tuesday",), required=4)
+    res = build(cfg, [tue, wed, thu, new], "v2", month=(2027, 2), staff=staff)
+    assert res.accountability_passed
+    got = _classes_of(res, "N_NEW")
+    assert len(got) == 4                                                    # same number of classes, never fewer
+    if moves:
+        assert packed == [{"student_id": "N_NEW", "from_coach": "ALPHA", "to_coach": "BETA", "classes_before": 4, "classes_after": 4}]
+        assert all(c.coach_name.upper() == "BETA" and set(c.student_ids) == {"E_TUE", "N_NEW"} for c in got)
+    else:
+        assert packed == []
+        assert all(c.coach_name.upper() == "ALPHA" and c.student_ids == ["N_NEW"] for c in got)
+    alpha = sum(1 for c in res.scheduled_classes if not c.tournament and c.coach_name.upper() == "ALPHA")
+    assert alpha == (8 if moves else 12) and (moves or alpha >= alpha_min)     # the kept students never move
+
+
+# ─────────────────────────── 14-15. Same coach per batch type (owner 2026-12-20) ───────────────────────────
+
+def _main_and_two_covers(doc_types=None, closures=()):
+    """MAIN teaches Mon + Wed (8 dates in Feb 2027); COVER1 and COVER2 both teach Thu + Fri (8 dates each). The student needs 14."""
+    one_hour = ["18:00-19:00"]
+    staff = [_staff_entry("MAIN", {"Level 3": 1}, {"Monday": one_hour, "Wednesday": one_hour}),
+             _staff_entry("COVER1", {"Level 3": 2}, {"Thursday": one_hour, "Friday": one_hour}),
+             _staff_entry("COVER2", {"Level 3": 3}, {"Thursday": one_hour, "Friday": one_hour})]
+    doc = academy.document(types=doc_types)
+    doc["closures"] = list(closures)
+    return staff, doc
+
+
+@pytest.mark.parametrize("engine", ["v1", "v2"])
+@pytest.mark.parametrize("limit", [None, 3])
+def test_14_no_limit_fills_every_class_a_limit_caps_the_cover_coach_never_a_third_coach(cm, engine, limit):  # noqa: F811
+    staff, doc = _main_and_two_covers({"POD": {"cover_max_classes": limit}})
+    cfg = cm(build_clevermate_config(doc, staff))
+    s1 = _pod_student("S_14", days=("Monday", "Wednesday", "Thursday", "Friday"), required=14)
+    res = build(cfg, [s1], engine, staff=staff)
+    assert res.accountability_passed
+    counts = Counter(c.coach_name.upper() for c in _classes_of(res, "S_14"))
+    assert counts["MAIN"] == 8 and len(counts) == 2                  # the main coach takes all they can; one other coach, never three
+    cover = sum(counts.values()) - counts["MAIN"]
+    if limit is None:
+        assert cover == 6                                            # every missing class, more than 3
+    else:
+        assert cover == limit                                        # at most the limit; the free third coach is not used
+        why = unscheduled(res, "S_14").failure_reason
+        assert why.startswith("NO_VALID_SLOT: Placed 11 of 14")
+        if engine == "v2":
+            assert "third coach" in why or "Same coach" in why, why
+
+
+@pytest.mark.parametrize("engine", ["v1", "v2"])
+def test_15_a_substitute_for_the_main_coachs_leave_does_not_count(cm, engine):  # noqa: F811
+    # MAIN teaches Mon + Wed + Thu (12 dates) and is on leave on Mon Feb 8; SUB teaches Mondays only and takes that one date as a
+    # substitute. COVER1 / COVER2 teach Fridays: one of them still takes the 3 cover classes the type allows.
+    one_hour = ["18:00-19:00"]
+    staff = [_staff_entry("MAIN", {"Level 3": 1}, {"Monday": one_hour, "Wednesday": one_hour, "Thursday": one_hour}),
+             _staff_entry("COVER1", {"Level 3": 2}, {"Friday": one_hour}),
+             _staff_entry("COVER2", {"Level 3": 3}, {"Friday": one_hour}),
+             _staff_entry("SUB", {"Level 3": 4}, {"Monday": one_hour})]
+    doc = academy.document(types={"POD": {"cover_max_classes": 3}})
+    doc["closures"] = [{"date": "2027-02-08", "scope": "coaches", "coaches": ["MAIN"]}]
+    cfg = cm(build_clevermate_config(doc, staff))
+    s1 = _pod_student("S_15", days=("Monday", "Wednesday", "Thursday", "Friday"), required=16)
+    res = build(cfg, [s1], engine, staff=staff)
+    assert res.accountability_passed
+    got = _classes_of(res, "S_15")
+    counts = Counter(c.coach_name.upper() for c in got)
+    assert counts["MAIN"] == 11 and [c.coach_name.upper() for c in got if c.date == "2027-02-08"] == ["SUB"]
+    assert counts["SUB"] == 1 and sum(counts[k] for k in ("COVER1", "COVER2")) == 3 and len(got) == 15
+    assert (counts["COVER1"] == 0) != (counts["COVER2"] == 0)          # one cover coach; the substitute does not count

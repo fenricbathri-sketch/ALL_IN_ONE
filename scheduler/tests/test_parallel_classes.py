@@ -77,7 +77,9 @@ def test_a_month_has_three_classes_at_once_and_never_a_fourth(cm, engine):  # no
 
 @pytest.mark.parametrize("engine", ["v1", "v2"])
 def test_one_on_one_is_never_beside_another_class(cm, engine):  # noqa: F811
-    classes = month_of(cm, engine, pupils(10) + pupils(4, "SOLO", first=50), staff(ONE_HOUR)[:1], types=("P", "POD", "M", "SOLO"))
+    # one SOLO student: one-on-one students get the coach's hours first (owner 2026-12-20, question 120), so with 4 of them this one
+    # coach would have no hour left for a POD class
+    classes = month_of(cm, engine, pupils(10) + pupils(1, "SOLO", first=50), staff(ONE_HOUR)[:1], types=("P", "POD", "M", "SOLO"))
     groups = [[c["batch_type"] for c in v] for v in at_once(classes).values()]
     assert all("SOLO" not in g or len(g) == 1 for g in groups), groups
     assert ["SOLO"] in groups and ["POD", "POD"] in groups, groups

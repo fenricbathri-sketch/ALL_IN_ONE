@@ -1,6 +1,6 @@
 {
- "accepted_on": "2026-12-13",
- "reason": "Owner 2026-12-13 (decision 2): monthly maximum is soft (K5, after continuity / tier / place); ranking unified in coach_ranking.py",
+ "accepted_on": "2026-12-20",
+ "reason": "Owner 2026-12-20, same coach per batch type: one main coach and ONE second coach (never a third) for at most the type's cover_max_classes (Clevermate standard: Individual no limit, Squad 2, Group 3; the gate now uses these numbers); placement order Individual, Squad, Group when coach hours are scarce (question 120, option A accepted). Totals fall because one Individual hour serves 1 student and a Group hour up to 8: v1 classes 958->914, fully placed 63->63, with none 6->11; v2 975->949, 56->55, 2->3; coach limits 699->698, 34->34, 20->12. 0 students with a third coach. Squad 2 instead of no limit: no change on these academies.",
  "scenarios": {
   "v1": {
    "students": 100,
@@ -29,11 +29,11 @@
  },
  "numbers": {
   "v1": {
-   "classes_placed": 958,
+   "classes_placed": 914,
    "students_fully_placed": 63,
-   "students_with_0": 6,
-   "one_student_group_squad_classes": 274,
-   "classes_under_minimum": 476,
+   "students_with_0": 11,
+   "one_student_group_squad_classes": 143,
+   "classes_under_minimum": 282,
    "hard_rule_findings": 0,
    "classes_needed": 1200,
    "coach_days_over_in_a_row": 0,
@@ -41,11 +41,11 @@
    "deterministic": true
   },
   "v2": {
-   "classes_placed": 975,
-   "students_fully_placed": 56,
-   "students_with_0": 2,
-   "one_student_group_squad_classes": 129,
-   "classes_under_minimum": 316,
+   "classes_placed": 949,
+   "students_fully_placed": 55,
+   "students_with_0": 3,
+   "one_student_group_squad_classes": 93,
+   "classes_under_minimum": 270,
    "hard_rule_findings": 0,
    "classes_needed": 1200,
    "coach_days_over_in_a_row": 0,
@@ -53,11 +53,11 @@
    "deterministic": true
   },
   "v2_coach_limits": {
-   "classes_placed": 699,
+   "classes_placed": 698,
    "students_fully_placed": 34,
-   "students_with_0": 20,
-   "one_student_group_squad_classes": 107,
-   "classes_under_minimum": 287,
+   "students_with_0": 12,
+   "one_student_group_squad_classes": 39,
+   "classes_under_minimum": 221,
    "hard_rule_findings": 0,
    "classes_needed": 1200,
    "coach_days_over_in_a_row": 0,

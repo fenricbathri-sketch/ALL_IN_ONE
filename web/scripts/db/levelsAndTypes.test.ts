@@ -67,6 +67,7 @@ test('Clevermate: the engine gets the same rows, and new students the same IDs, 
     for (const v of ['students', 'engine_join_history', 'engine_waiting_list']) assert.deepEqual(plain(now[v]), plain(had[v]), v);
     const { windows, engine_rules, ...config } = JSON.parse(now.clevermate_config[0].config);       // (these came later, with step 4)
     delete config.scheduling.move_classes_of_closed_days;
+    for (const b of config.batch_types) delete b.cover_max_classes;                                    // (same coach per type, 20261231239000)
     assert.deepEqual(config, JSON.parse(had.clevermate_config[0].config));
     assert.deepEqual([(await add(db.db, 'Test Next Squad', 4, 'L')).student_code, (await add(db.db, 'Test Next Group', 3, 'G')).student_code], ['CMS4003', 'CMG3003']);
     // the same words mean the same types
@@ -102,7 +103,7 @@ test('levels and types are added with the standard for everything the page leave
   assert.equal(level(now, 12).short_code, 'MR');
   assert.deepEqual(type(now, 'P'), { code: 'P', name: 'Pair', min_size: 2, max_size: 2, one_on_one: false, under_size_policy: 'flag', aliases: ['Duo', '1-to-2'],
     engine_code: 'P', sort_order: 4, monthly_quota: 8, class_minutes: null, level_mixing: null, can_run_parallel: false, distribution_weight: 1,
-    fill_order: 'fill_existing_first', student_id_prefix: 'DUO', active: true });
+    fill_order: 'fill_existing_first', cover_max_classes: null, student_id_prefix: 'DUO', active: true });
   assert.deepEqual([type(now, 'POD').sort_order, type(now, 'POD').under_size_policy], [4, 'allow']);
   for (const old of c.batch_types) assert.deepEqual(type(now, old.code), old);
   for (const old of c.levels) assert.deepEqual(level(now, old.number), old);

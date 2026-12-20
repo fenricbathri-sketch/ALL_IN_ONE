@@ -8,7 +8,7 @@
     {"number": 3, "name": "Advanced", "short_code": "ADV", "sort_order": 3, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "none", "tournament_group": null, "active": true}
   ],
   "batch_types": [
-    {"code": "G", "name": "Group", "engine_code": "G", "aliases": [], "sort_order": 1, "min_size": 4, "max_size": 15, "one_on_one": false, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": true, "distribution_weight": 1, "fill_order": "balance_sizes", "student_id_prefix": null, "active": true}
+    {"code": "G", "name": "Group", "engine_code": "G", "aliases": [], "sort_order": 1, "min_size": 4, "max_size": 15, "one_on_one": false, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": true, "distribution_weight": 1, "fill_order": "balance_sizes", "cover_max_classes": null, "student_id_prefix": null, "active": true}
   ],
   "hours": [
     {"weekday": 0, "is_open": true, "opens": "16:00", "closes": "20:00"},

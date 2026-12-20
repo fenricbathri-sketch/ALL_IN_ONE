@@ -124,6 +124,7 @@ class BatchConfig(BaseModel):
     distribution_weight: float = BATCH_TYPE_RULES["distribution_weight"]
     fill_order: str = BATCH_TYPE_RULES["fill_order"]
     under_size_policy: str = BATCH_TYPE_RULES["under_size_policy"]  # flag | block | allow: a class under the minimum size
+    cover_max_classes: Optional[int] = BATCH_TYPE_RULES["cover_max_classes"]  # None = no limit: engine/coach_load.cover_limit
 
 class CoachRules(BaseModel):
     """May a coach have several classes at the same time (docs/features/14 §2.5)? Read only by engine/coach_capacity.py."""
@@ -435,6 +436,18 @@ def batch_type_rank(batch_type: Optional[str], config: Optional["SystemConfig"] 
     cfg = config or active_config()
     types, listed = cfg.batch_types, list(cfg.batch_types)
     order = sorted(listed, key=lambda c: (-types[c].distribution_weight, types[c].max_capacity == 1, -types[c].max_capacity, -listed.index(c)))
+    code = normalize_batch_type(batch_type, cfg)
+    return order.index(code) if code in types else len(order)
+
+def placement_rank(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> int:
+    """
+    Whose students get the coach hours first when they run short (0 = first; owner 2026-12-20, question 120): the type with the highest
+    distribution weight, then the smallest classes (Clevermate: Individual, Squad, Group). An unknown type comes after all of them.
+    batch_type_rank keeps the order of the type names in sentences.
+    """
+    cfg = config or active_config()
+    types, listed = cfg.batch_types, list(cfg.batch_types)
+    order = sorted(listed, key=lambda c: (-types[c].distribution_weight, types[c].max_capacity, listed.index(c)))
     code = normalize_batch_type(batch_type, cfg)
     return order.index(code) if code in types else len(order)
 

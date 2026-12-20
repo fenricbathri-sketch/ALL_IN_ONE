@@ -70,6 +70,7 @@ The academy's name stays in Settings → Academy (`app_settings.academy_name`).
 | `can_run_parallel` | May run beside another class of the same coach | no |
 | `distribution_weight` | Above 1: these students are placed earlier | 1 |
 | `fill_order` | `fill_existing_first` or `balance_sizes` | `fill_existing_first` |
+| `cover_max_classes` | Most classes ONE second coach may give a student in a month when the main coach can't give them all (never a third coach; Sundays and a one-day leave substitute don't count). 0–31; empty = no limit. A new type starts empty (owner 2026-12-20) | empty / 2 / 3 |
 | `student_id_prefix` | Start of new student IDs; empty = `CM` + code | empty |
 | `sort_order`, `active` | Order; hidden when off | 1 / 2 / 3, on |
 

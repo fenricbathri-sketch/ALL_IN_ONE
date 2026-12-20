@@ -16,7 +16,7 @@ export const BatchTypesCard: React.FC<SetupCard & { saved: string[] }> = ({ draf
     up((d) => void d.batch_types.push({
       code, engine_code: code, name: '', min_size: 2, max_size: 6, one_on_one: false, under_size_policy: 'flag', aliases: [],
       sort_order: Math.max(0, ...d.batch_types.map((b) => b.sort_order)) + 1, monthly_quota: null, class_minutes: null, level_mixing: null,
-      can_run_parallel: false, distribution_weight: 1, fill_order: 'fill_existing_first', student_id_prefix: null, active: true,
+      can_run_parallel: false, distribution_weight: 1, fill_order: 'fill_existing_first', cover_max_classes: null, student_id_prefix: null, active: true,
     }));
     setCode('');
   };
@@ -74,6 +74,10 @@ export const BatchTypesCard: React.FC<SetupCard & { saved: string[] }> = ({ draf
                 </Field>
                 <Field label="Placed earlier (weight)" hint="1 = as the others; above 1 = before them" error={err(`${at}.distribution_weight`)}>
                   <Input type="number" min={0.1} max={10} step={0.1} value={b.distribution_weight ?? 1} onChange={(e) => edit(b.code, (x) => void (x.distribution_weight = num(e.target.value)))} />
+                </Field>
+                <Field label="Most classes from a second coach" hint="When the main coach can't give them all: one other coach, never a third. Empty = no limit." error={err(`${at}.cover_max_classes`)}>
+                  <Input aria-label={`${name}: most classes from a second coach a month`} type="number" min={0} max={31} step={1} placeholder="No limit" value={b.cover_max_classes ?? ''}
+                    onChange={(e) => edit(b.code, (x) => void (x.cover_max_classes = numOrEmpty(e.target.value)))} />
                 </Field>
                 <Field label="New student IDs start with" hint={`Empty = CM${b.code}. IDs given before stay.`} error={err(`${at}.student_id_prefix`)}>
                   <Input value={b.student_id_prefix ?? ''} maxLength={8} onChange={(e) => edit(b.code, (x) => void (x.student_id_prefix = e.target.value.toUpperCase() || null))} />

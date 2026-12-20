@@ -1,6 +1,27 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Same coach per batch type · 2026-12-20 · **built, not committed** (migration 20261231239000 not applied to live)
+
+- **Rule (owner):** a student has one main coach; what that coach can't give goes to ONE second coach (never a third) for at most the type's
+  `cover_max_classes` a month (Clevermate: Individual no limit, Squad 2, Group 3; new types no limit). Individual, Squad, Group is also the
+  placement order when coach hours are scarce (question 120). Plan and cost table: `docs/PLAN_same_coach_2026-12-20.md`.
+- **Engine:** `coach_load.cover_limit` / `cover_pools` in every path (v2 fill, sweep, rescue, pack; v1; make-ups; Action Center options);
+  `config.placement_rank`; new explain reason.
+- **Web:** migration `20261231239000_cover_max_classes.sql` (column, one-time seed, read / check / save functions); Settings → Batch types:
+  "Most classes from a second coach". Dry run on live: Individual no limit, Squad 2, Group 3, no other change.
+- **Measured (KPI gate, made-up March 2030), accepted baseline → now:** v1 classes 958 → 914, fully placed 63 → 63, with none 6 → 11;
+  v2 975 → 949, 56 → 55, 2 → 3; coach limits 699 → 698, 34 → 34, 20 → 12; 0 students with a third coach. Squad 2 instead of no limit: no
+  change. KPI gate and golden snapshot re-recorded with that reason (DECISIONS).
+- **Deploy:** apply the migration before or with the scheduler; afterwards built months show "out of date" (label only).
+
+## Pack pass and short-student reason · 2026-12-20 · **built, not committed**
+
+- **Pack pass (`scheduler/app/engine_v2/solver/place.py`):** a new student sitting alone in their own classes moves, whole, to another coach's class with free seats when they get no fewer classes; the coach they leave keeps their minimum. Busy made-up academy: one-student classes 234 → 190, 0 idle coaches. Golden snapshot re-recorded (mixed 128 → 98, main 140 → 136, shortfalls unchanged). See `docs/DECISIONS.md` 2026-12-20 (Pack pass) for two side effects the owner must decide on.
+- **Short-student reason (`scheduler/app/engine_v2/explain/explain.py`):** names the student's own days as the cause and the levers that help.
+- **Checks:** `test_golden_snapshot.py` + `test_kpi_gate.py` + `test_coach_waves_and_packing.py` **26 passed** (before `test_13`); `test_coach_waves_and_packing.py` with the new `test_13` (moves at minimum 0, stays at minimum 10) **19 passed**. Full suite not run.
+- **Waiting for the owner:** keep or tighten the pack score (DECISIONS), commit.
+
 ## Scheduling fix (waves, Priority Coach, packing & single Build button) · 2026-12-20 · **built, not committed** (migration 20261231238000 not applied to live)
 
 > Owner prompt: `SCHEDULING_FIX_PROMPT.md`. Handover & measurements: `web/.fixcheck/HANDOVER.md`, `web/.fixcheck/REPORT.md`.

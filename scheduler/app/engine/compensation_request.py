@@ -20,14 +20,16 @@ Order (09 §4 "Monthly schedule analysis"):
   Individual     always a new 1-on-1 class, never a seat in someone else's class: existing coach first, then the others.
   The other coaches' new classes come in the one order for new classes (how full the coach is, then the level's list:
   coach_load.py), then the soonest date and the start time. The recommended set takes the best class of each date until the
-  count is reached (never two classes on one day; never one that needs the Admin's OK), with as few other coaches as possible.
+  count is reached (never two classes on one day; never one that needs the Admin's OK), with ONE other coach at most, for at most
+  the batch type's "most classes a second coach may give" (coach_load.cover_pools). Every option is still shown for a choice by hand.
 """
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from app.config import active_config, batch_max_capacity, batch_type_label, batch_type_rank, is_one_on_one, level_number, normalize_batch_type
 from app.engine.compensation import _unit_option, candidate_units
+from app.engine.coach_load import cover_pools
 from app.engine.reason_text import explain_rejections
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
 from app.engine.time_utils import format_minutes_to_slot_time, normalize_start_time
@@ -208,15 +210,20 @@ def scan(student: Dict[str, Any], month: str, count: Any, windows: Any, sunday_o
             seen.add(o["key"])
             unique.append(o)
 
-    picked_dates, recommended, covering = set(), [], set()
+    picked_dates, recommended, covering = set(), [], Counter()
     while len(recommended) < n:
-        # what the own coach has no hour for goes to as few others as possible: one who covers already comes first
-        left = [o for o in unique if o["date"] not in picked_dates and not o["needs_ok"]]
+        # what the own coach has no hour for goes to ONE other coach (at most the batch type's limit, coach_load.cover_limit;
+        # owner 2026-12-20): the one who covers already first
+        pools = cover_pools(covering, sorted({o["coach"] for o in unique if o["coach_role"] != "existing"}), ctx.btype, cfg)
+        allowed = {c for pool in pools for c in pool}
+        left = [o for o in unique if o["date"] not in picked_dates and not o["needs_ok"]
+                and (o["coach_role"] == "existing" or o["coach"] in allowed)]
         if not left:
             break
         o = min(left, key=lambda o: (o["_sort"][:3], o["coach"] not in covering, o["_sort"][3:]))
         picked_dates.add(o["date"])
-        covering.add(o["coach"])
+        if o["coach_role"] != "existing":
+            covering[o["coach"]] += 1
         o["recommended"] = True
         recommended.append(o)
 

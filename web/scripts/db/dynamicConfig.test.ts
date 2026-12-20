@@ -18,7 +18,7 @@ const BEFORE = read(path.join(path.dirname(ENGINE_CONFIG_FILE), 'config_before.j
 /** Everything the document got with step 1 (opening windows and engine rules with step 4); a list entry is "*". */
 const NEW_KEYS = [
   'basics', 'coach_rules', 'timetable', 'windows', 'engine_rules',
-  ...['monthly_quota', 'class_minutes', 'level_mixing', 'can_run_parallel', 'distribution_weight', 'fill_order', 'student_id_prefix', 'active']
+  ...['monthly_quota', 'class_minutes', 'level_mixing', 'can_run_parallel', 'distribution_weight', 'fill_order', 'cover_max_classes', 'student_id_prefix', 'active']
     .map((k) => `batch_types.*.${k}`),
   ...['short_code', 'rating_min', 'rating_max'].map((k) => `levels.*.${k}`),
   'tournaments.enabled', 'tournaments.sunday_enabled', 'tournaments.per_student_per_month', 'tournaments.grand.date_rule',
@@ -86,7 +86,7 @@ function ownSettings(c: any): any {
   n.coach_rules = { one_class_at_a_time: false, max_parallel_classes: 3, max_students_at_once: 12, parallel_same_level_only: false };
   n.timetable = { style: 'mixed', new_students_policy: 'fill_free_seats_first' };
   Object.assign(type(n, 'G'), { monthly_quota: 8, class_minutes: 60, level_mixing: 'neighbour_levels', can_run_parallel: true, distribution_weight: 1.5,
-    fill_order: 'balance_sizes', student_id_prefix: 'GRP', active: false });
+    fill_order: 'balance_sizes', cover_max_classes: 5, student_id_prefix: 'GRP', active: false });
   Object.assign(level(n, 3), { short_code: 'TS', rating_min: 400, rating_max: 900 });
   Object.assign(n.tournaments, { enabled: false, sunday_enabled: false, per_student_per_month: 2 });
   n.tournaments.grand.date_rule = 'last_saturday';
@@ -127,11 +127,12 @@ test('new settings are saved, audited topic by topic, and what a document leaves
   const one = structuredClone(older);
   one.coach_rules = { max_students_at_once: null };
   type(one, 'G').monthly_quota = null;
+  type(one, 'G').cover_max_classes = null;                    // empty = no limit
   const r3 = await save(one, r2.version);
   assert.deepEqual([...r3.changed].sort(), ['batch_types', 'coach_rules']);
   const now = await cfg();
   assert.deepEqual(now.coach_rules, { ...own.coach_rules, max_students_at_once: null });
-  assert.deepEqual(type(now, 'G'), { ...type(own, 'G'), monthly_quota: null });
+  assert.deepEqual(type(now, 'G'), { ...type(own, 'G'), monthly_quota: null, cover_max_classes: null });
 
   const back = await save(without(c, 'version'), r3.version); // the standard again, for the tests below
   assert.equal(back.ok, true, JSON.stringify(back));
@@ -168,6 +169,10 @@ test('wrong values of the new settings are refused by name', async () => {
     ['weight', (n) => (type(n, 'G').distribution_weight = 0), 'batch_types.G.distribution_weight'],
     ['empty weight', (n) => (type(n, 'G').distribution_weight = null), 'batch_types.G.distribution_weight'],
     ['fill order', (n) => (type(n, 'G').fill_order = 'random'), 'batch_types.G.fill_order'],
+    ['second coach below 0', (n) => (type(n, 'G').cover_max_classes = -1), 'batch_types.G.cover_max_classes'],
+    ['second coach above 31', (n) => (type(n, 'G').cover_max_classes = 32), 'batch_types.G.cover_max_classes'],
+    ['second coach in halves', (n) => (type(n, 'S').cover_max_classes = 2.5), 'batch_types.S.cover_max_classes'],
+    ['second coach as a word', (n) => (type(n, 'I').cover_max_classes = 'many'), 'batch_types.I.cover_max_classes'],
     ['ID start', (n) => (type(n, 'G').student_id_prefix = 'too long!'), 'batch_types.G.student_id_prefix'],
     ['active', (n) => (type(n, 'G').active = null), 'batch_types.G.active'],
     ['one-on-one beside another class', (n) => (type(n, 'I').can_run_parallel = true), 'batch_types.I.can_run_parallel'],
@@ -267,6 +272,7 @@ test('an academy with its own settings keeps every one of them; only the Friday 
     await own.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, MIGRATION), 'utf8'));
     const older: any = without(structuredClone(done), 'windows', 'engine_rules');     // (this file's reader is from before step 4)
     delete older.scheduling.move_classes_of_closed_days;
+    for (const b of older.batch_types) delete b.cover_max_classes;                     // (same coach per type, 20261231239000)
     assert.deepEqual(await cfg(own), older);
     assert.equal((await own.service(`select count(*)::int n from public.academy_config_versions where version > $1`, [done.version]))[0].n, 0);
   } finally {

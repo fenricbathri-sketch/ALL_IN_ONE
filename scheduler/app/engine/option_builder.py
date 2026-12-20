@@ -19,11 +19,12 @@ How plans are built
      each re-checked against the engine with the number of classes it would add.
 Read-only: nothing here writes to the database.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.engine.coach_ranking import priority_order
+from app.engine.coach_load import cover_limit
 from app.engine.closures import coach_may_differ
 from app.config import batch_max_capacity, class_words, level_compatibility, level_number, normalize_batch_type
 from app.config import batch_type_rank, is_isolated_level, is_one_on_one, main_batch_type, may_start_class, shares_class
@@ -774,6 +775,16 @@ def build_option_sets(student: Dict[str, Any], needed: int, all_classes: List[Di
     slots = _build_slots(units, ctx)
     individual = is_one_on_one(ctx.btype, ctx.cfg)
     max_coaches_b = 1 if individual else 2
+    cover_max = cover_limit(ctx.btype, ctx.cfg)
+
+    def keeps_coach_rule(p: Dict[str, Any]) -> bool:
+        """The batch type's same-coach rule (owner 2026-12-20): a plan with two coaches only when the main one teaches more, and the
+        second at most the batch type's limit (coach_load.cover_limit). One-on-one plans keep one coach, as before."""
+        n = Counter(it["coach_id"] for it in p["items"] if not coach_may_differ(str(it.get("day") or ""), ctx.cfg))
+        if len(n) <= 1:
+            return True
+        (_, top), (_, second) = n.most_common(2)
+        return len(n) == 2 and top > second and (cover_max is None or sum(n.values()) - top <= cover_max)
     eligible = ctx.eligible_coaches()
     coach_order = ([ctx.existing_coach] if ctx.existing_coach in eligible else []) + [c for c in eligible if c != ctx.existing_coach]
 
@@ -803,8 +814,8 @@ def build_option_sets(student: Dict[str, Any], needed: int, all_classes: List[Di
             if len({s.coach for s in combo}) < 2:
                 continue  # one-coach routines are already in set_a_plans
             items = _expand(combo, units_by_week, targets, needed, cap, max_coaches_b)
-            if items:
-                set_b_plans.append(_plan(items, [s.key for s in combo], sv, weights, "B"))
+            if items and keeps_coach_rule(plan := _plan(items, [s.key for s in combo], sv, weights, "B")):
+                set_b_plans.append(plan)
     set_b_plans.sort(key=_rank_key)
 
     # Finish soonest: earliest completion with each coach and each pair of coaches
@@ -815,8 +826,8 @@ def build_option_sets(student: Dict[str, Any], needed: int, all_classes: List[Di
         groups += [{a, b} for i, a in enumerate(coaches_with_units) for b in coaches_with_units[i + 1:]]
     for g in groups:
         items = _fastest(units, g, needed, cap, ctx.existing_coach if ctx.existing_coach in g else None)
-        if items:
-            set_c_plans.append(_plan(items, [], sv, weights, "C"))
+        if items and keeps_coach_rule(plan := _plan(items, [], sv, weights, "C")):
+            set_c_plans.append(plan)
     set_c_plans.sort(key=lambda p: objective.finish_first_key(p["facts"], p["score"]) + (tuple(p["coaches"]),))
 
     def complete_first(plans: List[Dict[str, Any]], minimum: int) -> List[Dict[str, Any]]:

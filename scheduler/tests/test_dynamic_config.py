@@ -53,7 +53,19 @@ PINS = {
 @pytest.mark.parametrize("recorded", ["before", "current"])
 def test_a_month_built_before_this_work_is_not_out_of_date(fingerprint, name, recorded):
     change, pin = PINS[name]
-    assert fingerprint(build_clevermate_config(document(recorded, change), coaches())) == pin
+    cfg = build_clevermate_config(document(recorded, change), coaches())
+    assert fingerprint(cfg) == (pin if recorded == "before" else COVER_PINS[name])
+
+
+# The owner's limit for a second coach (2026-12-20: Squad 2, Group 3, Individual no limit) changes the schedule on purpose: a month
+# built before it is out of date once the academy has the limit. Only that setting differs from the pins above.
+COVER_PINS = {
+    "standard": "692f9dc976ed53d11c55eb0996211a4a951bddbe47abe0b9232d694b0b7e1810",
+    "morning": "905f3bc9cb9b9d0bb0d328bbb7b8666360516b59993be4577f55780a0e9e4582",
+    "mixed": "a254e13f496087886df90b2e0cd6ec45bd8bd09054dd65da5869b4b2529d961e",
+    "groups": "8d49072c2a40419b1da1a5dc7ab7fd315c03f60a95e608132c626b75af5d09ab",
+    "weekdays": "7e7b4930f8e4151457d496c70624da45395d3392673ccb9453d70da81aa47eda",
+}
 
 
 @on_postgres
@@ -89,7 +101,11 @@ def test_the_engine_and_the_web_have_the_same_standard():
 def test_a_setting_the_configuration_does_not_have_is_the_standard():
     old, new = document("before"), document("current")
     assert "coach_rules" not in old and "coach_rules" in new
-    assert build_clevermate_config(old, coaches()).model_dump() == build_clevermate_config(new, coaches()).model_dump()
+    before, now = build_clevermate_config(old, coaches()).model_dump(), build_clevermate_config(new, coaches()).model_dump()
+    # the one setting that differs: the limit for a second coach the owner set (2026-12-20); without it, no limit
+    assert {c: (b.pop("cover_max_classes"), now["batch_types"][c].pop("cover_max_classes")) for c, b in before["batch_types"].items()} == \
+        {"I": (None, None), "L": (None, 2), "G": (None, 3)}
+    assert before == now
     # nothing but the levels: everything else is the standard (a weekday without hours is closed)
     bare = build_clevermate_config({"levels": new["levels"]}, [])
     assert (bare.class_duration_minutes, bare.batch_types["L"].max_capacity, bare.level_mixing) == (60, 4, "straight")
@@ -106,7 +122,7 @@ def own(cm):
     cm["tournaments"].update(enabled=False, sunday_enabled=False, per_student_per_month=2)
     next(b for b in cm["batch_types"] if b["code"] == "S").update(monthly_quota=8, class_minutes=90, level_mixing="any", can_run_parallel=True,
                                                                   distribution_weight=1.5, fill_order="balance_sizes",
-                                                                                  under_size_policy="block")
+                                                                                  under_size_policy="block", cover_max_classes=1)
 
 
 def test_the_academys_own_settings_reach_the_engine():
@@ -118,8 +134,10 @@ def test_the_academys_own_settings_reach_the_engine():
     assert (t.enabled, t.sunday_enabled, t.per_student_per_month) == (False, False, 2)
     squad = cfg.batch_types["L"]
     assert (squad.name, squad.max_capacity) == ("Squad", 4)
-    assert (squad.monthly_quota, squad.class_minutes, squad.level_mixing, squad.can_run_parallel, squad.distribution_weight, squad.fill_order) \
-        == (8, 90, "any", True, 1.5, "balance_sizes")
+    assert (squad.monthly_quota, squad.class_minutes, squad.level_mixing, squad.can_run_parallel, squad.distribution_weight, squad.fill_order,
+            squad.cover_max_classes) == (8, 90, "any", True, 1.5, "balance_sizes", 1)
+    from app.engine.coach_load import cover_limit
+    assert (cover_limit("I", cfg), cover_limit("L", cfg), cover_limit("G", cfg)) == (None, 1, 3)
     assert cfg.batch_types["G"].monthly_quota is None
     # saved and read again, as the engine's settings page does
     again = SystemConfig(**cfg.model_dump())
@@ -161,7 +179,7 @@ def test_the_original_form_takes_out_only_the_standard():
     assert original_form(plain) == plain
     for gone in ("coach_rules", "timetable", "max_classes_per_student_per_day", "regular_classes_on_sunday"):
         assert gone not in plain
-    assert set(plain["batch_types"]["G"]) == {"symbol", "name", "min_capacity", "max_capacity"}
+    assert set(plain["batch_types"]["G"]) == {"symbol", "name", "min_capacity", "max_capacity", "cover_max_classes"}  # 3: not the standard
     assert "enabled" not in plain["tournament_rules"] and all("enabled" in r for r in plain["rules_registry"])
     cfg.coach_rules.max_parallel_classes = 3
     assert original_form(cfg.model_dump())["coach_rules"] == {"max_parallel_classes": 3}
