@@ -260,7 +260,7 @@ def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int], prep: Optiona
         s = board.students[sid]
         exact = str(s.get("student_level") or "") == level
         own = str(s.get("assigned_coach") or s.get("preferred_coach") or "").upper() == b["coach"]
-        cands.append((not exact, -rem, not own, str(s.get("student_name") or sid), sid, rem, exact, own))
+        cands.append((not exact, not own, -rem, str(s.get("student_name") or sid), sid, rem, exact, own))
     cands.sort()
     out: List[Dict[str, Any]] = []
     extra = 0
@@ -278,7 +278,8 @@ def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int], prep: Optiona
             "covers_all_needed": len(ok) >= rem, "exact_level": exact, "own_coach": own, "needs_ok": needs,
             "notes": sorted({v.text for _, w in ok for v in w})[:3],
         })
-    out.sort(key=lambda x: (x["needs_ok"], not x["exact_level"], -x["classes"], -x["remaining_needed"], x["student_name"]))
+    # students of this coach before others (one coach per student), then who needs the most
+    out.sort(key=lambda x: (x["needs_ok"], not x["exact_level"], not x["own_coach"], -x["classes"], -x["remaining_needed"], x["student_name"]))
     return out, extra
 
 
@@ -306,7 +307,8 @@ def vacant_board(month: str, today: Optional[date] = None, board=None) -> Dict[s
             continue                                       # full on every remaining date: never listed
         view["suggestions"], view["more_candidates"] = (_suggestions(board, b, needed, prep) if view["coach_active"] else ([], 0))
         batches.append(view)
-    batches.sort(key=lambda v: (WEEK.index(v["weekday"]) if v["weekday"] in WEEK else 9, v["start"], v["coach"]))
+    # the fullest first: that is the order in which classes are filled everywhere (coach_load.seat_order)
+    batches.sort(key=lambda v: (-v["students"], v["open_seats"], WEEK.index(v["weekday"]) if v["weekday"] in WEEK else 9, v["start"], v["coach"]))
     out = {
         "month": month, "today": today.isoformat(), "version": board.eff.get("version"),
         "month_built": bool(board.eff.get("scheduled_classes")),

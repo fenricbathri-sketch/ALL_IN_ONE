@@ -474,7 +474,9 @@ def test_fix_all_opens_a_class_beside_a_full_one(api):
     people, classes = pods(2, each=5)
     short = pupils(4, first=60, days=["Tuesday"])
     api.setup(people=staff(ONE_HOUR))
-    install(people + short, classes + weekly("X", pupils(1, "SOLO", first=90), who="TRAINER2"))
+    # (TRAINER2 has two weekly classes of their own: a coach with almost no classes would be asked first)
+    solo, wednesdays = pupils(2, "SOLO", first=90), [f"{d[:8]}{int(d[8:]) + 1:02d}" for d in TUESDAYS]
+    install(people + short + solo, classes + weekly("X", solo[:1], who="TRAINER2") + weekly("Y", solo[1:], who="TRAINER2", dates=wednesdays))
     version = A._version()
     needs = {s["student_id"]: 4 for s in short}
     A.clear_together()

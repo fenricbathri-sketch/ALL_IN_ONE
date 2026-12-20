@@ -1,12 +1,12 @@
 /**
  * Today → Schedule card (the earlier scheduler's Home, M1): this month and next at a glance — built / published, classes,
- * students with all their classes, students still missing classes — with Build next month, the Action Center and the
+ * students with all their classes, students still missing classes — each opens on Month plans — with the Action Center and the
  * coach messages. The numbers are the month as it is now (the engine's month stats, the same shared read as Month
  * health), so a delete, move or restore shows at once; the build record is only the fallback (Part A4, 2026-12-13).
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Hammer, MessageSquare } from 'lucide-react';
+import { CalendarCheck, CalendarDays, MessageSquare } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../../components/ui';
 import { engine, MonthState, scheduling } from '../schedule/engineApi';
 import { addMonths, monthLabel, monthOf, todayISO } from '../schedule/shared';
@@ -45,7 +45,7 @@ export const ScheduleCard: React.FC = () => {
     return (
       <li key={m} className="py-2 text-sm">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">{monthLabel(m)}</span>
+          <Link className="font-medium hover:underline" to={`/schedule/months?month=${m}`}>{monthLabel(m)}</Link>
           <Badge tone={r?.state === 'locked' ? 'success' : r?.built_at ? 'warning' : 'neutral'}>{r?.state === 'locked' ? 'Published' : r?.built_at ? 'Built (draft)' : 'Not built'}</Badge>
         </div>
         {live[m] ? (
@@ -67,7 +67,7 @@ export const ScheduleCard: React.FC = () => {
       <CardHeader icon={<CalendarCheck className="w-4 h-4" />} title="Schedule" action={<Link className="text-xs text-primary-700 hover:underline" to="/schedule/attention">Action Center</Link>} />
       {!rows ? <p className="text-sm text-fg-muted">Loading…</p> : <ul className="divide-y divide-border mb-3">{[now, next].map(line)}</ul>}
       <div className="flex flex-wrap gap-2">
-        <Link to={`/schedule/months?month=${next}`}><Button size="sm" variant="primary" icon={<Hammer className="w-4 h-4" />}>Build {monthLabel(next).split(' ')[0]}</Button></Link>
+        <Link to={`/schedule/months?month=${next}`}><Button size="sm" icon={<CalendarDays className="w-4 h-4" />}>Month plans</Button></Link>
         <Link to="/messages"><Button size="sm" icon={<MessageSquare className="w-4 h-4" />}>Coach messages</Button></Link>
       </div>
     </Card>

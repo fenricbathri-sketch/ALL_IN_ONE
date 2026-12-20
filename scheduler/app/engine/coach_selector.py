@@ -44,6 +44,9 @@ class NewPlacementCoachRules:
             key = c.canonical_name()
             if key and key not in self.coach_map and not c.is_non_teaching():
                 self.coach_map[key] = c
+        from app.engine.coach_load import Loads
+        self.loads = Loads(config, self.coach_map.values())
+        self._order: Dict[tuple, Tuple[int, int]] = {}
 
     def is_active(self, coach_key: str) -> bool:
         return canonical_coach_name(coach_key) in self.coach_map
@@ -76,6 +79,14 @@ class NewPlacementCoachRules:
         """Active coaches qualified for the level, in config priority order (then name)."""
         keys = [k for k in self.coach_map if self.is_qualified(k, level)]
         return sorted(keys, key=lambda k: (self.priority_rank(k, level), k))
+
+    def new_class_order(self, coach_key: str, level: str, month: str, classes: int) -> Tuple[int, int]:
+        """(wave, place in the level's list) for one more class of this coach; classes = their regular classes in the month."""
+        key = (coach_key, level, month, classes)
+        if key not in self._order:
+            from app.engine.coach_ranking import new_class_order
+            self._order[key] = new_class_order(self.config, canonical_coach_name(coach_key), [level], self.loads(month), classes)
+        return self._order[key]
 
     def over_monthly_max(self, coach_key: str, classes_this_month: int) -> bool:
         """At or over the monthly maximum (a soft target): such a coach is used only when no one else can take the class."""

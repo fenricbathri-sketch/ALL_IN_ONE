@@ -20,6 +20,7 @@ from app.engine.time_utils import (
 from app.engine.coach_selector import NewPlacementCoachRules, is_sunday_tournament_slot, tournament_excluded_coaches
 from app.engine.batch_builder import EngineClass, ClassMember
 from app.engine.coach_capacity import Busy, busy_of_class, clash, parallel_on, too_many_students, with_student
+from app.engine.coach_load import COVER_CLASSES, COVER_COACHES, counted_day, seat_order
 from app.engine.accountability import AccountabilityTracker
 from app.engine.timetable_style import seats_first
 from app.utils.time_utils import parse_time_slot_sort_key
@@ -102,6 +103,8 @@ class PlacementState:
         self.by_date: Dict[str, List[EngineClass]] = defaultdict(list)
         self.coach_day: Dict[Tuple[str, str], List[EngineClass]] = defaultdict(list)
         self.coach_month: Counter = Counter()
+        self.coach_counted: Counter = Counter()  # (coach, month) -> the classes that count for the waves (coach_load.py)
+        self._counted_days = {wd: counted_day(wd, config) for wd in WEEKDAY_NAMES}
         self.student_dates: Dict[str, Counter] = defaultdict(Counter)
         self.used_ids: Set[str] = set()
         for cls in classes:
@@ -112,6 +115,7 @@ class PlacementState:
         self.by_date[cls.date].append(cls)
         self.coach_day[(cls.coach_key, cls.date)].append(cls)
         self.coach_month[(cls.coach_key, cls.date[:7])] += 1
+        self.coach_counted[(cls.coach_key, cls.date[:7])] += self._counts(cls)
         self.used_ids.add(cls.class_id)
         for m in cls.members:
             self.student_dates[m.student_id][cls.date] += 1
@@ -121,9 +125,23 @@ class PlacementState:
         self.by_date[cls.date].remove(cls)
         self.coach_day[(cls.coach_key, cls.date)].remove(cls)
         self.coach_month[(cls.coach_key, cls.date[:7])] -= 1
+        self.coach_counted[(cls.coach_key, cls.date[:7])] -= self._counts(cls)
         self.used_ids.discard(cls.class_id)
         for m in cls.members:
             self.student_dates[m.student_id][cls.date] -= 1
+
+    def _counts(self, cls: EngineClass) -> int:
+        return 0 if getattr(cls, "tournament", None) or not self._counted_days.get(cls.day, True) else 1
+
+    def own_classes(self, student_id: str) -> List[EngineClass]:
+        """The student's regular classes of the period, also the ones that repeat from last month."""
+        return [c for d, n in self.student_dates[student_id].items() if n > 0 for c in self.by_date[d]
+                if not getattr(c, "tournament", None) and student_id in c.member_ids()]
+
+    def home_coach(self, student_id: str) -> Optional[str]:
+        """The main coach a student already has (an existing student who is short of classes keeps them); None for a new student."""
+        used = Counter(c.coach_key for c in self.own_classes(student_id))
+        return max(sorted(used), key=lambda c: used[c]) if used else None
 
     def add_member(self, cls: EngineClass, member: ClassMember):
         cls.add_member(member, placed=True)
@@ -132,6 +150,13 @@ class PlacementState:
     def remove_member(self, cls: EngineClass, student_id: str):
         cls.remove_member(student_id)
         self.student_dates[student_id][cls.date] -= 1
+
+    def move_member(self, cls: EngineClass, to: EngineClass, student_id: str):
+        """From one class into another on the same date. Who was placed by this run stays so; the others still count as repeating."""
+        placed, member = student_id in cls.placed_ids, next(m for m in cls.members if m.student_id == student_id)
+        self.remove_member(cls, student_id)
+        to.add_member(member, placed=placed)
+        self.student_dates[student_id][to.date] += 1
 
     def student_busy(self, student_id: str, date_str: str) -> bool:
         return self.student_dates[student_id][date_str] > 0
@@ -192,9 +217,10 @@ class NewStudentPlacer:
     Places new students (and explicit reschedules) per spec §3, around every class already in the state:
     strict batch type, exact level first then one level apart (Basic 1 isolated), capacities G 8 / L 3 / I 1,
     strict coach qualification, coordinators never, the slot permission gate (§4), coach windows and caps (§5),
-    no coach overlap (coach_capacity.py), one class per student per date. Joining an existing compatible class is preferred; one
-    coach teaches all of a student's classes except Sundays (coach_may_differ) and at most one other class; the monthly count is
-    spread evenly over the weeks. Deterministic: same input, same output.
+    no coach overlap (coach_capacity.py), one class per student per date. The monthly count is spread evenly over the weeks.
+    One main coach: the one who can teach most of the student's classes themselves; only the last 1-3 classes they cannot take go to
+    1-2 other coaches (Sundays: coach_may_differ). A free seat comes before a new class, the fullest class first. New classes go to
+    the coaches in waves (coach_load.py). Deterministic: same input, same output.
     """
     def __init__(self, state: PlacementState, rules: NewPlacementCoachRules, config: SystemConfig):
         self.state = state
@@ -212,9 +238,11 @@ class NewStudentPlacer:
             self._start_cache[key] = [parse_time_to_minutes(t) for t in student_day_starts(student.model_dump(), day, self.config)]
         return self._start_cache[key]
 
-    def _coach_rank(self, coach_key: str, student: StudentModel) -> Tuple[int, int, str]:
+    def _coach_rank(self, coach_key: str, student: StudentModel, month: str, new_class: bool = True) -> Tuple[int, int, int]:
+        """The coach the student asked for, then the one order for new classes: wave, place in the list (a free seat has no wave)."""
         preferred = canonical_coach_name(student.preferred_coach) if student.preferred_coach else ""
-        return (0 if preferred and coach_key == preferred else 1, self.rules.priority_rank(coach_key, student.student_level), coach_key)
+        wave, place = self.rules.new_class_order(coach_key, student.student_level, month, self.state.coach_counted[(coach_key, month)])
+        return (0 if preferred and coach_key == preferred else 1, wave if new_class else 0, place)
 
     def _options_on(self, student: StudentModel, d_obj: date, coach_filter: List[str], together: int = 1) -> List[PlacementOption]:
         """together: how many students a new class would start with (a batch type can refuse to start one under its minimum)."""
@@ -287,19 +315,20 @@ class NewStudentPlacer:
         dist = min(abs(opt.start_min - s) + (0 if c == opt.coach_key else 90) for _, s, c in pattern)
         return (miss, dist)
 
-    def _weeks_free(self, student: StudentModel, opt: "PlacementOption") -> int:
+    def _weeks_free(self, student: StudentModel, opt: "PlacementOption") -> Tuple[int, int]:
         """
-        How many dates of the period on the option's weekday could repeat it: the coach already teaches a class at
-        that start (to join) or is free then (to open one), and the student is free that day. A ranking hint only;
-        each later class is still checked against every rule when it is placed.
+        How many dates of the period on the option's weekday could repeat it, and how many there are: the coach already
+        teaches a class at that start (to join) or is free then (to open one), and the student is free that day. A ranking
+        hint only; each later class is still checked against every rule when it is placed.
         """
-        n = 0
+        n = dates = 0
         for d in getattr(self, "_period_dates", []):
             if get_day_name(d) != opt.day:
                 continue
             d_str = d.strftime("%Y-%m-%d")
             if self.state.student_busy(student.student_id, d_str):
                 continue
+            dates += 1
             busy = self.state.coach_overlap(opt.coach_key, d_str, opt.start_min, student.student_level, normalize_batch_type(student.batch_type))
             if opt.kind == "join" and self.state.parallel:
                 n += 1 if any(c.start_min == opt.start_min for c in self.state.coach_day[(opt.coach_key, d_str)]) else 0
@@ -307,7 +336,7 @@ class NewStudentPlacer:
                 n += 1 if busy is not None and busy.start_min == opt.start_min else 0
             else:
                 n += 1 if busy is None else 0
-        return n
+        return n, dates
 
     def _best(self, student: StudentModel, dates: List[date], coach_filter: List[str], chosen: Set[str],
               pattern: Optional[Set[Tuple[str, int, str]]] = None, weekly_slots: int = 1) -> Optional[PlacementOption]:
@@ -323,18 +352,17 @@ class NewStudentPlacer:
             # Spread a student's classes: avoid back-to-back days when another day works
             adjacent = 1 if any(abs((d_obj - c).days) == 1 for c in chosen_dates) else 0
             for opt in self._options_on(student, d_obj, coach_filter):
-                # Same weekday, time and coach every week comes right after the exact level. While the weekly
-                # routine is being set up, a slot that is free in more weeks of the period wins (so the routine
-                # can repeat instead of drifting later)
-                p_rank = self._pattern_rank(opt, pattern or set(), weekly_slots)
-                repeats = -self._weeks_free(student, opt) if p_rank[0] == 1 or not pattern else 0
-                # The coach's preferred timing ranks right after "join an existing class" (filling classes stays
-                # first, as before); among new classes, inside the preferred timing wins. Reference-academy configs have none: 0
-                # The coach part follows the one coach ranking: preferred (continuity), place in the list (K3), then
-                # over the monthly maximum (K5, soft), then id
-                key = (opt.level_rank, 1 if fill_first and opt.kind != "join" else 0, p_rank, repeats, opt.pref_miss, 0 if opt.kind == "join" else 1,
+                # Same weekday, time and coach every week comes right after the exact level. While the weekly routine is
+                # being set up a free seat comes before a new class: a class that repeats (nearly) every week, the fullest one
+                # first. Among new classes the time that is free in more weeks wins (so the routine can repeat)
+                (miss, distance), joins = self._pattern_rank(opt, pattern or set(), weekly_slots), opt.kind == "join"
+                weeks, of = self._weeks_free(student, opt) if miss == 1 or not pattern else (0, 0)
+                # The coach part follows the one coach ranking: the student's own wish, wave, place in the list, then over the
+                # monthly maximum (soft), then id. The coach's preferred timing only decides between equal times
+                key = (opt.level_rank, 1 if fill_first and not joins else 0, miss, 0 if joins else 1, 1 if weeks < of - 1 else 0,
+                       seat_order(student.batch_type, len(opt.cls.members), self.config) if joins else 0, distance, -weeks, opt.pref_miss,
                        self.rules.preferred_miss(opt.coach_key, opt.day, opt.start_min), adjacent,
-                       d_str, opt.start_min, self._coach_rank(opt.coach_key, student)[:2], opt.over_max, opt.coach_key)
+                       d_str, opt.start_min, self._coach_rank(opt.coach_key, student, d_str[:7], not joins), opt.over_max, opt.coach_key)
                 if best_key is None or key < best_key:
                     best, best_key = opt, key
         return best
@@ -368,10 +396,12 @@ class NewStudentPlacer:
 
     def _plan(self, student: StudentModel, member: ClassMember, quota: int, weeks: List[List[date]],
               primary: str, others: List[str]) -> Tuple[list, Dict[str, Any]]:
-        """Greedy plan with one primary coach; Sundays may use another coach, plus at most one other day."""
+        """Greedy plan with one main coach; Sundays may use another coach (coach_may_differ), and the last 1-3 classes the main coach
+        cannot take go to at most 2 others."""
         ops: list = []
         chosen: Set[str] = set()
-        exception_used = False
+        cover = Counter(c.coach_key for c in self.state.own_classes(student.student_id)
+                        if c.coach_key != primary and not coach_may_differ(c.day, self.config))
         targets = balanced_weekly_targets(quota, weeks)
         all_dates = [d for w in weeks for d in w]
         self._period_dates = all_dates
@@ -380,16 +410,17 @@ class NewStudentPlacer:
         pattern: Set[Tuple[str, int, str]] = set()
         weekly_slots = max(targets) if targets else 1
 
-        def place_one(dates: List[date], allow_exception: bool) -> bool:
-            nonlocal exception_used
+        def place_one(dates: List[date], allow_cover: bool) -> bool:
             opt = self._best(student, dates, [primary], chosen, pattern, weekly_slots)
             if opt is None:
                 opt = self._best(student, [d for d in dates if d in sundays], others, chosen, pattern, weekly_slots)
-            if opt is None and allow_exception and not exception_used:
-                opt = self._best(student, [d for d in dates if d not in sundays], others, chosen, pattern, weekly_slots)
+            if opt is None and allow_cover and sum(cover.values()) < COVER_CLASSES:
+                # a coach who covers already comes first, so as few coaches as possible share the rest
+                for pool in ([c for c in others if c in cover], others if len(cover) < COVER_COACHES else []):
+                    opt = opt or self._best(student, [d for d in dates if d not in sundays], pool, chosen, pattern, weekly_slots)
                 if opt is not None:
                     opt.is_exception = True
-                    exception_used = True
+                    cover[opt.coach_key] += 1
             if opt is None:
                 return False
             self._apply(opt, member, ops)
@@ -404,19 +435,19 @@ class NewStudentPlacer:
         for w_idx, w_dates in enumerate(weeks):
             need = targets[w_idx] + carry
             got = 0
-            while got < need and len(ops) < quota and place_one(w_dates, allow_exception=False):
+            while got < need and len(ops) < quota and place_one(w_dates, allow_cover=False):
                 got += 1
             carry = need - got
-        # Anything still missing: any free date of the period (the one other-coach exception is allowed here)
-        while len(ops) < quota and place_one(all_dates, allow_exception=True):
+        # Anything still missing: any free date of the period (cover coaches are allowed here)
+        while len(ops) < quota and place_one(all_dates, allow_cover=True):
             pass
 
         stats = {
             "placed": len(ops),
+            "own": sum(1 for _, _, opt in ops if not opt.is_exception),
             "joins": sum(1 for k, _, _ in ops if k == "join"),
             "adjacent": sum(1 for _, _, opt in ops if opt.level_rank > 0),
-            "over_max": sum(1 for _, _, opt in ops if getattr(opt, "over_max", 0)),
-            "exception_used": exception_used
+            "over_max": sum(1 for _, _, opt in ops if getattr(opt, "over_max", 0))
         }
         return ops, stats
 
@@ -456,25 +487,27 @@ class NewStudentPlacer:
         member = ClassMember(sid, student.student_name, student.student_level, student.batch_type)
         weeks = self._weeks(student, dates)
 
-        # Try every qualified coach as the student's one coach. Best plan: most classes placed, then fewest
-        # one-level-apart classes (exact level first), then the tie-breaks: preferred coach, no exception,
-        # more joined classes, config priority, coaches below their monthly minimum
+        # Try every qualified coach as the student's main coach. Best plan: most classes placed, fewest one-level-apart classes
+        # (exact level first), most classes with the main coach, then the tie-breaks: the coach the student asked for, more free
+        # seats used, the order for new classes (wave, place in the list). An existing student who is short keeps their coach
         best_key, best_primary = None, None
-        for primary in candidates:
+        home = self.state.home_coach(sid)
+        month = dates[0].strftime("%Y-%m") if dates else ""
+        for primary in [home] if home in candidates else candidates:
             others = [c for c in candidates if c != primary]
             ops, stats = self._plan(student, member, quota, weeks, primary, others)
             self._undo(ops, sid)
-            month = dates[0].strftime("%Y-%m") if dates else ""
+            wish, wave, place = self._coach_rank(primary, student, month, new_class=stats["joins"] < stats["placed"])
             key = (
                 -stats["placed"],
                 stats["adjacent"],
                 -stats["joins"] if seats_first(self.config) else 0,
-                self._coach_rank(primary, student)[0],
-                1 if stats["exception_used"] else 0,
+                -stats["own"],
+                wish,
                 -stats["joins"],
-                self.rules.priority_rank(primary, student.student_level),
+                wave,
+                place,
                 stats["over_max"],
-                0 if self.rules.below_monthly_min(primary, self.state.coach_classes_in_month(primary, month)) else 1,
                 primary
             )
             if best_key is None or key < best_key:
@@ -513,10 +546,9 @@ class NewStudentPlacer:
                 how = f"joined the existing {cls.time_slot} class with {cls.coach_key} ({level_note})"
             else:
                 how = f"new {normalize_batch_type(student.batch_type)} class with {cls.coach_key} at {cls.time_slot}"
-            if opt.is_exception:
-                how += f"; the one {'non-Sunday ' if coach_may_differ('Sunday', self.config) else ''}exception to {main_coach}"
-            elif cls.coach_key != main_coach:
-                how += f"; Sunday class (main coach {main_coach})"
+            if cls.coach_key != main_coach:
+                how += (f"; Sunday class (main coach {main_coach})" if coach_may_differ(cls.day, self.config)
+                        else f"; covers a class {main_coach} (main coach) has no hour for")
             cls.warnings.append(f"New placement: {student.student_name} ({sid}) {how}.")
 
     def open_together(self, todo: List[Tuple[StudentModel, int, List[date]]], results: Dict[str, Dict[str, Any]]):
@@ -573,9 +605,10 @@ class NewStudentPlacer:
                         need[student.student_id] -= 1
             if not plan:
                 continue
-            seats = [x for who in plan for x in who]
+            seats, month = [x for who in plan for x in who], min(by_date)[:7]
             key = (-len(seats), sum(o.pref_miss for _, o in seats), self.rules.preferred_miss(coach, day, start_min),
-                   self.rules.priority_rank(coach, seats[0][0].student_level), sum(o.over_max for _, o in seats), WEEKDAY_NAMES.index(day), start_min, coach)
+                   self.rules.new_class_order(coach, seats[0][0].student_level, month, self.state.coach_counted[(coach, month)]),
+                   sum(o.over_max for _, o in seats), WEEKDAY_NAMES.index(day), start_min, coach)
             if best_key is None or key < best_key:
                 best, best_key = plan, key
         for who in best or []:
@@ -593,18 +626,46 @@ class NewStudentPlacer:
         return best is not None
 
     def _join_more(self, student: StudentModel, quota: int, dates: List[date], result: Dict[str, Any]):
-        """Free seats for the classes a student is still short of: their main coach, or one other coach on one day as in place_student."""
+        """Free seats for the classes a student is still short of: their main coach, then cover coaches as in place_student."""
         if not result["placed"]:
             result.update(self.place_student(student, quota, dates))
             return
         sid, main = student.student_id, result["coach"]
-        own = [c for d in dates for c in self.state.by_date.get(d.strftime("%Y-%m-%d"), []) if sid in c.placed_ids]
-        exception_used = any(c.coach_key != main and not coach_may_differ(c.day, self.config) for c in own)
-        others = [] if exception_used else [c for c in self.rules.qualified_coaches(student.student_level) if c != main]
+        others = [c for c in self.rules.qualified_coaches(student.student_level) if c != main]
         ops, _ = self._plan(student, ClassMember(sid, student.student_name, student.student_level, student.batch_type), quota - result["placed"],
                             self._weeks(student, dates), main, others)
         self._note(student, ops, main)
         result["placed"] += len(ops)
+
+    def fill_gaps(self, todo: List[Tuple[StudentModel, int, List[date]]], results: Dict[str, Dict[str, Any]]):
+        """
+        Nobody stays short while a coach still has a matching hour or a free seat: the classes that the main coach and the cover
+        classes left open go to the coach who can take the most of them, then the next one. The student furthest behind goes first.
+        """
+        short = [(st, q, dates) for st, q, dates in todo if str(results[st.student_id].get("reason") or "").startswith("NO_VALID_SLOT")]
+        for student, quota, dates in sorted(short, key=lambda x: (results[x[0].student_id]["placed"] / max(1, x[1]), placement_order_key(x[0]))):
+            sid, result = student.student_id, results[student.student_id]
+            member = ClassMember(sid, student.student_name, student.student_level, student.batch_type)
+            weeks, month = self._weeks(student, dates), dates[0].strftime("%Y-%m") if dates else ""
+            while result["placed"] < quota:
+                best, best_key = None, None
+                for coach in self.rules.qualified_coaches(student.student_level):
+                    ops, stats = self._plan(student, member, quota - result["placed"], weeks, coach, [])
+                    self._undo(ops, sid)
+                    key = (-stats["placed"], stats["adjacent"], -stats["joins"], self._coach_rank(coach, student, month), coach)
+                    if stats["placed"] and (best_key is None or key < best_key):
+                        best, best_key = coach, key
+                if best is None:
+                    break
+                ops, stats = self._plan(student, member, quota - result["placed"], weeks, best, [])
+                result["coach"] = result["coach"] or best
+                self._note(student, ops, result["coach"])
+                result["placed"] += stats["placed"]
+            if result["placed"] >= quota:
+                result["reason"] = None
+            else:
+                result["reason"] = f"NO_VALID_SLOT: Placed {result['placed']} of {quota} classes.{result['reason'].split(' classes.', 1)[-1]}"
+
 
 def placement_order_key(student: StudentModel) -> Tuple[int, int, str]:
     """Deterministic order: the batch types' own order (config.batch_type_rank); lower levels first; then student id."""
@@ -640,6 +701,7 @@ def place_new_students(
         results[student.student_id] = placer.place_student(student, quota, dates)
         todo.append((student, quota, dates))
     placer.open_together(todo, results)
+    placer.fill_gaps(todo, results)
     return state, results
 
 def derive_all_coach_availability(classes: List[Dict[str, Any]], config: SystemConfig) -> Dict[str, dict]:

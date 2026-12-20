@@ -5,8 +5,8 @@
  * and FIDE (one ID + Classical / Rapid / Blitz). Saved in Clevermate and audited; the engine reads it at once.
  */
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useLiveVersion } from '../../lib/useLiveVersion';
-import { RebuildMonthButton } from '../schedule/RebuildMonthButton';
 import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors } from '../../../shared/fide';
 import { Pencil } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Input, Select, Spinner, Textarea, Toggle } from '../../components/ui';
@@ -69,7 +69,7 @@ export const CoachRules: React.FC = () => {
   }, []);
   return (
     <Card className="mt-4">
-      <CardHeader title="Scheduling rules" subtitle="How the engine plans each coach: levels, availability (preferred timing first), limits and tournament role. The trainer priority order per level is in Settings → Engine rules." action={<RebuildMonthButton />} />
+      <CardHeader title="Scheduling rules" subtitle="How the engine plans each coach: levels, availability (preferred timing first), limits and tournament role. The trainer priority order per level is in Settings → Engine rules." action={<Link className="text-xs text-primary-700 hover:underline" to="/schedule/months">Month plans</Link>} />
       {msg && <Alert tone="success" className="mb-3">{msg}</Alert>}
       {error && <Alert tone="danger">{error}</Alert>}
       {!coaches && !error && <Spinner label="Loading…" />}

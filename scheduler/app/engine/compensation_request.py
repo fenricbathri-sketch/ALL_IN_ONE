@@ -15,12 +15,12 @@ Nothing is re-implemented (09 §1):
   * capacities and batch-type names are read from Academy Configuration.
 
 Order (09 §4 "Monthly schedule analysis"):
-  Group / Squad  free seats in existing classes across the whole month first, then new classes; inside each, the student's
-                 existing coach first, then the other qualified coaches (they cover the rest), then coaches already at their
-                 monthly number of classes (fallback). A one-level-apart class (needs the Admin's OK) only last.
+  Group / Squad  the student's existing coach first (a free seat before a new class), then the other qualified coaches (free
+                 seats first, then new classes; owner, 2026-12-20). A one-level-apart class (needs the Admin's OK) only last.
   Individual     always a new 1-on-1 class, never a seat in someone else's class: existing coach first, then the others.
-  Then the soonest date, the start time and the coach's priority for the level. The recommended set takes the best class
-  of each date until the count is reached (never two classes on one day; never one that needs the Admin's OK).
+  The other coaches' new classes come in the one order for new classes (how full the coach is, then the level's list:
+  coach_load.py), then the soonest date and the start time. The recommended set takes the best class of each date until the
+  count is reached (never two classes on one day; never one that needs the Admin's OK), with as few other coaches as possible.
 """
 import re
 from collections import defaultdict
@@ -195,7 +195,10 @@ def scan(student: Dict[str, Any], month: str, count: Any, windows: Any, sunday_o
             "capacity": cap, "seats_free_after": max(0, cap - int(o["occupancy_after"] or 0)),
             "coach_role": role, "over_monthly": over, "tier": TIERS[tier], "coach_rank": ctx.coach_rank(coach),
             "recommended": False,
-            "_sort": (bool(o["needs_ok"]), new and not individual, tier, o["date"], start_min, ctx.coach_rank(coach), coach),
+            # the student's own coach first (a free seat before a new class), then the others: free seats, then new classes in the
+            # one order for new classes (how full the coach is, the list: coach_load.py)
+            "_sort": (bool(o["needs_ok"]), role != "existing", new and not individual, ctx.new_class_order(coach) if new and role != "existing" else (0, 0),
+                      o["date"], start_min, ctx.coach_rank(coach), coach),
         })
         ranked.append(o)
     ranked.sort(key=lambda o: o["_sort"])
@@ -205,13 +208,15 @@ def scan(student: Dict[str, Any], month: str, count: Any, windows: Any, sunday_o
             seen.add(o["key"])
             unique.append(o)
 
-    picked_dates, recommended = set(), []
-    for o in unique:
-        if len(recommended) >= n:
+    picked_dates, recommended, covering = set(), [], set()
+    while len(recommended) < n:
+        # what the own coach has no hour for goes to as few others as possible: one who covers already comes first
+        left = [o for o in unique if o["date"] not in picked_dates and not o["needs_ok"]]
+        if not left:
             break
-        if o["date"] in picked_dates or o["needs_ok"]:
-            continue
+        o = min(left, key=lambda o: (o["_sort"][:3], o["coach"] not in covering, o["_sort"][3:]))
         picked_dates.add(o["date"])
+        covering.add(o["coach"])
         o["recommended"] = True
         recommended.append(o)
 

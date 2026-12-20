@@ -94,7 +94,7 @@ def student_view(ctx: _PlanContext, ideal_weekly_slots: int = 1) -> objective.St
     return objective.StudentView(
         batch_type=ctx.btype or main_batch_type(ctx.cfg), current_coach=ctx.existing_coach, routine=routine,
         preferred_days=pref_days, preferred_times=pref_times, ideal_weekly_slots=max(1, ideal_weekly_slots),
-        coach_rank=ctx.coach_rank, coach_over_monthly=ctx.over_monthly_max)
+        coach_rank=ctx.coach_rank, coach_over_monthly=ctx.over_monthly_max, new_class_steps=ctx.new_class_steps)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

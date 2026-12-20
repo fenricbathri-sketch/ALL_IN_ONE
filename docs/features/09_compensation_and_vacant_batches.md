@@ -59,6 +59,7 @@ New table: `compensation_requests` (§4's "Persistent Compensation Data Storage"
   `server/core/changeSets.ts` (the new kind's bookkeeping and Undo check).
 - The booked classes are ordinary C classes: `compensation_for[code] = {kind: "request", request_id, slot_id, ref, missed_label}`.
 - Answered 2026-12-02: Q93 free seats first, then the same coach; Q94 compensation classes are an explicit separate factor, not the monthly quota.
+- **Changed 2026-12-20:** Since 2026-12-20 make-up classes go to the student's own coach first (free seat → new class with the own coach), before free seats with other coaches and new classes with other coaches (`compensation.py` `_rank`, `scheduler/tests/test_j1_compensation.py`).
 
 **Built 2026-12-02 (J2, screens)** (`web/src/features/compensation/`): `CompensationSection.tsx` (Action Center → Compensation: empty state, request cards, given classes with their live state, Move / Remove / Edit / Cancel, Undo toast), `RequestDialog.tsx` (student, month, count 1–10, day-wise times, Sunday override, note; the student's level, batch type, count, coach and own times are fetched at once), `SuggestionsDialog.tsx` (preview with the origin badge, coach role, seats; tick to approve; replace mode), `api.ts`; `shared/compensationTimings.ts`. The shared `AvailabilityEditor` gained an optional `lockedDays` prop.
 

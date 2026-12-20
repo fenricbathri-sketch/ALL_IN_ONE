@@ -133,23 +133,25 @@ def test_a_time_no_class_fits_in_is_explained(h5):
 
 # ── Group / Squad / Individual ──────────────────────────────────────────────────────────────────────
 
-def test_group_takes_free_seats_across_the_month_before_new_classes_existing_coach_first(h5):
+def test_a_group_student_stays_with_the_own_coach_then_takes_free_seats_of_others(h5):
+    """Owner, 2026-12-20: the student's own coach first, then the best cover coach: a free seat before a new class."""
     a, x1, x2 = stu("A"), stu("X1"), stu("X2")
     install([a, x1, x2], weekly("Tuesday", "06:00 PM", "COACH ALPHA", [a]) + weekly("Wednesday", "06:00 PM", "COACH BETA", [x1, x2]))
     res = scan(h5, "A", count=6, windows=times("Wednesday", "Thursday"))
     rec = recommended(res)
     assert len(rec) == 6
-    assert [s["origin"] for s in rec] == ["existing_vacant"] * 4 + ["new_slot"] * 2, "every free seat in the month first"
-    assert [s["date"] for s in rec[:4]] == WEDNESDAYS and all(s["coach"] == "COACH BETA" and s["coach_role"] == "alternative" for s in rec[:4])
-    assert all(s["date"] in THURSDAYS and s["coach"] == "COACH ALPHA" and s["tier"] == "existing_coach" for s in rec[4:]), \
-        "then new classes, the existing coach first"
-    cap = rec[0]["capacity"]
-    assert cap == 8 and rec[0]["occupancy_before"] == 2 and rec[0]["occupancy_after"] == 3 and rec[0]["seats_free_after"] == 5, \
+    assert [s["origin"] for s in rec] == ["new_slot"] * 4 + ["existing_vacant"] * 2
+    assert [s["date"] for s in rec[:4]] == THURSDAYS and all(s["coach"] == "COACH ALPHA" and s["tier"] == "existing_coach" for s in rec[:4]), \
+        "everything the own coach can teach first"
+    assert all(s["date"] in WEDNESDAYS and s["coach"] == "COACH BETA" and s["coach_role"] == "alternative" for s in rec[4:]), \
+        "then a free seat with another coach"
+    seat = rec[4]
+    assert seat["capacity"] == 8 and seat["occupancy_before"] == 2 and seat["occupancy_after"] == 3 and seat["seats_free_after"] == 5, \
         "Group capacity from Academy Configuration"
     assert not [s for s in res["suggestions"] if s["day"] == "Wednesday" and s["origin"] == "new_slot"], \
         "no new class on a day a seat is free"
     cov = res["coverage"]
-    assert (cov["existing_vacant"], cov["new_slot"], cov["existing_coach"], cov["other_coach"]) == (4, 2, 2, 4)
+    assert (cov["existing_vacant"], cov["new_slot"], cov["existing_coach"], cov["other_coach"]) == (2, 4, 4, 2)
 
 
 def test_individual_always_gets_its_own_new_class(h5):
@@ -222,7 +224,7 @@ def test_booked_classes_count_once_are_found_live_and_never_suggested_twice(h5):
     install([a, x1, x2], weekly("Tuesday", "06:00 PM", "COACH ALPHA", [a]) + weekly("Wednesday", "06:00 PM", "COACH BETA", [x1, x2])
             + weekly("Friday", "06:00 PM", "COACH BETA", [x1]))
     rec = recommended(scan(h5, "A", count=6, windows=times("Wednesday", "Thursday")))
-    assert [s["origin"] for s in rec] == ["existing_vacant"] * 4 + ["new_slot"] * 2
+    assert [s["origin"] for s in rec] == ["new_slot"] * 4 + ["existing_vacant"] * 2
     book(h5, "A", rec)
     sched = h5.get(f"/api/effective-schedule/{MONTH}").json()
     me = next(s for s in sched["student_schedules"] if s["student_id"] == "A")
@@ -234,13 +236,13 @@ def test_booked_classes_count_once_are_found_live_and_never_suggested_twice(h5):
     again = scan(h5, "A", count=3, windows=times("Wednesday", "Thursday"))
     assert not {s["date"] for s in again["suggestions"]} & {s["date"] for s in rec}, "a day with a class is never offered"
     # Replacing a new class (alone in it): its day is free again for the search, the class itself is not its own replacement
-    new_c = next(c for c in live if c["date"] == rec[4]["date"])
+    new_c = next(c for c in live if c["date"] == rec[0]["date"])
     rep = scan(h5, "A", count=1, windows=times("Thursday"), release_class_ids=[new_c["class_id"]])
     same_day = [s for s in rep["suggestions"] if s["date"] == new_c["date"]]
     assert same_day and all(s["class_id"] != new_c["class_id"] for s in rep["suggestions"])
     assert any(s["coach"] != "COACH ALPHA" for s in same_day), "another coach the same day (reassign coach)"
     # Replacing a seat in a Group class: the class itself is never offered back
-    join_c = next(c for c in live if c["date"] == rec[0]["date"])
+    join_c = next(c for c in live if c["date"] == rec[4]["date"])
     rep2 = scan(h5, "A", count=1, windows=times("Wednesday", "Thursday"), release_class_ids=[join_c["class_id"]])
     assert all(s["class_id"] != join_c["class_id"] for s in rep2["suggestions"])
     # Another student's class can't be released (or hidden) through this

@@ -191,6 +191,8 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
             monthly_max=int(max_c) if max_c is not None else None,
             days=days,
             preferred_windows={d: [str(w).replace("–", "-") for w in ws] for d, ws in (c.get("preferred_availability") or {}).items() if ws},
+            last_resort_levels=sorted(lvl for lvl in (c.get("qualified_levels_priority") or {})
+                                      if ((c.get("level_tiers") or {}).get(lvl) or c.get("default_tier")) == "LAST_RESORT"),
         )
     coach_priority = {lvl: [k for _, k in sorted(entries)] for lvl, entries in priority.items()}
     teaching = {k for ks in coach_priority.values() for k in ks}

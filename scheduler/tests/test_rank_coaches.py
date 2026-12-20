@@ -150,7 +150,7 @@ def test_t13_a_tie_on_k1_to_k6_goes_to_the_older_last_assignment_and_flips_after
     c = ctx(coaches, pri, last_assigned={"ALPHA": "2030-03-01T10:00", "BRAVO": "2030-02-01T10:00"})
     ask = req(levels=("Level 3", "Level 4"), d=sunday, start=10 * 60, kind=TOURNAMENT)
     r = rank_coaches(ask, c)
-    assert r.ranked[0].sort_key[:6] == r.ranked[1].sort_key[:6], "tied on K1–K6"
+    assert r.ranked[0].sort_key[:7] == r.ranked[1].sort_key[:7], "tied on K1–K6 (the wave is the third)"
     assert r.order() == ["BRAVO", "ALPHA"], "older last_assigned first"
     c.place("BRAVO", date(2030, 4, 7), 10 * 60, class_id="NEW-1", is_tournament=True)   # another month: March load unchanged
     assert rank_coaches(ask, c).order() == ["ALPHA", "BRAVO"], "flips after BRAVO is given a new class"
@@ -222,7 +222,7 @@ def test_under_target_coaches_come_before_fuller_ones_of_the_same_rank_band():
     pri = {"Level 1": [LevelEntry("ALPHA"), LevelEntry("BRAVO")]}
     busy = [klass("ALPHA", 18 * 60, d=date(2030, 3, d)) for d in (5, 6, 7, 12, 13)]
     keys = {r.coach_id: r.sort_key for r in rank_coaches(req(), ctx(coaches, pri, busy)).ranked}
-    assert keys["ALPHA"][3] == 1 and keys["BRAVO"][3] == 0, "K4: below light_coach_monthly_classes (5)"
+    assert keys["ALPHA"][4] == 1 and keys["BRAVO"][4] == 0, "K4: below light_coach_monthly_classes (5)"
 
 
 def test_duplicates_on_load_keep_the_first_place_with_a_warning():

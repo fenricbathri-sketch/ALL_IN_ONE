@@ -219,6 +219,15 @@ class _Board:
         self.active_coaches = {self._canon(c.get("coach_name")) for c in self.coaches
                                if str(c.get("status") or "").upper() != "INACTIVE" and c.get("is_active", True) is not False}
         self._names: Optional[Dict[Any, str]] = None
+        self._load: Any = None
+
+    @property
+    def load(self):
+        """How full each coach is this month and who is asked first for one more class (coach_load.py); worked out once."""
+        if self._load is None:
+            from app.engine.coach_load import MonthLoad
+            self._load = MonthLoad(self.config, self.month, self.eff.get("scheduled_classes", []), self.coaches)
+        return self._load
 
     def weekly(self, cls: Dict[str, Any]) -> str:
         """The weekly class (of its weekday and start) this upcoming class belongs to: its coach, or "COACH|2" for the second

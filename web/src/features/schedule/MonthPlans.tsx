@@ -7,7 +7,7 @@ import { engine, engineFiles, MonthState, scheduling } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { addMonths, monthLabel } from './shared';
 import { BuildScheduleDialog, BuildSummaryCard } from './BuildScheduleDialog';
-import { useLiveVersion } from '../../lib/useLiveVersion';
+import { reloadAllViews, useLiveVersion } from '../../lib/useLiveVersion';
 import { ResyncNotice } from './ResyncNotice';
 import { StudentName, StudentNames } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
@@ -19,8 +19,9 @@ import { levelsInText, levelText } from '../../../shared/levels';
  * Month plans: the protected (absolute) schedule of each month. Upload → draft → activate; generate next
  * month from the current pattern; save the effective schedule as the month's baseline; and PUBLISH the
  * month into Clevermate (class sessions + monthly quotas), which Today / attendance / coach pages read.
+ * The app's only Build schedule button is here (owner, 2026-12-20); other pages link to this one.
  */
-export const MonthPlans: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
+export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
   const { state, reload } = useEngine(() => Promise.all([engine.baselineStatus(month), engine.effective(month).catch(() => null)]), [month]);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
@@ -98,7 +99,7 @@ export const MonthPlans: React.FC<{ month: string; onMonth: (m: string) => void 
                 <div className="flex flex-wrap gap-2">
                   {!locked && (
                     <Button variant={life?.built_at ? 'secondary' : 'primary'} icon={<Hammer className="w-4 h-4" />} onClick={() => setBuildOpen(true)}>
-                      {life?.built_at ? 'Build again' : 'Build schedule'}
+                      Build schedule
                     </Button>
                   )}
                   {!locked && (
@@ -283,12 +284,10 @@ export const MonthPlans: React.FC<{ month: string; onMonth: (m: string) => void 
               <BuildScheduleDialog
                 open={buildOpen}
                 month={month}
+                life={life}
+                students={eff?.total_students}
                 onClose={() => setBuildOpen(false)}
-                onBuilt={(m) => {
-                  if (m !== month) onMonth(m);
-                  reload();
-                  loadLife();
-                }}
+                onBuilt={() => void reloadAllViews()}
               />
             </div>
           );

@@ -36,7 +36,6 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from app.engine.coach_ranking import class_position
 from app.config import batch_max_capacity, canonical_coach_name, normalize_batch_type
 from app.engine.coach_capacity import parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, parse_time_to_minutes
@@ -604,7 +603,8 @@ def substitutes(ctx: Ctx, rctx, c: Dict[str, Any], away: str, starts: Optional[i
     """
     Coaches who can take this class at `starts` (its own start by default) on its date: active, qualified for every
     level in it, free, inside their hours, under their daily cap, not on leave — the rule book's coach rules. Coaches
-    the students already know first (classes with them this month), then the priority list, then the name.
+    the students already know first (classes with them this month), then the one order for one more class: how full the coach is,
+    then the priority list (coach_load.py), then the name.
     """
     from app.engine_v2.rules import check
     rules, by_student = _coach_memo(ctx)
@@ -624,9 +624,9 @@ def substitutes(ctx: Ctx, rctx, c: Dict[str, Any], away: str, starts: Optional[i
         if any(v.kind == "hard" for v in check(rctx, p, only=COACH_RULES_FIRST)) or \
                 any(v.kind == "hard" for v in check(rctx, p, only=COACH_RULES_THEN)):
             continue
-        rank = class_position(ctx.config, coach, levels)  # K3: place in the class's highest level
-        out.append({"coach": coach, "knows_students": known.get(coach, 0), "priority": rank})
-    return sorted(out, key=lambda x: (-x["knows_students"], x["priority"], x["coach"]))
+        wave, rank = ctx.board.load.order(coach, levels)  # how full they are (coach_load.py), then the place in the class's highest level
+        out.append({"coach": coach, "knows_students": known.get(coach, 0), "wave": wave, "priority": rank})
+    return sorted(out, key=lambda x: (-x["knows_students"], x["wave"], x["priority"], x["coach"]))
 
 
 def _move_option(ctx: Ctx, rctx, c: Dict[str, Any], away: str, keep_coach: Optional[str]) -> Optional[Dict[str, Any]]:

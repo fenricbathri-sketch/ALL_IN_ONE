@@ -6,6 +6,7 @@
  * Action Center's Deleted & restored).
  */
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, Select, Textarea, RefreshButton } from '../components/ui';
 import { BarChart, C, ChartCard, Donut, MeterList, slot, StatTile } from '../components/charts';
@@ -14,7 +15,6 @@ import type { PersonOption } from '../features/people/api';
 import { engine } from '../features/schedule/engineApi';
 import { EngineView, useEngine } from '../features/schedule/useEngine';
 import { useLiveVersion } from '../lib/useLiveVersion';
-import { RebuildMonthButton } from '../features/schedule/RebuildMonthButton';
 import { useAcademyConfig } from '../features/academy/api';
 import { useBatchTypes } from '../features/academy/batchTypes';
 import { batchSizeText } from '../../shared/academyConfig';
@@ -70,12 +70,12 @@ export const BatchesPage: React.FC = () => {
     <>
       <PageHeader title="Batches" icon={<Layers className="w-5 h-5" />} description="The master batches the engine joins students to. Over the maximum is blocked; under the minimum is allowed and flagged." actions={
         <div className="flex flex-wrap items-center gap-2">
-          {/* Fix round 1 (3.1): Refresh only reloads the list; Re-run engine rebuilds the month (and then reloads the list) */}
+          {/* Refresh only reloads the list; a changed batch is used by the next build, on Month plans */}
           <span className="text-xs text-fg-muted" aria-live="polite">
             {refreshing ? 'Updating…' : updatedAt ? `Updated ${zoned(updatedAt, { hour: 'numeric', minute: '2-digit' })}` : ''}
           </span>
           <RefreshButton size="md" title="Load the batches and students again" />
-          <RebuildMonthButton size="md" onDone={() => void reload()} />
+          <Link className="text-xs text-primary-700 hover:underline" to="/schedule/months">Month plans</Link>
           <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing('new')}>New batch</Button>
         </div>} />
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}

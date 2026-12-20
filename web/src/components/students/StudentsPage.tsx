@@ -22,7 +22,6 @@ import { StudentName } from '../../features/students/StudentPanel';
 import { useBatchTypes } from '../../features/academy/batchTypes';
 import { StudentInsights } from '../../features/students/StudentInsights';
 import { fetchLevelNames } from '../../lib/curriculum';
-import { RebuildMonthButton } from '../../features/schedule/RebuildMonthButton';
 import { engine } from '../../features/schedule/engineApi';
 import { WEEKDAYS } from '../../../shared/academyConfig';
 import { BandTab, Button, PageBand, RefreshButton } from '../ui';
@@ -278,8 +277,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         actions={
           <>
             <RefreshButton />
-            {/* M8.17: re-run the engine on the updated students for the month on screen */}
-            {canEdit && <RebuildMonthButton />}
+            {/* M8.17: the month is built with the updated students there */}
+            {canEdit && <Link className="text-xs text-primary-700 hover:underline" to="/schedule/months">Month plans</Link>}
             {canEdit && (
               <Button id="student-add-btn" size="sm" variant="primary" onClick={() => setEditing('new')} icon={<UserPlus className="w-4 h-4" />}>
                 Add student

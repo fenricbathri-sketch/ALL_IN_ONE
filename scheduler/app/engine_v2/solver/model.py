@@ -32,6 +32,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from app.config import batch_max_capacity, batch_type_config, batch_type_label, batch_type_rank, level_number, level_rule, main_batch_type, may_start_class, normalize_batch_type
 from app.engine.coach_capacity import busy_of_class, limits_of, may_run_beside, weekly_tracks
+from app.engine.coach_load import START
 from app.engine.coach_selector import NewPlacementCoachRules
 from app.engine.dynamic_scheduler import PlacementState, weekly_partition
 from app.engine.timetable_style import seats_first
@@ -128,7 +129,8 @@ class Session:
     blocked: bool = False                       # the batch type starts no new class under its minimum
     held: int = 0                               # golden Group class: seats held for strict students (H4)
     allowed_ns: Optional[int] = None            # join: seats the other students may take (free minus held)
-    coach_cost: int = 0                         # H9 9: opening it, summed over its dates (fair golden / weekend share, compact days)
+    coach_cost: int = 0                         # opening it, summed over its dates (open_parts; H9 9: compact days)
+    open_parts: Dict[str, int] = field(default_factory=dict)    # what opening it costs per date (_open_parts)
     copy: int = 0                               # 1, 2, … = the same new class once more, beside the first (coach_capacity.py)
 
 
@@ -172,6 +174,18 @@ class MonthModel:
     # A coach may have several classes at once (coach_capacity.py): the configuration, and the classes there per date. None = one
     parallel: Any = None
     coach_busy: Dict[Tuple[str, str], List[Any]] = field(default_factory=dict)
+    # How full each coach is (coach_load.py): classes now, how many come before anybody else's, the counts where the next waves start,
+    # and what one step costs
+    coach_counted: Dict[str, int] = field(default_factory=dict)
+    coach_first: Dict[str, int] = field(default_factory=dict)
+    coach_edges: Dict[str, List[int]] = field(default_factory=dict)
+    load_step: int = 0
+
+    def load_cost(self, coach: str, classes: int) -> int:
+        """What this many classes in the month cost: START_STEPS for each of the coach's first classes that is missing, and one step for
+        each class above 80, 85, 90 and 100 % of their class times (so a class above 100 % costs four)."""
+        steps = START_STEPS * max(0, self.coach_first.get(coach, 0) - classes) + sum(max(0, classes - e) for e in self.coach_edges.get(coach, ()))
+        return self.load_step * steps
 
 
 @dataclass
@@ -410,6 +424,8 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                     coach_day_cap[key] = min(coach_day_cap[key], left) if key in coach_day_cap else left
                     sess = Session(idx=len(sessions), kind="new", weekday=wd, start=t, coach=coach, btype=bt, level=lvl,
                                    dates=free_dates, cap=batch_max_capacity(bt, config), min_size=_min_size(bt, config), blocked=not may_start_class(bt, 1, config))
+                    sess.open_parts = _open_parts(sess, rules, costs)
+                    sess.coach_cost = sum(sess.open_parts.values()) * len(sess.dates)
                     if golden is not None:
                         held, _ = G.held_for(golden.policy, wd, t, bt, golden.month, gstarts)
                         # a new class: the hold opens when it would leave the batch under the minimum (release mode: none held)
@@ -470,14 +486,23 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
             by_student[s.idx].append(o.idx)
             by_session[sess.idx].append(o.idx)
 
+    month = iso[0][:7] if iso else ""
+    dropped = _other_coaches(active, sessions, options, by_student, state)
+
     # Large months: keep every join, and per student and weekday the best new-class time of each coach (up to 10
     # coaches). Spread over coaches, not just the cheapest few: otherwise every student of a level keeps the same top
-    # coaches' slots and they fight over them while other coaches stay free (measured in H3).
-    if len(options) > 3000:
+    # coaches' slots and they fight over them while other coaches stay free (measured in H3). The 10 are the next in the waves
+    # (coach_load.py), and a coach with almost no classes always stays: one who was just added is last in the lists.
+    if len(options) - len(dropped) > 3000:
+        def wave(o: Option) -> int:
+            coach = sessions[o.sess].coach
+            return rules.new_class_order(coach, sins[o.s].level, month, state.coach_counted[(coach, month)])[0]
         keep: Set[int] = set()
         for si, oids in by_student.items():
             per_wd: Dict[str, Dict[Tuple[str, int], Option]] = defaultdict(dict)
             for oi in oids:
+                if oi in dropped:
+                    continue
                 o = options[oi]
                 sess = sessions[o.sess]
                 if sess.kind == "join":
@@ -487,22 +512,21 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                 if cur is None or (o.cost, -len(o.dates), o.idx) < (cur.cost, -len(cur.dates), cur.idx):
                     per_wd[sess.weekday][(sess.coach, sess.copy)] = o
             for wd, by_coach in per_wd.items():
-                best = sorted(by_coach.values(), key=lambda x: (sessions[x.sess].copy, x.cost, -len(x.dates), x.idx))
-                for o in best[:10 * (1 + max(sessions[x.sess].copy for x in best))]:
-                    keep.add(o.idx)
-        kept = [o for o in options if o.idx in keep]
-        for i, o in enumerate(kept):
-            o.idx = i
-        options = kept
+                best = sorted(by_coach.values(), key=lambda x: (sessions[x.sess].copy, wave(x), x.cost + sum(sessions[x.sess].open_parts.values()), -len(x.dates), x.idx))
+                first = 10 * (1 + max(sessions[x.sess].copy for x in best))
+                keep.update(o.idx for n, o in enumerate(best) if n < first or (wave(o) == START and not sessions[o.sess].copy))
+        dropped = {o.idx for o in options if o.idx not in keep}
+        notes.append("large month: every join + the best new-class time of up to 10 coaches (and every coach with almost no classes) per student and weekday")
+    if dropped:
+        options = [o for o in options if o.idx not in dropped]
         by_student, by_session = defaultdict(list), defaultdict(list)
-        for o in options:
-            by_student[o.s].append(o.idx)
-            by_session[o.sess].append(o.idx)
-        notes.append("large month: every join + the best new-class time of up to 10 coaches per student and weekday")
+        for i, o in enumerate(options):
+            o.idx = i
+            by_student[o.s].append(i)
+            by_session[o.sess].append(i)
 
     for s in active:
         s.possible = _possible(s, [options[i] for i in by_student.get(s.idx, [])], sessions)
-    month = iso[0][:7] if iso else ""
     from app.engine.time_utils import coach_monthly_limits
     coach_month_now = {c.canonical_name(): state.coach_classes_in_month(c.canonical_name(), month) for c in coaches}
     coach_month_max = {c.canonical_name(): coach_monthly_limits(c.canonical_name(), config)[1] for c in coaches}
@@ -511,6 +535,11 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                     coach_day_cap=coach_day_cap, coach_month_max=coach_month_max, coach_month_now=coach_month_now, costs=costs,
                     weeks=weeks, notes=notes, level_apart=set(level_apart_ok or ()) | {s.sid for s in sins if level_rule(s.btype, config) != "same_level"}, duration=duration, golden=golden)
     coach_load_terms(mm, coaches, state, month, costs)
+    mm.load_step = load_step(config, costs)
+    load = rules.loads(month) if month else None
+    for coach in sorted({x.coach for x in sessions if x.kind == "new"}):
+        mm.coach_counted[coach] = state.coach_counted[(coach, month)]
+        mm.coach_first[coach], mm.coach_edges[coach] = load.first_classes(coach), load.edges(coach)
     if golden is not None:
         held_n = sum(1 for x in sessions if x.held and x.idx in used)
         mm.notes.append(f"golden hour: {sum(1 for x in active if x.kind == 'strict')} strict, "
@@ -564,6 +593,42 @@ def _backup_finder(state: PlacementState, rules: NewPlacementCoachRules, duratio
 
 # "New students fill the free seats first": stronger than every wish about time, day and coach together, weaker than a class (1,000)
 SEAT_FIRST = 400
+FULLER_CLASS = 12     # a free seat is worth more the fuller the class is (per student there), so classes are filled one after the other
+# What opening a class costs, in steps (load_step). A coach with almost no classes saves START_STEPS for each of the first ones: enough to
+# carry a whole student (one coach teaches all their classes) past the list, and less than OPEN_STEPS, so a second class is never opened
+# only to give somebody work while the first one has seats. A last resort comes after every other coach, also after a full one (4 steps).
+START_STEPS, OPEN_STEPS, LAST_STEPS = 3, 4, 8
+
+
+def load_step(config: Any, costs: Dict[str, int]) -> int:
+    """One step between two waves (coach_load.py), per class. Always more than the whole way down the longest coach list, so the
+    list only decides inside a wave."""
+    return costs["coach_rank_step"] * max((len(v) for v in (config.coach_priority or {}).values()), default=0) + 10
+
+
+def _open_parts(sess: Session, rules: NewPlacementCoachRules, costs: Dict[str, int]) -> Dict[str, int]:
+    """What opening this new class costs, once for the class and not per student: opening one at all (filling the classes that exist
+    comes before giving a coach another one), the coach's place in the list, and the last resort after every other coach."""
+    from app.engine.coach_ranking import UNLISTED, cost_steps
+    step, pos = load_step(rules.config, costs), rules.priority_rank(sess.coach, sess.level)
+    parts = {"join_or_new": OPEN_STEPS * step,
+             "coach_rank": costs["coach_rank_step"] * (pos if pos != UNLISTED else cost_steps(rules.config, sess.coach, [sess.level]))}
+    if rules.loads(sess.dates[0]).last_resort(sess.coach, sess.level):
+        parts["last_resort"] = LAST_STEPS * step
+    return parts
+
+
+def _other_coaches(students: List[StudentIn], sessions: List[Session], options: List[Option], by_student: Dict[int, List[int]],
+                   state: PlacementState) -> Set[int]:
+    """The options to leave out: a student who already has classes this month (they are short of some) keeps their main coach, so as long
+    as that coach has any class for them the routine offers no other. What the coach has no hour for is covered date by date (place._fill)."""
+    out: Set[int] = set()
+    for s in students:
+        home = state.home_coach(s.sid)
+        others = [i for i in by_student.get(s.idx, []) if sessions[options[i].sess].coach != home]
+        if home and len(others) < len(by_student.get(s.idx, [])):
+            out.update(others)
+    return out
 
 
 def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlacementCoachRules, costs: Dict[str, int],
@@ -589,8 +654,8 @@ def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlaceme
         parts["free_seat_first"] = -SEAT_FIRST
     if sess.kind == "join" and sess.members_min:
         b = batch_type_config(sess.btype, rules.config)
-        if b is not None and b.fill_order == "balance_sizes":    # the emptier class first (default: whatever else fits best)
-            parts["fuller_class"] = 2 * sess.members_min
+        # the fullest class first, or the emptier one when the batch type balances its sizes
+        parts["fuller_class"] = 2 * sess.members_min if b is not None and b.fill_order == "balance_sizes" else -FULLER_CLASS * sess.members_min
     if level_rank:
         parts["one_level_apart"] = costs["one_level_apart"]
     preferred = getattr(s.model, "preferred_coach", None)
@@ -598,8 +663,9 @@ def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlaceme
     if preferred and sess.coach != resolve_coach_canonical_name(preferred):
         parts["not_preferred_coach"] = costs.get("not_wished_coach", 15)
     from app.engine.coach_ranking import UNLISTED, cost_steps
-    pos = rules.priority_rank(sess.coach, s.level)  # memoized coach_ranking.priority_position
-    parts["coach_rank"] = costs["coach_rank_step"] * (pos if pos != UNLISTED else cost_steps(rules.config, sess.coach, [s.level]))  # index × step, no cap
+    if sess.kind == "join":                         # (a new class pays this once, not per student: _open_parts)
+        pos = rules.priority_rank(sess.coach, s.level)  # memoized coach_ranking.priority_position
+        parts["coach_rank"] = costs["coach_rank_step"] * (pos if pos != UNLISTED else cost_steps(rules.config, sess.coach, [s.level]))  # index × step, no cap
     if rules.preferred_miss(sess.coach, sess.weekday, sess.start):
         parts["outside_coach_preferred"] = costs["coach_preferred_miss"]
     return sum(parts.values()), parts
@@ -648,7 +714,7 @@ def coach_load_terms(mm: "MonthModel", coaches: List[Any], state: Any, month: st
                 if there:
                     gap = min(abs(sess.start - t) for t in there) - mm.duration
                     c += w_gap * max(0, gap) / 60.0
-        sess.coach_cost = int(round(c))
+        sess.coach_cost += int(round(c))
 
 
 def _possible(s: StudentIn, opts: List[Option], sessions: List[Session]) -> int:

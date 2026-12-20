@@ -83,7 +83,7 @@ is Settings → Academy Configuration (step 6).
 | ST3 | Full schedule | `FullSchedule.tsx` | L B H T | – | fixed (step 2, 4a, 4b) |
 | ST4 | Student schedule | `PersonSchedule.tsx` | L B H T Q | – | fixed (step 2, 4a, 4b) |
 | ST5 | Coach schedule | `PersonSchedule.tsx` | L B H C T | – | fixed (step 2, 3, 4a, 4b) |
-| ST6 | Month plans | `MonthPlans.tsx`, `BuildScheduleDialog.tsx`, `RebuildMonthButton.tsx`, `MonthBar.tsx` | L B S E | B:2 Z:2 | fixed (step 2, 4c, 5) |
+| ST6 | Month plans | `MonthPlans.tsx`, `BuildScheduleDialog.tsx`, `MonthBar.tsx` | L B S E | B:2 Z:2 | fixed (step 2, 4c, 5) |
 | ST7 | Action Center | `ActionCenter.tsx`, `ActionCenterBoard.tsx`, `*` | L B H C T Q | B:6 H:1 | fixed (step 2, 3, 4a, 4b) |
 | ST8 | Waiting lists | `WaitingLists.tsx` | L B H E | H:1 | fixed (step 2, 4b, 4c) |
 | ST9 | Changes | `EngineChanges.tsx`, `RecentChanges.tsx` | E Z | Z:2 | fixed (step 4c, 7a) |

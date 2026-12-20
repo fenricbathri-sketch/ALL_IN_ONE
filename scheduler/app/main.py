@@ -49,7 +49,7 @@ from app.storage.database import (
     get_finalized_schedule_for_range_db, list_active_baselines_db,
     get_resolved_attention_issue_ids_db, resolve_attention_issue_db
 )
-from app.outputs.attention_issues import build_attention_issues, count_issues
+from app.outputs.attention_issues import build_attention_issues, coach_setup_issues, count_issues
 from app.engine.effective_schedule_service import get_effective_schedule, ScheduleEventBus
 from app.engine.baseline_service import (
     generate_monthly_excel_template, parse_baseline_excel_file, generate_next_month_draft
@@ -1922,9 +1922,14 @@ def build_summary(res: Dict[str, Any]) -> Dict[str, Any]:
     epoch = {"data_epoch": res.get("data_epoch")} if "data_epoch" in res else {}
     # The version of the academy's configuration this month was built with (Clevermate keeps it with the month)
     config = {"config_version": res["config_version"]} if res.get("config_version") else {}
+    # Only said when there is something to say: half-empty classes put together, and active coaches no build can use yet
+    merged = sum(m["classes_closed"] for m in res.get("merged_classes") or [])
+    not_set_up = [i["coach"] for i in coach_setup_issues(ACTIVE_DATA.get("coaches", []), CURRENT_CONFIG)]
     return {
         **epoch,
         **config,
+        **({"classes_merged": merged} if merged else {}),
+        **({"coaches_not_set_up": not_set_up} if not_set_up else {}),
         "protected": False,
         "schedule_id": res.get("schedule_id"),
         "classes": len(res.get("scheduled_classes", []) or []),

@@ -277,6 +277,7 @@ def _build_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
             "monthly_max": m_max,
             "monthly_min": m_min,
             "daily_limits": daily_limits,
+            "max_per_week": mc.get("max_per_week"),
             "availability": avail,
             "is_flex": False,
             "tournaments_only": existing.get("tournaments_only", False) or is_non_teaching_staff(canon),
@@ -420,9 +421,7 @@ def calculate_coach_availability_records(
                 status = "Unavailable on Day"
             elif classes_count_today >= daily_limit:
                 status = "Daily Limit Reached"
-            elif monthly_max is not None and monthly_classes >= monthly_max:
-                status = "Monthly Quota Reached"
-            else:
+            else:      # (the monthly maximum is a target: the free hours of a coach who reached it are still offered, and marked)
                 # Scan candidate 1-hour slots inside coach's preferred availability
                 for w_start, w_end in pref_windows:
                     # 1-hour step slots starting on the hour or half-hour
@@ -473,7 +472,7 @@ def calculate_coach_availability_records(
                     continue
                 elif filter_status.upper() == "FULLY_BOOKED" and status != "Fully Booked":
                     continue
-                elif filter_status.upper() == "UNAVAILABLE" and status not in ["Unavailable on Day", "Daily Limit Reached", "Monthly Quota Reached"]:
+                elif filter_status.upper() == "UNAVAILABLE" and status not in ["Unavailable on Day", "Daily Limit Reached"]:
                     continue
 
             results.append({
@@ -500,6 +499,7 @@ def calculate_coach_availability_records(
                 "daily_limit": daily_limit,
                 "monthly_classes": monthly_classes,
                 "monthly_max": monthly_max if monthly_max is not None else 0,
+                "over_monthly": monthly_max is not None and monthly_classes >= monthly_max,
                 "is_flex": is_flex,
                 "has_conflict": has_conflict,
                 "status": status,

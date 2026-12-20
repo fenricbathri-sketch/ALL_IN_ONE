@@ -25,7 +25,8 @@ PART_WORDS = {"time_choice": "a later choice of time", "outside_day_preference":
               "not_a_preferred_day": "not a preferred day", "join_or_new": "a new class instead of joining one",
               "free_seat_first": "a free seat in a class that is there",
               "one_level_apart": "one level apart", "not_preferred_coach": "not the preferred coach",
-              "coach_rank": "lower on the coach list", "outside_coach_preferred": "outside the coach's preferred timing"}
+              "coach_rank": "lower on the coach list", "outside_coach_preferred": "outside the coach's preferred timing",
+              "last_resort": "a last-resort coach for this level", "coach_load": "a coach whose hours are fuller"}
 
 
 def short_time(minutes: int) -> str:
@@ -72,6 +73,7 @@ def explain_placement(s, mm, sol, got, config) -> Dict[str, Any]:
                 taken[mm.options[oi].sess] += 1
     out: Dict[str, Any] = {"routine": routine_text(got), "classes": len(got), "alternatives": []}
     best: Dict[str, tuple] = {}
+    mine = {(c.day, c.start_min, c.coach_key) for _, c in got}      # (a merged class may have another coach than the routine chosen)
     for oi in chosen:
         o = mm.options[oi]
         sess = mm.sessions[o.sess]
@@ -80,7 +82,7 @@ def explain_placement(s, mm, sol, got, config) -> Dict[str, Any]:
                 continue
             a = mm.options[aj]
             alt = mm.sessions[a.sess]
-            if alt.weekday != sess.weekday or (alt.start == sess.start and alt.coach == sess.coach):
+            if alt.weekday != sess.weekday or (alt.start == sess.start and alt.coach == sess.coach) or (alt.weekday, alt.start, alt.coach) in mine:
                 continue
             free = alt.cap - taken[a.sess] if (alt.kind == "join" or a.sess in sol.opened) else alt.cap
             if free <= 0:
@@ -89,16 +91,30 @@ def explain_placement(s, mm, sol, got, config) -> Dict[str, Any]:
             key = (-len(a.dates), a.cost, alt.start, alt.coach)
             if kind not in best or key < best[kind][0]:
                 best[kind] = (key, o, a, alt)
+    load = Counter(mm.coach_counted)                # each coach's classes with the new ones of this answer
+    for si in sol.opened if best else ():
+        load[mm.sessions[si].coach] += len(mm.sessions[si].dates)
+
+    def parts(x) -> Dict[str, int]:
+        """Everything this option costs per class: the student's part, and for a new class what opening it costs its coach."""
+        at = mm.sessions[x.sess]
+        if at.kind != "new":
+            return dict(x.parts)
+        n = load[at.coach] + (0 if x.sess in sol.opened else 1)
+        own = {**at.open_parts, "coach_load": mm.load_cost(at.coach, n) - mm.load_cost(at.coach, n - 1)}
+        return {k: x.parts.get(k, 0) + own.get(k, 0) for k in {**x.parts, **own}}
     for kind in ("another time", "another coach"):
         if kind not in best:
             continue
         _, o, a, alt = best[kind]
-        worse = [PART_WORDS.get(k, k) for k, v in a.parts.items() if v > o.parts.get(k, 0)]
+        costs_a, costs_o = parts(a), parts(o)
+        extra = sum(costs_a.values()) - sum(costs_o.values())
+        worse = [PART_WORDS.get(k, k) for k, v in costs_a.items() if v > costs_o.get(k, 0)]
         out["alternatives"].append({
             "kind": kind,
             "text": f"{alt.weekday[:3]} {short_time(alt.start)} with {alt.coach}" + (" (joins a class)" if alt.kind == "join" else " (a new class)"),
-            "extra_cost_per_class": a.cost - o.cost,
-            "why_not": ", ".join(worse) if worse else ("the same cost; fewer seats left" if a.cost == o.cost else "costs more"),
+            "extra_cost_per_class": extra,
+            "why_not": ", ".join(worse) if worse else ("the same cost; fewer seats left" if extra == 0 else "costs more"),
         })
     return out
 

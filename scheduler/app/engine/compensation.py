@@ -53,7 +53,9 @@ def _unit_option(u: Dict[str, Any], month: str) -> Dict[str, Any]:
     }
 
 
-def _rank(o: Dict[str, Any], missed: Dict[str, Any], btype: str) -> Tuple:
+def _rank(o: Dict[str, Any], missed: Dict[str, Any], btype: str, order: Tuple[int, int] = (0, 0)) -> Tuple:
+    """The coach of the missed class first; then, with another coach, a free seat before a new class (a one-on-one class is always new),
+    the earliest date, the usual weekday and time. order: the coach's place for one more class (coach_load.py), between equal ones."""
     m_coach = canonical_coach_name(missed.get("coach") or "")
     m_start = parse_time_to_minutes(missed.get("time_slot") or "") or 0
     m_day = ""
@@ -65,10 +67,11 @@ def _rank(o: Dict[str, Any], missed: Dict[str, Any], btype: str) -> Tuple:
     return (
         0 if canonical_coach_name(o["coach"]) == m_coach else 1,
         1 if o.get("needs_ok") else 0,
-        o["date"],
         0 if (shares_class(btype) and not o["is_new_slot"]) else 1,
+        o["date"],
         0 if o.get("day") == m_day else 1,
         abs(o_start - m_start),
+        order if o["is_new_slot"] else (0, order[1]),
     )
 
 
@@ -111,11 +114,13 @@ def single_class_options(student_id: str, missed: Dict[str, Any], months: List[s
     reserved = reserved or {"new": set(), "seats": defaultdict(int)}
     rejections: Dict[str, int] = defaultdict(int)
     options: List[Dict[str, Any]] = []
+    orders: Dict[Tuple[str, str], Tuple[int, int]] = {}
     for month in months:
         eff = (effs or {}).get(month) or m.get_effective_schedule(month)
         ctx = _PlanContext(s_obj, eff.get("scheduled_classes", []), month)
         for u in candidate_units(ctx, rejections, exclude_dates=exclude_dates, extra_closures=extra_closures):
             o = _unit_option(u, month)
+            orders.setdefault((month, o["coach"]), ctx.new_class_order(o["coach"]))
             if o["is_new_slot"] and (o["coach"], o["date"], o["start_time"]) in reserved["new"]:
                 continue
             if not o["is_new_slot"] and o["class_id"]:
@@ -123,7 +128,7 @@ def single_class_options(student_id: str, missed: Dict[str, Any], months: List[s
                 if o["occupancy_before"] + reserved["seats"].get(o["class_id"], 0) >= cap:
                     continue
             options.append(o)
-    options.sort(key=lambda o: _rank(o, missed, btype))
+    options.sort(key=lambda o: _rank(o, missed, btype, orders[(o["month"], o["coach"])]))
     seen, out = set(), []
     for o in options:
         k = (o["date"], o["start_time"], o["coach"])

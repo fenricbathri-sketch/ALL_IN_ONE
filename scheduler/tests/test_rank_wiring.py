@@ -76,9 +76,13 @@ def test_t15_every_site_orders_coaches_like_the_ranking():
 
     # Move class (reschedule grid): with no history the qualified coaches come in the list order, the current coach first
     from app.engine_v2.reschedule import _order
-    cells = [{"coach": c, "current": False, "qualified": True, "knows_students": 0, "priority": class_position(cfg, c, [LEVEL])}
+    cells = [{"coach": c, "current": False, "qualified": True, "knows_students": 0, "wave": 1, "priority": class_position(cfg, c, [LEVEL])}
              for c in reversed(listed)]
     assert [c["coach"] for c in _order(cells)] == listed
+    # ... and the one order for a new class: the same list while nobody is busier than 80 %
+    from app.engine.coach_load import MonthLoad
+    month = MonthLoad(cfg, "2030-03", [])
+    assert sorted(reversed(listed), key=lambda c: month.order(c, [LEVEL])) == listed
     cells[0]["current"] = True
     assert _order(cells)[0]["coach"] == listed[-1]
 
@@ -147,7 +151,8 @@ def test_a_priority_change_keeps_every_existing_class_and_moves_only_new_student
     level = "Basic 2"
     e1 = student("PW_E1", level, "I", required=4)
     e2 = student("PW_E2", level, "I", required=4)
-    install_absolute([e1, e2], weekly("Monday", "06:00 PM", "BRYN", [e1]) + weekly("Tuesday", "07:00 PM", "ABBY", [e2]))
+    # (both on Tuesdays: the same number of classes each, so only the list decides between the two)
+    install_absolute([e1, e2], weekly("Tuesday", "06:00 PM", "BRYN", [e1]) + weekly("Tuesday", "07:00 PM", "ABBY", [e2]))
     new = student("PW_N1", level, "I", required=4, only_days=["Wednesday"])
     coaches = [CoachModel(coach_name=n) for n in ("BRYN", "ABBY")]
 

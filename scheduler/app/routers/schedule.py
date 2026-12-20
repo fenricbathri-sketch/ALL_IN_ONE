@@ -131,6 +131,8 @@ def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str,
                                  "deterministic": all(i.get("deterministic", True) for i in collector["v2"])}
         if collector.get("proposal_id"):  # written by Apply (shadow.apply_proposal): the proposal this build is
             res_dict["engine_v2"]["proposal_id"] = collector["proposal_id"]
+    if collector.get("merged"):                   # half-empty classes put together (engine/consolidate.py): who moved where
+        res_dict["merged_classes"] = collector["merged"]
     # Built-in test academy only: its uploaded month is a replay, so the run is final. Any other month stays a draft.
     if is_uploaded_month(s_date.strftime("%Y-%m")) and is_uploaded_month(e_date.strftime("%Y-%m")):
         res_dict["status"] = "Finalized"

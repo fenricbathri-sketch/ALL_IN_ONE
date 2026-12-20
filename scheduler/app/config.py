@@ -177,6 +177,7 @@ class CoachScheduleLimits(BaseModel):
     days: Dict[str, CoachDayWindow] = {}
     # Clevermate: the coach's preferred timing per weekday ("HH:MM-HH:MM"); inside it ranks first, never changes feasibility
     preferred_windows: Dict[str, List[str]] = {}
+    last_resort_levels: List[str] = []      # levels this coach is only asked for when nobody else can (tier LAST_RESORT)
 
 class TournamentGroup(BaseModel):
     group_id: str

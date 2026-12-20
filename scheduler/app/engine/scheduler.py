@@ -372,11 +372,13 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
     """
     A recurring regular class over its capacity (the absolute month itself has some) keeps the students who came
     most regularly in the absolute month; each overflow student moves to another qualified coach free at the same
-    date and time (inside that coach's window and daily cap). A student with no such coach is taken out of that
+    date and time (inside that coach's window and daily cap), to the same one on every date if possible. A student with no such coach is taken out of that
     date's class: their shortfall goes to Attention with the reason. Returns one record per student moved or
     left out: {"student_id", "date", "time_slot", "coach", "moved_to" (or None), "capacity"}.
     """
     from app.engine.batch_builder import EngineClass
+    from app.engine.coach_load import Loads, seat_order
+    from app.engine.coach_ranking import new_class_order
     from app.engine.dynamic_scheduler import PlacementState
     from app.config import is_non_teaching_staff
     from app.engine.rule_engine import is_coach_qualified
@@ -387,6 +389,8 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
     for cls in classes:
         busy[(cls.date, cls.time_slot)].add(cls.coach_key)
         per_day[(cls.coach_key, cls.date)] += 1
+    loads, counted = Loads(config, coaches), PlacementState(classes, config).coach_counted
+    takes: Dict[str, str] = {}      # student -> the coach who took their last overflow class: the next ones go there too (one coach)
     extra, records = [], []
     for cls in list(classes):
         if cls.origin != "recurring" or _is_tournament_class(cls, config):
@@ -400,13 +404,15 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
             cls.remove_member(m.student_id)
             # Fill an existing class first: another class at this date and time with room, the same level and
             # batch type, and a coach qualified for the level
-            joined = next((o for o in classes if o is not cls and o.date == cls.date and o.time_slot == cls.time_slot
-                           and not _is_tournament_class(o, config)
-                           and len(o.members) < _class_capacity(o, config) and o.members
-                           and all(x.level == m.level and x.batch_type == m.batch_type for x in o.members)
-                           and is_coach_qualified(o.coach_key, m.level, config)
-                           and (not parallel_on(config) or PlacementState(classes, config).seat_allowed(o))), None)
+            joined = min((o for o in classes if o is not cls and o.date == cls.date and o.time_slot == cls.time_slot
+                          and not _is_tournament_class(o, config)
+                          and len(o.members) < _class_capacity(o, config) and o.members
+                          and all(x.level == m.level and x.batch_type == m.batch_type for x in o.members)
+                          and is_coach_qualified(o.coach_key, m.level, config)
+                          and (not parallel_on(config) or PlacementState(classes, config).seat_allowed(o))),
+                         key=lambda o: (o.coach_key != takes.get(m.student_id), seat_order(m.batch_type, len(o.members), config)), default=None)
             if joined is not None:
+                takes[m.student_id] = joined.coach_key
                 joined.add_member(m, placed=False)
                 if not any("moved from" in w for w in joined.warnings):
                     joined.warnings.append(f"Info: takes students from {cls.coach_key}'s {cls.time_slot} class, which would have had more than {cap} students.")
@@ -414,9 +420,9 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
                                 "moved_to": joined.coach_key, "capacity": cap})
                 continue
             target = None
-            # the one coach ranking's list order for the student's level (then id)
-            from app.engine.coach_ranking import priority_position
-            for coach in sorted(active, key=lambda k: (priority_position(config, k, m.level), k)):
+            # the one order for new classes: how full the coach is, then the list for the student's level (then id)
+            month = cls.date[:7]
+            for coach in sorted(active, key=lambda k: (k != takes.get(m.student_id), new_class_order(config, k, [m.level], loads(month), counted[(k, month)]), k)):
                 if coach == cls.coach_key or coach in busy[(cls.date, cls.time_slot)] or not is_coach_qualified(coach, m.level, config):
                     continue
                 ok, _ = check_coach_new_placement(coach, cls.day, cls.time_slot, per_day[(coach, cls.date)], 0, config,
@@ -425,6 +431,8 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
                     target = coach
                     break
             if target:
+                takes[m.student_id] = target
+                counted[(target, cls.date[:7])] += 1
                 new_cls = EngineClass(class_id=f"CLS_{cls.date}_{target}_{slot_id_part(cls.time_slot)}", date=cls.date, day=cls.day,
                                       start_min=cls.start_min, time_slot=cls.time_slot, coach_name=target, protected=True, origin="recurring")
                 new_cls.add_member(m, placed=False)
@@ -437,6 +445,32 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
                             "moved_to": target, "capacity": cap})
         cls.warnings.append(f"Info: kept at {cap} students ({pattern_source_text()} had more); the others were moved or listed in Attention.")
     return records
+
+def _merge_small(classes: list, coaches: List[CoachModel], config: SystemConfig, derived: Optional[Dict[str, dict]], month: str,
+                 student_map: Dict[str, StudentModel]) -> List[Dict[str, Any]]:
+    """The classes that repeat into this month, half-empty ones merged (consolidate.py), before anybody new is placed around them."""
+    from app.engine.coach_selector import NewPlacementCoachRules
+    from app.engine.consolidate import merge_small_classes
+    from app.engine.dynamic_scheduler import PlacementState
+    state = PlacementState(classes, config)
+    merges = merge_small_classes(state, NewPlacementCoachRules(coaches, config, derived), config, month,
+                                 {sid: s.preferred_coach for sid, s in student_map.items()})
+    if merges:
+        classes[:] = state.classes
+    return merges
+
+
+def _merge_placed(state: Any, placement: Dict[str, Dict[str, Any]], coaches: List[CoachModel], config: SystemConfig,
+                  derived: Optional[Dict[str, dict]], month: str, student_map: Dict[str, StudentModel]) -> List[Dict[str, Any]]:
+    """The same once more when the new students have their classes (engine v1; v2 does it before its own check)."""
+    from app.engine.coach_selector import NewPlacementCoachRules
+    from app.engine.consolidate import merge_small_classes
+    merges = merge_small_classes(state, NewPlacementCoachRules(coaches, config, derived), config, month,
+                                 {sid: s.preferred_coach for sid, s in student_map.items()})
+    for sid in {sid for m in merges for sid in m["student_ids"]} & set(placement):
+        placement[sid]["coach"] = state.home_coach(sid)
+    return merges
+
 
 def _run_engine(
     students: List[StudentModel],
@@ -491,6 +525,7 @@ def _run_engine(
     topups: Dict[str, Dict[str, int]] = {}  # month -> {student: classes still to place} (fixed quota, or their weekday is closed now)
     segments = []
     existing = []
+    merges: List[Dict[str, Any]] = []       # half-empty classes that became one (consolidate.py)
     recurring_ids = [sid for sid, k in kinds.items() if k == "recurring"]
     tournament_counts: Dict[str, Dict[str, int]] = {}  # month -> {student: Sunday tournaments built}
     tournament_notes: Dict[str, str] = {}
@@ -524,9 +559,10 @@ def _run_engine(
                     tournament_counts[month] = t_counts
                     tournament_notes.update(t_notes)
             if not keep_timetable:
+                derived_hours = derive_all_coach_availability(source.get("classes", []), config)
                 _split_oversized_tournaments(projected, coaches, config)
-                _split_oversized_regular(projected, coaches, config, patterns,
-                                         derive_all_coach_availability(source.get("classes", []), config))
+                _split_oversized_regular(projected, coaches, config, patterns, derived_hours)
+                merges.extend(_merge_small(projected, coaches, config, derived_hours, month, student_map))
             if fixed_quota:
                 topups[month] = _fit_recurring_to_quota(projected, recurring_ids, student_map, trim=not keep_timetable)
             elif clevermate and config.move_classes_of_closed_days:
@@ -608,10 +644,13 @@ def _run_engine(
             v2_info["owed"] = {"students": sum(1 for v in m_owed.values() if v > 0), "classes": sum(m_owed.values())}
             if mk:
                 run_short[mk] = HZ.shortfall_of([v2_info])
+            merges.extend(v2_info.get("merged") or [])
             if collector is not None:
                 collector.setdefault("v2", []).append(v2_info)
         else:
             state, m_placement = place_new_students(m_place, coaches, m_dates, config, running, derived, m_quotas, m_allowed)
+            if m_dates:
+                merges.extend(_merge_placed(state, m_placement, coaches, config, derived, month_key(m_dates[0]), student_map))
         running = state.classes
         for sid, res in m_placement.items():
             agg = placement.setdefault(sid, {"placed": 0, "quota": 0, "coach": res.get("coach"), "reason": None, "notes": []})
@@ -621,6 +660,8 @@ def _run_engine(
             if res.get("reason") and not agg["reason"]:
                 agg["reason"] = res["reason"]
 
+    if collector is not None:
+        collector["merged"] = merges
     violations = validate_new_placements(state.classes, student_map, coaches, config)
     if violations:
         raise ScheduleIntegrityError(

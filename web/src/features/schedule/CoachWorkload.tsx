@@ -1,14 +1,16 @@
 /**
  * Coach workload (M6): classes, hours, student reach, target (monthly max), utilisation and status (Optimal ·
- * Under-utilised · Above target — information only), totals, search and status filter, a coach's timetable (with Edit /
- * Add class) and Excel / .ics / dispatch exports.
+ * Under-utilised · Above target · No class times — information only), totals, search and status filter, a coach's timetable
+ * (with Edit / Add class) and Excel / .ics / dispatch exports.
+ * Every coach has the same colour (owner, 2026-12-20): the numbers and the status word tell them apart. Utilisation comes from
+ * the engine (scheduler/app/engine/coach_load.py), the number it plans with: regular classes / class times in the coach's hours.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { attendanceApi, StatusSummary } from '../attendance/api';
 import { todayISO } from './shared';
 import { CalendarDays, Download, Plus, Share2 } from 'lucide-react';
 import { Badge, Button, Card, FilterBar, Input, Select, Table } from '../../components/ui';
-import { ChartCard, MeterList, StatTile } from '../../components/charts';
+import { C, ChartCard, MeterList, StatTile } from '../../components/charts';
 import type { Column } from '../../components/ui';
 import { engine, engineFiles } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
@@ -32,16 +34,21 @@ interface CoachRow {
   unique_students: number;
   levels_taught: string[];
   monthly_capacity_max?: number;
-  monthly_capacity_min?: number;
+  regular_classes?: number;
+  /** Class times in the coach's hours this month; null: no hours on record. */
+  available_slots?: number | null;
+  utilization_pct?: number | null;
 }
 
+/** The engine fills every coach up to this share of their class times before it holds anybody back. */
+const BASELINE = 80;
+const STATUSES = ['Optimal', 'Under-utilised', 'Above target', 'No class times'];
 const status = (r: CoachRow) => {
-  const max = r.monthly_capacity_max || 0;
-  if (!max) return 'Optimal';
-  if (r.classes_scheduled > max) return 'Above target';
-  return r.classes_scheduled < (r.monthly_capacity_min || max * 0.5) ? 'Under-utilised' : 'Optimal';
+  if (r.monthly_capacity_max && r.classes_scheduled > r.monthly_capacity_max) return 'Above target';
+  if (!r.available_slots) return 'No class times';
+  return (r.utilization_pct ?? 0) < BASELINE ? 'Under-utilised' : 'Optimal';
 };
-const STATUS_TONE: Record<string, 'success' | 'warning' | 'neutral'> = { Optimal: 'success', 'Above target': 'warning', 'Under-utilised': 'neutral' };
+const percent = (r: CoachRow) => (r.utilization_pct == null ? '—' : `${r.utilization_pct}%`);
 
 export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
   const navigate = useNavigate();
@@ -82,7 +89,7 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
       <FilterBar>
         <Input aria-label="Search coach or level" placeholder="Search coach or level" className="w-56" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select aria-label="Status" className="w-auto" value={st} onChange={(e) => setSt(e.target.value)}>
-          <option value="">Any status</option><option>Optimal</option><option>Under-utilised</option><option>Above target</option>
+          <option value="">Any status</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}
         </Select>
         <Button size="sm" className="ml-auto" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing({ mode: 'new', date: `${month}-01` })}>Add class</Button>
       </FilterBar>
@@ -94,15 +101,16 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
           const scheduleId: string | undefined = active?.schedule_id || active?.schedule?.schedule_id;
           const max = Math.max(1, ...rows.map((r) => r.classes_scheduled || 0));
           const hours = rows.reduce((n, r) => n + (r.total_hours || 0), 0);
-          const withMax = rows.filter((r) => r.monthly_capacity_max);
-          const util = withMax.length ? Math.round((100 * withMax.reduce((n, r) => n + r.classes_scheduled / (r.monthly_capacity_max as number), 0)) / withMax.length) : null;
+          const slots = rows.reduce((n, r) => n + (r.available_slots || 0), 0);
+          const used = rows.reduce((n, r) => n + (r.available_slots ? r.regular_classes || 0 : 0), 0);
+          const byShare = [...rows].sort((a, b) => (b.utilization_pct ?? -1) - (a.utilization_pct ?? -1) || a.coach_name.localeCompare(b.coach_name));
           const columns: Column<CoachRow>[] = [
             { key: 'coach', header: 'Coach', render: (r) => <CoachName name={r.coach_name} className="font-medium" />, sortValue: (r) => r.coach_name },
             {
               key: 'classes', header: 'Classes', align: 'right', sortValue: (r) => r.classes_scheduled,
               render: (r) => (
                 <span className="inline-flex items-center gap-2">
-                  <span className="hidden md:inline-block w-24 h-1.5 rounded-full bg-surface-muted overflow-hidden"><span className="block h-full bg-primary" style={{ width: `${(100 * (r.classes_scheduled || 0)) / max}%` }} /></span>
+                  <span className="hidden md:inline-block w-24 h-1.5 rounded-full bg-surface-muted overflow-hidden"><span className="block h-full" style={{ width: `${(100 * (r.classes_scheduled || 0)) / max}%`, background: C.accent }} /></span>
                   <span className="tabular-nums">{r.classes_scheduled}</span>
                 </span>
               ),
@@ -113,25 +121,30 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
                 const h = held?.[r.coach_name.toUpperCase()];
                 return held === null ? <span className="text-fg-subtle">—</span> : (
                   <span className="tabular-nums" title={h ? `${h.classes_held} classes with approved attendance · ${h.students_attended} students present · ${h.absences} absences · ${h.not_submitted} not submitted` : 'No published classes yet'}>
-                    {h?.classes_held ?? 0}{h?.not_submitted ? <span className="text-warning-700"> · {h.not_submitted} not submitted</span> : null}
+                    {h?.classes_held ?? 0}{h?.not_submitted ? <span className="text-fg-muted"> · {h.not_submitted} not submitted</span> : null}
                   </span>
                 );
               },
             },
             {
               key: 'att', header: 'Attendance', align: 'right', sortValue: (r) => metricOf(r.coach_name)?.absolute_pct ?? -1,
-              render: (r) => (metrics === null ? <span className="text-fg-subtle">…</span> : <MetricsInline metrics={metricOf(r.coach_name)} breakdownHref={idOf(r.coach_name) ? `/coaches/attendance?coach=${idOf(r.coach_name)}&month=${month}&mode=monthly` : undefined} />),
+              render: (r) => (metrics === null ? <span className="text-fg-subtle">…</span> : <MetricsInline plain metrics={metricOf(r.coach_name)} breakdownHref={idOf(r.coach_name) ? `/coaches/attendance?coach=${idOf(r.coach_name)}&month=${month}&mode=monthly` : undefined} />),
             },
-            { key: 'total', header: 'Total', align: 'right', sortValue: (r) => metricOf(r.coach_name)?.total_pct ?? -1, render: (r) => <TotalInline metrics={metricOf(r.coach_name)} /> },
+            { key: 'total', header: 'Total', align: 'right', sortValue: (r) => metricOf(r.coach_name)?.total_pct ?? -1, render: (r) => <TotalInline plain metrics={metricOf(r.coach_name)} /> },
             { key: 'hours', header: 'Hours', align: 'right', sortValue: (r) => r.total_hours, render: (r) => <span className="tabular-nums">{r.total_hours}</span> },
             { key: 'students', header: 'Student seats', align: 'right', sortValue: (r) => r.unique_students, render: (r) => <span className="tabular-nums">{r.unique_students}</span> },
             { key: 'target', header: 'Target (max)', align: 'right', hideOnMobile: true, render: (r) => <span className="tabular-nums">{r.monthly_capacity_max || '—'}</span> },
             {
-              key: 'util', header: 'Utilisation', align: 'right', sortValue: (r) => (r.monthly_capacity_max ? r.classes_scheduled / r.monthly_capacity_max : 0),
-              render: (r) => <span className="tabular-nums">{r.monthly_capacity_max ? `${Math.round((100 * r.classes_scheduled) / r.monthly_capacity_max)}%` : '—'}</span>,
+              key: 'util', header: 'Utilisation', align: 'right', sortValue: (r) => r.utilization_pct ?? -1,
+              render: (r) => (
+                <span className="inline-flex flex-col items-end tabular-nums">
+                  <span className="font-semibold">{percent(r)}</span>
+                  {r.available_slots ? <span className="text-[11px] text-fg-muted">{r.regular_classes ?? 0} / {r.available_slots} class times</span> : null}
+                </span>
+              ),
             },
-            { key: 'status', header: 'Status', render: (r) => <Badge tone={STATUS_TONE[status(r)]}>{status(r)}</Badge>, sortValue: (r) => status(r) },
-            { key: 'levels', header: 'Levels', hideOnMobile: true, render: (r) => <div className="flex flex-wrap gap-1">{(r.levels_taught || []).map((l) => {
+            { key: 'status', header: 'Status', render: (r) => <Badge>{status(r)}</Badge>, sortValue: (r) => status(r) },
+            { key: 'levels', header: 'Levels', hideOnMobile: true, render: (r) => <div className="flex flex-wrap gap-1">{!r.levels_taught?.length && <span className="text-fg-muted">No level yet</span>}{(r.levels_taught || []).map((l) => {
               const n = levelNumber(l);
               return <Badge key={l} title={n ? levelTitle(n, config?.levels.find((x) => x.number === n)?.name) : undefined}>{n ? levelCode(n) : l}</Badge>;
             })}</div> },
@@ -154,23 +167,21 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
               <div className="grid grid-cols-3 gap-3 mb-3">
                 <StatTile label="Coaches" value={rows.length} />
                 <StatTile label="Hours" value={hours} />
-                <StatTile label="Average utilisation" value={util} suffix={util === null ? undefined : '%'} hint="Information only, nothing is blocked" tone={util !== null && util > 100 ? 'warning' : 'neutral'} />
+                <StatTile label="Utilisation" value={slots ? Math.round((100 * used) / slots) : null} suffix={slots ? '%' : undefined} hint={slots ? `${used} of ${slots} class times used` : 'No class times yet'} />
               </div>
               {rows.length > 0 && (
-                <ChartCard className="mb-3" title="Classes per coach vs target" subtitle="Bar fills to the coach's monthly maximum; amber is above target" live={['schedule']}
-                  table={{ columns: ['Coach', 'Classes', 'Target (max)', 'Status'], rows: [...rows].sort((a, b) => b.classes_scheduled - a.classes_scheduled).map((r) => [displayCoachName(r.coach_name), r.classes_scheduled, r.monthly_capacity_max || '—', status(r)]) }}>
-                  <MeterList rows={[...rows].sort((a, b) => b.classes_scheduled - a.classes_scheduled).map((r) => {
-                    const s = status(r);
-                    return {
-                      key: r.coach_name,
-                      label: displayCoachName(r.coach_name),
-                      value: r.classes_scheduled || 0,
-                      max: r.monthly_capacity_max || max,
-                      tone: s === 'Above target' ? 'warning' as const : s === 'Under-utilised' ? 'muted' as const : 'accent' as const,
-                      figure: <span className="tabular-nums">{r.classes_scheduled}{r.monthly_capacity_max ? <span className="text-fg-muted"> / {r.monthly_capacity_max}</span> : null}</span>,
-                      onClick: () => navigate(`/schedule/coaches?coach=${encodeURIComponent(r.coach_name)}&month=${month}`),
-                    };
-                  })} />
+                <ChartCard className="mb-3" title="Utilisation per coach" subtitle="Regular classes out of the class times in the coach's hours this month" live={['schedule']}
+                  table={{ columns: ['Coach', 'Utilisation', 'Regular classes', 'Class times', 'Status'], rows: byShare.map((r) => [displayCoachName(r.coach_name), percent(r), r.regular_classes ?? 0, r.available_slots ?? '—', status(r)]) }}>
+                  <MeterList rows={byShare.map((r) => ({
+                    key: r.coach_name,
+                    label: displayCoachName(r.coach_name),
+                    value: r.regular_classes || 0,
+                    max: r.available_slots || 1,
+                    figure: r.available_slots
+                      ? <><span className="font-semibold text-fg">{percent(r)}</span> · {r.regular_classes ?? 0} / {r.available_slots}</>
+                      : 'No class times',
+                    onClick: () => navigate(`/schedule/coaches?coach=${encodeURIComponent(r.coach_name)}&month=${month}`),
+                  }))} />
                 </ChartCard>
               )}
               <Card padded={false}><Table columns={columns} rows={rows} rowKey={(r) => r.coach_name} initialSort={{ key: 'classes', dir: 'desc' }} /></Card>

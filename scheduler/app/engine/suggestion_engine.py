@@ -32,6 +32,7 @@ from app.config import (
 from app.engine.closures import regular_class_day
 from app.engine.weeks import days_into_week
 from app.engine.coach_capacity import CoachDays, parallel_on
+from app.engine.coach_load import MonthLoad
 from app.engine.rule_engine import (
     get_active_config, resolve_coach_canonical_name, is_coach_qualified,
     parse_time_to_minutes, check_intervals_overlap, check_operating_hours, get_operating_window
@@ -229,6 +230,7 @@ class MonthIndex:
         self.vacancies = build_vacancy_index(self.classes, {})
         self._digests: Dict[Any, str] = {}
         self.unified = unified_coaches_shared()
+        self.load = MonthLoad(get_active_config(), target_month, self.classes, self.unified.values())
         self.registered = {k for k, v in self.unified.items() if v.get("is_registered")}
         self.derived = {}
         for key, ref in self.unified.items():
@@ -404,6 +406,14 @@ class _PlanContext:
         """Steps down the student's level list (the one coach ranking's K3); one past the last coach when not listed."""
         from app.engine.coach_ranking import cost_steps
         return cost_steps(self.cfg, coach, [self.level])
+
+    def new_class_order(self, coach: str) -> Tuple[int, int]:
+        """(wave, place in the student's level list) for one more class of this coach (coach_load.py): the lowest is asked first."""
+        return self._idx.load.order(coach, [self.level])
+
+    def new_class_steps(self, coach: str) -> int:
+        """The same order in steps, for the weighted scores. The student's own coach is never held back for being busy."""
+        return self.coach_rank(coach) if coach == self.existing_coach else self._idx.load.steps(coach, [self.level])
 
     def eligible_coaches(self) -> List[str]:
         """Qualified coaches: student's preferred coach first, then config priority order."""
@@ -939,7 +949,8 @@ def generate_new_slot_candidates(
                 })
                 kept += 1
 
-    candidates.sort(key=lambda c: (ctx.over_monthly_max(c["coach_id"]), ctx.coach_rank(c["coach_id"]), c["date"], parse_time_to_minutes(c["start_time"]) or 0))
+    # the student's own coach first, then the one order for new classes (how full the coach is, then the list)
+    candidates.sort(key=lambda c: (c["coach_id"] != ctx.existing_coach, ctx.new_class_order(c["coach_id"]), c["date"], parse_time_to_minutes(c["start_time"]) or 0))
     return candidates
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1016,6 +1027,8 @@ def generate_smart_batch_opportunities(
             qual_coaches.append(canon)
         if not qual_coaches:
             continue
+        load = month_index(all_classes, target_month).load
+        qual_coaches.sort(key=lambda c: load.order(c, [lvl]))
 
         found = False
         for day in WEEKDAY_ORDER[:6]:

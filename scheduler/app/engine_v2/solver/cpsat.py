@@ -26,7 +26,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from ortools.sat.python import cp_model
 
-from app.engine_v2.solver.model import MonthModel
+from app.engine_v2.solver.model import START_STEPS, MonthModel
 from app.engine_v2.solver.parallel import GreedyDay, add_limits
 
 SPLIT = {"fair": 0.6, "strict": 0.1, "cost": 0.3}
@@ -94,6 +94,7 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
     chosen: Dict[int, List[int]] = {}
     students = [s for s in mm.students if s.reason is None and mm.by_student.get(s.idx)]
     beside = GreedyDay(mm, taken) if mm.parallel else None                  # a coach may have several classes at once
+    load: Counter = Counter(mm.coach_counted)                               # each coach's classes of the month, with the new ones
 
     def usable(oi: int) -> bool:
         sess = sessions[options[oi].sess]
@@ -124,13 +125,17 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
                 cur = per_day.get(sess.weekday)
                 if cur is None or key < (-len(options[cur].dates), options[cur].cost, sessions[options[cur].sess].start, sessions[options[cur].sess].coach):
                     per_day[sess.weekday] = oi
-            picks, classes, cost = [], 0, 0
+            picks, classes, cost, more = [], 0, 0, 0
             for oi in sorted(per_day.values(), key=lambda x: (-len(options[x].dates), options[x].cost, x)):
                 if classes >= s.quota or len(picks) >= s.max_slots:
                     break
                 picks.append(oi)
                 classes += len(options[oi].dates)
                 cost += options[oi].cost * len(options[oi].dates)
+                sess = sessions[options[oi].sess]
+                if sess.kind == "new" and sess.idx not in opened:
+                    cost, more = cost + sess.coach_cost, more + len(sess.dates)
+            cost += mm.load_cost(c, load[c] + more) - mm.load_cost(c, load[c])
             score = (min(classes, s.quota), -cost, -len(picks))
             if picks and (best is None or score > best[0]):
                 best = (score, picks)
@@ -141,6 +146,7 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
             sess = sessions[options[oi].sess]
             if sess.kind == "new" and sess.idx not in opened:
                 opened.add(sess.idx)
+                load[sess.coach] += len(sess.dates)
                 day_new[(sess.coach, sess.weekday)] += 1
                 busy[(sess.coach, sess.weekday)].append(sess.start)
                 if beside is not None:
@@ -342,6 +348,21 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         over = var_int(0, 100000, f"over_{coach}", now + g_new - mx)
         m.add(over >= now - mx + WSum([opens[i] for i in sids], [len(sessions[i].dates) for i in sids]))
         cost(over, costs["above_monthly_target"])
+    # ... and the waves (coach_load.py): a first few classes for every coach, then everybody to 80 %, then to 85, 90 and 100 %
+    for coach, sids in sorted(by_coach.items()):
+        now = mm.coach_counted.get(coach, 0)
+        new = WSum([opens[i] for i in sids], [len(sessions[i].dates) for i in sids])
+        g_new, most = (sum(len(sessions[i].dates) for i in sids if pick is None or i in pick) for pick in (g_opened, None))
+        first = mm.coach_first.get(coach, 0) - now
+        if first > 0:
+            missing = var_int(0, first, f"first_{coach}", first - g_new)
+            m.add(missing >= first - new)
+            cost(missing, START_STEPS * mm.load_step)
+        for edge in mm.coach_edges.get(coach, ()):
+            if now + most > edge:
+                above = var_int(0, now + most, f"above{edge}_{coach}", now + g_new - edge)
+                m.add(above >= now - edge + new)
+                cost(above, mm.load_step)
 
     # Students: one class a weekday, routine size, one main coach, classes placed (with fairness weights)
     steps_all: List = []

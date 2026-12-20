@@ -1,59 +1,79 @@
 /**
- * Build schedule (M0.05 + the owner's two engine modes): pick a month (2 back … 3 ahead) and press
- * "Straight" (own level only) or "Mixed" (one level apart only when nothing else fits). Shows progress (a build
- * can take up to a minute), then the summary: classes, students with all their classes, what still needs you.
+ * Build schedule (M0.05 + the owner's two engine modes): the confirmation behind the app's one Build schedule button (Month plans;
+ * owner, 2026-12-20). It names the month, says what is there now and what a build does, lets the Admin choose "Straight" (own level
+ * only) or "Mixed" (one level apart only when nothing else fits), and builds only after Confirm. Then it shows the progress (a build
+ * can take up to a minute) and the summary: classes, students with all their classes, what still needs the Admin.
  * A published month is locked: nothing is changed and the reason is shown with how to unlock it.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Loader2, Lock } from 'lucide-react';
-import { Alert, Button, Field, Modal, Select, cx } from '../../components/ui';
-import { BuildResponse, BuildSummary, scheduling } from './engineApi';
-import { addMonths, monthLabel, monthOf, todayISO } from './shared';
+import { AlertTriangle, CheckCircle2, Hammer, Loader2, Lock } from 'lucide-react';
+import { Alert, Button, Modal, cx } from '../../components/ui';
+import { BuildResponse, BuildSummary, MonthState, scheduling } from './engineApi';
+import { monthLabel } from './shared';
 import { useAcademyConfig } from '../academy/api';
+import { displayCoachName } from '../../../shared/names';
+import { zoned } from '../../../shared/zone';
 
 type Mode = 'straight' | 'mixed';
-type Phase = { kind: 'idle' } | { kind: 'running'; mode: Mode; started: number } | { kind: 'done'; summary: BuildSummary; mode: Mode }
-  | { kind: 'locked'; reason: string } | { kind: 'error'; message: string; mode: Mode };
+const MODES: [Mode, string, string][] = [
+  ['straight', 'Straight', 'Own level only. A class never mixes levels.'],
+  ['mixed', 'Mixed', 'One level apart, only when nothing else fits. Levels marked “never mixes” stay alone.'],
+];
+const modeName = (m: string) => (m === 'mixed' ? 'Mixed' : 'Straight');
 
-export const BuildScheduleDialog: React.FC<{ open: boolean; month: string; onClose: () => void; onBuilt: (month: string) => void }> = ({
-  open,
-  month: initial,
-  onClose,
-  onBuilt,
-}) => {
+type Phase = { kind: 'idle' } | { kind: 'running'; started: number } | { kind: 'done'; summary: BuildSummary }
+  | { kind: 'locked'; reason: string } | { kind: 'error'; message: string };
+
+export const BuildScheduleDialog: React.FC<{
+  open: boolean;
+  month: string;
+  /** The month as it is now (Month plans has it): not built, or the draft a new build replaces. */
+  life?: MonthState | null;
+  /** Students the month is planned for. */
+  students?: number;
+  onClose: () => void;
+  onBuilt: () => void;
+}> = ({ open, month, life, students, onClose, onBuilt }) => {
   const { config } = useAcademyConfig();
-  const [month, setMonth] = useState(initial);
+  const [picked, setPicked] = useState<Mode | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [elapsed, setElapsed] = useState(0);
   const alive = useRef(true);
   useEffect(() => {
     if (open) {
-      setMonth(initial);
+      setPicked(null);
       setPhase({ kind: 'idle' });
     }
-  }, [open, initial]);
-  useEffect(() => () => void (alive.current = false), []);
+  }, [open, month]);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (phase.kind !== 'running') return;
     const t = window.setInterval(() => setElapsed(Math.round((Date.now() - phase.started) / 1000)), 1000);
     return () => window.clearInterval(t);
   }, [phase]);
 
-  const now = monthOf(todayISO());
-  const months = [-2, -1, 0, 1, 2, 3].map((n) => addMonths(now, n));
-  const defaultMode: Mode = config?.scheduling.level_mixing || 'straight';
+  const label = monthLabel(month);
+  const academyMode: Mode = config?.scheduling.level_mixing || 'straight';
+  // A month that was built keeps its own mode until the Admin picks another one
+  const mode: Mode = picked || (life?.built_at && life.level_mixing) || academyMode;
 
-  const finish = (r: BuildResponse, mode: Mode) => {
+  const finish = (r: BuildResponse) => {
     if (r.protected) setPhase({ kind: 'locked', reason: r.reason || 'This month is protected.' });
     else {
-      setPhase({ kind: 'done', summary: r.summary || {}, mode });
-      onBuilt(month);
+      setPhase({ kind: 'done', summary: r.summary || {} });
+      onBuilt();
     }
   };
 
-  const run = async (mode: Mode) => {
-    setPhase({ kind: 'running', mode, started: Date.now() });
+  const run = async () => {
+    setPicked(mode);
+    setPhase({ kind: 'running', started: Date.now() });
     setElapsed(0);
     try {
       let r = await scheduling.build(month, mode);
@@ -61,52 +81,70 @@ export const BuildScheduleDialog: React.FC<{ open: boolean; month: string; onClo
         await new Promise((res) => setTimeout(res, 2000));
         r = await scheduling.buildStatus(r.task_id!, month, mode);
       }
-      if (alive.current) finish(r, mode);
+      if (alive.current) finish(r);
     } catch (e: any) {
       if (e?.code === 'locked') setPhase({ kind: 'locked', reason: e.message });
-      else setPhase({ kind: 'error', message: e?.message || 'The build failed.', mode });
+      else setPhase({ kind: 'error', message: e?.message || 'The build failed.' });
     }
   };
 
   const running = phase.kind === 'running';
+  const asking = phase.kind === 'idle' || phase.kind === 'error';
+  const draft = life?.built_at ? life : null;
+  const last = draft?.build_summary;
   return (
     <Modal
       open={open}
       onClose={() => !running && onClose()}
-      title="Build schedule"
-      description="The engine plans the month from the academy's rules: existing students keep their weekly pattern, new students are placed, every student gets the monthly quota where the rules allow it."
-      footer={<Button variant="secondary" disabled={running} onClick={onClose}>{phase.kind === 'done' ? 'Close' : 'Cancel'}</Button>}
+      title={asking ? `Build ${label}?` : `Build schedule · ${label}`}
+      footer={asking || running ? (
+        <>
+          <Button disabled={running} onClick={onClose}>Cancel</Button>
+          <Button variant="primary" icon={<Hammer className="w-4 h-4" />} loading={running} onClick={run}>{running ? 'Building…' : 'Confirm'}</Button>
+        </>
+      ) : <Button onClick={onClose}>Close</Button>}
     >
       <div className="space-y-4">
-        <Field label="Month" htmlFor="build-month">
-          <Select id="build-month" value={month} disabled={running} onChange={(e) => (setMonth(e.target.value), setPhase({ kind: 'idle' }))}>
-            {months.map((m) => <option key={m} value={m}>{monthLabel(m)}{m === now ? ' (this month)' : ''}</option>)}
-          </Select>
-        </Field>
-
-        {(phase.kind === 'idle' || phase.kind === 'error') && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {([['straight', 'Straight', 'Own level only — a class never mixes levels.'],
-               ['mixed', 'Mixed', 'one level apart only when nothing else fits. Levels marked “never mixes” stay alone.']] as const).map(([m, label, hint]) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => run(m)}
-                className={cx('text-left rounded-md border px-3 py-3 cursor-pointer hover:bg-surface-muted focus:outline-none focus:ring-2 focus:ring-focus',
-                  m === defaultMode ? 'border-primary bg-primary-50' : 'border-border bg-surface')}
-              >
-                <div className="font-semibold text-sm">Build — {label}{m === defaultMode ? ' (default)' : ''}</div>
-                <div className="text-xs text-fg-muted mt-0.5">{hint}</div>
-              </button>
-            ))}
-          </div>
+        {asking && (
+          <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {students != null && <><dt className="text-fg-muted">Students</dt><dd className="tabular-nums">{students}</dd></>}
+              <dt className="text-fg-muted">Now</dt>
+              <dd>
+                {draft ? `Draft from ${zoned(draft.built_at!, { dateStyle: 'medium', timeStyle: 'short' })}${draft.level_mixing ? ` (${modeName(draft.level_mixing)})` : ''}` : 'Not built yet'}
+                {last && !last.protected && (
+                  <span className="block text-xs text-fg-muted tabular-nums">{last.classes ?? 0} classes · {last.students_full ?? 0} of {last.students ?? 0} students with all their classes</span>
+                )}
+              </dd>
+            </dl>
+            <ul className="list-disc ml-5 space-y-1 text-sm">
+              <li>Students from last month keep their days and times.</li>
+              <li>New students get free seats first, then new classes. Coaches with few classes come first.</li>
+              {draft && <li>The draft that is there now is replaced.</li>}
+              <li>The result is a draft. Coaches see nothing until you publish it.</li>
+            </ul>
+            <fieldset>
+              <legend className="text-sm font-medium mb-1.5">Levels in a class</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {MODES.map(([m, name, hint]) => (
+                  <label key={m} className={cx('flex items-start gap-2 rounded-md border px-3 py-2.5 cursor-pointer', mode === m ? 'border-primary bg-primary-50' : 'border-border hover:bg-surface-muted')}>
+                    <input type="radio" name="build-mode" value={m} checked={mode === m} onChange={() => setPicked(m)} className="mt-1" />
+                    <span>
+                      <span className="block text-sm font-semibold">{name}{m === academyMode ? <span className="font-normal text-fg-muted"> (default)</span> : null}</span>
+                      <span className="block text-xs text-fg-muted">{hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </>
         )}
 
         {running && (
           <div className="flex items-center gap-3 rounded-md border border-border bg-surface-muted px-3 py-3 text-sm" role="status" aria-live="polite">
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
             <div>
-              <div className="font-medium">Building {monthLabel(month)} ({phase.mode === 'mixed' ? 'Mixed' : 'Straight'})…</div>
+              <div className="font-medium">Building {label} ({modeName(mode)})…</div>
               <div className="text-xs text-fg-muted">This can take up to a minute. {elapsed > 0 && `${elapsed} s`}</div>
             </div>
           </div>
@@ -115,7 +153,6 @@ export const BuildScheduleDialog: React.FC<{ open: boolean; month: string; onClo
         {phase.kind === 'error' && (
           <Alert tone="danger">
             <div className="flex items-start gap-2"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /><span>{phase.message}</span></div>
-            <Button size="sm" variant="secondary" className="mt-2" onClick={() => run(phase.mode)}>Try again</Button>
           </Alert>
         )}
 
@@ -126,13 +163,13 @@ export const BuildScheduleDialog: React.FC<{ open: boolean; month: string; onClo
               <div>
                 <div className="font-medium">Nothing was changed.</div>
                 <div>{phase.reason}</div>
-                <div className="text-xs mt-1">To rebuild it anyway: Schedule → Month plans → Unlock {monthLabel(month)}. Changes to a published month normally go through the Day Planner or the Action Center instead.</div>
+                <div className="text-xs mt-1">To rebuild it anyway: Schedule → Month plans → Unlock {label}. Changes to a published month normally go through the Day Planner or the Action Center instead.</div>
               </div>
             </div>
           </Alert>
         )}
 
-        {phase.kind === 'done' && <BuildSummaryCard month={month} summary={phase.summary} mode={phase.mode} />}
+        {phase.kind === 'done' && <BuildSummaryCard month={month} summary={phase.summary} mode={mode} />}
       </div>
     </Modal>
   );
@@ -140,10 +177,12 @@ export const BuildScheduleDialog: React.FC<{ open: boolean; month: string; onClo
 
 export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; mode?: string | null }> = ({ month, summary, mode }) => {
   const short = summary.students_short || 0;
+  const merged = summary.classes_merged || 0;
+  const notSetUp = summary.coaches_not_set_up || [];
   return (
     <div className="rounded-md border border-border p-3 space-y-2 text-sm">
       <div className="flex items-center gap-2 font-medium">
-        <CheckCircle2 className="w-4 h-4 text-success-600" /> {monthLabel(month)} built{mode ? ` (${mode === 'mixed' ? 'Mixed' : 'Straight'})` : ''}
+        <CheckCircle2 className="w-4 h-4 text-success-600" /> {monthLabel(month)} built{mode ? ` (${modeName(mode)})` : ''}
       </div>
       <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <div><dt className="text-xs text-fg-muted">Classes</dt><dd className="text-lg font-semibold tabular-nums">{summary.classes ?? 0}</dd></div>
@@ -157,6 +196,17 @@ export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; 
         </p>
       ) : (
         <p className="text-success-800">Every student has all their classes.</p>
+      )}
+      {merged > 0 && (
+        <p className="text-fg">
+          {merged} half-empty class{merged === 1 ? ' was' : 'es were'} merged into another one at the same time, with the same level and batch type.
+        </p>
+      )}
+      {notSetUp.length > 0 && (
+        <Alert tone="warning">
+          {notSetUp.map((name) => displayCoachName(name)).join(', ')} {notSetUp.length === 1 ? 'is' : 'are'} active but {notSetUp.length === 1 ? 'has' : 'have'} no levels or working hours yet, so the engine can’t give {notSetUp.length === 1 ? 'this coach' : 'these coaches'} new classes.{' '}
+          <Link className="underline font-medium" to="/coaches">Set them in Coaches → Scheduling rules</Link>
+        </Alert>
       )}
       <p className="text-xs text-fg-muted">Nothing is final yet: check the month, then publish it on Month plans (that locks it and creates the class sessions).</p>
     </div>

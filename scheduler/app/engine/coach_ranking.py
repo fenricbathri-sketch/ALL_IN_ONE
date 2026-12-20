@@ -15,8 +15,9 @@ Step 1 — hard filters, in order; the first that fails is recorded in `blocked`
     H7 OVERLAP, then the engine's other hard coach rules: ON_LEAVE · IN_A_ROW · WEEKLY_CAP.
     The monthly target never filters (soft, noted in `reason`).
 Step 2 — sort key (lower first):
-    K1 continuity · K2 tier · K3 rank (highest level of the class) · K4 under target · K5 over target · K6 load ·
-    K7 last assigned (older first, never = oldest) · K8 coach id.
+    K1 continuity · K2 tier · WAVE how full the coach is (coach_load.py; owner 2026-12-20: a coach with almost no classes first,
+    then everybody under 80 %, then in steps to 100 %) · K3 rank (highest level of the class) · K4 under target ·
+    K5 over target · K6 load · K7 last assigned (older first, never = oldest) · K8 coach id.
 Tournaments: H3 is skipped, coordinators come first in their configured order (K1), teachers by their best position
 across the tournament's levels (K3); working hours / daily cap are not applied, as in the rule book (tournaments run on
 their own day and limits).
@@ -150,9 +151,12 @@ class RankingContext:
                  classes: Iterable[Dict[str, Any]] = (), *, duration_min: int = 60, light_coach_monthly_classes: int = 5,
                  continuity_beats_tier: bool = True, last_assigned: Optional[Dict[str, Any]] = None,
                  student_preferred: Optional[Dict[str, str]] = None, coordinator_order: Sequence[str] = (),
-                 facts: Optional[HoursFacts] = None, aliases: Optional[Dict[str, str]] = None, parallel: Any = None):
-        """parallel: the engine's configuration when coaches may have several classes at once, else None (one at a time)."""
+                 facts: Optional[HoursFacts] = None, aliases: Optional[Dict[str, str]] = None, parallel: Any = None, loads: Any = None):
+        """parallel: the engine's configuration when coaches may have several classes at once, else None (one at a time).
+        loads: month -> coach_load.CoachLoad; without it every coach is in the same wave."""
         self.parallel = parallel
+        self.loads = loads
+        self.counted: Dict[Tuple[str, str], int] = {}   # (coach, month) -> classes that count for the waves
         self.what: Dict[Optional[str], Any] = {}        # class id -> what is taught in it (only with parallel)
         self.duration = int(duration_min or 60)
         self.light = int(light_coach_monthly_classes if light_coach_monthly_classes is not None else 5)
@@ -235,6 +239,8 @@ class RankingContext:
             self.what[c.get("class_id")] = busy_of_row({**c, "start_min": int(s)}, self.duration)
         self.busy[(coach, d)].sort(key=lambda x: (x[0], str(x[2])))
         self.month_load[(coach, d[:7])] = self.month_load.get((coach, d[:7]), 0) + 1
+        if self._counts(d, tour):
+            self.counted[(coach, d[:7])] = self.counted.get((coach, d[:7]), 0) + 1
         if c.get("class_id"):
             self.class_month[c.get("class_id")] = (coach, d[:7])
         if not tour:
@@ -242,6 +248,10 @@ class RankingContext:
             for sid in c.get("student_ids") or ():
                 if sid not in comp:  # a "C" class is not the student's routine
                     self.student_coaches.setdefault(str(sid), set()).add(coach)
+
+    def _counts(self, d: str, tour: bool) -> bool:
+        from app.engine.coach_load import counted_day
+        return self.loads is not None and not tour and counted_day(Date.fromisoformat(d).strftime("%A"), self.loads.config)
 
     # ── updates in place (a placement and its rollback) ──
     def place(self, coach_id: str, day: Date, start_min: int, class_id: Optional[str] = None, student_ids: Sequence[str] = (),
@@ -265,6 +275,8 @@ class RankingContext:
                 rows.pop(i)
                 break
         self.month_load[(cid, d[:7])] = max(0, self.month_load.get((cid, d[:7]), 0) - 1)
+        if self._counts(d, tour):
+            self.counted[(cid, d[:7])] = max(0, self.counted.get((cid, d[:7]), 0) - 1)
         if before is None:
             self.last_assigned.pop(cid, None)
         else:
@@ -290,6 +302,13 @@ class RankingContext:
             if self.class_month.get(cid) == (coach_id, month):
                 n -= 1
         return max(0, n)
+
+    def counted_load(self, coach_id: str, month: str, exclude: Sequence[str] = ()) -> int:
+        """The coach's classes that count for the waves, without the classes being moved."""
+        gone = {c for c in exclude if c}
+        mine = sum(1 for (coach, d), rows in self.busy.items() if gone and coach == coach_id and d[:7] == month
+                   for _, _, class_id, tour in rows if class_id in gone and self._counts(d, tour))
+        return max(0, self.counted.get((coach_id, month), 0) - mine)
 
     def continuity_for(self, student_id: Optional[str]) -> Set[str]:
         if not student_id:
@@ -426,15 +445,20 @@ def rank_coaches(req: RankRequest, ctx: RankingContext) -> RankResult:
         k5 = 1 if (spec.monthly_target_max is not None and load >= spec.monthly_target_max) else 0
         k7 = ctx.last_assigned.get(cid, -1)
         k2 = TIER_ORDER.get(tier, 1)
-        key = (k1, k2, k3, k4, k5, load, k7, cid) if (ctx.continuity_beats_tier or tour) else (k2, k1, k3, k4, k5, load, k7, cid)
-        ranked.append(Ranked(cid, tier, k3, load, cont, key, _reason(spec, tier, k3, load, cont, rank_level, tour, levels)))
+        wave, full = 0, ""
+        if not tour and ctx.loads is not None:
+            counted, months = ctx.counted_load(cid, month, req.exclude_class_ids), ctx.loads(month)
+            wave, full = months.wave(cid, counted, rank_level), months.percent_text(cid, counted)
+        key = (k1, k2, wave, k3, k4, k5, load, k7, cid) if (ctx.continuity_beats_tier or tour) else (k2, k1, wave, k3, k4, k5, load, k7, cid)
+        ranked.append(Ranked(cid, tier, k3, load, cont, key, _reason(spec, tier, k3, load, cont, rank_level, tour, levels, full)))
     ranked.sort(key=lambda r: r.sort_key)
     blocked.sort(key=lambda b: (RULES.index(b.rule), b.coach_id))
     chosen = ranked[0].coach_id if ranked else None
     return RankResult(tuple(ranked), tuple(blocked), chosen, None if ranked else _why_none(blocked, levels, ctx, tour))
 
 
-def _reason(spec: CoachSpec, tier: str, rank: int, load: int, cont: bool, level: Optional[str], tour: bool, levels: List[str]) -> str:
+def _reason(spec: CoachSpec, tier: str, rank: int, load: int, cont: bool, level: Optional[str], tour: bool, levels: List[str],
+            full: str = "") -> str:
     lo, hi = spec.monthly_target_min, spec.monthly_target_max
     target = f" (target {lo if lo is not None else 0}–{hi})" if hi is not None else (f" (target at least {lo})" if lo is not None else "")
     if tour:
@@ -442,7 +466,7 @@ def _reason(spec: CoachSpec, tier: str, rank: int, load: int, cont: bool, level:
                  f"best rank {rank} across {', '.join(levels)}" if rank != UNLISTED else "not listed for these levels")
     else:
         where = f"rank {rank} for {level}"
-    text = f"{spec.coach_id}: {where}, {tier.lower().replace('_', ' ')} tier, {load} classes this month{target}"
+    text = f"{spec.coach_id}: {where}, {tier.lower().replace('_', ' ')} tier, {load} classes this month{target}{', ' + full if full else ''}"
     if cont:
         text += "; the student's current coach"
     if hi is not None and load >= hi:
@@ -489,7 +513,7 @@ def rank_coaches_multi(requests: Sequence[RankRequest], ctx: RankingContext) -> 
         return MultiRankResult((), None)
     results = [(r.date.isoformat(), rank_coaches(r, ctx)) for r in requests]
     first = {x.coach_id: x.sort_key for x in results[0][1].ranked}
-    worst = (2,) * 8
+    worst = (2,) * 9
     rows: List[MultiRanked] = []
     for cid in sorted(ctx.specs):
         free, nope = [], []
@@ -566,6 +590,7 @@ def context_from_engine(config: Any, classes: List[Dict[str, Any]], students: It
                         last_assigned: Optional[Dict[str, Any]] = None, rule_ctx: Any = None) -> RankingContext:
     """The ranking context for one engine run, from the configuration and the classes as they are."""
     from app.engine.coach_capacity import parallel_on
+    from app.engine.coach_load import Loads
     from app.engine_v2.rules import context_for_month
     coaches = list(coaches)
     students = list(students)
@@ -582,7 +607,8 @@ def context_from_engine(config: Any, classes: List[Dict[str, Any]], students: It
         last_assigned=last_assigned,
         student_preferred={str(s.get("student_id")): s.get("preferred_coach") for s in students if s.get("preferred_coach")},
         coordinator_order=[c for c in order if c], facts=_EngineFacts(rule_ctx),
-        aliases=dict(getattr(config, "coach_name_aliases", None) or {}), parallel=config if parallel_on(config) else None)
+        aliases=dict(getattr(config, "coach_name_aliases", None) or {}), parallel=config if parallel_on(config) else None,
+        loads=Loads(config, coaches))
 
 
 # ── shared readers for the engine's own placers (Phase 7) ─────────────────────
@@ -627,6 +653,23 @@ def class_position(config: Any, coach: Optional[str], levels: Iterable[Any]) -> 
     """K3 for a regular class: the place in the list of the class's highest level."""
     lvl = ranking_level(config, levels)
     return priority_position(config, coach, lvl) if lvl is not None else UNLISTED
+
+
+def new_class_order(config: Any, coach: Optional[str], levels: Iterable[Any], load: Any, classes: int) -> Tuple[int, int]:
+    """The order for ONE MORE class: (wave, place in the list of the class's highest level). load = the month's coach_load.CoachLoad,
+    classes = the coach's regular classes in it. Every placer, suggestion and cover list sorts by this."""
+    levels = list(levels)
+    return load.wave(coach, classes, ranking_level(config, levels)), class_position(config, coach, levels)
+
+
+def new_class_steps(config: Any, coach: Optional[str], levels: Iterable[Any], load: Any, classes: int) -> int:
+    """new_class_order as one number for weighted scores: the steps down the list, none for a coach with almost no classes (asked first),
+    and one whole list more for each wave above 80 %."""
+    from app.engine.coach_load import START, UNDER_80
+    levels = list(levels)
+    lvl = ranking_level(config, levels)
+    wave = load.wave(coach, classes, lvl)
+    return 0 if wave == START else cost_steps(config, coach, levels) + (wave - UNDER_80) * max(1, len(_level_names(config, lvl)))
 
 
 def tournament_position(config: Any, coach: Optional[str], levels: Iterable[Any]) -> int:

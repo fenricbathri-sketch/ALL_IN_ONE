@@ -252,6 +252,10 @@ export interface BuildSummary {
   students_full?: number;
   students_short?: number;
   classes_missing?: number;
+  /** Half-empty classes that became part of another one at the same time. Only there when it is more than 0. */
+  classes_merged?: number;
+  /** Active coaches without levels or working hours (the engine's names): no build can give them a new class. Only there when there are some. */
+  coaches_not_set_up?: string[];
   level_mixing?: string;
   /** Which version of the Academy Configuration the month was built with. */
   config_version?: number;

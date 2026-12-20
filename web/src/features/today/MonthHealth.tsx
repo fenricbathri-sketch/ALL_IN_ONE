@@ -1,6 +1,6 @@
 /**
- * The earlier scheduler's Home on Today (M1.01–M1.06): the month's status line and three next steps (Build next month · Send this week's
- * coach messages · Open Today), the health score 0–100 with its band, the month's counts (each opens the right page),
+ * The earlier scheduler's Home on Today (M1.01–M1.06): the month's status line and three next steps (next month on Month plans · Send this
+ * week's coach messages · Open Today), the health score 0–100 with its band, the month's counts (each opens the right page),
  * and "Needs you" — the top 5 Action Center items. Two small engine reads (shared with the schedule screens), again
  * whenever the schedule changes.
  */
@@ -12,7 +12,6 @@ import type { BadgeTone } from '../../components/ui';
 import { engine } from '../schedule/engineApi';
 import { isWaking } from '../schedule/engineApi';
 import { addMonths, monthLabel, monthOf, todayISO } from '../schedule/shared';
-import { BuildScheduleDialog } from '../schedule/BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useBatchTypes } from '../academy/batchTypes';
 import { classWords } from '../../../shared/academyConfig';
@@ -68,7 +67,6 @@ export const MonthHealthCards: React.FC = () => {
   const next = addMonths(month, 1);
   const navigate = useNavigate();
   const { h, reload } = useMonthHealth(month);
-  const [build, setBuild] = useState(false);
   const counts = h?.ac?.counts || {};
   const health = h?.ac?.health;
   const band = BAND[health?.band || ''] || null;
@@ -86,7 +84,7 @@ export const MonthHealthCards: React.FC = () => {
             <p className="text-sm text-fg-muted">{!h ? 'Checking the month…' : h.ac?.status_line || (h.error ? 'The month check did not load.' : '')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" icon={<CalendarPlus className="w-4 h-4" />} onClick={() => setBuild(true)}>Build {monthLabel(next).split(' ')[0]}</Button>
+            <Link to={`/schedule/months?month=${next}`}><Button size="sm" icon={<CalendarPlus className="w-4 h-4" />}>Open Month plans</Button></Link>
             <Link to={`/messages?tab=days&month=${month}`}><Button size="sm" icon={<MessageSquare className="w-4 h-4" />}>Send this week's coach messages</Button></Link>
             <Link to={`/schedule/day?date=${todayISO()}`}><Button size="sm" icon={<Clock className="w-4 h-4" />}>Open Today</Button></Link>
           </div>
@@ -140,7 +138,6 @@ export const MonthHealthCards: React.FC = () => {
           </ol>
         )}
       </Card>
-      <BuildScheduleDialog open={build} month={next} onClose={() => setBuild(false)} onBuilt={() => reload()} />
     </>
   );
 };

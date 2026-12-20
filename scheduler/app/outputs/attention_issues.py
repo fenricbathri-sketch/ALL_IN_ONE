@@ -10,7 +10,8 @@ import re
 from collections import Counter, defaultdict
 from datetime import date, datetime
 from app.engine.coach_capacity import CoachDays, busy_of_row, clash, parallel_on, weekly_names
-from app.engine.coach_ranking import class_position, is_listed
+from app.engine.coach_load import MonthLoad
+from app.engine.coach_ranking import is_listed
 from app.engine import clock
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -87,12 +88,14 @@ CATEGORY_GUIDANCE: Dict[str, Tuple[str, str]] = {
                             "Keep the class with this coach, add the coach back to the level, or move the class to a listed coach."),
     "ONE_OFF_CLASS": ("A one-off class does not repeat in later months.",
                       "No action needed unless the class should repeat; then add it manually."),
+    "COACH_NOT_SET_UP": ("The engine cannot give this coach any new class, however many students are waiting.",
+                         "Set the coach's levels and working hours in Coaches → Scheduling rules; the next build uses them."),
     "COACH_OVER_MONTHLY_MAX": ("The coach is above the planning number set for the month (not a hard limit).",
                                "No action needed; move classes only if the coach is overloaded."),
     "INACTIVE_STUDENT_SCHEDULED": ("An archived student still has upcoming classes.",
                                    "Remove the student from those classes in the Day planner."),
     "STALE_BASELINE": ("The month's schedule was generated from old data.",
-                       "Build the schedule for that month again (Day planner → Build schedule)."),
+                       "Build the schedule for that month again (Schedule → Month plans → Build schedule)."),
     "BREAK_RESUME_DUE": ("The student's break is ending; they stay out of scheduling until you confirm they are back.",
                          "On the student's page, choose Resume (with the return date) or extend the break."),
     "ON_BREAK": ("The student is on break and takes no classes during it.",
@@ -416,6 +419,9 @@ def build_attention_issues(
     if effective_classes:
         issues.extend(removed_coach_issues(month, effective_classes, coaches, config, today_str))
 
+    # 3c. Active coaches the engine cannot use yet
+    issues.extend(coach_setup_issues(coaches, config))
+
     # 4. Future months: recurring classes are kept as-is, so report one-offs, coordinators and inactive coaches
     if is_future_month:
         coach_students: Dict[str, Set[str]] = defaultdict(set)
@@ -519,6 +525,7 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
             upcoming[coach].append(cls)
 
     issues = []
+    load = MonthLoad(cfg, month, classes, coaches)
     for coach in sorted(upcoming):
         own = sorted(upcoming[coach], key=lambda c: (str(c.get("date", "")), _slot_minutes(c.get("time_slot"))))
         levels = {c.get("student_level") for c in own if c.get("student_level") in cfg.coach_priority}
@@ -532,8 +539,8 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
                 (name, str(c.get("date", "")), m) in busy
                 for m in range(_slot_minutes(c.get("time_slot")) - 59, _slot_minutes(c.get("time_slot")) + 60)))
 
-        # free on the most of these dates first, then the one coach ranking's place in the classes' highest level
-        ranked = sorted(((free_for(n), n) for n in qualified), key=lambda x: (-x[0], class_position(cfg, x[1], levels), x[1]))
+        # free on the most of these dates first, then the one order for new classes: how full they are, then the list (coach_load.py)
+        ranked = sorted(((free_for(n), n) for n in qualified), key=lambda x: (-x[0], load.order(x[1], levels), x[1]))
         ranked = [(k, n) for k, n in ranked if k > 0][:3]
         hint = ", ".join(f"{n} (free for {k} of {len(own)})" for k, n in ranked) or "no qualified coach is free at those times"
         first = own[0]
@@ -544,6 +551,27 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
             f"Suggested replacements: {hint}. Reassign through the exception flow.",
             coach=coach, date_str=first.get("date")
         ))
+    return issues
+
+
+def coach_setup_issues(coaches: List[Dict[str, Any]], config=None) -> List[Dict[str, Any]]:
+    """
+    One issue per active teaching coach whom no build can give a class, because they have no level or no working hours (a new account
+    has neither). Only coaches whose hours come from Clevermate are judged: the others get the academy's default hours.
+    """
+    from app.config import active_config, get_coach_schedule_limits
+    cfg = config or active_config()
+    issues = []
+    for coach in sorted(_active_coach_names(coaches)):
+        limits = get_coach_schedule_limits(coach, cfg)
+        if limits is None or is_non_teaching_staff(coach):
+            continue
+        missing = [text for text, there in (("levels", any(is_listed(cfg, coach, level) for level in cfg.coach_priority)),
+                                            ("working hours", any(day.windows and day.daily_cap for day in limits.days.values()))) if not there]
+        if missing:
+            issues.append(_make_issue(_issue_id("DATA", "COACH_NOT_SET_UP", coach), "COACH_NOT_SET_UP", "action",
+                                      f"{coach} is active but has no {' and no '.join(missing)} yet, so the engine cannot give them new classes.",
+                                      coach=coach))
     return issues
 
 

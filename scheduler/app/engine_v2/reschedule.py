@@ -19,7 +19,6 @@ import time
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
-from app.engine.coach_ranking import class_position
 from app.config import canonical_coach_name, is_non_teaching_staff
 from app.engine.coach_capacity import parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, get_slot_rules, parse_time_to_minutes
@@ -154,11 +153,11 @@ class _Grid:
         if not qualified:
             reasons.append(next(v.text for v in hard if v.rule_id == "COACH_QUALIFIED"))
         clash = self.clash(start, coach) if any(v.rule_id == "COACH_NO_OVERLAP" for v in hard) else None
-        rank = class_position(self.board.config, coach, self.levels)  # K3: place in the class's highest level
+        wave, rank = self.board.load.order(coach, self.levels)  # how full they are (coach_load.py), then the place in the class's highest level
         return {"coach": coach, "qualified": qualified, "current": current, "free": not hard and not current,
                 "needs_reason": not blocking and not qualified and not current, "reasons": reasons,
                 "notes": [v.text for v in found if v.kind != "hard"], "clash": clash,
-                "knows_students": self.known.get(coach, 0), "priority": rank}
+                "knows_students": self.known.get(coach, 0), "wave": wave, "priority": rank}
 
     def coaches(self) -> List[str]:
         own = canonical_coach_name(self.cls.get("coach_name"))
@@ -171,9 +170,9 @@ class _Grid:
 
 
 def _order(cells: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """The current coach first, then qualified coaches (students they know, priority, name), then the others."""
+    """The current coach first, then qualified coaches (students they know, how full they are, priority, name), then the others."""
     return sorted(cells, key=lambda c: (0 if c["current"] else 1, 0 if c["qualified"] else 1, -c["knows_students"],
-                                        c["priority"], c["coach"]))
+                                        c["wave"], c["priority"], c["coach"]))
 
 
 def options(month: str, class_id: str, to_date: str, today: Optional[date] = None, class_date: Optional[str] = None) -> Dict[str, Any]:

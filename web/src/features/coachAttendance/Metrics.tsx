@@ -13,6 +13,7 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useLatest } from '../../lib/useLatest';
 import { batchTypeLabel, shortDate, weekdayOf } from '../../../shared/handover';
 import { levelCode } from '../../../shared/levels';
+import { formatShownPercent } from '../../../shared/percentScale';
 import type { AttendanceMetrics } from '../../../shared/coachAttendance';
 import { coachAtt, CoverClass } from './api';
 import { STATUS_TEXT, STATUS_TONE } from './ClassRows';
@@ -91,12 +92,16 @@ export const MetricsPanel: React.FC<{ metrics: AttendanceMetrics; covers?: Cover
   );
 };
 
+/** A percentage on the colour scale, or in plain text where every row has one colour (Coach work). */
+const Percentage: React.FC<{ pct: number | null; title: string; plain?: boolean }> = ({ pct, title, plain }) =>
+  plain ? <span className="font-semibold tabular-nums" title={title}>{formatShownPercent(pct)}</span> : <PercentBadge pct={pct} title={title} />;
+
 /** The compact form for a table row: absolute badge · +N · total badge with its fraction. */
-export const MetricsInline: React.FC<{ metrics: AttendanceMetrics | undefined; breakdownHref?: string }> = ({ metrics: m, breakdownHref }) => {
+export const MetricsInline: React.FC<{ metrics: AttendanceMetrics | undefined; breakdownHref?: string; plain?: boolean }> = ({ metrics: m, breakdownHref, plain }) => {
   if (!m) return <span className="text-fg-subtle">—</span>;
   return (
     <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-      <PercentBadge pct={m.absolute_pct} title={`Absolute attendance: ${m.own_taken} / ${m.own_scheduled} own classes`} />
+      <Percentage plain={plain} pct={m.absolute_pct} title={`Absolute attendance: ${m.own_taken} / ${m.own_scheduled} own classes`} />
       {m.additional_taken > 0 && (breakdownHref
         ? <Link to={breakdownHref} className="text-xs font-semibold tabular-nums text-primary-700 underline decoration-dotted" title="Additional / cover classes taken — open the breakdown">+{m.additional_taken}</Link>
         : <span className="text-xs font-semibold tabular-nums text-fg" title="Additional / cover classes taken">+{m.additional_taken}</span>)}
@@ -104,11 +109,11 @@ export const MetricsInline: React.FC<{ metrics: AttendanceMetrics | undefined; b
   );
 };
 
-export const TotalInline: React.FC<{ metrics: AttendanceMetrics | undefined }> = ({ metrics: m }) => {
+export const TotalInline: React.FC<{ metrics: AttendanceMetrics | undefined; plain?: boolean }> = ({ metrics: m, plain }) => {
   if (!m || m.total_pct === null) return <span className="text-fg-subtle">—</span>;
   return (
     <span className="inline-flex flex-col items-end">
-      <PercentBadge pct={m.total_pct} title="Total attendance: (own + additional taken) / classes planned on the 1st" />
+      <Percentage plain={plain} pct={m.total_pct} title="Total attendance: (own + additional taken) / classes planned on the 1st" />
       <span className="text-[11px] text-fg-muted tabular-nums">{m.total_taken} / {m.baseline} classes</span>
     </span>
   );

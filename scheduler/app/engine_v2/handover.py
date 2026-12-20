@@ -260,7 +260,6 @@ def evaluate(refs: List[Dict[str, Any]], coach: str, today: Optional[date] = Non
 def suggest(refs: List[Dict[str, Any]], exclude: Iterable[str] = (), today: Optional[date] = None, limit: int = 6) -> Dict[str, Any]:
     """For each class: the other coaches who are level-eligible and clash-free (soft warnings kept), best first."""
     from app.engine import clock
-    from app.engine.coach_ranking import class_position
     t0 = time.perf_counter()
     today = today or clock.today()
     skip = {canonical_coach_name(x) for x in exclude if x}
@@ -276,9 +275,9 @@ def suggest(refs: List[Dict[str, Any]], exclude: Iterable[str] = (), today: Opti
             v = _verdict(months, c, coach)
             if not v["takeable"]:
                 continue
-            cands.append({"coach": coach, "warnings": v["warnings"], "knows_students": v["knows_students"],
-                          "priority": class_position(g.board.config, coach, g.levels)})
-        cands.sort(key=lambda x: (1 if x["warnings"] else 0, -x["knows_students"], x["priority"], x["coach"]))
+            wave, place = g.board.load.order(coach, g.levels)      # how full they are (coach_load.py), then the list
+            cands.append({"coach": coach, "warnings": v["warnings"], "knows_students": v["knows_students"], "wave": wave, "priority": place})
+        cands.sort(key=lambda x: (1 if x["warnings"] else 0, -x["knows_students"], x["wave"], x["priority"], x["coach"]))
         out.append({"class_id": c.get("class_id"), "date": str(c.get("date"))[:10], "time_slot": c.get("time_slot"),
                     "candidates": cands[:limit], "more": max(0, len(cands) - limit), "none": not cands})
     return {"classes": out, "seconds": round(time.perf_counter() - t0, 3)}

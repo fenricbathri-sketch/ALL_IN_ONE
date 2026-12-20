@@ -191,11 +191,12 @@ def test_a_student_plays_at_most_the_number_of_the_academy(cm):  # noqa: F811
 
 # ─────────────────────────── one main coach, also on Sundays (review of steps 4 to 8) ───────────────────────────
 
-@pytest.mark.parametrize("button, with_the_other_coach", [(None, 4), (True, 1)])
-def test_an_academy_that_teaches_on_sundays_keeps_the_main_coach(cm, button, with_the_other_coach):  # noqa: F811
+@pytest.mark.parametrize("button, sunday_is_special", [(None, True), (True, False)])
+def test_an_academy_that_teaches_on_sundays_keeps_the_main_coach(cm, button, sunday_is_special):  # noqa: F811
     """
     One coach teaches Saturdays only, the other Sundays only; the pupil is free on both. Sunday is normally the day another coach may take
-    over (4 of 4 Sundays). With "Regular classes on Sunday" ON it is a day like the others: one class in the month may have another coach.
+    over. With "Regular classes on Sunday" ON it is a day like the others: the other coach only covers what the main coach has no hour for
+    (and takes all four, because no class may stay open while a coach has a matching hour: owner, 2026-12-20).
     """
     from app.engine.dynamic_scheduler import place_new_students
     every = staff()
@@ -205,9 +206,9 @@ def test_an_academy_that_teaches_on_sundays_keeps_the_main_coach(cm, button, wit
     person = StudentModel(**pupils(1, code="SOLO", days=["Saturday", "Sunday"])[0])
     state, placed = place_new_students([person], [CoachModel(**c) for c in staff_of], FEBRUARY, cfg, quotas={person.student_id: 8})
     per = Counter(c.coach_key for c in state.classes if person.student_id in c.member_ids())
-    assert sorted(per.values()) == [with_the_other_coach, 4], (per, placed)
+    assert sorted(per.values()) == [4, 4], (per, placed)
     said = " ".join(w for c in state.classes for w in c.warnings)
-    assert ("non-Sunday exception" in said, "the one exception to" in said) == (False, button is True)
+    assert ("Sunday class (main coach" in said, "has no hour for" in said) == (sunday_is_special, not sunday_is_special)
 
 
 def test_a_trainer_without_hours_gets_the_academys_own():

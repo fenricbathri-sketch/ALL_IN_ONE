@@ -57,6 +57,7 @@ CATEGORY_TEXT: Dict[str, str] = {
     "BASIC1_MIXED": "A kept-apart level shares a class",
     "COACH_NOT_QUALIFIED": "Coach not listed for this level",
     "ONE_OFF_CLASS": "One-off class",
+    "COACH_NOT_SET_UP": "Coach has no levels or hours yet",
     "COACH_OVER_MONTHLY_MAX": "Coach above their monthly number",
     "INACTIVE_STUDENT_SCHEDULED": "Archived student still has classes",
     "STALE_BASELINE": "Month built from old data",

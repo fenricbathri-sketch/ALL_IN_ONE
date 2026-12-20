@@ -1,7 +1,7 @@
 /**
  * M0.02 — one month that every scheduling page follows. The month on screen is kept in the URL (?month=) and
- * remembered for this browser tab, so Schedule, Messages, Settings ("rebuild the month on screen") and the Students
- * page's "Re-run engine" all work on the same month.
+ * remembered for this browser tab, so Schedule, Messages, Coach work and Settings ("rebuild the month on screen") all work on
+ * the same month.
  */
 import { academyMonth } from '../../shared/zone';
 const KEY = 'cm_schedule_month';

@@ -1,15 +1,16 @@
 /**
  * The earlier scheduler's month banner (M0.02–M0.04): one month that every scheduling page follows — ‹ previous · This month · Next month ·
  * next › · pick a month — with "<Month> Schedule · cycle dates · N days", the month's figures (classes, quotas met x / y,
- * student seats, unresolved records / all resolved), Build schedule, and a compact one-line mode (remembered per browser).
+ * student seats, unresolved records / all resolved), and a compact one-line mode (remembered per browser). Building is on
+ * Month plans only: a month without classes links there.
  * Figures come from the engine's effective schedule and refresh live when anyone changes the schedule.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hammer, Layers, ShieldCheck, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Layers, ShieldCheck, Users } from 'lucide-react';
 import { Badge, Button, Input, cx } from '../../components/ui';
 import { engine, MonthState, scheduling } from './engineApi';
 import { addMonths, monthLabel } from './shared';
-import { BuildScheduleDialog } from './BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { currentMonth, rememberMonth } from '../../lib/scheduleMonth';
 import { useLatest } from '../../lib/useLatest';
@@ -42,11 +43,10 @@ const short = (month: string, day: number) => {
   return new Date(y, m - 1, day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 };
 
-export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void; build?: boolean }> = ({ month, onMonth, build = true }) => {
+export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
   const [stats, setStats] = useState<Stats | null>(null);
   const [life, setLife] = useState<MonthState | null>(null);
   const [compact, setCompact] = useState(readCompact);
-  const [buildOpen, setBuildOpen] = useState(false);
   const latest = useLatest();
   // A month that did not answer keeps its last figures; they are cleared only when another month is picked
   const load = useCallback(() => {
@@ -94,6 +94,10 @@ export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void; b
         tone={unresolved ? 'danger' : 'success'}
       />
     </>
+  ) : stats ? (
+    <p className="text-xs text-fg-muted self-center">
+      No classes yet. Build the month on <Link className="text-primary-700 hover:underline" to={`/schedule/months?month=${month}`}>Month plans</Link>.
+    </p>
   ) : null;
 
   const nav = (
@@ -117,7 +121,6 @@ export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void; b
           </div>
           {figures && <div className="flex flex-wrap items-center gap-3 text-xs">{figures}</div>}
           <div className="ml-auto flex items-center gap-2">
-            {build && <Button size="sm" variant="primary" icon={<Hammer className="w-3.5 h-3.5" />} onClick={() => setBuildOpen(true)}>Build schedule</Button>}
             <Button size="sm" variant="ghost" icon={<ChevronDown className="w-3.5 h-3.5" />} onClick={toggle} aria-expanded={false}>Expand</Button>
           </div>
         </div>
@@ -135,27 +138,15 @@ export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void; b
                 <div className="text-xs text-fg-muted">{span}</div>
               </div>
             </div>
-            {figures ? <div className="flex flex-wrap items-center gap-2">{figures}</div> : <p className="text-xs text-fg-muted self-center">{stats ? 'No classes yet — build the month first.' : ''}</p>}
+            {figures && <div className="flex flex-wrap items-center gap-2">{figures}</div>}
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             {nav}
             <div className="flex items-center gap-2">
-              {build && <Button size="sm" variant="primary" icon={<Hammer className="w-3.5 h-3.5" />} onClick={() => setBuildOpen(true)}>Build schedule</Button>}
               <Button size="sm" variant="ghost" icon={<ChevronUp className="w-3.5 h-3.5" />} onClick={toggle} aria-expanded title="Shrink the banner to save space">Shrink</Button>
             </div>
           </div>
         </>
-      )}
-      {build && (
-        <BuildScheduleDialog
-          open={buildOpen}
-          month={month}
-          onClose={() => setBuildOpen(false)}
-          onBuilt={(m) => {
-            if (m !== month) onMonth(m);
-            load();
-          }}
-        />
       )}
     </section>
   );

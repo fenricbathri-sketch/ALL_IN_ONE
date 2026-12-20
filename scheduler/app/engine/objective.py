@@ -75,6 +75,11 @@ class StudentView:
     ideal_weekly_slots: int = 1
     coach_rank: Callable[[str], int] = lambda c: 0                    # steps down the list (coach_ranking.cost_steps)
     coach_over_monthly: Callable[[str], bool] = lambda c: False
+    new_class_steps: Optional[Callable[[str], int]] = None            # the same for one more class: also how full the coach is (coach_load.py)
+
+    def steps_for(self, coach: str, new_class: bool) -> int:
+        """A free seat adds no class to its coach, so only a new class looks at how full the coach is."""
+        return (self.new_class_steps if new_class and self.new_class_steps else self.coach_rank)(coach)
 
 
 @dataclass
@@ -132,8 +137,7 @@ def plan_facts(items: Iterable[Dict[str, Any]], sv: StudentView, weekly_slots: O
             f.same_routine += 1
         if it.get("day") in sv.preferred_days or _start(it) in sv.preferred_times:
             f.preference_hits += 1
-        rank = sv.coach_rank(coach)
-        f.priority_steps += rank  # steps down the list, no cap (coach_ranking.cost_steps)
+        f.priority_steps += sv.steps_for(coach, bool(it.get("is_new_slot")))  # no cap (coach_ranking.cost_steps, new_class_steps)
         if sv.coach_over_monthly(coach):
             f.over_load += 1
         last = max(last, str(it.get("date") or ""))
@@ -216,7 +220,7 @@ def batch_idea_score(students_served: int, coach: str, sv: StudentView, weights:
     w = weights or DEFAULT_WEIGHTS
     return round(students_served * w["classes_covered"] + w["new_class"]
                  + (0 if students_served > 1 else w["solo_new_class"])
-                 + sv.coach_rank(coach) * w["coach_priority"], 2)
+                 + sv.steps_for(coach, True) * w["coach_priority"], 2)
 
 
 def merge_idea_score(seats_freed: int, weights: Optional[Dict[str, float]] = None) -> float:

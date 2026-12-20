@@ -8,7 +8,6 @@ import { engine } from '../features/schedule/engineApi';
 import { EngineView, useEngine } from '../features/schedule/useEngine';
 import { DatePicker, todayISO } from '../features/schedule/shared';
 import { MonthBar } from '../features/schedule/MonthBar';
-import { RebuildMonthButton } from '../features/schedule/RebuildMonthButton';
 import { DispatchDialog } from '../features/schedule/DispatchDialog';
 import { screenMonth } from '../lib/scheduleMonth';
 import { displayCoachName } from '../../shared/names';
@@ -261,8 +260,6 @@ const ByDay: React.FC<{ month: string }> = ({ month }) => {
       <FilterBar>
         <Toggle checked={changedOnly} onChange={setChangedOnly} label="Changed classes only" />
         <Toggle checked={hide} onChange={setHide} label="Hide markers in copy" />
-        {/* M3.06: run the monthly engine from the coach messages */}
-        <RebuildMonthButton month={month} label="Run monthly engine" className="ml-auto" />
       </FilterBar>
       <EngineView state={state} reload={reload}>
         {(eff: any) => {

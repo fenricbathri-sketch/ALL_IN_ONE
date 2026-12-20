@@ -67,7 +67,7 @@ export const SchedulePage: React.FC = () => {
       {tab === 'full' && <FullSchedule month={month} onMonth={setMonth} />}
       {tab === 'students' && <StudentSchedule month={month} onMonth={setMonth} />}
       {tab === 'coaches' && <CoachSchedule month={month} onMonth={setMonth} />}
-      {tab === 'months' && <MonthPlans month={month} onMonth={setMonth} />}
+      {tab === 'months' && <MonthPlans month={month} />}
       {tab === 'attention' && <ActionCenter month={month} onMonth={setMonth} />}
       {tab === 'waiting' && <WaitingLists month={month} />}
       {tab === 'changes' && <EngineChanges month={month} />}

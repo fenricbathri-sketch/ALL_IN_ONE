@@ -56,6 +56,20 @@ test('a coach\'s own rule for classes at the same time reaches the engine; witho
   assert.equal(await text(), plain);
 });
 
+test('a coach\'s band for one level ("Last resort") reaches the engine; without one nothing is added', async () => {
+  await t.service(`select public.coach_priority_set($1, 1::smallint, $2::uuid[])`, [admin, [coach]]);
+  await t.service(`select public.coach_priority_set($1, 2::smallint, $2::uuid[])`, [admin, [coach]]);
+  const key = (await one(`select engine_key from public.coach_scheduling where profile_id = $1`, [coach])).engine_key;
+  const text = async () => (await one(`select data_json from scheduler.coaches where coach_name = $1`, [key])).data_json as string;
+  const plain = await text();
+  assert.doesNotMatch(plain, /level_tiers/);
+  await t.service(`select public.coach_priority_op($1, 1::smallint, 'tier', $2, null, 'LAST_RESORT')`, [admin, coach]);
+  const d = JSON.parse(await text());
+  assert.deepEqual(d.level_tiers, { 'Level 1': 'LAST_RESORT' });
+  await t.service(`select public.coach_priority_op($1, 1::smallint, 'tier', $2, null, null)`, [admin, coach]);
+  assert.equal(await text(), plain);
+});
+
 test('H9 upgrade 9: coaches and browsers cannot save the weekly limit', async () => {
   await assert.rejects(t.service(`select public.coach_max_per_week_save($1, $1, 5::smallint)`, [coach]), /Admins only/);
   for (const run of [(sql: string) => t.as(coach, sql), (sql: string) => t.as(admin, sql), (sql: string) => t.anon(sql)]) {

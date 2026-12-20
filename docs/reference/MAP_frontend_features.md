@@ -197,7 +197,7 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
   - Previous / This month / Next month / month picker; status badge (Published·locked / Built·draft / Not built) :76-78.
   - Figures: classes, quotas met, seats, unresolved :79-91; "Out of date" when stale :127.
   - Compact mode saved in localStorage `cm_monthbar_compact` :26.
-  - Build button opens BuildScheduleDialog :143.
+  - No build button; links to Schedule → Month plans when the month is unbuilt.
 - **MonthPlans.tsx**: build and publish, plus the protected schedule (baseline).
   - Build / Build again :97; **Publish & lock** :102 (ConfirmDialog :240-259, `scheduling.publish`).
   - Publish again :107; **Unlock** via StrictConfirm typed month :261-279, with an Undo toast that locks again.
@@ -205,8 +205,7 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
   - Draft Activate is disabled while there are blocking problems :165-167; Discard :198.
   - PlanContents :305: tabs for roster, timetable and validation report. Shows at most 500 / 600 rows.
   - SoFarThisMonth :420: completed classes plus attendance (`engine.actualCompleted` and `attendanceApi.statusSummary`).
-- **BuildScheduleDialog.tsx**: Straight / Mixed build, polls every 2s, shows a locked state. Also exports `BuildSummaryCard`.
-- **RebuildMonthButton.tsx**: disabled when the month is locked (:22).
+- **BuildScheduleDialog.tsx**: confirmation step (month, summary, Straight / Mixed build), polls every 2s, shows locked state and merged-class / unsetup-coach summary. Also exports `BuildSummaryCard`.
 - **ResyncNotice.tsx**: published months that are re-syncing or failed.
   - GET `/api/schedule/resync`. If no worker picks a month up, the page itself drives `/resync/run` (:62).
   - Retry calls `/resync/retry` :98.
@@ -287,7 +286,7 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
 | PIN / locked screen, lock names | `locks/LockGate.tsx`, `locks/api.ts` (`LOCK_LABELS`) |
 | Lock PIN / timer settings | `settings/SecuritySettings.tsx` |
 | Publish & lock / Unlock a month | `schedule/MonthPlans.tsx:102,240-279` |
-| Build schedule dialog / modes | `schedule/BuildScheduleDialog.tsx`; month banner `schedule/MonthBar.tsx:114,137` |
+| Build schedule dialog / modes | `schedule/BuildScheduleDialog.tsx`, `schedule/MonthPlans.tsx` (single entry point) |
 | Month status badge text | `schedule/MonthBar.tsx:76-78`, `schedule/MonthPlans.tsx:80-81` |
 | Full schedule columns / 600-row cap | `schedule/FullSchedule.tsx:124-141` |
 | Rule violation override kinds | `schedule/RuleProblems.tsx`, `actionCenter/FixPreview.tsx` (`EXCEPTION_KINDS`) |

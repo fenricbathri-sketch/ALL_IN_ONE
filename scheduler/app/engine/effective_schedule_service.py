@@ -955,6 +955,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         if canon and canon not in summary_names and canon.lower() != "unassigned" and not is_non_teaching_staff(canon):
             summary_names.append(canon)
 
+    from app.engine.coach_load import MonthLoad
+    load = MonthLoad(cfg, month, effective_classes, master_data.get("coaches", []))
     coach_summaries = []
     for c_canon in summary_names:
         c_ref = coach_reference.get(c_canon) or {}
@@ -967,7 +969,10 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         is_flex = False
         is_workload_exception = False
 
-        util_pct = round(actual_classes / m_max * 100) if m_max else 0
+        # Utilisation = regular classes / the class times in the coach's hours (coach_load.py, the numbers the engine plans with).
+        # No hours on record: there is nothing to measure against
+        regular, slots = load.classes(c_canon), load.load.slots(c_canon)
+        util_pct = load.load.percent(c_canon, regular)
         status = "Optimal"
         status_color = "#10b981"
         if actual_classes > m_max:
@@ -994,6 +999,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             "qualified_levels_priority": prio_map,
             "monthly_capacity_min": m_min,
             "monthly_capacity_max": m_max,
+            "regular_classes": regular,
+            "available_slots": slots,
             "utilization_pct": util_pct,
             "status": status,
             "status_color": status_color,
