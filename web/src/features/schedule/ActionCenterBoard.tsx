@@ -18,7 +18,7 @@ import { AlertTriangle, Check, ChevronDown, Copy, Layers, Undo2 } from 'lucide-r
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Modal, RefreshButton, Spinner, cx, toast } from '../../components/ui';
 import { CardFulfillment } from '../../components/charts';
 import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
-import { ActionBoard, BoardCard, BoardLever, engine, FixView } from './engineApi';
+import { ActionBoard, BoardCard, BoardLever, ClassSuggestion, DayReasons, engine, FixView } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { apiFetch } from '../../lib/api';
@@ -56,7 +56,16 @@ const FixDialog: React.FC<{ target: Target; month: string; version: number; onCl
   useEffect(() => {
     let alive = true;
     apiFetch<Preview>('/api/action-center/fix/preview', { method: 'POST', body: { month, student_id: target.card.student_id, ref: target.fix.ref, schedule_version: version } })
-      .then((d) => { if (alive) { csRef.current = d.change_set_id; setData(d); } })
+      .then((d) => {
+        if (!alive) return;
+        // an answer without the preview shows an error, never a broken page (report 2026-12-21)
+        if (!d || !d.change_set_id || !Array.isArray(d.changes) || !Array.isArray(d.messages) || !d.kpis) {
+          setError({ text: 'The preview came back incomplete. Nothing was changed. Close and try again.', recompute: false });
+          return;
+        }
+        csRef.current = d.change_set_id;
+        setData(d);
+      })
       .catch((e: any) => { if (alive) setError({ text: e.message, recompute: e.code === 'recompute' }); });
     return () => { alive = false; };
   }, [month, version, target]);
@@ -130,6 +139,39 @@ const FixBox: React.FC<{ fix: FixView; recommended?: boolean; busy: boolean; onO
   </div>
 );
 
+/** A single-class suggestion opened in the same preview → apply dialog as a plan. */
+const suggestionFix = (s: ClassSuggestion, needed: number): FixView => ({
+  ref: s.ref, source: 'plan', kind: 'suggestion', name: 'Suggestion', label: `${s.when} with ${s.coach_label}${s.warning ? ` (${s.warning})` : ''}`,
+  classes: 1, needed, complete: needed <= 1, needs_ok: !!s.rule, safe: false, badges: [], first_date: s.date,
+});
+
+/** The card's headline (owner 2026-12-20): the student's own days are used up, or every coach is full on them. */
+const DayReasonsBox: React.FC<{ reasons: DayReasons }> = ({ reasons }) => (
+  <Alert tone="warning">
+    <p className="text-sm font-medium break-words">{reasons.headline}</p>
+    {reasons.days.length > 0 && <ul className="list-disc pl-5 text-sm mt-1">{reasons.days.map((d) => <li key={d.weekday} className="break-words">{d.text}</li>)}</ul>}
+  </Alert>
+);
+
+const Suggestions: React.FC<{ items: ClassSuggestion[]; busy: boolean; onOpen: (s: ClassSuggestion) => void }> = ({ items, busy, onOpen }) => (
+  <ul className="divide-y divide-border rounded-md border border-border">
+    {items.map((s) => (
+      <li key={s.ref} className="flex flex-wrap items-center justify-between gap-2 p-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium break-words">{s.when} · {s.coach_label}</p>
+          <p className="text-xs text-fg-muted flex flex-wrap items-center gap-1.5">
+            {s.own_coach && <Badge tone="primary">Own coach</Badge>}
+            <span>{s.seats}</span>
+            {/* the warning wraps inside the row on a phone (report 2026-12-21: it ran past the row's edge at 390 px) */}
+            {s.warning && <Badge tone="warning" className="!whitespace-normal items-start max-w-full min-w-0 break-words text-left"><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5 mr-0.5" aria-hidden /><span className="min-w-0">{s.warning}</span></Badge>}
+          </p>
+        </div>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => onOpen(s)}>Preview</Button>
+      </li>
+    ))}
+  </ul>
+);
+
 const Levers: React.FC<{ levers: BoardLever[]; onOpen: (l: BoardLever) => void }> = ({ levers, onOpen }) => (
   <ul className="space-y-1">
     {levers.map((l, i) => (
@@ -165,7 +207,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
   useEffect(() => {
     if (state.status !== 'ready') return;
     const d = state.data as ActionBoard;
-    const waiting = d.together.status === 'queued' || d.together.status === 'running' || (d.plans?.pending || 0) > 0;
+    const waiting = d.together.status === 'queued' || d.together.status === 'running' || (d.plans?.pending || 0) > 0 || (d.suggestions_pending || 0) > 0;
     if (!waiting || polls.current >= MAX_POLLS) return;
     const t = window.setTimeout(() => { polls.current += 1; reload(); }, POLL_MS);
     return () => window.clearTimeout(t);
@@ -225,9 +267,11 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                     {c.urgent && <Badge tone="danger">No class in the next 7 days</Badge>}
                   </span>
                 </div>
+                {c.kind === 'missing' && c.day_reasons?.headline && <DayReasonsBox reasons={c.day_reasons} />}
+                {c.kind === 'missing' && c.suggestions_pending && <Spinner label="Working out suggestions…" />}
                 {c.kind === 'missing' && c.recommended && <FixBox fix={c.recommended} recommended busy={busy} onOpen={() => setTarget({ card: c, fix: c.recommended! })} />}
                 {c.kind === 'missing' && !c.recommended && c.computing && <Spinner label="Working out the best fix…" />}
-                {c.kind === 'missing' && !c.recommended && !c.computing && (
+                {c.kind === 'missing' && !c.recommended && !c.computing && !c.day_reasons?.headline && (
                   <Alert tone="warning">
                     <p className="text-sm font-medium">No class fits the rules as things are.</p>
                     {(c.reasons || []).length > 0 && <ul className="list-disc pl-5 text-sm mt-1">{c.reasons!.map((r, i) => <li key={i}>{r}</li>)}</ul>}
@@ -236,6 +280,19 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                 {c.kind === 'missing' && c.levers.length > 0 && (!c.recommended || !c.recommended.complete) && (
                   <div><p className="text-xs text-fg-muted mb-1">What would fix it</p><Levers levers={c.levers} onOpen={(l) => lever(l, c)} /></div>
                 )}
+                {c.kind === 'missing' && (c.suggestions || []).length > 0 && (() => {
+                  const key = `${c.id}:s`;
+                  const shown = open.has(key) !== !c.recommended;   // open by default when there is no recommended plan
+                  return (
+                    <div>
+                      <button className="text-xs text-fg-muted inline-flex items-center gap-1 cursor-pointer" aria-expanded={shown}
+                        onClick={() => setOpen((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; })}>
+                        <ChevronDown className={cx('w-3.5 h-3.5 transition-transform', shown && 'rotate-180')} /> One class at a time ({c.suggestions!.length}): own coach first, then down the priority line
+                      </button>
+                      {shown && <div className="mt-1.5"><Suggestions items={c.suggestions!} busy={busy} onOpen={(s) => setTarget({ card: c, fix: suggestionFix(s, c.needed || 1) })} /></div>}
+                    </div>
+                  );
+                })()}
                 {c.kind === 'missing' && c.alternatives.length > 0 && (
                   <div>
                     <button className="text-xs text-fg-muted inline-flex items-center gap-1 cursor-pointer" aria-expanded={more}

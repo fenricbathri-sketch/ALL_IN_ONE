@@ -27,6 +27,10 @@ Live view of a month (what every page reads):
 Action Center / suggestions (read-only):
   suggestion_engine (_PlanContext, feasibility, T1–T7 ladder) → option_builder (Ways to fix A/B/C, levers)
   → objective (one score) ; plan_cache (cache + background warmer)
+  engine_v2/class_suggestions (2026-12-20: ≤15 single classes per missing card, own coach ≤6 first, others ≤9, day reasons headline;
+  BUDGET_S ≈ 1 s in the read, the rest in a background thread, pinned off in bench/golden_snapshot)
+After a Build: engine/clashing_changes.set_aside_clashing_changes (earlier changes that give a 2nd class that day / find no class;
+  tournaments, make-ups and shared changes are only listed as `left`). Versions → Use: database.use_saved_baseline_db (`_KEPT_ON_USE` stays)
   compensation / compensation_request (make-up, holiday plan, academy tournaments, C-class requests)
 Rule checks on edits: rule_engine.validate_all_rules_for_occurrence (per class, used by baseline upload),
   validator.execute_transactional_mutation (whole-state, before/after findings)

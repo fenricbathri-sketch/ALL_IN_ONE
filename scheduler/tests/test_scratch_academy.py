@@ -151,7 +151,7 @@ def test_clear_all_then_new_people(client, monkeypatch):
     clear_all_master_data_db()  # leaves the engine's "cleared" flag behind, as a live Clear all does
     y, m = 2026, 12
     r = client.post("/api/schedule/run", json={"year": y, "month": m})
-    assert r.status_code == 400 and "Add students first" in r.text
+    assert r.status_code == 200 and r.json()["scheduled_classes"] == [], "nothing to place: an empty month, not an error"
     assert client.get("/api/effective-schedule?month=2026-12").json()["scheduled_classes"] == []
 
     fill()
@@ -353,3 +353,83 @@ def test_no_route_answers_before_the_academy_is_loaded(client, monkeypatch):
     monkeypatch.setattr(main, "_ensure_active_data_load", lambda: (_ for _ in ()).throw(RuntimeError("database away")))
     assert client.get("/api/v2/rules").status_code == 503
     assert client.get("/api/health").status_code == 200
+
+
+def test_a_build_with_every_student_deleted_saves_an_empty_month_and_keeps_the_old_plan(client, monkeypatch):
+    """Owner 2026-12-20: Build with 0 students clears the month (every page empty, coaches at 0); the plan it replaces
+    stays as a saved (Superseded) version that Use can bring back."""
+    from app.storage.database import get_connection, get_db_path
+    monkeypatch.setenv("MK_FAKE_NOW", "2026-12-01T09:00:00")
+    fill()
+    assert build(client, "2027-01")["scheduled_classes"]
+    conn = get_connection(get_db_path())
+    try:
+        for row in conn.execute("SELECT student_id, data_json FROM students").fetchall():
+            rec = json.loads(row["data_json"])
+            rec.update(status="LEFT", left_date="2026-12-01")
+            save_single_student_db(rec)
+    finally:
+        conn.close()
+    empty = build(client, "2027-01")
+    assert empty["scheduled_classes"] == []
+    eff = client.get("/api/effective-schedule?month=2027-01").json()
+    assert eff["total_classes"] == 0 and eff["scheduled_classes"] == [] and eff["student_seats"] == 0
+    status = client.get("/api/baseline/status?month=2027-01").json()
+    kept = [v for v in status.get("versions") or status.get("history") or [] if v.get("status") == "Superseded"]
+    assert any((v.get("class_count") or 0) > 0 for v in kept), "the old plan is kept as a saved version"
+
+
+def test_use_brings_a_saved_plan_back_as_built_and_sets_later_changes_aside(client, monkeypatch):
+    """Owner 2026-12-20: Month plans → Versions → Use. After an empty build (every student deleted, then restored), Use
+    puts the old plan back as it was built; the month's later changes are set aside (kept as reverted); a published month
+    refuses; an unknown version changes nothing."""
+    from app.storage.database import get_audit_logs_db, get_db_path, get_exception_records_db, save_exception_record_db
+    monkeypatch.setenv("MK_FAKE_NOW", "2026-12-01T09:00:00")
+    fill()
+    first = build(client, "2027-01")
+    n = len(first["scheduled_classes"])
+    old = client.get("/api/baseline/status?month=2027-01").json()["active_baseline"]["version"]
+    conn = get_connection(get_db_path())
+    try:
+        rows = [json.loads(r["data_json"]) for r in conn.execute("SELECT data_json FROM students").fetchall()]
+    finally:
+        conn.close()
+    for rec in rows:
+        save_single_student_db(dict(rec, status="LEFT", left_date="2026-12-01"))
+    assert build(client, "2027-01")["scheduled_classes"] == []
+    use = lambda: client.post("/api/baseline/use", json={"month": "2027-01", "version": old})
+    r = use()
+    assert r.status_code == 409 and "not active now" in " ".join(r.json()["detail"]["differences"]), "strict: not the same students"
+    for rec in rows[1:]:
+        save_single_student_db(rec)
+    r = use()
+    assert r.status_code == 409 and rows[0]["student_id"] in " ".join(r.json()["detail"]["differences"]), "one student still missing"
+    save_single_student_db(dict(rows[0], student_level="Level 9"))
+    assert "Level or batch type changed" in " ".join(use().json()["detail"]["differences"]), "same student, other level"
+    save_single_student_db(rows[0])
+    extra = coach("COACH EXTRA", {"Level 1": 1})
+    save_single_coach_db(extra)
+    r = use()
+    assert r.status_code == 409 and "not in that version" in " ".join(r.json()["detail"]["differences"]), "strict: not the same coaches"
+    save_single_coach_db(dict(extra, status="INACTIVE", is_active=False))
+    save_exception_record_db({"id": "EXC_LATER", "month": "2027-01", "date": "2027-01-05", "start_time": "05:00 PM", "coach_id": "X",
+                              "class_key": "k", "action_type": "delete_class", "affected_student_ids": [], "before": {}, "after": {},
+                              "reason": "later change", "created_by": "t", "status": "active"})
+    # review 2026-12-21: a holiday (and a cancelled class, a tournament, a make-up) belongs to pages with their own records: it stays
+    save_exception_record_db({"id": "EXC_HOLIDAY", "month": "2027-01", "date": "2027-01-06", "start_time": "05:00 PM", "coach_id": "X",
+                              "class_key": "k2", "action_type": "delete", "affected_student_ids": [], "before": {},
+                              "after": {"holiday": {"id": "h1", "name": "Festival"}}, "reason": "holiday", "created_by": "t", "status": "active"})
+    assert client.post("/api/baseline/use", json={"month": "2027-01", "version": 999}).status_code == 400
+    r = client.post("/api/baseline/use", json={"month": "2027-01", "version": old})
+    assert r.status_code == 200, r.text
+    assert r.json()["changes_set_aside"] == 1 and r.json()["changes_kept"] == 1
+    eff = client.get("/api/effective-schedule?month=2027-01").json()
+    assert eff["total_classes"] == n, "the old plan is back, class for class"
+    status = {e["id"]: e["status"] for e in get_exception_records_db("2027-01", status=None)}
+    assert (status["EXC_LATER"], status["EXC_HOLIDAY"]) == ("reverted", "active")
+    assert any(a["action"] == "USE_SAVED_BASELINE" for a in get_audit_logs_db("2027-01"))
+    st = client.get("/api/baseline/status?month=2027-01").json()
+    assert st["active_baseline"]["version"] == old
+    assert client.post("/api/schedule/month-status", json={"month": "2027-01", "status": "Finalized"}).status_code == 200
+    empty_v = max(v["version"] for v in st.get("versions") or st.get("history") or [])
+    assert client.post("/api/baseline/use", json={"month": "2027-01", "version": empty_v}).status_code == 409, "a published month refuses"

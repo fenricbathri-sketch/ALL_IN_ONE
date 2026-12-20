@@ -145,6 +145,69 @@ def activate_baseline_api(req: BaselineActivationRequest):
     return {"status": "success", "month": req.month, "version": req.version, "registered": registered}
 
 
+def use_mismatch(saved: Dict[str, Any]) -> List[str]:
+    """
+    Owner 2026-12-20 (strict): a saved version comes back only to the people it was built for. Lists what differs from
+    now: students of the version not active, active students not in it, a level or batch type changed, and coaches —
+    exactly the version's active coaches (saved with each build); for a version saved before that, every coach teaching
+    in it must be active. Empty list = it may be used.
+    """
+    ensure_active_data()
+    key = lambda v: str(v or "").strip().upper()
+    now = {key(s.get("student_id")): s for s in _m.ACTIVE_DATA.get("students", []) or [] if s.get("student_id")}
+    then = {key(s.get("student_id")): s for s in saved.get("students_data") or [] if s.get("student_id")}
+    out: List[str] = []
+    gone, new = sorted(set(then) - set(now)), sorted(set(now) - set(then))
+    if gone:
+        out.append(f"{len(gone)} student{'s' if len(gone) != 1 else ''} of that version {'are' if len(gone) != 1 else 'is'} not active now: {', '.join(gone[:20])}{' …' if len(gone) > 20 else ''}")
+    if new:
+        out.append(f"{len(new)} active student{'s are' if len(new) != 1 else ' is'} not in that version: {', '.join(new[:20])}{' …' if len(new) > 20 else ''}")
+    changed = sorted(sid for sid in set(then) & set(now)
+                     if key(then[sid].get("student_level")) != key(now[sid].get("student_level"))
+                     or key(then[sid].get("batch_type")) != key(now[sid].get("batch_type")))
+    if changed:
+        out.append(f"Level or batch type changed since then: {', '.join(changed[:20])}{' …' if len(changed) > 20 else ''}")
+    active = set(active_coach_roster())
+    roster = (saved.get("validation_report") or {}).get("coach_roster")
+    if isinstance(roster, list):
+        want = {key(c) for c in roster}
+        missing, extra = sorted(want - active), sorted(active - want)
+        if missing:
+            out.append(f"Coach{'es' if len(missing) != 1 else ''} of that version not active now: {', '.join(missing)}")
+        if extra:
+            out.append(f"Active coach{'es' if len(extra) != 1 else ''} not in that version: {', '.join(extra)}")
+    else:
+        teaching = {key(resolve_coach_canonical_name(c.get("coach_name") or "")) for c in saved.get("classes_data") or [] if c.get("coach_name")}
+        missing = sorted(t for t in teaching - active if t and t != "UNASSIGNED")
+        if missing:
+            out.append(f"Coach{'es' if len(missing) != 1 else ''} teaching in that version not active now: {', '.join(missing)}")
+    return out
+
+
+@router.post("/api/baseline/use")
+def use_saved_baseline_api(req: BaselineActivationRequest):
+    """Month plans → Versions → Use: a saved version becomes the plan again, as built (later changes set aside)."""
+    import calendar
+    from datetime import date as _date
+    from app.storage.database import use_saved_baseline_db
+    y, m = map(int, str(req.month).split("-"))
+    if finalized_schedule_guard(_date(y, m, 1), _date(y, m, calendar.monthrange(y, m)[1])) is not None:
+        raise HTTPException(status_code=409, detail="This month is published and locked. Unlock it first, then use a saved version.")
+    saved = get_baseline_by_version_db(req.month, req.version)
+    if saved and saved.get("status") == "Superseded":
+        differ = use_mismatch(saved)
+        if differ:
+            raise HTTPException(status_code=409, detail={"message": "A saved version can be used only when exactly the same students "
+                                "(same level and batch type) and the same coaches are active as when it was built. Nothing was changed.",
+                                "differences": differ})
+    res = use_saved_baseline_db(req.month, req.version, req.user or "Admin")
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("reason") or "Could not use that version.")
+    registered = register_baseline_people(get_active_baseline_db(req.month) or {})
+    ScheduleEventBus.emit_change(req.month)
+    return {"status": "success", "month": req.month, "registered": registered, **{k: v for k, v in res.items() if k != "ok"}}
+
+
 @router.post("/api/baseline/discard")
 def discard_baseline_api(req: Dict[str, Any]):
     month = (req.get("month") or current_month())

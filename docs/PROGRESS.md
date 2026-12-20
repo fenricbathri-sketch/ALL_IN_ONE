@@ -1,6 +1,43 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Use every coach + Action Center suggestions + two classes a day · 2026-12-20 · **committed 2026-12-21**
+
+- **Two classes on one day (bug, live December: 26 student-days):** Build now sets aside earlier changes that clash with the new plan
+  (second class that day / no class left to change), from today on, one audited step, listed in the Build summary
+  (`scheduler/app/engine/clashing_changes.py`). Repair for months built before: `POST /api/schedule/clashing-changes` (Super Admin) and
+  `npm run repair:engine-sync` (dry run first). December's repair waits for the deploy and the owner's OK.
+- **Action Center:** up to 15 single-class suggestions per missing-class card (own coach ≤ 6 first, then down the priority line; warned
+  "day not picked" / "one level apart" last; never a second class on one day); day reasons as the card's headline ("the student's days
+  are full" / "all coaches are full"). Applied through the fix-by-reference path (`ref one_…`).
+- **Engine check:** a new student reaches the last coach on the line when the first ones cannot take them (test_16, v1 + v2): no engine
+  change needed.
+- **Tests:** `test_build_sets_aside_clashing_changes.py` (3), `test_action_center_suggestions.py` (3), `test_coach_waves_and_packing.py`
+  test_16. Gemini handover: `web/.fixcheck/HANDOVER_COACH_USE.md` → report `REPORT_COACH_USE.md`.
+- **Report 2026-12-21, fixed:** the 6 own-coach options now count over the whole list, not per tier (a card showed 8;
+  `test_the_own_coach_is_offered_at_most_6_times_in_all`); the warning badge wraps on a phone; the fix dialog shows an error instead of
+  breaking the page when the preview answer is incomplete; `scripts/db/studentSoftDelete.test.ts` takes "today" from `ist_today()` (it
+  failed every night 00:00–05:30 IST). Not changed: the order (rule-keeping rows before warned own-coach rows, answer C) and a card of a
+  student missing from master data (kit data only) — see `docs/DECISIONS.md` 2026-12-21.
+- **Code review 2026-12-21 (fresh-context reviewer), fixed:** Build leaves tournaments, make-ups and shared changes (listed as `left`);
+  Use keeps holidays / cancelled classes / tournaments / make-ups and sets the rest aside by id; other coaches ≤ 9 rows; "outside academy
+  hours" is not "full"; the proxy's clashing-changes dry run is read-only; repair months from IST. New tests: left-for-the-admin,
+  Use keeps a holiday + refuses other coaches, other coaches ≤ 9, the background warm-up (pending → filled). Tests on Postgres too.
+  Not covered by a test: the web proxy's 409 on a locked month (the engine refuses Use on a published month itself, tested).
+- **Golden harness flake (seen once 2026-12-21, cause not traced):** with both configurations running in parallel, `api_master` "before"
+  once gave a different master upload (49 students, 2 batches); four runs of that case alone were identical. The record uses
+  "current" only. To look at: a file the two parallel processes share.
+
+## Deleted people clear every live view · 2026-12-20 · **committed 2026-12-21** (October removal applied live)
+
+- **Engine:** a plan class whose students all left / were deleted vanishes from that day on (coach freed); Build with 0 students saves
+  an empty month; 3 saved versions kept in total; `POST /api/baseline/use` (strict: same students with same level / batch type, same
+  coaches; later changes set aside; audited). Golden snapshot re-recorded (owner OK). Tests: `test_master_part_a.py` (last test),
+  `test_scratch_academy.py` (empty build, Use), `test_storage_pruning.py`.
+- **Web:** Month plans: live build figures, live roster / timetable, Versions → Use with confirm and "what differs"; Day Planner / Week:
+  "Needs a coach" badge; proxy refuses Use on a published month. Migration `20261231240000_remove_october_2026.sql` applied live.
+- **Decisions:** `docs/DECISIONS.md` 2026-12-20 entries "Deleted people clear the live views" … "October 2026 removed".
+
 ## Same coach per batch type · 2026-12-20 · **built, not committed** (migration 20261231239000 not applied to live)
 
 - **Rule (owner):** a student has one main coach; what that coach can't give goes to ONE second coach (never a third) for at most the type's

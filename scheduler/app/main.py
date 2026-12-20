@@ -1404,6 +1404,20 @@ def engine_run_reasons(month: str) -> List[Dict[str, Any]]:
              "student_id": i.get("student_id"), "coach": i.get("coach"), "date": i.get("date")}
             for i in found if i["category"] in keep]
 
+def active_coach_roster() -> List[str]:
+    """The active teaching coaches right now (canonical names, sorted): what a saved version must find again before Use."""
+    out = set()
+    for c in ACTIVE_DATA.get("coaches", []) or []:
+        if not isinstance(c, dict) or not c.get("coach_name"):
+            continue
+        if c.get("is_active") is False or str(c.get("status") or "").upper() in ("INACTIVE", "ARCHIVED", "DELETED"):
+            continue
+        name = resolve_coach_canonical_name(c["coach_name"])
+        if name and name.lower() != "unassigned":
+            out.add(name.upper())
+    return sorted(out)
+
+
 def save_engine_run_baseline(res_dict: Dict[str, Any], month: str) -> Optional[Dict[str, Any]]:
     """
     Makes a monthly engine run the month's active baseline, so every page (all of which read the effective
@@ -1460,7 +1474,9 @@ def save_engine_run_baseline(res_dict: Dict[str, Any], month: str) -> Optional[D
             "info": [f"Saved by the schedule build {res_dict.get('schedule_id')}: {len(classes)} classes, "
                      f"{len(res_dict.get('unscheduled_records', []))} students with a remaining deficit."],
             "generator": ENGINE_RUN_GENERATOR,
-            "schedule_id": res_dict.get("schedule_id")
+            "schedule_id": res_dict.get("schedule_id"),
+            # Month plans → Versions → Use (owner 2026-12-20): only with exactly these coaches active again
+            "coach_roster": active_coach_roster(),
         },
         "created_at": clock.real_now().strftime("%Y-%m-%d %H:%M:%S")
     }
@@ -1925,7 +1941,12 @@ def build_summary(res: Dict[str, Any]) -> Dict[str, Any]:
     # Only said when there is something to say: half-empty classes put together, and active coaches no build can use yet
     merged = sum(m["classes_closed"] for m in res.get("merged_classes") or [])
     not_set_up = [i["coach"] for i in coach_setup_issues(ACTIVE_DATA.get("coaches", []), CURRENT_CONFIG)]
+    # Owner 2026-12-20: earlier changes the new plan made clash (a second class that day / no class left to change)
+    aside = int((res.get("changes_set_aside") or {}).get("count") or 0)
+    left = len((res.get("changes_set_aside") or {}).get("left") or [])
     return {
+        **({"changes_set_aside": aside} if aside else {}),
+        **({"changes_left": left} if left else {}),
         **epoch,
         **config,
         **({"classes_merged": merged} if merged else {}),

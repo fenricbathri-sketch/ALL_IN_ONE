@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HttpError } from '../core/http';
-import { engineSubpath, scheduleRoutes } from '../routes/schedule';
+import { engineSubpath, onlyReads, scheduleRoutes } from '../routes/schedule';
 import { schedulerFetch } from '../core/scheduler';
 
 const notFound = (fn: () => unknown) => assert.throws(fn, (e: any) => e instanceof HttpError && e.status === 404);
@@ -82,6 +82,23 @@ test('unused engine paths that gave an Admin too much are refused before the eng
   // the deleted-records ledger is written by the engine's own deletes, never by hand
   await assert.rejects(call('POST', 'deleted-records'), refusedWith(409));
   await assert.rejects(call('POST', 'deleted-records/rec-1/scope'), refusedWith(409));
+});
+
+test('the clashing-changes repair (owner 2026-12-20) is refused to an Admin who is not Super Admin, dry run included', async () => {
+  for (const method of ['POST', 'GET'] as const) {
+    const route = scheduleRoutes.find((r) => r.path === '/api/schedule/engine/*' && r.method === method);
+    if (!route) continue;
+    await assert.rejects(call(method, 'schedule/clashing-changes'), refusedWith(403), method);
+  }
+});
+
+test('the clashing-changes dry run saves nothing (no audit entry, no re-publish); applying it does', () => {
+  assert.equal(onlyReads('POST', 'schedule/clashing-changes', { month: '2026-12', apply: false }), true);
+  assert.equal(onlyReads('POST', 'schedule/clashing-changes', { month: '2026-12' }), true);
+  assert.equal(onlyReads('POST', 'schedule/clashing-changes', { month: '2026-12', apply: true }), false);
+  assert.equal(onlyReads('POST', 'baseline/use', { month: '2026-12', version: 1 }), false);
+  assert.equal(onlyReads('POST', 'action-center/preview', {}), true);
+  assert.equal(onlyReads('GET', 'master/data'), true);
 });
 
 test('what the screens use is not caught by the new rules', () => {

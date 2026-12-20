@@ -5,6 +5,8 @@
  *   npm run repair:engine-sync -- --apply   makes the repairs, each with an audit row, then checks again
  *
  * Repairs (nothing is ever deleted; every change is audited as `integrity.repaired`):
+ *   • Changes that clash with a month's plan (owner 2026-12-20: a student never has two classes on one day) → set aside in
+ *     the engine, audited there (SET_ASIDE_CLASHING_CHANGES), from today on; see clashingChanges() below.
  *   • Published month out of step with the engine → re-published from the engine (the normal re-sync: sessions, rosters,
  *     cancelled classes, quotas — manual quota overrides are kept).
  *   • Batch seats: one student, one batch. A student in two engine batches keeps the batch the engine gave them last (the
@@ -22,6 +24,8 @@ import { ENGINE_SYNC_CHECKS, compareMonth, describeMonth, loadPublishedMonth, ty
 dotenv.config();
 
 const APPLY = process.argv.includes('--apply');
+/** Only the clashing-changes repair (owner 2026-12-20), plus re-publishing a published month it changed; nothing else. */
+const CLASHING_ONLY = process.argv.includes('--clashing-only');
 const RULE = 'One student, one batch: the batch the engine gave them last wins (owner, Fix round 1, 2026-11-21)';
 
 interface SeatFix { student_id: string; code: string; lifecycle: string; clevermate: string | null; engine: string[]; keep: string | null; leave: string[]; note?: string }
@@ -96,10 +100,63 @@ async function compareAll(sides: Awaited<ReturnType<typeof survey>>['sides']): P
   return out;
 }
 
+/**
+ * Owner 2026-12-20: earlier changes that clash with a month's plan (a second class for a student that day, or no class left
+ * to change), from today on, for this month and the next two. Dry run lists them; --apply sets them aside in the engine
+ * (one audited step per month, past days never touched) BEFORE the published months are compared, so a month it changes is
+ * re-published below.
+ */
+async function clashingChanges(apply: boolean): Promise<string[]> {
+  const base = (process.env.SCHEDULER_URL || '').trim().replace(/\/+$/, '');
+  const token = (process.env.SCHEDULER_TOKEN || '').trim();
+  if (!base || !token) throw new Error('SCHEDULER_URL / SCHEDULER_TOKEN missing in .env.');
+  const now = new Date(Date.now() + 330 * 60_000);   // the academy's day (IST): between 00:00 and 05:30 on the 1st, UTC is a month behind
+  const months = [0, 1, 2].map((k) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + k, 1)).toISOString().slice(0, 7));
+  console.log(`\nChanges that clash with the month's plan${apply ? ' — setting aside' : ''}:`);
+  const changed: string[] = [];
+  for (const month of months) {
+    const res = await fetch(`${base}/api/schedule/clashing-changes`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ month, apply, user: 'Repair (engine sync)' }), signal: AbortSignal.timeout(180_000),
+    });
+    if (!res.ok) { console.log(`  ${month}: the engine answered ${res.status} (deploy the scheduler first)`); continue; }
+    type Item = { exception_id: string; date: string; reason: string; student_ids: string[]; students_in_change: number };
+    const r = await res.json() as { count: number; items: Item[]; left?: Item[] };
+    const left = r.left || [];
+    console.log(`  ${month}: ${r.count} ${apply ? 'set aside' : 'would be set aside'}${left.length ? `; ${left.length} clash but are left for you (tournament, make-up or shared)` : ''}`);
+    for (const i of r.items) {
+      const others = (i.students_in_change || 0) - i.student_ids.length;
+      console.log(`    ${i.date} · ${i.reason === 'second_class' ? 'second class that day' : 'no class any more'} · ${i.student_ids.join(', ')}`
+        + `${others > 0 ? ` (+${others} other student${others === 1 ? '' : 's'} in this change lose this class: they show as missing classes)` : ''} · ${i.exception_id}`);
+    }
+    for (const i of left) console.log(`    left · ${i.date} · ${i.reason} · ${i.student_ids.join(', ')} · ${i.exception_id}`);
+    if (apply && r.count > 0) changed.push(month);
+  }
+  return changed;
+}
+
 async function main() {
   const client = connect();
   await client.connect();
   try {
+    const changedMonths = await clashingChanges(APPLY);
+    if (CLASHING_ONLY) {
+      if (!APPLY || !changedMonths.length) return;
+      const { publishMonth } = await import('../server/routes/schedule');
+      const { rpc } = await import('../server/core/supabase');
+      const now = await survey(client);
+      for (const m of (await compareAll(now.sides)).filter((x) => !x.in_step && changedMonths.includes(x.month))) {
+        const res = await publishMonth(m.month, null);
+        await rpc('schedule_month_mark_synced', { p_month: m.month, p_sessions: res.sessions });
+        await client.query(`select public.write_audit(null, 'integrity.repaired', 'schedule_month', $1, $2::jsonb)`, [m.month, JSON.stringify({
+          module: 'schedule', page: 'Schedule · Month plans', kind: 'month_resync', source: 'repair', month: m.month,
+          reason: 'Earlier changes that clashed with the month plan were set aside (owner 2026-12-20: never two classes on one day)',
+          after: { sessions: res.sessions, cancelled: res.cancelled, quotas_seeded: res.quotasSeeded },
+        })]);
+        console.log(`  ✓ ${m.month} re-published: ${res.sessions} classes, ${res.cancelled} cancelled`);
+      }
+      return;
+    }
     const before = await survey(client);
     const seatFixes = planSeats(before.seats);
     const monthsBefore = await compareAll(before.sides);

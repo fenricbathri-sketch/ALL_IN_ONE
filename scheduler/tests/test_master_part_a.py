@@ -354,3 +354,32 @@ def test_part_a_5_a_deleted_student_round_trips_classes_quota_and_action_center(
     after_sched = _sched(h5)["D1"]
     assert (after_sched["scheduled_classes"], after_sched["required_classes"]) == (before_sched["scheduled_classes"], before_sched["required_classes"])
     assert _attention_ids(h5) == before_attention
+
+
+def test_a_class_whose_every_student_was_deleted_is_gone_after_the_delete_day(h5):
+    """Owner 2026-12-20: after every student was deleted, the Schedule pages showed 0 students but still drew the
+    month's classes in the charts (class counts per day, per hour). A baseline class whose students all left or were
+    deleted is dropped from that day on (its coach is free), exactly as a changed class already was; the classes
+    before the delete day stay as history. Restore brings every class back."""
+    d1, d2 = stu("D1"), stu("D2")
+    install([d1, d2], weekly("Monday", "06:00 PM", "COACH ALPHA", [d1]) + weekly("Tuesday", "06:00 PM", "COACH BETA", [d1, d2]))
+    before = sorted((c["date"], c["class_id"]) for c in eff(h5))
+    mondays = sorted({c["date"] for c in eff(h5) if c["coach_name"] == "COACH ALPHA"})
+    tuesdays = sorted({c["date"] for c in eff(h5) if c["coach_name"] == "COACH BETA"})
+    cut = mondays[2]
+
+    _set_student_status("D1", status="LEFT", left_date=cut)
+    alpha = sorted(c["date"] for c in eff(h5) if c["coach_name"] == "COACH ALPHA")
+    assert alpha == mondays[:2], "D1's own class is gone from the delete day on"
+    assert sorted(c["date"] for c in eff(h5) if c["coach_name"] == "COACH BETA") == tuesdays, "D2 keeps the shared class"
+
+    _set_student_status("D2", status="LEFT", left_date=cut)
+    after = eff(h5)
+    assert all(c["date"] < cut for c in after), "nobody is left in any class after the delete day"
+    assert all(c["student_ids"] for c in after), "no class without students is counted or drawn"
+    r = h5.get(f"/api/effective-schedule/{MONTH}").json()
+    assert r["total_classes"] == len(after)
+
+    _set_student_status("D1", status="ACTIVE", left_date=None)
+    _set_student_status("D2", status="ACTIVE", left_date=None)
+    assert sorted((c["date"], c["class_id"]) for c in eff(h5)) == before, "restore brings every class back"

@@ -16,7 +16,8 @@ export { publishMonth };
 
 const MONTH = /^\d{4}-\d{2}$/;
 /** Engine operations that wipe or rebuild everything: Super Admin only. */
-const SUPER_ONLY = [/^master\/clear-all$/, /^master\/all$/];
+// schedule/clashing-changes (owner 2026-12-20): the repair that sets aside changes clashing with a month's plan
+const SUPER_ONLY = [/^master\/clear-all$/, /^master\/all$/, /^schedule\/clashing-changes$/];
 /**
  * Engine paths that belong to Settings (Engine rules, Master data import summary, Clear all): behind the Settings PIN
  * when that lock is ON (Group G, requirement 16). Every other engine path is the schedule itself and stays open to staff.
@@ -129,12 +130,15 @@ const READ_ONLY_POSTS = [/^action-center\/preview$/,
   /^v2\//, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/, /^plans\//,
   // a "Not saved" line for Recent changes (M2.19): it changes no class, so no re-publish
   /^activity\/refused$/];
+/** True when this engine call saves nothing: no audit entry, no re-publish. The clashing-changes repair without `apply` only lists. */
+export const onlyReads = (method: string, rest: string, body?: any): boolean => method === 'GET'
+  || READ_ONLY_POSTS.some((re) => re.test(rest)) || (rest === 'schedule/clashing-changes' && !body?.apply);
 
 async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   const { rest, forward } = engineSubpath(ctx.params.splat || '');
   if (BLOCKED.some((r) => r.test(rest))) throw new HttpError(404, 'Not found.');
   if (SUPER_ONLY.some((r) => r.test(rest)) && ctx.actor.role !== 'super_admin') {
-    throw new HttpError(403, 'Only a Super Admin can clear all scheduling data.', 'forbidden');
+    throw new HttpError(403, rest.startsWith('master/') ? 'Only a Super Admin can clear all scheduling data.' : 'Only a Super Admin can run this repair.', 'forbidden');
   }
   const method = ctx.req.method.toUpperCase();
   const owned = CLEVERMATE_OWNED.find((o) => o.re.test(rest) && o.methods.includes(method));
@@ -148,6 +152,25 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
     if (draft && Number(draft.version) === Number(ctx.body?.version) && blocking > 0) {
       throw new HttpError(409, `Version ${draft.version} has ${blocking} blocking problem${blocking === 1 ? '' : 's'}. Fix them (see the validation report) before activating it.`, 'blocking_errors');
     }
+  }
+  // Clashing changes (owner 2026-12-20): setting them aside on a published month would leave its class sessions behind, and a
+  // request never re-publishes (queueResync rule): such a month is repaired with `npm run repair:engine-sync -- --clashing-only`
+  if (method === 'POST' && rest === 'schedule/clashing-changes' && ctx.body?.apply) {
+    const month = String(ctx.body?.month || '');
+    if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+    if ((await monthRow(month))?.state === 'locked') {
+      throw new HttpError(409, `${month} is published, so it is locked. Nothing was changed. Use the repair script, which re-publishes the month.`, 'locked');
+    }
+    ctx.body = { month, apply: true, user: ctx.actor.fullName || ctx.actor.username || 'Admin' };
+  }
+  // Month plans → Versions → Use (owner 2026-12-20): a saved plan never replaces a published month's classes
+  if (method === 'POST' && rest === 'baseline/use') {
+    const month = String(ctx.body?.month || '');
+    if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+    if ((await monthRow(month))?.state === 'locked') {
+      throw new HttpError(409, `${month} is published, so it is locked. Nothing was changed. Unlock it on Month plans first if you really want to use a saved version.`, 'locked');
+    }
+    ctx.body = { month, version: Number(ctx.body?.version), user: ctx.actor.fullName || ctx.actor.username || 'Admin' };
   }
   // The scoring weights are engine rules of the academy now: saved (with a version and an audit line) in the database, where the
   // engine reads them. The rest of the engine's settings goes on to the engine.
@@ -168,7 +191,7 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   });
   // Checks and previews are POSTs that change nothing: no audit entry, no re-publish (that made every Preview slow
   // and re-published the month for nothing).
-  if (method !== 'GET' && r.status < 400 && !READ_ONLY_POSTS.some((re) => re.test(rest))) {
+  if (r.status < 400 && !onlyReads(method, rest, ctx.body)) {
     await audit(ctx.actor.id, 'scheduler.change', 'schedule', null, { method, path: `/${rest}`.slice(0, 200), status: r.status, source: 'scheduler', module: 'schedule',
       ...(editedClass(rest, ctx.body) ? { class: editedClass(rest, ctx.body) } : {}) });
     await queueResync(touchedMonths(ctx), `Schedule change (${method} /${rest})`.slice(0, 200));
@@ -180,6 +203,11 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   if (r.json !== undefined) {
     const body = Array.isArray(r.json) ? { success: r.status < 400, data: r.json } : { success: r.status < 400, ...r.json };
     if (r.status >= 400 && typeof r.json?.detail === 'string') (body as any).error = r.json.detail;
+    // A refused Use names what differs from the saved version (students, levels, coaches): message + list
+    if (r.status >= 400 && r.json?.detail && typeof r.json.detail === 'object' && typeof r.json.detail.message === 'string') {
+      (body as any).error = r.json.detail.message;
+      if (Array.isArray(r.json.detail.differences)) (body as any).details = { differences: r.json.detail.differences.map(String).slice(0, 20) };
+    }
     // A refused restore names the students or the clash that stopped it: the browser reads them from `details`.
     if (r.status >= 400 && r.json?.conflicts && typeof r.json.conflicts === 'object' && !(body as any).details) (body as any).details = { conflicts: r.json.conflicts };
     return { status: r.status, body };

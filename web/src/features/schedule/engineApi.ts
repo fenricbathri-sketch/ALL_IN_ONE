@@ -56,6 +56,9 @@ export const isWaking = (err: unknown) => err instanceof ApiError && err.code ==
 export const isNotConfigured = (err: unknown) => err instanceof ApiError && err.code === 'scheduler_not_configured';
 
 export interface EngineClass {
+  /** Its coach was deleted or made inactive (upcoming class): kept for the students, waiting for a replacement coach */
+  pending_coach_reassignment?: boolean;
+  deleted_coach_name?: string | null;
   class_id: string;
   date: string;
   day: string;
@@ -154,6 +157,8 @@ export const engine = {
   // ── Month plans / baselines ──
   baselineStatus: (month: string) => get(`/baseline/status${q({ month })}`),
   activateBaseline: (month: string, version: number, user = 'Admin') => post('/baseline/activate', { month, version, user }),
+  /** Month plans → Versions → Use: a saved version becomes the plan again, as built (later changes set aside; refused when published). */
+  useBaseline: (month: string, version: number) => post<{ version: number; previous_version: number | null; class_count: number; changes_set_aside: number }>('/baseline/use', { month, version }),
   discardBaseline: (month: string) => post('/baseline/discard', { month }),
   generateNextMonth: (source_month: string, target_year: number, target_month: number, user = 'Admin') =>
     post('/baseline/generate-next-month', { source_month, target_year, target_month, user }),
@@ -254,6 +259,10 @@ export interface BuildSummary {
   classes_missing?: number;
   /** Half-empty classes that became part of another one at the same time. Only there when it is more than 0. */
   classes_merged?: number;
+  /** Earlier changes set aside because they clashed with the new plan (a second class that day, or no class left to change). Only there when more than 0. */
+  changes_set_aside?: number;
+  /** Earlier changes that clash with the new plan but were left for the admin (tournament, make-up, shared class). Only there when more than 0. */
+  changes_left?: number;
   /** Active coaches without levels or working hours (the engine's names): no build can give them a new class. Only there when there are some. */
   coaches_not_set_up?: string[];
   level_mixing?: string;
@@ -333,6 +342,18 @@ export interface FixView {
   ref: string; source: 'together' | 'plan'; kind: string | null; name: string | null; label: string; classes: number; needed: number;
   complete: boolean; needs_ok: boolean; safe: boolean; badges: string[]; first_date: string | null;
 }
+/** One class the Admin may give a student missing classes (owner 2026-12-20): own coach first, then down the priority line. */
+export interface ClassSuggestion {
+  ref: string; date: string; weekday: string; time: string; when: string; coach: string; coach_label: string; own_coach: boolean;
+  action: 'join' | 'new'; seats_before: number; seats_after: number; capacity: number; seats: string;
+  /** null = keeps every rule; otherwise the rule it bends, with `warning` naming it. */
+  rule: 'day_not_picked' | 'level_apart' | null; warning: string | null;
+}
+/** Why the student is short, day by day: their own days are used up, or every coach is full / nobody works then. */
+export interface DayReasons {
+  cause: 'days_full' | 'coaches_full' | null; headline: string;
+  days: { weekday: string; dates_left: number; with_class: number; free: number; coaches_full: string[]; no_coach: string[]; text: string }[];
+}
 export interface BoardLever { kind: string; text: string; label: string; fixes: number; fixes_all: boolean; needs_ok: boolean; action: Record<string, any> }
 export interface BoardCard {
   id: string; kind: string; cause: string; section: string; title: string; why: string; next?: string; detail?: string; category?: string;
@@ -340,6 +361,7 @@ export interface BoardCard {
   needed?: number; required?: number; scheduled?: number; urgent?: boolean; computing?: boolean; reasons?: string[];
   recommended: FixView | null; alternatives: FixView[]; levers: BoardLever[]; can_resolve?: boolean; issue_ids?: string[];
   fix?: any; messages?: string[]; group?: string;
+  suggestions?: ClassSuggestion[]; day_reasons?: DayReasons | null; suggestions_pending?: boolean;
 }
 export interface ActionBoard {
   month: string; month_label: string; version: number;
@@ -350,6 +372,8 @@ export interface ActionBoard {
   causes: Record<string, string>;
   together: { status: 'none' | 'queued' | 'running' | 'ready' | 'failed'; students: number; of: number; seconds: number | null };
   plans: { pending?: number };
+  /** Students whose suggestions are still being worked out in the background (the page looks again). */
+  suggestions_pending?: number;
   waiting_error: string | null;
   done_today: { done_id: string; title: string }[];
 }

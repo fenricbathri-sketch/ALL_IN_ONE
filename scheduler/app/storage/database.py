@@ -1113,11 +1113,12 @@ def save_schedule_db(schedule_dict: Dict[str, Any], db_path: Optional[str] = Non
 # A month build used to leave every earlier draft run behind (~1 MB each at 500 students). Nothing reads them: a month
 # is read as its Finalized (published) run, else its newest run, and the "latest" pointer is the run just saved. So after
 # a run is saved, the other NON-Finalized runs of the same month are deleted. A Finalized (published) run is never
-# touched. Month plan baselines keep the Active one, the pending Draft and the newest 2 Superseded versions (one or two
-# steps back stay available in Month plans); older superseded versions are deleted.
+# touched. Month plan baselines keep every month's Active one and pending Draft, and the newest 3 Superseded versions IN
+# TOTAL, across all months (owner 2026-12-20: "keep the last 3 schedules" so Month plans → Versions → Use can bring one
+# back); older superseded versions are deleted.
 # SCHEDULER_PRUNE_OLD=0 switches it off.
 # ─────────────────────────────────────────────────────────────────────────────
-KEEP_SUPERSEDED_BASELINES = 2
+KEEP_SUPERSEDED_BASELINES = 3
 
 
 def prune_old_enabled() -> bool:
@@ -1144,13 +1145,14 @@ def _prune_old_runs(conn, keep_id: str, start_date: str, end_date: str) -> int:
     return n
 
 
-def _prune_superseded_baselines(conn, month: str) -> int:
+def _prune_superseded_baselines(conn, month: str = "") -> int:
+    """Keeps the newest KEEP_SUPERSEDED_BASELINES saved (Superseded) versions of ANY month; `month` is not used any more."""
     if not prune_old_enabled():
         return 0
     cur = conn.execute(
-        "DELETE FROM absolute_baselines WHERE month = ? AND status = 'Superseded' AND id NOT IN ("
-        "SELECT id FROM absolute_baselines WHERE month = ? AND status = 'Superseded' ORDER BY version DESC, id DESC LIMIT ?)",
-        (month, month, KEEP_SUPERSEDED_BASELINES))
+        "DELETE FROM absolute_baselines WHERE status = 'Superseded' AND id NOT IN ("
+        "SELECT id FROM absolute_baselines WHERE status = 'Superseded' ORDER BY id DESC LIMIT ?)",
+        (KEEP_SUPERSEDED_BASELINES,))
     n = max(int(cur.rowcount or 0), 0)
     if n:
         conn.commit()
@@ -1186,9 +1188,8 @@ def prune_storage_db(apply: bool = False, db_path: Optional[str] = None) -> Dict
         base = conn.execute(
             "SELECT id, month, version, status, length(students_data_json) + length(classes_data_json) FROM absolute_baselines").fetchall()
         base_drop: list = []
-        for m in {b[1] for b in base}:
-            sup = sorted([b for b in base if b[1] == m and b[3] == "Superseded"], key=lambda b: (b[2], b[0]), reverse=True)
-            base_drop += sup[KEEP_SUPERSEDED_BASELINES:]
+        sup = sorted([b for b in base if b[3] == "Superseded"], key=lambda b: b[0], reverse=True)
+        base_drop += sup[KEEP_SUPERSEDED_BASELINES:]
         report = {
             "applied": bool(apply),
             "runs_total": len(runs), "runs_to_delete": len(run_drop), "runs_mb": round(sum(int(r[5] or 0) for r in run_drop) / 1048576, 2),
@@ -1582,6 +1583,65 @@ def activate_baseline_db(month: str, version: int, user: str = "Admin", db_path:
     _prune_superseded_baselines(conn, month)
     conn.close()
     return True
+
+_KEPT_ON_USE = ("holiday", "cancel_reason", "tournament", "compensation_for")
+
+
+def use_saved_baseline_db(month: str, version: int, user: str = "Admin", db_path: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Month plans → Versions → Use (owner 2026-12-20): a saved (Superseded) version becomes the month's plan again, exactly
+    as it was built. In ONE transaction: the current Active version is kept as a saved one, the chosen one is activated,
+    the month's later changes (active exception records) are set aside as reverted so they are not re-applied (they stay
+    listed in Changes), except holidays / cancelled classes, tournaments and make-ups (`_KEPT_ON_USE`), and an audit row is
+    written. Returns {"ok": False, "reason": ...} and changes nothing when the version is unknown, not a saved one, or has
+    blocking errors.
+    """
+    target_path = db_path or get_db_path()
+    init_db(target_path)
+    conn = get_connection(target_path)
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT status, validation_report_json, class_count FROM absolute_baselines WHERE month = ? AND version = ?", (month, version))
+        row = cur.fetchone()
+        if row is None:
+            return {"ok": False, "reason": "That saved version no longer exists (only the newest 3 are kept)."}
+        if row[0] != "Superseded":
+            return {"ok": False, "reason": f"Version {version} is {str(row[0]).lower()}, not a saved one."}
+        if (json.loads(row[1]) if row[1] else {}).get("blocking"):
+            return {"ok": False, "reason": f"Version {version} has blocking problems."}
+        cur.execute("SELECT version FROM absolute_baselines WHERE month = ? AND status = 'Active'", (month,))
+        was = cur.fetchone()
+        cur.execute("SELECT id, after_json FROM exception_records WHERE month = ? AND status = 'active'", (month,))
+        retired, kept = [], []
+        for r in cur.fetchall():
+            try:
+                after = json.loads(r[1]) if r[1] else {}
+            except (TypeError, ValueError):
+                after = {}
+            # Review 2026-12-21: holidays and cancelled classes, tournaments and make-ups belong to pages that keep their own
+            # records (Holidays, absence cases, Tournaments): they stay, or those pages would show classes that are not there
+            (kept if isinstance(after, dict) and any(after.get(k) for k in _KEPT_ON_USE) else retired).append(r[0])
+        cur.execute("UPDATE absolute_baselines SET status = 'Superseded' WHERE month = ? AND status = 'Active'", (month,))
+        cur.execute("UPDATE absolute_baselines SET status = 'Active', uploaded_by = ? WHERE month = ? AND version = ?", (user, month, version))
+        set_aside = []
+        for rid in retired:            # by id: a change saved meanwhile is neither set aside nor missing from the audit row
+            cur.execute("UPDATE exception_records SET status = 'reverted' WHERE id = ? AND status = 'active'", (rid,))
+            if cur.rowcount and cur.rowcount > 0:
+                set_aside.append(rid)
+        _insert_audit_row(cur, {
+            "user": user, "action": "USE_SAVED_BASELINE", "entity_type": "BASELINE", "entity_id": f"{month}_v{version}",
+            "before": {"active_version": was[0] if was else None},
+            "after": {"active_version": version, "changes_set_aside": set_aside, "changes_kept": kept},
+            "violated_rules": [], "source_page": "Month plans", "month": month})
+        conn.commit()
+        _prune_superseded_baselines(conn, month)
+        return {"ok": True, "version": version, "previous_version": was[0] if was else None,
+                "class_count": row[2], "changes_set_aside": len(set_aside), "changes_kept": len(kept)}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 def discard_draft_baseline_db(month: str, db_path: Optional[str] = None) -> bool:
     """Discards the pending draft baseline for a month."""

@@ -687,3 +687,32 @@ def test_15_a_substitute_for_the_main_coachs_leave_does_not_count(cm, engine):  
     assert counts["MAIN"] == 11 and [c.coach_name.upper() for c in got if c.date == "2027-02-08"] == ["SUB"]
     assert counts["SUB"] == 1 and sum(counts[k] for k in ("COVER1", "COVER2")) == 3 and len(got) == 15
     assert (counts["COVER1"] == 0) != (counts["COVER2"] == 0)          # one cover coach; the substitute does not count
+
+
+# ─────────────── 16. End of the priority line (owner 2026-12-20, docs/PLAN_coach_use_2026-12-20.md §5.1) ───────────────
+
+@pytest.mark.parametrize("engine", ["v1", "v2"])
+def test_16_a_new_student_reaches_the_coach_at_the_end_of_the_line(cm, fresh_db, engine):  # noqa: F811
+    """The priority line is an order, never a limit: when the first coaches cannot take a new student (no hours at the
+    student's times, or busy teaching another level then), the engine goes down the line to the last listed coach."""
+    tue_thu = {d: ["18:00-19:00"] for d in ("Tuesday", "Thursday")}
+    staff = [
+        _staff_entry("FIRST", {"Level 3": 1}, {d: ["18:00-19:00"] for d in ("Monday", "Wednesday", "Friday")}),
+        _staff_entry("SECOND", {"Level 3": 2, "Level 5": 1}, tue_thu),
+        _staff_entry("THIRD", {"Level 3": 3, "Level 5": 2}, tue_thu),
+        _staff_entry("LAST", {"Level 3": 4}, tue_thu),
+    ]
+    cfg = cm(build_clevermate_config(academy.document(), staff))
+    busy = []
+    for n, who in enumerate(("SECOND", "THIRD")):
+        s = _pod_student(f"S_L5_{n}", level="Level 5", days=("Tuesday", "Thursday"))
+        s["batch_type"] = s["batch"] = "SOLO"
+        busy.append((s, who))
+    jan = [c for s, who in busy for d in ("Tuesday", "Thursday") for c in weekly(d, "06:00 PM", who, [s], month=(2027, 1))]
+    install_absolute([s for s, _ in busy], jan, month="2027-01")
+    _lock_month("2027-01")
+    new_stu = _pod_student("S_NEW", days=("Tuesday", "Thursday"), required=8)
+    res = build(cfg, [s for s, _ in busy] + [new_stu], engine, month=(2027, 2), staff=staff)
+    got = _classes_of(res, "S_NEW")
+    assert len(got) == 8, f"{len(got)} of 8: {[c.coach_name for c in got]}"
+    assert {c.coach_name.upper() for c in got} == {"LAST"}

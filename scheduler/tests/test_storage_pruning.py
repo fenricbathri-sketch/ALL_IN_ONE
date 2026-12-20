@@ -3,7 +3,8 @@ Storage kept small (owner 2026-11-23, Q80: "store only the needed data").
 
 A month build used to leave every earlier draft run behind. Nothing reads them: a month is read as its Finalized
 (published) run, else its newest run. After a run is saved the other non-Finalized runs of that month are deleted; a
-Finalized run is never touched. Month plan baselines keep the Active one, the pending Draft and the newest 2 Superseded.
+Finalized run is never touched. Month plan baselines keep every month's Active one and pending Draft, and the newest 3
+Superseded versions in total across all months (owner 2026-12-20: "keep the last 3 schedules" for Versions → Use).
 SCHEDULER_PRUNE_OLD=0 switches it off. prune_storage_db() cleans what was left before (dry run first).
 """
 import pytest
@@ -80,14 +81,17 @@ def _versions(month):
         conn.close()
 
 
-def test_baselines_keep_active_draft_and_the_newest_two_superseded(fresh_db):
+def test_baselines_keep_active_draft_and_the_newest_three_superseded_in_total(fresh_db):
     from app.storage.database import save_baseline_db
     for v in range(1, 6):
         save_baseline_db(_baseline("2030-05", v, "Active"))  # each new Active supersedes the previous one
     save_baseline_db(_baseline("2030-05", 6, "Draft"))
     save_baseline_db(_baseline("2030-06", 1, "Active"))
-    assert _versions("2030-05") == {5: "Active", 4: "Superseded", 3: "Superseded", 6: "Draft"}
+    assert _versions("2030-05") == {5: "Active", 4: "Superseded", 3: "Superseded", 2: "Superseded", 6: "Draft"}
     assert _versions("2030-06") == {1: "Active"}
+    save_baseline_db(_baseline("2030-06", 2, "Active"))   # another month's newer copy pushes May's oldest copy out
+    assert _versions("2030-05") == {5: "Active", 4: "Superseded", 3: "Superseded", 6: "Draft"}
+    assert _versions("2030-06") == {2: "Active", 1: "Superseded"}, "an Active version is never pruned, in any month"
 
 
 def test_clean_up_of_old_data_is_a_dry_run_first(fresh_db, monkeypatch):
@@ -100,12 +104,12 @@ def test_clean_up_of_old_data_is_a_dry_run_first(fresh_db, monkeypatch):
         save_baseline_db(_baseline("2030-05", v, "Active"))
     monkeypatch.delenv("SCHEDULER_PRUNE_OLD")
     dry = prune_storage_db(apply=False)
-    assert (dry["applied"], dry["runs_to_delete"], dry["baselines_to_delete"]) == (False, 3, 2)
+    assert (dry["applied"], dry["runs_to_delete"], dry["baselines_to_delete"]) == (False, 3, 1)
     assert dry["per_month"] == {"2030-04": 0, "2030-05": 3}
     assert len(_ids()) == 5 and len(_versions("2030-05")) == 5, "a dry run deletes nothing"
     done = prune_storage_db(apply=True)
     assert (done["applied"], done["runs_to_delete"]) == (True, 3)
     assert set(_ids()) == {"SCH_MAY_4", "SCH_PUB"}
-    assert _versions("2030-05") == {5: "Active", 4: "Superseded", 3: "Superseded"}
+    assert _versions("2030-05") == {5: "Active", 4: "Superseded", 3: "Superseded", 2: "Superseded"}
     again = prune_storage_db(apply=True)
     assert (again["runs_to_delete"], again["baselines_to_delete"]) == (0, 0), "nothing left to clean"

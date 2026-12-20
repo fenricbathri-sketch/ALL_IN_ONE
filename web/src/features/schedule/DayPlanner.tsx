@@ -240,7 +240,10 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                             {...dropProps(`cls-${c.class_id}`, { cls: c })} className={cx('space-y-2', over === `cls-${c.class_id}` && 'ring-2 ring-focus')}>
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <div className="font-semibold text-fg flex items-center gap-1"><GripVertical className="w-3.5 h-3.5 text-fg-subtle cursor-grab shrink-0" /> <CoachName name={c.coach_name} /></div>
+                                <div className="font-semibold text-fg flex items-center gap-1"><GripVertical className="w-3.5 h-3.5 text-fg-subtle cursor-grab shrink-0" />
+                                  {c.pending_coach_reassignment ? <span className="line-through text-fg-muted"><CoachName name={c.coach_name} /></span> : <CoachName name={c.coach_name} />}
+                                  {c.pending_coach_reassignment && <Badge tone="danger" title="This coach was deleted or made inactive. Pick a new coach here (Edit) or in the Action Center.">Needs a coach</Badge>}
+                                </div>
                                 <div className="text-xs text-fg-muted truncate">{levelsInText(c.batch_name) || '—'}</div>
                               </div>
                               <div className="flex flex-col items-end gap-1"><ClassChips c={c} /><ClassMarkers c={c} onReverted={reload} /></div>

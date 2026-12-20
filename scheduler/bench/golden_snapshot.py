@@ -354,6 +354,7 @@ class Api:
         from app import main as m
         from fastapi.testclient import TestClient
         _hold_the_real_day()
+        _no_time_budget()
         self.m, self.c, self.engine = m, TestClient(m.app), engine
         self.out: Dict[str, Any] = {}
         self.called = set()
@@ -1001,6 +1002,13 @@ def _hold_the_real_day() -> None:
     day = date.fromisoformat(os.environ["GOLDEN_DAY"])          # (main() gives it to every case)
     real_now = clock.real_now
     clock.real_now = lambda: datetime.combine(day, real_now().time())
+
+
+def _no_time_budget() -> None:
+    """The Action Center works its suggestions out for about a second and leaves the rest to a background thread ("pending"). Here
+    every card is worked out inside the read, so a slow computer gives the same answers as a fast one."""
+    from app.engine_v2 import class_suggestions
+    class_suggestions.BUDGET_S = 1e9
 
 
 def load_snapshot() -> Dict[str, Any]:

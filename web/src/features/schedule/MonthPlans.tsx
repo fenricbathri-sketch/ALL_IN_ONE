@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Download, FileUp, Hammer, Send, Sparkles, Trash2, Unlock, Upload } from 'lucide-react';
+import { CheckCircle2, Download, FileUp, Hammer, History, Send, Sparkles, Trash2, Unlock, Upload } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Input, Select, StatCard, StrictConfirm, Tabs, toast } from '../../components/ui';
 import { attendanceApi } from '../attendance/api';
 import { displayCoachName } from '../../../shared/names';
 import { engine, engineFiles, MonthState, scheduling } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { addMonths, monthLabel } from './shared';
-import { BuildScheduleDialog, BuildSummaryCard } from './BuildScheduleDialog';
+import { BuildScheduleDialog, BuildSummaryCard, withLiveFigures } from './BuildScheduleDialog';
 import { reloadAllViews, useLiveVersion } from '../../lib/useLiveVersion';
 import { ResyncNotice } from './ResyncNotice';
 import { StudentName, StudentNames } from '../students/StudentPanel';
@@ -27,6 +27,8 @@ export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
   const [confirm, setConfirm] = useState<null | 'discard' | 'promote' | 'publish' | 'unlock' | 'upload' | 'activate'>(null);
   const [buildOpen, setBuildOpen] = useState(false);
+  // Versions → Use: the saved version waiting for confirmation (owner 2026-12-20)
+  const [useV, setUseV] = useState<{ version: number; class_count?: number; created_at?: string; uploaded_at?: string } | null>(null);
   const [life, setLife] = useState<MonthState | null | undefined>(undefined);
   const fileRef = useRef<HTMLInputElement>(null);
   const latest = useLatest();
@@ -51,7 +53,8 @@ export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
       reload();
       loadLife();
     } catch (e: any) {
-      setMsg({ tone: 'danger', text: e.message });
+      const differ: string[] = Array.isArray(e?.details?.differences) ? e.details.differences : [];
+      setMsg({ tone: 'danger', text: differ.length ? `${e.message} ${differ.join(' · ')}` : e.message });
     } finally {
       setBusy('');
       setConfirm(null);
@@ -87,7 +90,7 @@ export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
                   }
                 />
                 {life?.build_summary && !life.build_summary.protected && (
-                  <div className="mb-3"><BuildSummaryCard month={month} summary={life.build_summary} mode={life.level_mixing} /></div>
+                  <div className="mb-3"><BuildSummaryCard month={month} summary={withLiveFigures(life.build_summary, eff)} mode={life.level_mixing} live={Boolean(eff)} /></div>
                 )}
                 {locked && (
                   <p className="text-sm text-fg-muted mb-3">
@@ -180,24 +183,57 @@ export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
                 )}
               </Card>
 
-              <PlanContents month={month} baseline={draft || active} isDraft={Boolean(draft)} />
+              <PlanContents month={month} baseline={draft || active} isDraft={Boolean(draft)} live={eff} />
               <SoFarThisMonth month={month} />
 
               {versions.length > 0 && (
                 <Card>
-                  <CardHeader title="Versions" />
+                  <CardHeader title="Versions"
+                    subtitle={`The newest 3 saved plans (of any month) are kept. Use puts one back as this month's plan, exactly as it was built.${locked ? ' Unlock the month first to use one.' : ''}`} />
                   <ul className="text-sm divide-y divide-border">
                     {versions.map((v: any) => (
-                      <li key={`${v.version}-${v.status}`} className="py-2 flex justify-between gap-3">
+                      <li key={`${v.version}-${v.status}`} className="py-2 flex flex-wrap items-center justify-between gap-3">
                         <span>
-                          v{v.version} · {v.file_name || 'generated'} · {v.class_count} classes
+                          v{v.version} · {v.file_name || 'generated'} · {v.class_count} classes{v.created_at ? ` · ${String(v.created_at).slice(0, 16)}` : ''}
                         </span>
-                        <Badge tone={v.status === 'Active' ? 'success' : v.status === 'Draft' ? 'warning' : 'neutral'}>{v.status}</Badge>
+                        <span className="flex items-center gap-2">
+                          {v.status === 'Superseded' && !locked && (
+                            <Button size="sm" variant="secondary" icon={<History className="w-3.5 h-3.5" />} loading={busy === 'use' && useV?.version === v.version}
+                              onClick={() => setUseV(v)}>
+                              Use
+                            </Button>
+                          )}
+                          <Badge tone={v.status === 'Active' ? 'success' : v.status === 'Draft' ? 'warning' : 'neutral'}>{v.status === 'Superseded' ? 'Saved' : v.status}</Badge>
+                        </span>
                       </li>
                     ))}
                   </ul>
                 </Card>
               )}
+              <ConfirmDialog
+                open={useV !== null}
+                danger={false}
+                title={`Use version ${useV?.version ?? ''} for ${monthLabel(month)}?`}
+                message={
+                  <ul className="list-disc ml-5 space-y-1">
+                    <li>The month's plan becomes version {useV?.version} again{useV?.class_count != null ? ` (${useV.class_count} classes when it was built)` : ''}, exactly as it was built.</li>
+                    <li>Only allowed when exactly the same students (same level and batch type) and the same coaches are active as when it was built; otherwise nothing changes and you see what differs.</li>
+                    <li>The current plan is kept as a saved version. Changes made to this month since are set aside (still listed under Changes), not re-applied. Holidays, cancelled classes, tournaments and make-up classes stay.</li>
+                  </ul>
+                }
+                confirmLabel="Use this version"
+                busy={busy === 'use'}
+                onClose={() => setUseV(null)}
+                onConfirm={() => {
+                  const v = useV;
+                  if (!v) return;
+                  void act('use', () => engine.useBaseline(month, v.version), (r) => {
+                    setUseV(null);
+                    void reloadAllViews();
+                    return `Version ${r?.version ?? v.version} is this month's plan again.${r?.changes_set_aside ? ` ${r.changes_set_aside} later change${r.changes_set_aside === 1 ? ' was' : 's were'} set aside.` : ''}`;
+                  }).finally(() => setUseV(null));
+                }}
+              />
 
               <ConfirmDialog
                 open={confirm === 'discard'}
@@ -304,13 +340,16 @@ const asText = (v: any): string => (typeof v === 'string' ? v : v?.message || v?
  * student roster (planned vs scheduled classes) and the class timetable, with search and a level filter; and its
  * validation report (blocking errors, baseline exceptions, information notes).
  */
-const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }> = ({ month, baseline, isDraft }) => {
+const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean; live?: any }> = ({ month, baseline, isDraft, live }) => {
   const types = useBatchTypes();
   const [view, setView] = useState<'students' | 'classes' | 'report'>('students');
   const [q, setQ] = useState('');
   const [level, setLevel] = useState('');
-  const students: any[] = baseline?.students_data || [];
-  const classes: any[] = baseline?.classes_data || [];
+  // The active plan is shown as the month is now (owner 2026-12-20): deleted students and the classes they emptied are
+  // gone, restored ones are back. A draft waiting for activation is shown as uploaded.
+  const nowLive = !isDraft && Array.isArray(live?.student_schedules) && Array.isArray(live?.scheduled_classes);
+  const students: any[] = nowLive ? live.student_schedules : baseline?.students_data || [];
+  const classes: any[] = nowLive ? live.scheduled_classes : baseline?.classes_data || [];
   const report = baseline?.validation_report || {};
   const blocking: any[] = report.blocking || [];
   const exceptions: any[] = report.baseline_exceptions || baseline?.baseline_exceptions || [];
@@ -330,7 +369,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }>
   return (
     <Card>
       <CardHeader title={`What the ${isDraft ? `draft (v${baseline.version})` : `active plan (v${baseline.version})`} contains`}
-        subtitle={`${students.length} students · ${classes.length} classes${isDraft ? ' · check it before you activate it' : ''}`}
+        subtitle={`${students.length} students · ${classes.length} classes${isDraft ? ' · check it before you activate it' : nowLive ? ' · as the month is now: with its changes, without deleted students' : ''}`}
         action={<Badge tone={blocking.length ? 'danger' : 'success'}>{blocking.length ? `${blocking.length} blocking` : 'No blocking errors'}</Badge>} />
       <Tabs<'students' | 'classes' | 'report'>
         value={view}

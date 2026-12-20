@@ -271,12 +271,18 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     # Apply ⓒ Overlay onto baseline classes
     # Index baseline classes by class_id and by class_key: (date, time_slot, coach_name)
     effective_classes_map = {}
+    # Baseline classes the roster rule emptied (every student left or was deleted before that day): dropped after the
+    # overlay unless a change put someone back in (owner 2026-12-20: no 0-student batch stays on a coach's schedule).
+    # A class that was empty in the plan itself is left alone.
+    emptied_by_roster: set = set()
     for c in base_classes:
         c_copy = dict(c)
         c_copy["student_ids"] = [
             sid for sid in c_copy.get("student_ids", [])
             if sid in master_student_ids or (sid in left_students and left_before(left_students[sid], c_copy.get("date")))
         ]
+        if c.get("student_ids") and not c_copy["student_ids"]:
+            emptied_by_roster.add(id(c_copy))
         c_copy["student_names"] = [student_name_map.get(sid, sid) for sid in c_copy["student_ids"]]
         c_copy["is_baseline"] = True
         c_copy["is_compensation"] = False
@@ -293,6 +299,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     holiday_cancelled: Dict[str, int] = defaultdict(int)
     cancelled_classes: List[Dict[str, Any]] = []
     emptied_by_remove: set = set()
+    unmatched_changes: List[str] = []      # changes that found no class (owner 2026-12-20: Build sets them aside)
 
     def _merge_compensation(cls: Dict[str, Any], after: Dict[str, Any]):
         """'C' is per student: {student_id: {case_id, kind, missed_date, missed_time, missed_label}}."""
@@ -492,6 +499,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         elif action in ["add_student", "remove_student"]:
             found_key = next(iter(_exact_keys() or _loose_keys()), None)
             target_cls = effective_classes_map[found_key] if found_key else None
+            if not target_cls:
+                unmatched_changes.append(exc["id"])
 
             if target_cls:
                 s_ids = list(target_cls.get("student_ids", []))
@@ -541,6 +550,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     effective_classes = [c for c in effective_classes if id(c) not in vacated]
     # A class whose last student was taken out (remove_student, e.g. moved to another batch) is gone: its coach is free (A1)
     effective_classes = [c for c in effective_classes if not (id(c) in emptied_by_remove and not c.get("student_ids"))]
+    effective_classes = [c for c in effective_classes if not (id(c) in emptied_by_roster and not c.get("student_ids"))]
     # ⓒ marks every class an exception record changed (one meaning on every page, badge and filter)
     for c in effective_classes:
         if c.get("exception_metadata"):
@@ -1069,6 +1079,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         "scheduled_classes": effective_classes,
         # Clevermate (Group D): classes a declared holiday cancelled (the published sessions are marked "holiday")
         "cancelled_classes": cancelled_classes,
+        "unmatched_change_ids": unmatched_changes,
         "attention_records": attention_records,
         "quotas_met": quotas_met,
         "coach_summaries": coach_summaries,

@@ -16,8 +16,9 @@ import { createTestDb, TestDb } from './harness';
 let t: TestDb;
 let owner: string, admin: string, coach: string;
 let ana: string, ben: string, cleo: string;
-const MONTH = new Date().toISOString().slice(0, 7);
-const TODAY = new Date().toISOString().slice(0, 10);
+// The academy's day (the students trigger uses public.ist_today()), not the computer's UTC day: from 00:00 to 05:30 IST
+// the two differ (report 2026-12-21). Set in before().
+let MONTH: string, TODAY: string;
 
 const rpc = async (fn: string, args: unknown[], casts: string[] = []) => {
   const ph = args.map((_, i) => `$${i + 1}${casts[i] ? '::' + casts[i] : ''}`).join(', ');
@@ -33,6 +34,8 @@ const refused = async (p: Promise<unknown>) => assert.rejects(p, (e: any) => /Su
 
 before(async () => {
   t = await createTestDb();
+  TODAY = (await t.service(`select public.ist_today()::text d`))[0].d;
+  MONTH = TODAY.slice(0, 7);
   owner = await t.createAccount({ role: 'super_admin' });
   admin = await t.createAccount({ role: 'admin' });
   coach = await t.createAccount({ role: 'coach' });

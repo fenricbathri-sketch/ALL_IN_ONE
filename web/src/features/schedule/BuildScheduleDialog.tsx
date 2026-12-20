@@ -113,7 +113,7 @@ export const BuildScheduleDialog: React.FC<{
               <dd>
                 {draft ? `Draft from ${zoned(draft.built_at!, { dateStyle: 'medium', timeStyle: 'short' })}${draft.level_mixing ? ` (${modeName(draft.level_mixing)})` : ''}` : 'Not built yet'}
                 {last && !last.protected && (
-                  <span className="block text-xs text-fg-muted tabular-nums">{last.classes ?? 0} classes · {last.students_full ?? 0} of {last.students ?? 0} students with all their classes</span>
+                  <span className="block text-xs text-fg-muted tabular-nums">When built: {last.classes ?? 0} classes · {last.students_full ?? 0} of {last.students ?? 0} students with all their classes</span>
                 )}
               </dd>
             </dl>
@@ -175,9 +175,34 @@ export const BuildScheduleDialog: React.FC<{
   );
 };
 
-export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; mode?: string | null }> = ({ month, summary, mode }) => {
+/**
+ * The month's build figures. With `eff` (the month's effective schedule) the numbers are today's, not the ones saved when
+ * it was built: students deleted or restored and classes changed since then show at once (owner 2026-12-20).
+ */
+export function withLiveFigures(summary: BuildSummary, eff: { total_classes?: number; student_schedules?: any[]; attention_records?: any[] } | null | undefined): BuildSummary {
+  if (!eff || !Array.isArray(eff.student_schedules)) return summary;
+  const rows = eff.student_schedules;
+  // Short students counted as the Action Center and Day Planner count them, so "N students need you" matches the page it opens
+  const owed = new Map<string, number>();
+  for (const r of eff.attention_records || []) {
+    const n = Number(r?.remaining_classes) || 0;
+    if (n > 0 && r?.student_id && !r?.pending_coach_reassignment) owed.set(String(r.student_id), Math.max(owed.get(String(r.student_id)) || 0, n));
+  }
+  return {
+    ...summary,
+    classes: eff.total_classes ?? summary.classes,
+    students: rows.length,
+    students_full: Math.max(0, rows.length - owed.size),
+    students_short: owed.size,
+    classes_missing: [...owed.values()].reduce((a, b) => a + b, 0),
+  };
+}
+
+export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; mode?: string | null; live?: boolean }> = ({ month, summary, mode, live }) => {
   const short = summary.students_short || 0;
   const merged = summary.classes_merged || 0;
+  const setAside = summary.changes_set_aside || 0;
+  const left = summary.changes_left || 0;
   const notSetUp = summary.coaches_not_set_up || [];
   return (
     <div className="rounded-md border border-border p-3 space-y-2 text-sm">
@@ -194,6 +219,8 @@ export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; 
           {short} student{short === 1 ? '' : 's'} need you.{' '}
           <Link className="underline font-medium" to={`/schedule/attention?month=${month}`}>Open the Action Center</Link>
         </p>
+      ) : !summary.students ? (
+        <p className="text-fg-muted">No current students, so the month is empty and every coach is free. Add or restore students, then build again (or use a saved version below).</p>
       ) : (
         <p className="text-success-800">Every student has all their classes.</p>
       )}
@@ -202,13 +229,28 @@ export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; 
           {merged} half-empty class{merged === 1 ? ' was' : 'es were'} merged into another one at the same time, with the same level and batch type.
         </p>
       )}
+      {setAside > 0 && (
+        <p className="text-fg">
+          {setAside} earlier change{setAside === 1 ? ' was' : 's were'} set aside because {setAside === 1 ? 'it' : 'they'} clashed with the new plan
+          (a second class for a student on one day, or a class that is no longer there). They stay in the change history.
+        </p>
+      )}
+      {left > 0 && (
+        <p className="text-fg">
+          {left} earlier change{left === 1 ? ' clashes' : 's clash'} with the new plan but {left === 1 ? 'was' : 'were'} left for you to decide
+          (a tournament, a make-up class, or a class shared with students who do not clash). The Action Center shows {left === 1 ? 'it' : 'them'}.
+        </p>
+      )}
       {notSetUp.length > 0 && (
         <Alert tone="warning">
           {notSetUp.map((name) => displayCoachName(name)).join(', ')} {notSetUp.length === 1 ? 'is' : 'are'} active but {notSetUp.length === 1 ? 'has' : 'have'} no levels or working hours yet, so the engine can’t give {notSetUp.length === 1 ? 'this coach' : 'these coaches'} new classes.{' '}
           <Link className="underline font-medium" to="/coaches">Set them in Coaches → Scheduling rules</Link>
         </Alert>
       )}
-      <p className="text-xs text-fg-muted">Nothing is final yet: check the month, then publish it on Month plans (that locks it and creates the class sessions).</p>
+      <p className="text-xs text-fg-muted">
+        {live ? 'Figures are as of now: they follow students deleted or restored and changes made since the build. ' : ''}
+        Nothing is final yet: check the month, then publish it on Month plans (that locks it and creates the class sessions).
+      </p>
     </div>
   );
 };

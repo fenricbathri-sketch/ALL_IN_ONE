@@ -55,6 +55,8 @@ CAUSES = {
     "family_times": "The family's times are too tight",
     "level_apart": "Only a one-level-apart class fits",
     "student_data": "Student details are missing",
+    "days_full": "The student's days are full",
+    "coaches_full": "All coaches are full on the student's days",
     "nothing_fits": "Nothing fits the rules this month",
     "computing": "Working out the best fix…",
     "coach_removed": "A coach was removed",
@@ -352,6 +354,7 @@ def board(month: Optional[str], compute: bool = False) -> Dict[str, Any]:
     cards: List[Dict[str, Any]] = []
     for it in items:
         cards.append(_missing_card(it, together) if it["kind"] == "missing" else _other_card(it))
+    suggestions_pending = _add_suggestions(m, month, version, [c for c in cards if c["kind"] == "missing"])
     soon = _with_class_soon(month, today_s, week_end)
     for c in cards:
         if c["kind"] == "missing":
@@ -388,9 +391,48 @@ def board(month: Optional[str], compute: bool = False) -> Dict[str, Any]:
         "levers": _lever_totals(cards), "causes": CAUSES,
         "together": {"status": (together or {}).get("status") or (together_state(month, version) or {}).get("status") or status,
                      "students": (together or {}).get("students", 0), "of": len(short), "seconds": (together or {}).get("seconds")},
-        "plans": base.get("plans") or {}, "waiting_error": waiting_error,
+        "plans": base.get("plans") or {}, "waiting_error": waiting_error, "suggestions_pending": suggestions_pending,
         "done_today": base.get("done_today") or [],
     }
+
+
+def _add_suggestions(m: Any, month: str, version: int, cards: List[Dict[str, Any]]) -> int:
+    """Owner 2026-12-20: every missing-class card carries up to 15 single-class suggestions (own coach first, then down the
+    priority line; rule-bending ones last, with a warning) and the day reasons as its headline. A card whose plans found
+    nothing takes the day reasons' cause ("the student's days are full" / "all coaches are full"). Never breaks the board.
+    Worked out inside the read for about a second (cached per schedule version); the rest in the background, marked
+    "suggestions_pending" (the page looks again). Returns how many are pending."""
+    from app.engine.effective_schedule_service import get_effective_schedule_shared
+    import time as _time
+    from app.engine_v2.class_suggestions import BUDGET_S, cached, suggestions_for, warm, warming
+    eff = None
+    until = _time.monotonic() + (0.0 if warming(month, version) else BUDGET_S)   # the background job is on it: only read
+    later: List[Tuple[Dict[str, Any], int, Optional[int]]] = []
+    for c in cards:
+        c["suggestions"], c["day_reasons"] = [], None
+        if c.get("level") == "Level not set" or not c.get("batch_type") or int(c.get("needed") or 0) <= 0:
+            continue
+        try:
+            student = m.student_for_planning(c["student_id"])
+            if not student:
+                continue
+            eff = eff if eff is not None else get_effective_schedule_shared(month)
+            got = cached(month, student, int(c["needed"]), version)
+            if got is None and _time.monotonic() >= until:
+                later.append((student, int(c["needed"]), c.get("required")))
+                c["suggestions_pending"] = True
+                continue
+            if got is None:
+                got = suggestions_for(month, student, int(c["needed"]), eff, required=c.get("required"), version=version)
+        except Exception as e:                       # a suggestion problem never hides the card
+            print(f"[ACTION CENTER] suggestions for {c['student_id']} not computed: {e}", flush=True)
+            continue
+        c["suggestions"], c["day_reasons"] = got["items"], got["reasons"]
+        if got["reasons"].get("cause") and not c.get("recommended") and c.get("cause") in ("nothing_fits", "computing"):
+            c["cause"] = got["reasons"]["cause"]
+    if later and eff is not None:
+        warm(month, version, later, eff)
+    return len(later)
 
 
 def _with_class_soon(month: str, today: str, week_end: str) -> Optional[set]:
@@ -501,7 +543,14 @@ def resolve_fix(month: str, student_id: str, ref: str, schedule_version: Optiona
     if not student or rec is None:
         raise FixError(404, "This student is no longer missing classes this month. Refresh the Action Center.")
     need = int(rec.get("remaining_classes") or 0)
-    if ref == "together":
+    if ref.startswith("one_"):                      # one class from the card's suggestions (owner 2026-12-20)
+        from app.engine_v2.class_suggestions import find
+        pick1 = find(month, student, need, eff, ref, version=cur)
+        if pick1 is None:
+            raise FixError(404, "That suggestion is no longer on offer for this student. Refresh the Action Center.")
+        slots = [{"date": pick1["date"], "time_slot": pick1["time"], "coach": pick1["coach"], "class_id": pick1.get("class_id")}]
+        kind_name = "Suggestion" + (f" ({pick1['warning']})" if pick1.get("warning") else "")
+    elif ref == "together":
         st = together_state(month, cur)
         row = ((st or {}).get("by_student") or {}).get(student_id) if st and st["status"] == "ready" else None
         if not row or not row["classes"]:

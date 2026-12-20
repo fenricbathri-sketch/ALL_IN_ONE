@@ -24,8 +24,8 @@ def trigger_scheduling_run(req: ScheduleRequest):
     # Clevermate's Clear all as this build starts: checked again just before saving (see _finish_run)
     epoch = data_epoch_db()
     ensure_active_data()
-    if not _m.ACTIVE_DATA.get("students") and not _m.ACTIVE_DATA.get("batches"):
-        raise HTTPException(status_code=400, detail="There are no current students or batches yet. Add students first, then build the schedule.")
+    # No current students (all deleted, or a new academy): the build still runs and saves an empty month, so the old
+    # classes leave every page and each coach shows 0 (owner 2026-12-20). The plan it replaces stays as a saved version.
 
     import calendar
     if req.year and req.month:
@@ -148,6 +148,14 @@ def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str,
         saved = save_engine_run_baseline(res_dict, s_date.strftime("%Y-%m"))
         if saved:
             res_dict["baseline_version"] = saved["version"]
+            # Owner 2026-12-20: earlier changes that clash with the new plan (a second class that day, or no class to
+            # change any more) are set aside in one audited step; make-ups and every other change stay
+            from app.engine.clashing_changes import set_aside_clashing_changes
+            try:
+                res_dict["changes_set_aside"] = set_aside_clashing_changes(s_date.strftime("%Y-%m"), user="Schedule build")
+            except Exception as e:     # the plan is saved: never report the build as failed (the repair can run later)
+                print(f"[BUILD] clashing changes of {s_date.strftime('%Y-%m')} not checked: {e}", flush=True)
+                res_dict["changes_set_aside"] = {"count": None, "error": str(e)[:200]}
     whole_month = s_date.day == 1 and s_date.strftime("%Y-%m") == e_date.strftime("%Y-%m")
     if whole_month:
         from app.engine_v2.shadow import remember_mode
@@ -221,6 +229,21 @@ def get_active_or_latest_schedule(month: Optional[str] = Query(default=None)):
             and len(c.get("student_ids") or []) == 1
         ),
     }
+
+
+class ClashingChangesRequest(BaseModel):
+    month: str
+    apply: bool = False
+    user: Optional[str] = "Admin"
+
+
+@router.post("/api/schedule/clashing-changes")
+def clashing_changes_api(req: ClashingChangesRequest):
+    """Owner 2026-12-20: the repair for a month built before Build set clashing changes aside. apply=False lists them and
+    changes nothing; apply=True sets them aside (one audited step). Past days are never touched."""
+    from app.engine.clashing_changes import set_aside_clashing_changes
+    month = _m._validate_issue_month(req.month)
+    return set_aside_clashing_changes(month, user=req.user or "Admin", source_page="Repair: clashing changes", apply=req.apply)
 
 
 @router.get("/api/schedule/exceptions")
