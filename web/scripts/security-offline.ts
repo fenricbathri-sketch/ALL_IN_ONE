@@ -280,6 +280,7 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['GET', '/api/schedule/engine/engine/settings', {}, 423, 'Engine rules read'],
     ['POST', '/api/schedule/engine/master/clear-all', {}, 423, 'Clear all (Super Admin, Settings PIN too)'],
     ['POST', '/api/schedule/upload', { target: 'master' }, 423, 'Master data Excel upload'],
+    ['POST', '/api/excel-start/questions/11111111-1111-4111-8111-111111111111', { answer: 'new', new_coach: true }, 423, 'An Excel question answered with a new coach account'],
   ] as const) {
     const res = await router.handle({ method, path, authorization: `Bearer ${label.startsWith('Clear') ? 'super' : 'admin'}`, cookie: null, body });
     check(`Settings lock ON → ${label} answers ${expected} with no data`, res.status === expected && !JSON.stringify(res.body).includes('DATA'), `got ${res.status}`);
