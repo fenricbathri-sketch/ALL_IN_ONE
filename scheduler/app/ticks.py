@@ -14,6 +14,7 @@ card only: the student is still short of classes for the capacity page, the vaca
 """
 import hashlib
 import threading
+from datetime import datetime
 from typing import Any, Dict, Iterable, List, Tuple
 
 from app.engine import clock
@@ -22,6 +23,7 @@ from app.storage.database import get_metadata_json_db, set_metadata_json_db
 SCOPES = ("AC", "WT", "VB")             # Action Center card, waiting-list card, vacant batch
 _KEEP_WHEN_GONE = ("AC|batch_idea|", "AC|merge_idea|")
 MAX_TICKS, MAX_PARTS, MAX_TEXT = 500, 1000, 300
+GRACE_S = 120                            # a slow read that began before the tick must not take it for an old one
 _LOCK = threading.Lock()
 
 
@@ -45,6 +47,13 @@ def load(month: str) -> Dict[str, Dict[str, Any]]:
 
 def _same(tick: Dict[str, Any], stored: Dict[str, Any]) -> bool:
     return stored.get("facts") == tick["facts"] and set(tick["parts"]) <= set(stored.get("parts") or [])
+
+
+def _age_s(stored: Dict[str, Any]) -> float:
+    try:
+        return abs((clock.real_now() - datetime.fromisoformat(str(stored.get("at")))).total_seconds())
+    except (TypeError, ValueError):
+        return float(GRACE_S)
 
 
 def save(month: str, tick: Dict[str, Any], title: str, note: str = "") -> None:
@@ -74,7 +83,7 @@ def split(month: str, cards: List[Dict[str, Any]], scope: str) -> Tuple[List[Dic
     if not rows:
         return cards, []
     hidden = {c["tick"]["key"] for c in cards if c["tick"]["key"] in rows and _same(c["tick"], rows[c["tick"]["key"]])}
-    stale = {k: v for k, v in rows.items() if k not in hidden and not k.startswith(_KEEP_WHEN_GONE)}
+    stale = {k: v for k, v in rows.items() if k not in hidden and not k.startswith(_KEEP_WHEN_GONE) and _age_s(v) >= GRACE_S}
     if stale:
         with _LOCK:
             now = load(month)

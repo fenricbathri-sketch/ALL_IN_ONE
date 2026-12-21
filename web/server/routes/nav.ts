@@ -10,7 +10,7 @@ import { academyMonth } from '../core/dates';
  * Any change to the schedule's data (a clear, a student leaving, a coach deleted) moves the version, so the badge never
  * keeps an old number (it showed "99+" after everything was cleared, 2026-12-04).
  */
-const attentionCache = new Map<string, { at: number; n: number; v: number | null }>();
+const attentionCache = new Map<string, { at: number; n: number; v: number | null; keep: number }>();
 
 async function scheduleVersion(): Promise<number | null> {
   try {
@@ -39,7 +39,7 @@ async function attentionCount(month: string): Promise<number | undefined> {
   if (!schedulerConfigured()) return undefined;
   const v = await scheduleVersion();
   const hit = attentionCache.get(month);
-  if (hit && hit.v === v && Date.now() - hit.at < 5 * 60_000) return hit.n;
+  if (hit && hit.v === v && Date.now() - hit.at < hit.keep) return hit.n;
   try {
     // The same list as the Action Center page (owner 2026-12-21: the badge showed 99+ over an empty page, because it counted
     // another list, with notes). count_only: the number without the list; an engine without it sends the list, which is
@@ -48,7 +48,7 @@ async function attentionCount(month: string): Promise<number | undefined> {
     if (r.status >= 400) return hit?.n;
     const n = openProblems(r.json);
     if (attentionCache.size >= MAX_MONTHS) attentionCache.clear();
-    attentionCache.set(month, { at: Date.now(), n, v });
+    attentionCache.set(month, { at: Date.now(), n, v, keep: r.json?.pending ? 30_000 : 5 * 60_000 });   // plans still running: the number can still move
     return n;
   } catch {
     return hit?.n;

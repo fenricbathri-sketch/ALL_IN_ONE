@@ -319,14 +319,13 @@ def _waiting_cards(month: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
     except Exception as e:                              # the board never fails because of a waiting list
         return [], str(e)[:160]
     out = []
-    # The tick: the entry and the weekly time, with the dates as parts (an offer's id changes whenever a date passes)
+    # The tick: the entry and the weekly time only. The id and the dates move on whenever a class day passes
     for o in b.get("offers", []):
-        out.append({"id": o["offer_id"], "tick": ticks.make("WT", "offer", o["entry_id"], o["weekday"], o["start"], o["coach"], parts=o.get("dates") or []), "kind": "waiting_offer", "cause": "decision", "title": o["summary"], "why": (o.get("why") or [""])[0],
+        out.append({"id": o["offer_id"], "tick": ticks.make("WT", "offer", o["entry_id"], o["weekday"], o["start"], o["coach"]), "kind": "waiting_offer", "cause": "decision", "title": o["summary"], "why": (o.get("why") or [""])[0],
                     "student_id": o["student_id"], "student_name": o["student_name"], "date": (o.get("dates") or [None])[0],
                     "recommended": None, "alternatives": [], "levers": [], "messages": [m["text"] for m in o.get("messages", [])][:1]})
     for s in b.get("swaps", []):
-        out.append({"id": s["swap_id"], "tick": ticks.make("WT", "swap", s["entry_id"], s["moved_student_id"], s["weekday"], s["to"]["start"], s["to"]["coach"],
-                                                         parts=s.get("dates") or []), "kind": "waiting_swap", "cause": "decision", "title": s["summary"], "why": (s.get("why") or [""])[0],
+        out.append({"id": s["swap_id"], "tick": ticks.make("WT", "swap", s["entry_id"], s["moved_student_id"], s["weekday"], s["to"]["start"], s["to"]["coach"]), "kind": "waiting_swap", "cause": "decision", "title": s["summary"], "why": (s.get("why") or [""])[0],
                     "student_id": s["student_id"], "student_name": s["student_name"], "date": (s.get("dates") or [None])[0],
                     "recommended": None, "alternatives": [], "levers": [], "messages": [m["text"] for m in s.get("messages", [])][:2]})
     return out, None
@@ -340,13 +339,15 @@ def board(month: Optional[str], compute: bool = False) -> Dict[str, Any]:
     m = ac._m()
     month = m._validate_issue_month(month)
     with version_snapshot():
-        base = ac.apply_ticks(ac._action_center(month, compute, keep_plans=True))
+        everything = ac._action_center(month, compute, keep_plans=True)
+        base = ac.apply_ticks(everything)
     version = int(base.get("version") or _version())
     today = clock.today()
     today_s, week_end = today.isoformat(), (today + timedelta(days=WEEK_DAYS)).isoformat()
 
     items = [i for i in base["items"] if i.get("category") != "BREAK_RESUME_DUE"]   # shown as Student changes tickets
-    short = {i["student_id"]: int(i["needed"]) for i in items if i["kind"] == "missing" and i.get("level") != "Level not set"
+    # ticked students too: the joint plan is made once per schedule version, and "Show again" does not change that
+    short = {i["student_id"]: int(i["needed"]) for i in everything["items"] if i["kind"] == "missing" and i.get("level") != "Level not set"
              and i.get("batch_type") and int(i.get("needed") or 0) > 0}
     status = "none"
     if short and _month_is_open(month, today):

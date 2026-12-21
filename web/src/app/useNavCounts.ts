@@ -15,6 +15,8 @@ type Counts = Partial<Record<BadgeKey, number>>;
  */
 let counts: Counts = {};
 let loadedAt = 0;
+/** The number the open Action Center page counted itself: it wins over the server's kept one until the page closes. */
+let page: { month: string; n: number } | null = null;
 let inflight: Promise<void> | null = null;
 const subscribers = new Set<(c: Counts) => void>();
 
@@ -25,7 +27,7 @@ function load(force = false) {
   inflight = apiFetch<{ counts: Counts }>(`/api/nav-counts?month=${month}`)
     .then((r) => {
       if (month !== screenMonth()) return;   // another month came on screen meanwhile: asked again below
-      counts = r.counts || {};
+      counts = { ...r.counts, ...(page?.month === month ? { attention: page.n } : {}) };
       loadedAt = Date.now();
       subscribers.forEach((s) => s(counts));
     })
@@ -59,8 +61,9 @@ export function useNavCounts(enabled: boolean): Counts {
 export const refreshNavCounts = () => void load(true);
 
 /** The Action Center page just counted its own open problems: the badge shows the same number at once. */
-export function reportOpenProblems(month: string, n: number) {
-  if (month !== screenMonth() || counts.attention === n) return;
+export function reportOpenProblems(month: string, n: number | null) {
+  page = n === null ? null : { month, n };
+  if (n === null || month !== screenMonth() || counts.attention === n) return;
   counts = { ...counts, attention: n };
   subscribers.forEach((s) => s(counts));
 }
@@ -68,6 +71,7 @@ export function reportOpenProblems(month: string, n: number) {
 /** Signed out or another account signed in: never show the previous account's badges. */
 export function resetNavCounts() {
   counts = {};
+  page = null;
   loadedAt = 0;
   subscribers.forEach((s) => s(counts));
 }

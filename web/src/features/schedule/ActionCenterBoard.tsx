@@ -205,6 +205,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
   useEffect(() => {
     if (typeof openHere === 'number' && clashes?.month === month) reportOpenProblems(month, openHere + clashes.n);
   }, [openHere, clashes, month]);
+  useEffect(() => () => reportOpenProblems(month, null), [month]);
 
   // Owner Q90: repairs that only add classes apply by themselves (the worker does it after changes; also on opening)
   useEffect(() => {

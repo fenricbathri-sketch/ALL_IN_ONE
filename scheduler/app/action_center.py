@@ -12,6 +12,7 @@ Action Center API: one list of everything that needs the admin, most important f
   GET  /api/action-center/student/{id}/week      a student's week: free hours, classes, suggested classes, free seats
   GET  /api/action-center/coach/{name}/week      a coach's week: classes and free hours
 """
+import re
 import uuid
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -472,8 +473,12 @@ def _issue_tick(group: List[Dict[str, Any]]) -> Dict[str, Any]:
     """All dates of one problem of one coach / student are one tick; a new date or a changed text shows the card again."""
     from app import ticks
     g = group[0]
-    # the text of a removed coach counts the classes still ahead: it changes every week without any news
-    text = (lambda i: "") if g.get("category") == "COACH_INACTIVE" else (lambda i: ticks.short_hash(i.get("message") or ""))
+
+    def text(i: Dict[str, Any]) -> str:
+        if g.get("category") in ("COACH_INACTIVE", "INACTIVE_STUDENT_SCHEDULED"):
+            return ""                                 # counts the classes still ahead: it changes every week without any news
+        # who else could take it follows the other coaches' classes, not this problem
+        return ticks.short_hash(re.split(r"\. (?:Suggested listed coaches:|No listed coach is free|Kept as generated)", str(i.get("message") or ""))[0])
     return ticks.make("AC", "issue", g.get("category"), g.get("coach"), g.get("student_id"), parts=[f"{i['id']}#{text(i)}" for i in group])
 
 
@@ -496,7 +501,9 @@ def open_count(month: Optional[str]) -> Dict[str, Any]:
     from app.storage.database import version_snapshot
     with version_snapshot():
         base = _action_center(month, warm=False)
-    return {"month": base["month"], "open_problems": sum(1 for it in apply_ticks(base)["items"] if is_open_problem(it))}
+    # `pending`: plans still being worked out can add batch ideas, so the number may move without a change to the schedule
+    return {"month": base["month"], "open_problems": sum(1 for it in apply_ticks(base)["items"] if is_open_problem(it)),
+            "pending": base["plans"]["pending"]}
 
 
 def _summary(month: str, visible: List[Dict[str, Any]], snoozed: int, required_total: int) -> Dict[str, Any]:

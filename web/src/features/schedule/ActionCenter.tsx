@@ -497,6 +497,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                 </div>
               )}
 
+              <TickedList month={month} items={d.ticked} onChanged={reload} />
               {(d.done_today || []).length > 0 && (
                 <Card>
                   <h3 className="text-sm font-semibold mb-2">Done today</h3>

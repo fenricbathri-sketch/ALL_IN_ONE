@@ -6,11 +6,20 @@ Owner 2026-12-21, step 1 of docs/PLAN_excel_start_2026-12-21.md:
   * an empty vacant-batch card says why nobody fits
 Made-up academies only.
 """
+import pytest
+
 from tests.test_h6_action_center import MONTH, board, by_id, cards, month  # noqa: F401
 from tests.test_h5_events import apply, eff, h5, install, stu, weekly  # noqa: F401
 from tests.test_absolute_v3_rules import api, fresh_db  # noqa: F401
 from tests.test_j3_vacancies import KEY, batch
 from tests.test_j3_vacancies import board as vacant
+
+
+@pytest.fixture(autouse=True)
+def no_grace(monkeypatch):
+    """A tick younger than two minutes is never dropped (a slow read could take it for an old one); the tests do not wait."""
+    from app import ticks
+    monkeypatch.setattr(ticks, "GRACE_S", 0)
 
 
 def tick(api, card, ok=200, month=MONTH, **kw):
@@ -69,6 +78,54 @@ def test_a_ticked_card_stays_away_on_the_next_day_and_comes_back_with_news(month
                           "subtype": "manual", "reason": "test"}]).status_code == 200
     b = board(month)
     assert by_id(b, p1["id"])["needed"] == p1["needed"] + 1 and not b["ticked"]
+
+
+def test_a_fresh_tick_is_not_dropped_by_a_read_that_began_before_it(month, monkeypatch):
+    from app import ticks
+    monkeypatch.setattr(ticks, "GRACE_S", 120)
+    new = ticks.make("AC", "missing", "P1", facts=("new",))
+    ticks.save(MONTH, new, "ticked just now")
+    shown, _ = ticks.split(MONTH, [{"tick": dict(new, facts="old")}], "AC")
+    assert len(shown) == 1 and new["key"] in ticks.load(MONTH)
+    assert ticks.split(MONTH, [{"tick": new}], "AC")[0] == []
+
+
+def test_texts_that_change_by_themselves_never_bring_a_card_back():
+    from app.action_center import _issue_tick
+    def t(cat, msg):
+        return _issue_tick([{"id": "X", "category": cat, "coach": "C", "message": msg}])
+    text = "Tuesday 06:00 PM class with C (3, 10 Mar): C is not listed for Level 3"
+    tail = ". Kept as generated; fix it through the exception flow."
+    plain = t("COACH_NOT_QUALIFIED", text + tail)
+    assert plain == t("COACH_NOT_QUALIFIED", text + ". Suggested listed coaches: D (free for 3 of 4)" + tail)
+    assert plain == t("COACH_NOT_QUALIFIED", text + ". No listed coach is free at that time" + tail)
+    assert plain != t("COACH_NOT_QUALIFIED", text.replace("10 Mar", "10, 17 Mar") + tail), "another date is news"
+    assert t("INACTIVE_STUDENT_SCHEDULED", "still in 4 upcoming class(es)") == t("INACTIVE_STUDENT_SCHEDULED", "still in 3 upcoming class(es)")
+
+
+def test_a_ticked_waiting_list_offer_stays_away_when_its_dates_move_on(month, monkeypatch):
+    from app.engine_v2 import waiting
+    offer = {"offer_id": "OFF_1", "entry_id": "E1", "student_id": "S3", "student_name": "Student S3", "weekday": "Tuesday", "start": "19:00",
+             "coach": "COACH ALPHA", "summary": "Offer S3 the free seat", "dates": ["2030-03-12", "2030-03-19"]}
+    monkeypatch.setattr(waiting, "waiting_board", lambda m: {"offers": [offer], "swaps": []})
+    b = board(month)
+    n = count(month)
+    card = cards(b, "waiting")[0]
+    tick(month, card)
+    assert not cards(board(month), "waiting") and count(month) == n
+    offer.update(offer_id="OFF_2", dates=["2030-03-19", "2030-03-26"])
+    assert not cards(board(month), "waiting"), "a class day has passed, the seat is the same"
+    offer.update(start="18:00")
+    assert len(cards(board(month), "waiting")) == 1, "another time is another offer"
+
+
+def test_a_ticked_student_stays_in_the_joint_plan(month, monkeypatch):
+    from app.engine_v2 import action_center as A
+    tick(month, by_id(board(month), "MISSING-N1"))
+    asked = {}
+    monkeypatch.setattr(A, "request_together", lambda m, v, needs: asked.update(needs) or "queued")
+    board(month)
+    assert "N1" in asked, "Show again finds the plan ready"
 
 
 def test_every_card_can_be_ticked_and_only_its_own_problem_goes(month):
