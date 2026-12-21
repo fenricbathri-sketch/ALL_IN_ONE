@@ -14,6 +14,7 @@ const STUDENT_FIELDS = [
   'chesscom_username', 'lichess_username', 'joining_date',
   'fide_classical_id', 'fide_classical', 'fide_rapid_id', 'fide_rapid', 'fide_blitz_id', 'fide_blitz',
   'name_keep_exact', 'start_date', 'standing_exceptions', 'linked_student_id', 'notes', 'region_timezone', 'clevermate_credit',
+  'monthly_classes',
 ];
 const COACH_FIELDS = [
   'engine_key', 'monthly_min', 'monthly_max', 'daily_caps', 'general_availability', 'preferred_availability',

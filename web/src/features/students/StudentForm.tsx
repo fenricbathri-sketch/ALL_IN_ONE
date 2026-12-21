@@ -65,6 +65,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     fide_blitz: editing?.fide_blitz != null ? String(editing.fide_blitz) : '',
     region_timezone: editing?.region_timezone || academyZone(),
     credit: '',
+    monthly_classes: editing?.monthly_classes != null ? String(editing.monthly_classes) : '',
     joining_date: editing?.joining_date || getTodayString(),
     start_date: editing?.start_date || '',
     standing: (editing?.standing_exceptions || []).join('\n'),
@@ -118,6 +119,9 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
   const fitting = levelForRating(config?.levels || [], ratings.length ? Math.max(...ratings) : null);
   const morningOn = Boolean(config?.morning.enabled);
   const oneOnOne = types.list.find((b) => b.one_on_one);
+  // What an empty "Monthly classes" box means: the batch type's number, else the academy's
+  const typeQuota = config?.batch_types.find((b) => b.code === f.batch_type);
+  const usual = config && (typeQuota?.monthly_quota ? { count: typeQuota.monthly_quota, from: typeQuota.name } : { count: config.scheduling.monthly_quota, from: 'the academy' });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,6 +133,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     if (!name) local.full_name = 'Enter the student’s name.';
     if (!f.level) local.level = 'Choose the level.';
     if (!f.batch_type) local.batch_type = `Choose ${batchTypeChoice(types.list)}.`;
+    if (f.monthly_classes && !(Number(f.monthly_classes) >= 1 && Number(f.monthly_classes) <= 31)) local.monthly_classes = 'A number from 1 to 31, or leave it empty.';
     if (!availability || !Object.values(availability).some((w: [string, string][]) => w.length > 0)) local.availability = 'Set at least one day with a time window.';
     if (chesscom && !USERNAME_PATTERN.test(chesscom)) local.chesscom_username = 'Letters, numbers, "_" and "-" (2–30).';
     if (lichess && !USERNAME_PATTERN.test(lichess)) local.lichess_username = 'Letters, numbers, "_" and "-" (2–30).';
@@ -163,6 +168,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       ...(creditLoaded && f.credit.trim() !== creditOriginal ? { clevermate_credit: f.credit.trim() } : {}),
       standing_exceptions: f.standing.split('\n').map((x) => x.trim()).filter(Boolean),
       linked_student_id: f.linked,
+      monthly_classes: f.monthly_classes ? Number(f.monthly_classes) : null,
     };
     setBusy(true);
     try {
@@ -246,8 +252,10 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
               {types.all.filter((b) => b.active !== false || b.code === f.batch_type).map((b) => <option key={b.code} value={b.code}>{b.name} ({batchSizeText(b)})</option>)}
             </Select>
           </Field>
-          <Field label="Monthly classes" hint="Set for the whole academy in Academy Configuration">
-            <Input value={config ? `${config.scheduling.monthly_quota} a month` : '—'} readOnly aria-label="Monthly classes" />
+          <Field label="Monthly classes" htmlFor="sf-mc" error={errors.monthly_classes}
+            hint={f.monthly_classes ? 'Only for this student. A month already built changes at its next Build.' : usual ? `Empty = ${usual.count}, the number of ${usual.from}` : 'Empty = the number in Settings'}>
+            <Input id="sf-mc" inputMode="numeric" maxLength={2} value={f.monthly_classes} placeholder={usual ? String(usual.count) : ''} invalid={!!errors.monthly_classes}
+              onChange={(e) => set('monthly_classes', e.target.value.replace(/\D/g, ''))} />
           </Field>
         </div>
         {(() => {

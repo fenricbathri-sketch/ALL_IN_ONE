@@ -281,7 +281,7 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
         </ChartCard>
       )}
       <Card>
-        <CardHeader title={`Quota for ${month}`} subtitle="Normally set by the schedule; a value set here overrides it for this month only." />
+        <CardHeader title={`Quota for ${month}`} subtitle="Normally set by the schedule; a value set here overrides it for this month only. For every month, change Monthly classes on the student’s page." />
         <div className="flex gap-2 items-end">
           <Field label="Classes this month" htmlFor="q-val">
             <Input id="q-val" type="number" min={0} max={200} value={quota} onChange={(e) => setQuota(e.target.value)} className="w-28" placeholder="Enter quota" />

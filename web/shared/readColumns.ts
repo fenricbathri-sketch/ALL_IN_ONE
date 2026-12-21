@@ -5,7 +5,7 @@
 
 /** Students page: every column the page shows or edits. */
 export const STUDENT_COLUMNS =
-  'id, full_name, chesscom_username, lichess_username, joining_date, level, assigned_coach_id, status, left_at, left_by, created_by, created_at, updated_by, updated_at, student_code, batch_type, availability, time_preference, preferred_coach_id, batch_id, fide_classical_id, fide_classical, fide_rapid_id, fide_rapid, fide_blitz_id, fide_blitz, region_timezone, previous_codes, left_on, name_keep_exact, start_date, standing_exceptions, linked_student_id, level_unresolved';
+  'id, full_name, chesscom_username, lichess_username, joining_date, level, assigned_coach_id, status, left_at, left_by, created_by, created_at, updated_by, updated_at, student_code, batch_type, availability, time_preference, preferred_coach_id, batch_id, fide_classical_id, fide_classical, fide_rapid_id, fide_rapid, fide_blitz_id, fide_blitz, region_timezone, previous_codes, left_on, name_keep_exact, start_date, standing_exceptions, linked_student_id, level_unresolved, monthly_classes';
 
 /**
  * Student pickers and name lookups (Weekly reports, class log form): who the student is, nothing more — the fields

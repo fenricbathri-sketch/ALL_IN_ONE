@@ -8,7 +8,7 @@ history request (`docs/features/06_student_lifecycle_and_fide.md`, prompt.md req
 > internally (S ↔ L at the views); morning / tournament / quota settings are one row `academy_settings`; availability is
 > JSON on `students` / `coach_scheduling` (no `student_availability` / `coach_availability` tables); the engine reads its
 > configuration from the view `scheduler.clevermate_config` (no push from web/server, so `server/core/engineConfig.ts`
-> is not needed); no per-student quota column (the academy quota is used).
+> is not needed); a student's own monthly number is optional (`students.monthly_classes`, since 2026-12-21), else the batch type's, else the academy's.
 >
 > **Changes made while building Steps 2–3:** the month lifecycle needs only `schedule_months` + `change_marker` /
 > `exception_id` on `class_sessions` (the engine's Finalized flag is the lock; `tournament_id`, `is_compensation` etc.

@@ -25,6 +25,9 @@ class StudentModel(BaseModel):
     breaks: Optional[List[Dict[str, Any]]] = Field(None, description="Breaks (start, end, status, resumed_on, applied_on)")
     schedule_prefs: Optional[Dict[str, Any]] = Field(None, description="Preferred times (H2: ranked starts, strictness, temporary changes)")
     required_classes: int = Field(..., ge=0, description="Number of required classes")
+    # The student's own number (their page); None = required_classes came from Settings. An own number is always exact,
+    # also when the academy counts by usual weekdays (owner 2026-12-21)
+    own_monthly_classes: Optional[int] = Field(None, exclude_if=lambda v: v is None, description="The student's own classes a month")
     
     mon_pref: Optional[str] = Field("No Preference", description="Monday Preference")
     tue_pref: Optional[str] = Field("No Preference", description="Tuesday Preference")

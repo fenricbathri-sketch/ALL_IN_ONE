@@ -207,6 +207,8 @@ export interface Student {
   standing_exceptions?: string[];
   linked_student_id?: string | null;
   level_unresolved?: boolean;
+  /** Own classes a month; null = the batch type's number, then the academy's. */
+  monthly_classes?: number | null;
 }
 
 export interface CoachDirectoryEntry {

@@ -563,12 +563,15 @@ def _run_engine(
                 _split_oversized_tournaments(projected, coaches, config)
                 _split_oversized_regular(projected, coaches, config, patterns, derived_hours)
                 merges.extend(_merge_small(projected, coaches, config, derived_hours, month, student_map))
+            own_ids = [] if fixed_quota else [sid for sid in recurring_ids if sid in student_map and student_map[sid].own_monthly_classes]
             if fixed_quota:
                 topups[month] = _fit_recurring_to_quota(projected, recurring_ids, student_map, trim=not keep_timetable)
             elif clevermate and config.move_classes_of_closed_days:
                 closed = [d for d in m_dates if weekly_day_off(d.strftime("%A"), config)]
                 moved = {sid: len(recurring_dates(patterns[sid].keys(), closed)) for sid in recurring_ids if closed and sid in student_map}
-                topups[month] = {sid: n for sid, n in moved.items() if n}
+                topups[month] = {sid: n for sid, n in moved.items() if n and sid not in own_ids}
+            if own_ids:                                     # the academy counts by weekdays, these students have their own number
+                topups[month] = {**(topups.get(month) or {}), **_fit_recurring_to_quota(projected, own_ids, student_map, trim=not keep_timetable)}
             existing.extend(projected)
     _flag_recurring_coaches(existing, coaches)
     any_protected = any(p for _, _, p in segments)
@@ -701,7 +704,7 @@ def _run_engine(
             elif res.get("reason"):
                 tracker.record_failure_reason(sid, res["reason"])
         elif kind in ("recurring", "reschedule"):
-            if fixed_quota:
+            if fixed_quota or (kind == "recurring" and s.own_monthly_classes):
                 generated_months = sum(1 for _, _, p in segments if not p)
                 tracker.set_required_classes(sid, (s.required_classes if any_protected else 0) + s.required_classes * generated_months)
             else:

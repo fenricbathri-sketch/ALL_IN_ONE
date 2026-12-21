@@ -214,7 +214,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
 | M8.01 | Student scheduling fields: next free student code, level, batch type, classes / month, region / timezone, preferred coach, standing exceptions, linked student (shared Individual), mid-month start date, active, notes | Students form: level, batch type, preferred coach, batch, standing exceptions, linked student, start date, FIDE, keep-exact | ✅ | 4 |
-| M8.02 | More than 12 classes / month needs a written reason | Owner decision: the quota is 12 for every student and is not edited per student (DECISIONS 2026-11-16), so no per-student number can be raised; classes beyond 12 are flagged "over quota" (N2) | ✅ | F |
+| M8.02 | More than 12 classes / month needs a written reason | Owner 2026-12-21: a student can have an own number (1–31) on the student page, audited (before: 12 for every student, DECISIONS 2026-11-16); classes beyond 12 are flagged "over quota" (N2) | ✅ | F |
 | M8.03 | "Explicit morning availability" | Time preference Morning on the Students form | ✅ | 4 |
 | M8.04 | Per-weekday availability: ON / OFF + from–to | Per-weekday availability on the Students form | ✅ | 4 |
 | M8.05 | Availability presets with Mon–Fri / Mon–Sat buttons, copy a day to Mon–Fri, several windows per day, remove a window (Legacy Scheduler's coach form) | AvailabilityEditor with presets from the hours, on the Students and Coaches forms | ✅ | 4 |

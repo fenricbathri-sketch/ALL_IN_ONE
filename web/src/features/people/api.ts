@@ -67,6 +67,8 @@ export interface StudentFields {
   standing_exceptions?: string[];
   linked_student_id?: string | null;
   notes?: string | null;
+  /** Own classes a month (1–31); null = the batch type's number, then the academy's. */
+  monthly_classes?: number | null;
 }
 
 export const createStudent = (f: StudentFields) => apiFetch<{ id: string; student_code: string }>('/api/students', { method: 'POST', body: f });

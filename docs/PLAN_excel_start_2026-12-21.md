@@ -1,6 +1,6 @@
 # Start from Excel, own class count per student, vacant batches, badge: what I understood
 
-Written 2026-12-21 for the owner's approval. All questions answered the same day (section 8). **Step 1 is built (2026-12-21), with the tick box the owner added; the rest is not.** Sample file: `docs/samples/Academy_Excel_Sample.xlsx`.
+Written 2026-12-21 for the owner's approval. All questions answered the same day (section 8). **Steps 1 and 2 are built (2026-12-21), step 1 with the tick box the owner added; the rest is not.** Sample file: `docs/samples/Academy_Excel_Sample.xlsx`.
 
 ## 1. The whole idea in one picture
 

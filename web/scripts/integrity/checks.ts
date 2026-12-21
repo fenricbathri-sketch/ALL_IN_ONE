@@ -197,14 +197,15 @@ export const CHECKS: Check[] = [
   {
     id: 'quota_over_plan', area: 'Quota & attendance', severity: 'violation',
     title: 'A student is planned for more classes in a month than the quota (make-up "C" classes replace a missed one and are not extra)',
-    sql: `select coalesce(st.student_code, st.id::text) || ' · ' || s.month || ' · ' || count(*) || ' planned, quota ' || coalesce(max(q.quota), max(cfg.monthly_quota)) as row
+    sql: `select coalesce(st.student_code, st.id::text) || ' · ' || s.month || ' · ' || count(*) || ' planned, quota ' || coalesce(max(q.quota), max(st.monthly_classes), max(bt.monthly_quota), max(cfg.monthly_quota)) as row
           from public.class_session_students x join ${LIVE} on s.id = x.session_id and s.status = 'scheduled'
           join public.students st on st.id = x.student_id
+          left join public.academy_batch_types bt on bt.code = st.batch_type
           cross join (select monthly_quota from public.academy_settings where id = 1) cfg
           left join public.monthly_quotas q on q.student_id = x.student_id and q.month = s.month
           where x.compensation is null
           group by st.id, st.student_code, s.month
-          having count(*) > coalesce(max(q.quota), max(cfg.monthly_quota))`,
+          having count(*) > coalesce(max(q.quota), max(st.monthly_classes), max(bt.monthly_quota), max(cfg.monthly_quota))`,
   },
   {
     id: 'double_deduction', area: 'Quota & attendance', severity: 'violation',
@@ -231,10 +232,11 @@ export const CHECKS: Check[] = [
     title: 'Students who attended more classes than the quota (accepted and flagged "over quota" — owner rule)',
     sql: `select coalesce(st.student_code, st.id::text) || ' · ' || a.month || ' · ' || count(*) || ' attended' as row
           from public.attendance_records a join public.students st on st.id = a.student_id
+          left join public.academy_batch_types bt on bt.code = st.batch_type
           cross join (select monthly_quota from public.academy_settings where id = 1) cfg
           left join public.monthly_quotas q on q.student_id = a.student_id and q.month = a.month
           where a.status = 'active'
-          group by st.id, st.student_code, a.month having count(*) > coalesce(max(q.quota), max(cfg.monthly_quota))`,
+          group by st.id, st.student_code, a.month having count(*) > coalesce(max(q.quota), max(st.monthly_classes), max(bt.monthly_quota), max(cfg.monthly_quota))`,
   },
 
   // ───────────────────────────── People and one ID ─────────────────────────────
