@@ -31,8 +31,10 @@ MAX_OTHERS = MAX_TOTAL - MAX_OWN            # owner answer D: up to 6 with the o
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 RULE_WARNINGS = {
     "day_not_picked": "{first} did not pick {weekday}s: ask the family first",
+    "time_not_picked": "{first} did not pick this time on {weekday}s: ask the family first",
     "level_apart": "One level apart: needs your OK",
 }
+ANY_TIME = ("05:00", "23:00")               # 'time not picked': the coaches' own hours decide (only the academy's start times count)
 _CACHE: Dict[tuple, Dict[str, Any]] = {}
 _CACHE_LOCK = threading.Lock()
 _WARMING: set = set()                       # (month, version) being worked out in the background
@@ -251,16 +253,36 @@ def suggestions_for(month: str, student: Dict[str, Any], need: int, eff: Dict[st
     return out
 
 
-def _compute(month: str, student: Dict[str, Any], need: int, eff: Dict[str, Any], required: Optional[int]) -> Dict[str, Any]:
+def _open_units(ctx: Any, rejections: Dict[str, int], attempts: Optional[Dict[str, list]] = None) -> List[Dict[str, Any]]:
+    """The engine's single-class options without those on a holiday or on the coach's leave (the option builder checks that for new
+    classes only: a class still in the schedule on such a day kept offering its free seat; review 2026-12-21)."""
+    from app.engine.closures import coach_closed
     from app.engine.option_builder import gather_units
-    from app.engine.suggestion_engine import ENGINE_SETTINGS, _PlanContext
+    from app.engine.suggestion_engine import ENGINE_SETTINGS
+    return [u for u in gather_units(ctx, ENGINE_SETTINGS, rejections, attempts) if not coach_closed(u["date"], u.get("coach_id"), ctx.cfg)]
+
+
+def _nearest_first(units: List[Dict[str, Any]], ctx: Any) -> List[Dict[str, Any]]:
+    """For 'time not picked': a free seat first, then the time closest to the times the student did pick (a student who picked
+    evenings is offered 8 PM, not 9 AM)."""
+    from app.engine.time_utils import parse_time_to_minutes
+    own = sorted({parse_time_to_minutes(t) for d in WEEKDAYS for t in ctx.day_starts(d)})
+
+    def key(u: Dict[str, Any]) -> tuple:
+        t = parse_time_to_minutes(u.get("start_time"))
+        return (1 if u.get("is_new_slot") else 0, min((abs(t - o) for o in own), default=0), t)
+    return sorted(units, key=key)
+
+
+def _compute(month: str, student: Dict[str, Any], need: int, eff: Dict[str, Any], required: Optional[int]) -> Dict[str, Any]:
+    from app.engine.suggestion_engine import _PlanContext
     classes = eff.get("scheduled_classes", [])
     ctx = _PlanContext(student, classes, month)
     own = ctx.existing_coach
     first = _first(student)
     rejections: Dict[str, int] = defaultdict(int)
     attempts: Dict[str, list] = defaultdict(list)
-    units = gather_units(ctx, ENGINE_SETTINGS, rejections, attempts)
+    units = _open_units(ctx, rejections, attempts)
     taken = set(ctx.student_dates)
     exact = _distinct([u for u in units if not u.get("requires_confirmation")], taken)
     apart = _distinct([u for u in units if u.get("requires_confirmation")], taken)
@@ -272,13 +294,25 @@ def _compute(month: str, student: Dict[str, Any], need: int, eff: Dict[str, Any]
         if wide is not None:
             wctx = _PlanContext(wide, classes, month)
             wctx.existing_coach = own
-            more = [u for u in gather_units(wctx, ENGINE_SETTINGS, defaultdict(int)) if u.get("day") not in own_days
+            more = [u for u in _open_units(wctx, defaultdict(int)) if u.get("day") not in own_days
                     and u.get("day") != "Sunday" and not u.get("requires_confirmation")]
             items += [_view(u, ctx, own, "day_not_picked", first)
                       for u in _pick(_distinct(more, taken), wctx, own, MAX_TOTAL - len(items), _own_left(items), _others_left(items))]
     if len(items) < MAX_TOTAL and apart:
         items += [_view(u, ctx, own, "level_apart", first)
                   for u in _pick(apart, ctx, own, MAX_TOTAL - len(items), _own_left(items), _others_left(items))]
+    if len(items) < MAX_TOTAL:
+        # Owner 2026-12-21 (live January 2027, a Sunday-only student had none): every problem gets suggestions. Last, the coaches'
+        # free times Monday–Saturday at any time (not only the student's), each with a warning; never a date already offered.
+        from app.engine.compensation_request import with_windows
+        anytime = with_windows(student, {d: [ANY_TIME] for d in WEEKDAYS[:6]})
+        actx = _PlanContext(anytime, classes, month)
+        actx.existing_coach = own
+        offered = taken | {i["date"] for i in items}
+        late = [u for u in _open_units(actx, defaultdict(int)) if u.get("day") != "Sunday"
+                and not u.get("requires_confirmation")]
+        items += [_view(u, ctx, own, "time_not_picked", first)
+                  for u in _pick(_distinct(_nearest_first(late, ctx), offered), actx, own, MAX_TOTAL - len(items), _own_left(items), _others_left(items))]
 
     scheduled = len(taken)
     reasons = _day_reasons(student, ctx, exact + apart, attempts, scheduled, int(required or scheduled + need))

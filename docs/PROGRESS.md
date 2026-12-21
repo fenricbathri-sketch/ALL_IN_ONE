@@ -1,6 +1,22 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Coach balance (first share 20 %) + suggestions for every problem · 2026-12-21
+
+- **Cause (live January 2027, read-only copy):** the first wave was 5 classes and the next one starts at 80 %, which nobody reaches
+  in a quiet academy, so the priority line gave the top coaches everything (coaches 7–46 %).
+- **Engine:** every coach's first share = 20 % of their class times or their monthly minimum (`coach_load.FIRST_SHARE_PERCENT`); v1
+  keeps 5. Engine v2: a second answer whose start answer leaves the share out, when a student is below what they could get; kept only
+  when better by the solver's measure (`place.solve_new_students`, `cpsat.greedy(share=False)`, `MonthModel.coach_light`).
+- **Measured:** live January copy 7–46 % → 19–35 %, one-student classes 221 → 205, same 14 short students. Made-up academies:
+  fewer classes missing in four of five, fully placed main 69 → 67 / mixed 42 → 45. KPI v2 949 → 1019 classes, with no class 3 → 4. Details and
+  roadmap: `docs/PLAN_coach_balance_2026-12-21.md`, decisions 2026-12-21.
+- **Suggestions:** last group `time_not_picked` (coaches' free times Mon–Sat at any time, warned); a Sunday-only student had none.
+- **Tests:** `test_coach_waves_and_packing.py` test_2b + test_2c (second answer kept only when better, tie keeps the share, never twice
+  with second answers off), test_8/test_9 adjusted, `test_action_center_suggestions.py` new test. Golden snapshot and KPI baseline
+  re-recorded (owner's full power). Open: question 121 (same people with two coach rows?).
+- **After deploy:** the owner rebuilds January; 30 active "Fix all" adds stay unless undone first.
+
 ## Use every coach + Action Center suggestions + two classes a day · 2026-12-20 · **committed 2026-12-21**
 
 - **Two classes on one day (bug, live December: 26 student-days):** Build now sets aside earlier changes that clash with the new plan

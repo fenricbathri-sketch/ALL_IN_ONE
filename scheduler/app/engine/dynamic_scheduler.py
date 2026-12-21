@@ -720,7 +720,7 @@ def place_new_students(
     """
     config = config if config is not None else active_config()
     state = PlacementState(list(existing_classes or []), config)
-    rules = NewPlacementCoachRules(coaches, config, derived_availability)
+    rules = NewPlacementCoachRules(coaches, config, derived_availability, share_percent=0)   # v1: the old first wave (coach_load.py)
     placer = NewStudentPlacer(state, rules, config)
     results: Dict[str, Dict[str, Any]] = {}
     todo: List[Tuple[StudentModel, int, List[date]]] = []

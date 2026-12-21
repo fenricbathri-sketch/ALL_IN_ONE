@@ -347,7 +347,7 @@ export interface ClassSuggestion {
   ref: string; date: string; weekday: string; time: string; when: string; coach: string; coach_label: string; own_coach: boolean;
   action: 'join' | 'new'; seats_before: number; seats_after: number; capacity: number; seats: string;
   /** null = keeps every rule; otherwise the rule it bends, with `warning` naming it. */
-  rule: 'day_not_picked' | 'level_apart' | null; warning: string | null;
+  rule: 'day_not_picked' | 'time_not_picked' | 'level_apart' | null; warning: string | null;
 }
 /** Why the student is short, day by day: their own days are used up, or every coach is full / nobody works then. */
 export interface DayReasons {

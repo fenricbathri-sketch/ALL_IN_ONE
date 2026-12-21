@@ -7,7 +7,9 @@ class times = the academy's start times inside the coach's hours, one class afte
               limit a week, without holidays, the coach's leave and Sundays kept for tournaments; never more than their monthly maximum
 
 New classes go to coaches in waves. Inside a wave the place in the level's list decides, so the owner's order still counts:
-  START        almost no classes yet (under 5): a coach who was just added is used at once, wherever they are in the list
+  START        under their first share: 20 % of their class times (at least 5 classes; their monthly minimum when that is more).
+               Every coach who can take the class gets that share before anybody gets more, wherever they are in the list
+               (owner 2026-12-21: with only 5, coaches at the end of the list stayed under 10 % while the top had 46 %)
   UNDER_80     the baseline: no coach is held back for being busy before 80 %
   UNDER_85, UNDER_90   one step of 5 % after the other
   UNDER_100    the rest of the hours
@@ -27,6 +29,7 @@ from app.config import batch_type_config, canonical_coach_name, get_coach_schedu
 START, UNDER_80, UNDER_85, UNDER_90, UNDER_100, FULL, LAST_RESORT = range(7)
 STEPS = ((80, UNDER_80), (85, UNDER_85), (90, UNDER_90), (100, UNDER_100))      # (below this percentage, the wave)
 LIGHT_COACH_CLASSES = 5                                                         # fewer than this is "almost no classes"
+FIRST_SHARE_PERCENT = 20       # every coach's first share of their class times, asked before anybody gets more (owner 2026-12-21)
 
 # A student has one main coach. What the main coach cannot take goes to ONE other coach, never a third (owner, 2026-12-20), for at most
 # the batch type's "most classes a second coach may give" (Settings → Batch types; the standard: Individual no limit, Squad 2, Group 3).
@@ -106,23 +109,24 @@ class MonthLoad:
 class Loads:
     """CoachLoad per month, for callers that plan more than one."""
 
-    def __init__(self, config: Any, coaches: Iterable[Any] = ()):
-        self.config, self.coaches = config, list(coaches)
+    def __init__(self, config: Any, coaches: Iterable[Any] = (), share_percent: Optional[int] = None):
+        self.config, self.coaches, self.share_percent = config, list(coaches), share_percent
         self._months: Dict[str, "CoachLoad"] = {}
 
     def __call__(self, month: str) -> "CoachLoad":
         key = str(month)[:7]
         if key not in self._months:
-            self._months[key] = CoachLoad(self.config, key, self.coaches)
+            self._months[key] = CoachLoad(self.config, key, self.coaches, self.share_percent)
         return self._months[key]
 
 
 class CoachLoad:
     """The coaches' class times in one month, worked out once per coach. Make one per build or request: later changes are not seen."""
 
-    def __init__(self, config: Any, month: str, coaches: Iterable[Any] = ()):
-        """coaches: the coach records (model or dict); only their weekly limit is read, everything else is in the configuration."""
-        self.config, self.month = config, str(month)[:7]
+    def __init__(self, config: Any, month: str, coaches: Iterable[Any] = (), share_percent: Optional[int] = None):
+        """coaches: the coach records (model or dict); only their weekly limit is read, everything else is in the configuration.
+        share_percent: the first share (None = FIRST_SHARE_PERCENT; 0 = the old first wave of LIGHT_COACH_CLASSES, engine v1)."""
+        self.config, self.month, self.share_percent = config, str(month)[:7], share_percent
         get = lambda c, k: c.get(k) if isinstance(c, dict) else getattr(c, k, None)
         self.week_max = {canonical_coach_name(get(c, "coach_name")): int(get(c, "max_per_week")) for c in coaches if get(c, "max_per_week")}
         self._slots: Dict[str, Optional[int]] = {}
@@ -174,10 +178,20 @@ class CoachLoad:
         slots = self.slots(coach)
         return round(100 * classes / slots) if slots else None
 
-    def first_classes(self, coach: str) -> int:
-        """The classes a coach gets before anybody else (wave START)."""
+    def first_classes(self, coach: str, share: bool = True) -> int:
+        """The classes a coach gets before anybody else (wave START): their first share (owner 2026-12-21) = 20 % of their class
+        times, at least LIGHT_COACH_CLASSES, their monthly minimum when that is more; never more than their class times.
+        Live January 2027 had 5: every coach left the first wave with one student, nobody reached 80 %, so the top of the list
+        took every later class (the last coaches had 7-8 of 100); with the share every coach got 19–35.
+        share=False: the old first wave (LIGHT_COACH_CLASSES), which Engine v2's second start answer uses (solver/cpsat.py)."""
         slots = self.slots(coach)
-        return LIGHT_COACH_CLASSES if slots is None else min(LIGHT_COACH_CLASSES, slots)
+        pct = (FIRST_SHARE_PERCENT if self.share_percent is None else self.share_percent) if share else 0
+        if slots is None or pct <= 0:     # engine v1 places one student after the other: spreading early cost it classes (KPI 914 -> 876)
+            return LIGHT_COACH_CLASSES if slots is None else min(LIGHT_COACH_CLASSES, slots)
+        limits = get_coach_schedule_limits(canonical_coach_name(coach), self.config)
+        share = max(LIGHT_COACH_CLASSES, math.ceil(pct * slots / 100),
+                    (limits.monthly_min or 0) if limits is not None else 0)
+        return min(share, slots)
 
     def minimum(self, coach: str) -> int:
         """What a coach keeps when classes are merged: their monthly minimum, or a few for one who has none."""

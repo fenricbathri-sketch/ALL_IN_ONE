@@ -139,3 +139,46 @@ def test_a_busy_board_marks_suggestions_pending_then_fills_them_from_the_backgro
     assert not cs.warming(MONTH, board["version"]), "the background job finished"
     again, _ = _card(h5, "D9")
     assert not again.get("suggestions_pending") and again["suggestions"], "the next read takes them from the cache"
+
+
+def test_a_student_whose_times_no_coach_works_still_gets_warned_suggestions_at_the_coaches_times(h5):
+    """Owner 2026-12-21 (live January 2027): a Sunday-only student (9–15) got no suggestion at all, because no coach works 9–15 on
+    a weekday. Every problem gets suggestions: last, the coaches' own free times Monday–Saturday, each with a warning."""
+    d5 = stu("D5", days=["Saturday"], window="07:00-08:00", quota=4)
+    install([d5], [])
+    card, board = _card(h5, "D5")
+    sug = card["suggestions"]
+    assert sug and len(sug) <= 15, "every problem gets suggestions"
+    assert all(s["rule"] == "time_not_picked" and "did not pick this time" in s["warning"] and "ask the family" in s["warning"]
+               for s in sug)
+    assert all(s["weekday"] != "Sunday" for s in sug)
+    assert {"COACH ALPHA", "COACH BETA", "COACH GAMMA"} & {s["coach"] for s in sug} and "COACH DELTA" not in {s["coach"] for s in sug}
+    r = h5.post("/api/v2/action-center/fix", json={"month": MONTH, "student_id": "D5", "ref": sug[0]["ref"], "schedule_version": board["version"]})
+    assert r.status_code == 200, r.text
+    ops = r.json()["ops"]
+    assert len(ops) == 1 and ops[0]["date"] == sug[0]["date"] and ops[0]["coach"] == sug[0]["coach"]
+    # it must really apply (the web's preview is the dry run), not only be offered
+    for dry in (True, False):
+        a = h5.post("/api/exceptions/apply-many", json={"ops": ops, "tag": {"kind": "bulk"}, "dry_run": dry, "user": "t"})
+        assert a.status_code == 200, f"dry_run={dry}: {a.text[:400]}"
+    mine = [c for c in h5.get(f"/api/effective-schedule/{MONTH}").json()["scheduled_classes"] if "D5" in c["student_ids"]]
+    assert [c["date"] for c in mine] == [sug[0]["date"]]
+
+
+def test_a_time_not_picked_is_the_nearest_to_the_students_own_times():
+    """Review 2026-12-21: the earliest time of the coach was offered (9 AM to a student who picked evenings)."""
+    from app.engine_v2.class_suggestions import _distinct, _nearest_first
+    ctx = SimpleNamespace(day_starts=lambda d: ["05:00 PM", "06:00 PM"] if d == "Monday" else [])
+    unit = lambda t, new=True: {"date": "2030-03-05", "coach_id": "A", "start_time": t, "is_new_slot": new}
+    assert _distinct(_nearest_first([unit("09:00 AM"), unit("08:00 PM")], ctx), set())[0]["start_time"] == "08:00 PM"
+    assert _nearest_first([unit("08:00 PM"), unit("09:00 AM", new=False)], ctx)[0]["start_time"] == "09:00 AM", "a free seat first"
+
+
+def test_a_free_seat_on_the_coachs_leave_or_a_holiday_is_not_offered(monkeypatch):
+    """Review 2026-12-21: only new classes were checked; a class still in the schedule on such a day kept offering its seat."""
+    from app.engine import closures, option_builder
+    from app.engine_v2.class_suggestions import _open_units
+    units = [{"date": d, "coach_id": "A", "is_new_slot": False} for d in ("2030-03-05", "2030-03-06")]
+    monkeypatch.setattr(option_builder, "gather_units", lambda *a, **k: list(units))
+    monkeypatch.setattr(closures, "coach_closed", lambda d, coach, cfg=None, extra=None: d == "2030-03-05")
+    assert [u["date"] for u in _open_units(SimpleNamespace(cfg=None), {})] == ["2030-03-06"]

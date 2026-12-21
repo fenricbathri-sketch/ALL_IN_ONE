@@ -2,6 +2,8 @@
 Tests 1–12 for the 2026-12-20 scheduling fixes (web/.fixcheck/HANDOVER.md, Step 4):
   1. Utilisation: daily cap, weekly limit, holidays, coach leave, tournament Sundays, monthly max, no hours -> no %.
   2. Waves: thresholds below/at 5 classes, 80, 85, 90, 100 %, and per-level Last resort.
+ 2b-2c. First share (owner 2026-12-21): 20 % of class times or the monthly minimum; Engine v2's second answer without it in the
+        start answer is kept only when it is better.
   3. New coach last in priority list gets classes when a new class is needed (v1 & v2).
   4. Coach covering all classes beats earlier partial coach (v1 & v2).
   5. When nobody can cover all: highest-share main coach + at most 2 cover coaches -> full quota (v1 & v2).
@@ -154,6 +156,59 @@ def test_2_waves_boundaries_and_level_last_resort():
     # Level 4 is LAST_RESORT at every class count without touching Level 3
     assert load.wave("CW", 0, "Level 4") == LAST_RESORT
     assert load.wave("CW", 19, "Level 4") == LAST_RESORT
+
+
+def test_2b_first_share_is_20_percent_of_class_times_or_the_monthly_minimum():
+    """Owner 2026-12-21 (live January 2027): with a first wave of 5 classes the coaches at the end of every list kept one student
+    (7-8 of 100 class times) while the top had 46. Every coach now stays in the first wave until 20 % of their class times."""
+    import math
+    windows = {d: ["17:00-21:00"] for d in DAYS[:6]}            # 4 a day, Mon–Sat
+    big = _staff_entry("BIG", {"Level 3": 1}, windows, monthly_max=100)
+    keen = _staff_entry("KEEN", {"Level 3": 2}, windows, monthly_max=100, monthly_min=60)
+    small = _staff_entry("SMALL", {"Level 3": 3}, {"Monday": ["18:00-19:00"]}, monthly_max=100)
+    cfg = build_clevermate_config(academy.document(), [big, keen, small])
+    load = CoachLoad(cfg, FEB, [big, keen, small])
+    slots = load.slots("BIG")
+    share = math.ceil(slots * 20 / 100)
+    assert slots >= 50 and share > 5
+    assert load.first_classes("BIG") == share                    # 20 % of their class times
+    assert load.wave("BIG", share - 1, "Level 3") == START and load.wave("BIG", share, "Level 3") == UNDER_80
+    assert load.first_classes("KEEN") == 60                      # the monthly minimum, when it is more than the share
+    assert load.wave("KEEN", 59, "Level 3") == START and load.wave("KEEN", 60, "Level 3") != START
+    assert load.slots("SMALL") == 4 and load.first_classes("SMALL") == 4   # never more than the class times
+    assert load.minimum("BIG") == share                          # the merge pass never takes a coach under their share
+    assert load.first_classes("BIG", share=False) == 5           # the old first wave: Engine v2's second start answer
+    assert CoachLoad(cfg, FEB, [big, keen, small], share_percent=0).first_classes("BIG") == 5   # engine v1
+
+
+def test_2c_the_answer_that_starts_without_the_share_is_kept_only_when_it_is_better(monkeypatch):
+    """Owner 2026-12-21: in a busy made-up month the share in the solver's start answer drew students to coaches with fewer free
+    hours and the make-ups found fewer classes (833 instead of 863 of 930). When an answer leaves a student below what they could
+    get, a second one starts without the share; it is kept only when it is better by the solver's own measure, a tie keeps the
+    share, and nothing runs twice when nobody is short or the caller turned second answers off (event repairs)."""
+    from app.engine_v2.solver import place
+    calls = []
+
+    def fake(scores, short=True):
+        def once(*a, start_share=True, **k):
+            calls.append(start_share)
+            return None, {}, {"scores": {"final": scores[start_share]}, "share_differs": True, "short_of_possible": short}
+        return once
+
+    for scores, with_share in (({True: (10, 5), False: (12, 6)}, False),     # better without: kept
+                               ({True: (10, 5), False: (10, 5)}, True),      # a tie keeps the share
+                               ({True: (12, 6), False: (10, 5)}, True)):     # worse without: the share stays
+        calls.clear()
+        monkeypatch.setattr(place, "_solve_once", fake(scores))
+        info = place.solve_new_students([], [], [], None)[2]
+        assert calls == [True, False]
+        assert info["scores"]["final"] == scores[with_share]
+        assert info["first_share"]["start"] == ("with the share" if with_share else "without the share")
+    for short, kwargs in ((False, {}), (True, {"second_answer": False})):
+        calls.clear()
+        monkeypatch.setattr(place, "_solve_once", fake({True: (10, 5), False: (99, 9)}, short))
+        info = place.solve_new_students([], [], [], None, **kwargs)[2]
+        assert calls == [True] and "first_share" not in info
 
 
 # ─────────────────────────── 3–7. Placement rules (v1 & v2) ───────────────────────────
@@ -394,11 +449,17 @@ def _make_state_with_two_classes(cfg, staff, btype="POD", min_coach2=0, locked_s
 
 def test_8_merge_small_classes_and_guards():
     windows = {d: ["18:00-20:00"] for d in DAYS[:6]}
+    # C2's monthly maximum of 25 keeps their first share at 5 (20 % of 25), the minimum these cases were written for
     staff = [
         _staff_entry("C1", {"Level 3": 1}, windows, monthly_min=0),
-        _staff_entry("C2", {"Level 3": 2}, windows, monthly_min=0),
+        _staff_entry("C2", {"Level 3": 2}, windows, monthly_min=0, monthly_max=25),
     ]
     cfg = build_clevermate_config(academy.document(), staff)
+
+    # Guard 0 (owner 2026-12-21): with 48 class times C2's first share is 10, so closing 4 of their 9 classes is refused
+    roomy = [staff[0], _staff_entry("C2", {"Level 3": 2}, windows, monthly_min=0)]
+    merges_share, _ = _make_state_with_two_classes(build_clevermate_config(academy.document(), roomy), roomy, btype="POD")
+    assert merges_share == []
 
     # Positive: two half-empty POD classes merge cleanly, times stay, C2's 4 Tuesday classes close
     merges, state = _make_state_with_two_classes(cfg, staff, btype="POD")
@@ -426,9 +487,11 @@ def test_8_merge_small_classes_and_guards():
 
 # ─────────────────────────── 9. One order everywhere + Make-ups order ───────────────────────────
 
-def test_9_one_coach_order_everywhere_and_makeup_order(h5):  # noqa: F811
+def test_9_one_coach_order_everywhere_and_makeup_order(h5, monkeypatch):  # noqa: F811
     from app.engine_v2 import events as ev_mod, handover as ho_mod, reschedule as re_mod, vacancies as va_mod
-    from app.engine import compensation as comp_mod
+    from app.engine import compensation as comp_mod, coach_load
+    # This test is about ONE order in every feature, written for a first wave of 5 classes; the 20 % share has test_2b
+    monkeypatch.setattr(coach_load, "FIRST_SHARE_PERCENT", 0)
 
     # COACH ALPHA is busy on Thursday 06:00 PM (teaching Individual student x_at, so nobody can join),
     # leaving COACH BETA (rank 2, 6 classes -> UNDER_80 wave) and COACH GAMMA (rank 3, 2 classes -> START wave) free

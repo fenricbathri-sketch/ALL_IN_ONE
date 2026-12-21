@@ -253,13 +253,39 @@ def _academy_students(fallback: List[Any]) -> List[Any]:
     return fallback
 
 
-def solve_new_students(students: List[Any], coaches: List[Any], target_dates: List[date], config: Any,
+def solve_new_students(*args: Any, **kwargs: Any) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
+    """The month's placement (module docstring). Owner 2026-12-21: every coach first gets their first share (coach_load.py). The
+    share also steers the solver's start answer; in a busy month that drew students to coaches with fewer free hours, and the
+    make-ups found fewer classes (made-up academy: 833 instead of 863 of 930). So when the answer leaves a student below what they
+    could get, a second answer starts without the share, and it is kept only when it is better by the solver's own measure (classes
+    delivered, worst-served first); a tie keeps the share. Measured (docs/PLAN_coach_balance_2026-12-21.md): no made-up
+    academy misses more classes than before the share; a few students fewer get every class in some (main 69 -> 67), more in
+    another (mixed 42 -> 45). A quiet month (live January 2027: every short student is short because of their own days) needs no
+    second answer: coaches 7-46 % -> 19-35 %, no class lost. It takes one more solve, only then, and never when the caller turned
+    second answers off (an event repair of several students, to stay fast)."""
+    t0 = time.perf_counter()
+    first = _solve_once(*args, **kwargs)
+    info = first[2]
+    if not (kwargs.get("second_answer", True) and info.get("share_differs") and info.get("short_of_possible")):
+        return first
+    second = _solve_once(*args, start_share=False, **kwargs)
+    a, b = info["scores"]["final"], second[2].get("scores", {}).get("final")
+    keep = second if b is not None and b > a else first
+    keep[2]["first_share"] = {"start": "without the share" if keep is second else "with the share", "with": list(a),
+                              "without": list(b) if b is not None else None}
+    keep[2]["deterministic"] = bool(info.get("deterministic", True) and second[2].get("deterministic", True))   # both decided it
+    keep[2]["seconds"] = round(time.perf_counter() - t0, 2)
+    return keep
+
+
+def _solve_once(students: List[Any], coaches: List[Any], target_dates: List[date], config: Any,
                        existing_classes: Optional[List[EngineClass]] = None, derived_availability: Optional[Dict[str, dict]] = None,
                        quotas: Optional[Dict[str, int]] = None, allowed_dates: Optional[Dict[str, Set[str]]] = None,
                        time_limit: float = 10.0, policy: Any = None, today: Optional[date] = None, seed: int = 0,
                        level_apart_ok: Optional[Set[str]] = None, waiting: Optional[List[Dict[str, Any]]] = None,
                        strict_requests: Optional[List[Dict[str, Any]]] = None,
-                       second_answer: bool = True, owed: Optional[Dict[str, int]] = None) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
+                       second_answer: bool = True, owed: Optional[Dict[str, int]] = None,
+                       start_share: bool = True) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
     t0 = time.perf_counter()
     if today is None:
         from app.engine import clock
@@ -288,7 +314,7 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
     seats = GoldenSeats(gctx, config, {s.sid for s in mm.students if s.strict},
                         {(s.sid, wd): v[0] for s in mm.students for wd, v in s.starts_by_wd.items() if len(v) == 1})
     t_model = time.perf_counter() - t0
-    sol = solve_month_model(mm, time_limit=time_limit, seed=seed)
+    sol = solve_month_model(mm, time_limit=time_limit, seed=seed, start_share=start_share)
     info: Dict[str, Any] = {"engine": "v2", "status": sol.status, "passes": sol.passes, "model": mm.notes,
                             "seconds_model": round(t_model, 2), "seconds_solve": round(sol.seconds, 2), "fallback": False,
                             "deterministic": sol.deterministic, "removed_by_check": [], "rescued": [], "students": {},
@@ -437,6 +463,9 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
     info["seconds"] = round(time.perf_counter() - t0, 2)
     info["placed_total"] = sum(r["placed"] for r in results.values())
     info["quota_total"] = sum(r["quota"] for r in results.values())
+    info["scores"]["final"] = _score(mm, placed)
+    info["share_differs"] = bool(mm.coach_light) and mm.coach_first != mm.coach_light
+    info["short_of_possible"] = any(min(s.quota, len(placed[s.sid])) < min(s.quota, s.possible) for s in mm.students if s.reason is None)
     return state, results, info
 
 

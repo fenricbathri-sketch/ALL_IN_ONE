@@ -178,13 +178,16 @@ class MonthModel:
     # and what one step costs
     coach_counted: Dict[str, int] = field(default_factory=dict)
     coach_first: Dict[str, int] = field(default_factory=dict)
+    coach_light: Dict[str, int] = field(default_factory=dict)        # the old first wave without the share (the second start answer)
     coach_edges: Dict[str, List[int]] = field(default_factory=dict)
     load_step: int = 0
 
-    def load_cost(self, coach: str, classes: int) -> int:
+    def load_cost(self, coach: str, classes: int, share: bool = True) -> int:
         """What this many classes in the month cost: START_STEPS for each of the coach's first classes that is missing, and one step for
-        each class above 80, 85, 90 and 100 % of their class times (so a class above 100 % costs four)."""
-        steps = START_STEPS * max(0, self.coach_first.get(coach, 0) - classes) + sum(max(0, classes - e) for e in self.coach_edges.get(coach, ()))
+        each class above 80, 85, 90 and 100 % of their class times (so a class above 100 % costs four). share=False: the first classes
+        are the old first wave (coach_light), for the start answer that ignores the coaches' first share (solver/cpsat.py)."""
+        first = (self.coach_first if share else self.coach_light).get(coach, 0)
+        steps = START_STEPS * max(0, first - classes) + sum(max(0, classes - e) for e in self.coach_edges.get(coach, ()))
         return self.load_step * steps
 
 
@@ -540,6 +543,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     for coach in sorted({x.coach for x in sessions if x.kind == "new"}):
         mm.coach_counted[coach] = state.coach_counted[(coach, month)]
         mm.coach_first[coach], mm.coach_edges[coach] = load.first_classes(coach), load.edges(coach)
+        mm.coach_light[coach] = load.first_classes(coach, share=False)
     if golden is not None:
         held_n = sum(1 for x in sessions if x.held and x.idx in used)
         mm.notes.append(f"golden hour: {sum(1 for x in active if x.kind == 'strict')} strict, "

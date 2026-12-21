@@ -83,8 +83,9 @@ def class_weights(quota: int, possible: int, owed: int = 0, weight: float = 1.0)
     return values if weight == 1 else [max(1, int(round(v * weight))) for v in values]
 
 
-def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
-    """Students with the fewest choices first; each takes the routine with the most classes, then the lowest cost."""
+def greedy(mm: MonthModel, share: bool = True) -> Tuple[Dict[int, List[int]], Set[int]]:
+    """Students with the fewest choices first; each takes the routine with the most classes, then the lowest cost.
+    share=False: the coaches' cost without their first share (MonthModel.load_cost), for the second start answer."""
     sessions, options = mm.sessions, mm.options
     taken: Counter = Counter()
     taken_ns: Counter = Counter()          # seats taken by students who are not strict (golden held seats, H4)
@@ -135,7 +136,7 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
                 sess = sessions[options[oi].sess]
                 if sess.kind == "new" and sess.idx not in opened:
                     cost, more = cost + sess.coach_cost, more + len(sess.dates)
-            cost += mm.load_cost(c, load[c] + more) - mm.load_cost(c, load[c])
+            cost += mm.load_cost(c, load[c] + more, share) - mm.load_cost(c, load[c], share)
             score = (min(classes, s.quota), -cost, -len(picks))
             if picks and (best is None or score > best[0]):
                 best = (score, picks)
@@ -166,14 +167,17 @@ def non_strict_limit(sess) -> int:
     return max(0, sess.cap - sess.held)
 
 
-def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, params: Optional[Dict] = None) -> SolveResult:
+def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, params: Optional[Dict] = None,
+                      start_share: bool = True) -> SolveResult:
+    """start_share=False: the start answer leaves out the coaches' first share (the search and pass 3 still count it): the second
+    answer of place.solve_new_students, for a busy month where the share in the start answer cost classes."""
     t0 = time.perf_counter()
     res = SolveResult()
     students = [s for s in mm.students if s.reason is None and mm.by_student.get(s.idx)]
     if not students:
         res.status, res.seconds = "optimal", time.perf_counter() - t0
         return res
-    g_chosen, g_opened = greedy(mm)
+    g_chosen, g_opened = greedy(mm, share=start_share)
     sessions, options, costs = mm.sessions, mm.options, mm.costs
     Sum, WSum = cp_model.LinearExpr.sum, cp_model.LinearExpr.weighted_sum
     m = cp_model.CpModel()

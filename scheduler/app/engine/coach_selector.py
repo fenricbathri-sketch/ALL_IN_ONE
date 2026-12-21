@@ -34,7 +34,8 @@ class NewPlacementCoachRules:
     entry, and the coach's own master-data limits for any other (new) coach.
     Overlap with the coach's other classes is checked by the caller, which knows every class of the day.
     """
-    def __init__(self, coaches: List[CoachModel], config: SystemConfig, derived_availability: Optional[Dict[str, dict]] = None):
+    def __init__(self, coaches: List[CoachModel], config: SystemConfig, derived_availability: Optional[Dict[str, dict]] = None,
+                 share_percent: Optional[int] = None):
         self.config = config
         self.derived_availability = {canonical_coach_name(k): v for k, v in (derived_availability or {}).items()}
         self.derived_coaches = {canonical_coach_name(c) for c in config.absolute_schedule_derived_coaches}
@@ -45,7 +46,7 @@ class NewPlacementCoachRules:
             if key and key not in self.coach_map and not c.is_non_teaching():
                 self.coach_map[key] = c
         from app.engine.coach_load import Loads
-        self.loads = Loads(config, self.coach_map.values())
+        self.loads = Loads(config, self.coach_map.values(), share_percent)   # 0 = engine v1's first wave (coach_load.py)
         self._order: Dict[tuple, Tuple[int, int]] = {}
 
     def is_active(self, coach_key: str) -> bool:
