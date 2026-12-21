@@ -206,6 +206,7 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['*', /^\/api\/schedule\//],
     ['*', /^\/api\/planning\//],          // Capacity, what-if, hiring, months ahead (H7, H9 upgrade 3): Admins only (Q71)
     ['*', /^\/api\/compensation-requests(\/|$)/],   // Compensation Management (Group J): Admins only (09 CQ5)
+    ['*', /^\/api\/action-center(\/|$)/],           // Action Center, its fixes and its tick box: Admins only
     ['*', /^\/api\/vacant-batches(\/|$)/],          // Vacant Batch Management (Group J): Admins only (09 CQ5)
     ['*', /^\/api\/coach-attendance(\/|$)/],        // Coach Attendance & Performance (Group K): Admins only (10 CQ2)
     ['*', /^\/api\/handover(\/|$)/],                // Coach break handover (BREAK_HANDOVER Parts 3–5): Admins only — class lists carry student names

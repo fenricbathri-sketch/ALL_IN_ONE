@@ -35,13 +35,16 @@ import { StudentName } from '../students/StudentPanel';
 import { C, SegmentedBar } from '../../components/charts';
 import { useLatest } from '../../lib/useLatest';
 import { useBatchTypes } from '../academy/batchTypes';
+import { TickedList, tickOff } from './actionCenter/Ticks';
+import { useNavCounts } from '../../app/useNavCounts';
 import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
 import { daysIntoWeek } from '../../../shared/week';
 import { levelText } from '../../../shared/levels';
 
 type SectionId = 'schedule' | AbsenceSection | 'students' | 'compensation' | 'vacant';
-const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' | 'compensation' | 'vacant' }[] = [
-  { id: 'schedule', label: 'Schedule issues' },
+const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'schedule' | 'students' | 'compensation' | 'vacant' }[] = [
+  // the same number as the sidebar badge (owner 2026-12-21)
+  { id: 'schedule', label: 'Schedule issues', count: 'schedule' },
   { id: 'absences', label: 'Absences', count: 'absences' },
   { id: 'on_hold', label: 'On hold', count: 'on_hold' },
   { id: 'holiday', label: 'Holiday compensation', count: 'holiday' },
@@ -54,7 +57,7 @@ const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'stud
 ];
 
 /** Section switcher: the engine's schedule issues, or one of the features/05 / features/06 sections. */
-const SectionBar: React.FC<{ value: string; onChange: (v: string) => void; counts: (CaseCounts & { students?: number; compensation?: number; vacant?: number }) | null }> = ({ value, onChange, counts }) => (
+const SectionBar: React.FC<{ value: string; onChange: (v: string) => void; counts: (CaseCounts & { schedule?: number; students?: number; compensation?: number; vacant?: number }) | null }> = ({ value, onChange, counts }) => (
   <div role="tablist" aria-label="Action Center sections" className="flex flex-wrap gap-2 mb-3">
     {SECTIONS.map((s) => {
       const n = s.count && counts ? (counts as any)[s.count] || 0 : 0;
@@ -137,8 +140,9 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
     void loadCounts();
   }, [loadCounts]);
   useLiveVersion(loadCounts, ['schedule', 'config', 'attendance', 'students', 'sessions']);
-  const allCounts = caseCounts ? { ...caseCounts, students: studentCount, compensation: compensationCount, vacant: vacantCount }
-    : ({ absences: 0, on_hold: 0, holiday: 0, remind_due: 0, students: studentCount, compensation: compensationCount, vacant: vacantCount } as CaseCounts & { students: number; compensation: number; vacant: number });
+  const schedule = useNavCounts(true).attention || 0;
+  const allCounts = caseCounts ? { ...caseCounts, schedule, students: studentCount, compensation: compensationCount, vacant: vacantCount }
+    : ({ absences: 0, on_hold: 0, holiday: 0, remind_due: 0, schedule, students: studentCount, compensation: compensationCount, vacant: vacantCount } as CaseCounts & { schedule: number; students: number; compensation: number; vacant: number });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState<Record<string, number>>({});
   const [fyiOpen, setFyiOpen] = useState(false);
@@ -398,7 +402,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                 expanded={expanded.has(it.id)}
                 onToggleOptions={() => setExpanded((s) => { const x = new Set(s); x.has(it.id) ? x.delete(it.id) : x.add(it.id); return x; })}
                 onFix={() => runFix(it)} onPreview={() => openPreview(it, null)}
-                onSnooze={() => quick(it, 'snooze')} onResolve={() => quick(it, 'resolve')}
+                onSnooze={() => quick(it, 'snooze')} onTick={() => tickOff(month, it.tick, it.title, reload)} onResolve={() => quick(it, 'resolve')}
                 onWeek={() => setWeek(it.student_id ? { type: 'student', id: it.student_id, name: it.student_name } : { type: 'coach', id: it.coach, name: it.coach })}
                 onLever={(l) => lever(l, it)}
                 onPreviewPlan={(o) => openPreview(it, o)} onAcceptPlan={(o) => openPreview(it, o)}

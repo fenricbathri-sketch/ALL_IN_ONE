@@ -4,6 +4,7 @@ import { ArrowRight, BellOff, Check, CheckCircle2, ChevronDown, Eye, Lightbulb, 
 import { Badge, Button, Card, Skeleton, cx } from '../../../components/ui';
 import { OptionSets } from './OptionSets';
 import type { PlanOption } from '../engineApi';
+import { TickBox } from './Ticks';
 import { StudentProfileButton } from '../../students/StudentPanel';
 import { CardFulfillment } from '../../../components/charts';
 
@@ -30,6 +31,7 @@ export const ItemCard: React.FC<{
   onFix: () => void;
   onPreview: () => void;
   onSnooze: () => void;
+  onTick: () => Promise<unknown>;
   onResolve: () => void;
   onWeek: () => void;
   onLever: (lever: any) => void;
@@ -37,7 +39,7 @@ export const ItemCard: React.FC<{
   onAcceptPlan: (o: PlanOption) => void;
   /** M5.22: book one class at a time (a seat or a new class), or create one by hand. */
   onOneClass?: () => void;
-}> = ({ item, month, focused, expanded, busy, onToggleOptions, onFix, onPreview, onSnooze, onResolve, onWeek, onLever, onPreviewPlan, onAcceptPlan, onOneClass }) => {
+}> = ({ item, month, focused, expanded, busy, onToggleOptions, onFix, onPreview, onSnooze, onTick, onResolve, onWeek, onLever, onPreviewPlan, onAcceptPlan, onOneClass }) => {
   const g = GROUP_TONE[item.group] || GROUP_TONE.fyi;
   const canWeek = Boolean(item.student_id || (item.kind !== 'missing' && item.coach));
   const label = item.best_fix?.label;
@@ -116,6 +118,7 @@ export const ItemCard: React.FC<{
         {canWeek && <Button size="sm" icon={<UserRound className="w-3.5 h-3.5" />} onClick={onWeek}>{item.student_id ? 'Their week' : 'Coach week'}</Button>}
         {item.can_resolve && <Button size="sm" variant="ghost" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={busy} onClick={onResolve}>Done</Button>}
         <Button size="sm" variant="ghost" icon={<BellOff className="w-3.5 h-3.5" />} disabled={busy} onClick={onSnooze}>Remind me next month</Button>
+        {item.tick && <TickBox title={item.title} disabled={busy} onTick={onTick} />}
       </div>
 
       {(measured || item.details?.length > 0) && (

@@ -95,7 +95,7 @@ interface Way { keep: 'other' | 'moving' | 'join'; coach: string | null; text: s
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Reschedule coach clashes: both classes; pick which class the coach keeps. */
-export const ClashCards: React.FC<{ month: string; onChanged: () => void }> = ({ month, onChanged }) => {
+export const ClashCards: React.FC<{ month: string; onChanged: () => void; onCount?: (n: number) => void }> = ({ month, onChanged, onCount }) => {
   const [cards, setCards] = useState<ClashCard[]>([]);
   const [ways, setWays] = useState<Record<string, Way[] | 'loading' | string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -104,8 +104,12 @@ export const ClashCards: React.FC<{ month: string; onChanged: () => void }> = ({
   const latest = useLatest();
   const load = useCallback(() => {
     const mine = latest();
-    return apiFetch<{ cards: ClashCard[] }>(`/api/action-center/clashes?month=${month}`).then((r) => mine() && setCards(r.cards || [])).catch(() => undefined);
-  }, [month, latest]);
+    return apiFetch<{ cards: ClashCard[] }>(`/api/action-center/clashes?month=${month}`).then((r) => {
+      if (!mine()) return;
+      setCards(r.cards || []);
+      onCount?.((r.cards || []).length);
+    }).catch(() => undefined);
+  }, [month, latest, onCount]);
   useEffect(() => {
     setCards([]);
     void load();

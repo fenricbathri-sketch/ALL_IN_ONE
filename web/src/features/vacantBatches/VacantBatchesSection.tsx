@@ -24,7 +24,8 @@ import { monthLabel, todayISO } from '../schedule/shared';
 import { useBatchTypes } from '../academy/batchTypes';
 import { nameList } from '../../../shared/academyConfig';
 import { Assigned, Fill, Suggestion, VacantBatch, VacantBoard, vacantBatches } from './api';
-import { levelText } from '../../../shared/levels';
+import { levelText, levelsInText } from '../../../shared/levels';
+import { TickBox, TickedList, tickOff } from '../schedule/actionCenter/Ticks';
 
 const refreshEverywhere = () => {
   invalidateShared();
@@ -114,7 +115,7 @@ export const VacantBatchesSection: React.FC<{ month: string; onCount?: (n: numbe
         <h2 className="text-sm font-semibold">Vacant batches — {monthLabel(month)}</h2>
         <p className="text-xs text-fg-muted">
           {shared} batches with a free seat for the rest of the month. A student appears under a batch only if they still need classes and it fits them.
-          {oneOnOne && `${oneOnOne} classes are never listed. `}The list follows every change in the schedule at once.
+          {oneOnOne ? ` ${oneOnOne} classes are never listed. ` : ' '}The list follows every change in the schedule at once.
         </p>
       </Card>
       {board.batches.length > 0 && (
@@ -133,17 +134,19 @@ export const VacantBatchesSection: React.FC<{ month: string; onCount?: (n: numbe
       {board.batches.length === 0 ? (
         <Card>
           <EmptyState icon={<CheckCircle2 className="w-5 h-5" />} title="No vacant batches"
-            message={board.month_built ? `Every ${shared} batch is full for the rest of ${monthLabel(month)}. A seat shows up here the moment one is freed.` : undefined} />
+            message={board.month_built && board.ticked?.length ? 'Every batch with a free seat is ticked off. They are listed below.' : board.month_built ? `Every ${shared} batch is full for the rest of ${monthLabel(month)}. A seat shows up here the moment one is freed.` : undefined} />
         </Card>
       ) : (
         <ul className="space-y-3">
           {board.batches.map((b) => (
             <BatchCard key={b.key} b={b} manualBy={manualBy} disabled={past}
-              onSuggest={(s) => setSuggest({ batch: b, s })} onManual={() => setManual(b)} />
+              onSuggest={(s) => setSuggest({ batch: b, s })} onManual={() => setManual(b)}
+              onTick={() => tickOff(month, b.tick!, `${b.weekday}s ${clock12(b.start)} · ${displayCoachName(b.coach_name)} · ${b.level} ${b.batch_type_name}`, load)} />
           ))}
         </ul>
       )}
 
+      <TickedList month={month} items={board.ticked} onChanged={load} />
       {applied.length > 0 && <FillsList fills={applied} onUndo={undoFill} />}
 
       <SuggestedDialog month={month} target={suggest} onClose={() => setSuggest(null)} onDone={(t, r) => (setSuggest(null), done(t, r))} />
@@ -158,7 +161,8 @@ const BatchCard: React.FC<{
   disabled: boolean;
   onSuggest: (s: Suggestion) => void;
   onManual: () => void;
-}> = ({ b, manualBy, disabled, onSuggest, onManual }) => (
+  onTick: () => Promise<unknown>;
+}> = ({ b, manualBy, disabled, onSuggest, onManual, onTick }) => (
   <li className="rounded-md border border-border bg-surface">
     <div className="flex flex-wrap items-start gap-3 px-3 py-2">
       <SeatsDonut name={`Seats of ${b.weekday}s ${clock12(b.start)}`} seats={seatFigures(b)} enrolled={b.students} />
@@ -193,14 +197,29 @@ const BatchCard: React.FC<{
           </div>
         )}
       </div>
-      <Button size="sm" icon={<ShieldAlert className="w-3.5 h-3.5" />} disabled={disabled || !b.coach_active} onClick={onManual}
-        title="Add any student, even one who has all their classes — a reason is required">Manual override</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {b.tick && <TickBox title={`${b.weekday}s ${clock12(b.start)} · ${displayCoachName(b.coach_name)}`} onTick={onTick} />}
+        <Button size="sm" icon={<ShieldAlert className="w-3.5 h-3.5" />} disabled={disabled || !b.coach_active} onClick={onManual}
+          title="Add any student, even one who has all their classes — a reason is required">Manual override</Button>
+      </div>
     </div>
 
     <div className="border-t border-border px-3 py-2">
       <h3 className="text-xs font-semibold text-success-800 mb-1.5">Suggested — students who still need classes</h3>
       {b.suggestions.length === 0 ? (
-        <p className="text-sm text-fg-muted">No student who still needs classes fits this batch (their level, batch type, times and free days).</p>
+        <div className="text-sm text-fg-muted">
+          <p>{levelsInText(b.nobody?.text) || 'No student who still needs classes fits this batch (their level, batch type, times and free days).'}</p>
+          {(b.nobody?.near.length || 0) > 0 && (
+            <ul className="list-disc pl-5 mt-1 space-y-0.5">
+              {b.nobody!.near.map((p) => (
+                <li key={p.student_code || p.student_name} className="break-words">
+                  {p.student_id ? <StudentName id={p.student_id}>{p.student_name}</StudentName> : p.student_name} (needs {p.remaining_needed}): {p.why}
+                </li>
+              ))}
+              {b.nobody!.more > 0 && <li>and {b.nobody!.more} more</li>}
+            </ul>
+          )}
+        </div>
       ) : (
         <ul className="space-y-1.5">
           {b.suggestions.map((s) => (

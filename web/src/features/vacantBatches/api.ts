@@ -4,6 +4,7 @@
  * schedule every time it is read. A fill (suggested or manual override) is ONE change set — Undo with `changeSets.undo`.
  */
 import { apiFetch } from '../../lib/api';
+import type { Tick, Ticked } from '../schedule/actionCenter/Ticks';
 
 export interface VacantStudent {
   student_id: string; // Clevermate id
@@ -52,6 +53,9 @@ export interface VacantBatch {
   roster: VacantStudent[];
   suggestions: Suggestion[];
   more_candidates: number;
+  /** Why no student is suggested; `near`: short of classes and of this level and type, each with what stands in the way. */
+  nobody?: { text: string; near: (VacantStudent & { remaining_needed: number; why: string })[]; more: number } | null;
+  tick?: Tick;
 }
 
 export interface Fill {
@@ -78,6 +82,7 @@ export interface VacantBoard {
   summary: { batches: number; open_seats: number; students_needing: number; suggested: number };
   fills: Fill[];
   counts: { batches: number; suggested: number };
+  ticked?: Ticked[];
 }
 
 export interface AssignInput {

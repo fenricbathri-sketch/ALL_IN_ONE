@@ -246,7 +246,7 @@ def _missing_card(it: Dict[str, Any], together: Optional[Dict[str, Any]]) -> Dic
         "coach": it.get("coach"), "needed": need, "required": it.get("required"), "scheduled": it.get("scheduled"),
         "date": (rec or {}).get("first_date"), "recommended": rec, "alternatives": alts, "levers": _trim_levers(levers),
         "reasons": (it.get("reasons") or [])[:3], "computing": computing,
-        "can_resolve": False, "issue_ids": it.get("issue_ids") or [],
+        "can_resolve": False, "issue_ids": it.get("issue_ids") or [], "tick": it["tick"],
     }
 
 
@@ -256,7 +256,7 @@ def _other_card(it: Dict[str, Any]) -> Dict[str, Any]:
     cause = ("coach_removed" if kind == "coach_reassign" else "batch_idea" if kind == "batch_idea" else "info" if it["group"] == "fyi"
              else "decision" if it["group"] == "decision" else "rule_problem")
     card = {k: it.get(k) for k in ("id", "kind", "title", "why", "next", "detail", "category", "student_id", "student_name", "coach", "date",
-                                   "can_resolve", "issue_ids", "student_ids", "alternatives")}
+                                   "can_resolve", "issue_ids", "student_ids", "alternatives", "tick")}
     card.update({"cause": cause, "group": it["group"], "recommended": None, "alternatives": (it.get("alternatives") or [])[:MAX_ALTERNATIVES],
                  "levers": [], "fix": fix, "dates": it.get("dates") or []})
     return card
@@ -312,18 +312,21 @@ def _lever_totals(cards: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 # ── The board ────────────────────────────────────────────────────────────────
 
 def _waiting_cards(month: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    from app import ticks
     try:
         from app.engine_v2.waiting import waiting_board
         b = waiting_board(month)
     except Exception as e:                              # the board never fails because of a waiting list
         return [], str(e)[:160]
     out = []
+    # The tick: the entry and the weekly time, with the dates as parts (an offer's id changes whenever a date passes)
     for o in b.get("offers", []):
-        out.append({"id": o["offer_id"], "kind": "waiting_offer", "cause": "decision", "title": o["summary"], "why": (o.get("why") or [""])[0],
+        out.append({"id": o["offer_id"], "tick": ticks.make("WT", "offer", o["entry_id"], o["weekday"], o["start"], o["coach"], parts=o.get("dates") or []), "kind": "waiting_offer", "cause": "decision", "title": o["summary"], "why": (o.get("why") or [""])[0],
                     "student_id": o["student_id"], "student_name": o["student_name"], "date": (o.get("dates") or [None])[0],
                     "recommended": None, "alternatives": [], "levers": [], "messages": [m["text"] for m in o.get("messages", [])][:1]})
     for s in b.get("swaps", []):
-        out.append({"id": s["swap_id"], "kind": "waiting_swap", "cause": "decision", "title": s["summary"], "why": (s.get("why") or [""])[0],
+        out.append({"id": s["swap_id"], "tick": ticks.make("WT", "swap", s["entry_id"], s["moved_student_id"], s["weekday"], s["to"]["start"], s["to"]["coach"],
+                                                         parts=s.get("dates") or []), "kind": "waiting_swap", "cause": "decision", "title": s["summary"], "why": (s.get("why") or [""])[0],
                     "student_id": s["student_id"], "student_name": s["student_name"], "date": (s.get("dates") or [None])[0],
                     "recommended": None, "alternatives": [], "levers": [], "messages": [m["text"] for m in s.get("messages", [])][:2]})
     return out, None
@@ -332,11 +335,12 @@ def _waiting_cards(month: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
 def board(month: Optional[str], compute: bool = False) -> Dict[str, Any]:
     """compute=True works the students' own plans out inside the call (tests and scripts; the page never asks for it)."""
     from app import action_center as ac
+    from app import ticks
     from app.storage.database import version_snapshot
     m = ac._m()
     month = m._validate_issue_month(month)
     with version_snapshot():
-        base = ac._action_center(month, compute, keep_plans=True)
+        base = ac.apply_ticks(ac._action_center(month, compute, keep_plans=True))
     version = int(base.get("version") or _version())
     today = clock.today()
     today_s, week_end = today.isoformat(), (today + timedelta(days=WEEK_DAYS)).isoformat()
@@ -360,6 +364,10 @@ def board(month: Optional[str], compute: bool = False) -> Dict[str, Any]:
         if c["kind"] == "missing":
             c["urgent"] = soon is not None and c["student_id"] not in soon
     waiting, waiting_error = _waiting_cards(month)
+    ticked = base["ticked"]
+    if not waiting_error:                                # an unread waiting list says nothing about its ticks
+        waiting, more = ticks.split(month, waiting, "WT")
+        ticked = ticked + more
 
     sections: Dict[str, List[Dict[str, Any]]] = {sid: [] for sid, _, _ in SECTIONS}
     for c in cards:
@@ -371,15 +379,15 @@ def board(month: Optional[str], compute: bool = False) -> Dict[str, Any]:
     for sid in ("needs_you", "fix_now"):
         sections[sid].sort(key=lambda c: (order.get(c["cause"], 99), -int(c.get("needed") or 0), c["title"]))     # same cause side by side
 
-    counts = base["counts"]
+    counts = {**base["counts"], "open_problems": sum(1 for it in items if ac.is_open_problem(it))}     # = the sidebar badge (ac.open_count)
     health = dict(base["health"])
     parts = [f"Health {health['score']}"]
     if counts.get("missing_students"):
         parts.append(f"{counts['missing_students']} student{'s' if counts['missing_students'] != 1 else ''} missing {counts['missing_classes']} class"
                      f"{'es' if counts['missing_classes'] != 1 else ''}")
-    if counts.get("need_you"):
-        parts.append(f"{counts['need_you']} thing{'s' if counts['need_you'] != 1 else ''} need{'' if counts['need_you'] != 1 else 's'} you")
-    if not counts.get("need_you") and not counts.get("missing_students"):
+    if counts["open_problems"]:
+        parts.append(f"{counts['open_problems']} thing{'s' if counts['open_problems'] != 1 else ''} need{'' if counts['open_problems'] != 1 else 's'} you")
+    if not counts["open_problems"] and not counts.get("missing_students"):
         parts.append(f"All clear for {base['month_label'].split()[0]}")
     health["line"] = " · ".join(parts)
     safe_cards = [c for sid in ("this_week", "fix_now") for c in sections[sid] if c["kind"] == "missing" and c["recommended"] and c["recommended"]["safe"]]
@@ -392,7 +400,7 @@ def board(month: Optional[str], compute: bool = False) -> Dict[str, Any]:
         "together": {"status": (together or {}).get("status") or (together_state(month, version) or {}).get("status") or status,
                      "students": (together or {}).get("students", 0), "of": len(short), "seconds": (together or {}).get("seconds")},
         "plans": base.get("plans") or {}, "waiting_error": waiting_error, "suggestions_pending": suggestions_pending,
-        "done_today": base.get("done_today") or [],
+        "done_today": base.get("done_today") or [], "ticked": ticked,
     }
 
 

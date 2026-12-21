@@ -26,6 +26,8 @@ import { copyToClipboard } from '../../lib/reportUtils';
 import { changeSets } from '../absences/api';
 import { ClashCards, FixAllDialog, runAutoRepairs } from './actionCenter/BoardExtras';
 import { StudentName, StudentProfileButton } from '../students/StudentPanel';
+import { TickBox, TickedList, tickOff } from './actionCenter/Ticks';
+import { reportOpenProblems } from '../../app/useNavCounts';
 
 interface Preview {
   change_set_id: string; title: string; student_name: string;
@@ -193,6 +195,16 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
   const [confirm, setConfirm] = useState<BoardCard | null>(null);
   const [fixAll, setFixAll] = useState(false);
   const polls = useRef(0);
+  const [clashes, setClashes] = useState<{ month: string; n: number } | null>(null);
+  const onClashes = useCallback((n: number) => setClashes({ month, n }), [month]);
+  /** Cards ticked off since this answer was read: gone at once, until the next answer says what is left. */
+  const [gone, setGone] = useState<{ of: unknown; keys: string[] }>({ of: null, keys: [] });
+
+  // The sidebar badge shows this page's own number: every card but the notes and the waiting lists, plus the coach clashes
+  const openHere = state.status === 'ready' && (state.data as ActionBoard).month === month ? (state.data as ActionBoard).counts.open_problems : undefined;
+  useEffect(() => {
+    if (typeof openHere === 'number' && clashes?.month === month) reportOpenProblems(month, openHere + clashes.n);
+  }, [openHere, clashes, month]);
 
   // Owner Q90: repairs that only add classes apply by themselves (the worker does it after changes; also on opening)
   useEffect(() => {
@@ -223,6 +235,9 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
     toast.show(kind === 'resolve' ? 'Marked done.' : 'Hidden until next month.', { tone: 'success', onUndo: undoDone(res?.done_id) });
     reload();
   });
+  const tick = async (d: ActionBoard, c: BoardCard, note = '') => {
+    if (await tickOff(month, c.tick!, c.title, reload, note)) setGone((g) => ({ of: d, keys: [...(g.of === d ? g.keys : []), c.id] }));
+  };
   const runOther = () => guard(async () => {
     const c = confirm;
     if (!c?.fix) return;
@@ -246,7 +261,8 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
 
   return (
     <EngineView state={state} reload={reload}>
-      {(d: ActionBoard) => {
+      {(full: ActionBoard) => {
+        const d: ActionBoard = gone.of === full ? { ...full, sections: full.sections.map((s) => ({ ...s, cards: s.cards.filter((c) => !gone.keys.includes(c.id)) })) } : full;
         const total = d.sections.reduce((n, s) => n + s.cards.length, 0);
         const jointWaiting = d.together.status === 'queued' || d.together.status === 'running';
         const renderCard = (c: BoardCard) => {
@@ -302,12 +318,19 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                     {more && <div className="space-y-2 mt-1.5">{c.alternatives.map((a) => <FixBox key={a.ref} fix={a} busy={busy} onOpen={() => setTarget({ card: c, fix: a })} />)}</div>}
                   </div>
                 )}
+                {c.kind === 'missing' && c.tick && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
+                    <TickBox title={c.title} disabled={busy} onTick={() => tick(full, c)} />
+                    {c.cause === 'days_full' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => tick(full, c, 'Family has no other day')}>Family has no other day</Button>}
+                  </div>
+                )}
                 {isOther && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {c.kind === 'coach_reassign' && c.fix && <Button size="sm" variant="primary" disabled={busy} onClick={() => setConfirm(c)}>{c.fix.label}</Button>}
                     {c.kind === 'batch_idea' && c.fix && <Button size="sm" variant="primary" disabled={busy} onClick={() => setConfirm(c)}>Create batch</Button>}
                     {(c.kind === 'waiting_offer' || c.kind === 'waiting_swap') && <Button size="sm" variant="primary" onClick={() => navigate(`/schedule/waiting?month=${month}`)}>Open Waiting lists</Button>}
-                    {c.can_resolve && <Button size="sm" variant="ghost" disabled={busy} onClick={() => quick(c, 'resolve')}>Mark done</Button>}
+                    {c.tick && <TickBox title={c.title} disabled={busy} onTick={() => tick(full, c)} />}
+                    {c.can_resolve && !c.tick && <Button size="sm" variant="ghost" disabled={busy} onClick={() => quick(c, 'resolve')}>Mark done</Button>}
                     {c.kind !== 'waiting_offer' && c.kind !== 'waiting_swap' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => quick(c, 'snooze')}>Remind me next month</Button>}
                   </div>
                 )}
@@ -351,7 +374,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
               </Card>
             )}
 
-            <ClashCards month={month} onChanged={reload} />
+            <ClashCards month={month} onChanged={reload} onCount={onClashes} />
 
             {total === 0 ? (
               <Card><EmptyState icon={<Check className="w-5 h-5" />} title={`All clear for ${d.month_label}`} message="Nothing needs you. Absences, holiday make-ups and student changes are in the tabs above." /></Card>
@@ -376,6 +399,8 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                 </section>
               );
             })}
+
+            <TickedList month={month} items={d.ticked} onChanged={reload} />
 
             {d.done_today.length > 0 && (
               <Card>

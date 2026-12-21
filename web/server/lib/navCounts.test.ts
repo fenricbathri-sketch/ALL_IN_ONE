@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attentionTotal } from '../routes/nav';
+import { openProblems } from '../routes/nav';
 
-test('the badge reads the count-only answer and the older full list alike', () => {
-  assert.equal(attentionTotal({ month: '2026-12', total: 7, counts: {} }), 7);
-  assert.equal(attentionTotal({ month: '2026-12', issues: [{ id: 'a' }, { id: 'b' }], counts: {} }), 2); // engine before count_only
-  assert.equal(attentionTotal([{ id: 'a' }]), 1);
-  assert.equal(attentionTotal({ total: 0 }), 0);
-  assert.equal(attentionTotal(null), 0);
+test('the badge reads the count-only answer and the full list alike, and never counts notes', () => {
+  assert.equal(openProblems({ month: '2026-12', open_problems: 7 }), 7);
+  assert.equal(openProblems({ open_problems: 0 }), 0);
+  // an engine before count_only sends the whole list
+  assert.equal(openProblems({ items: [{ group: 'fix_now' }, { group: 'decision' }, { group: 'fyi' }, { group: 'decision', category: 'BREAK_RESUME_DUE' }] }), 2);
+  assert.equal(openProblems(null), 0);
 });

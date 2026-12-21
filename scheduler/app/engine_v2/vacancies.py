@@ -158,7 +158,8 @@ def _view(board, key: str, b: Dict[str, Any]) -> Dict[str, Any]:
     cap = board.cap(classes[0])
     occ = [len(c.get("student_ids") or []) for c in classes]
     dates = [{"date": str(c["date"]), "class_id": c.get("class_id"), "students": len(c.get("student_ids") or []),
-              "free": max(0, board.cap(c) - len(c.get("student_ids") or [])), "held": board.held(c)} for c in classes]
+              "free": max(0, board.cap(c) - len(c.get("student_ids") or [])), "held": board.held(c),
+              "who": sorted(str(s) for s in (c.get("student_ids") or []))} for c in classes]
     roster = sorted({sid for c in classes for sid in (c.get("student_ids") or [])})
     return {
         "key": key, "weekday": b["weekday"], "start": _hhmm(b["start"]), "time_slot": format_minutes_to_slot_time(b["start"]),
@@ -249,8 +250,8 @@ def _compatible(board, sid: str, b: Dict[str, Any], waive_times: bool = False, p
     return None
 
 
-def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int], prep: Optional[_Prep] = None) -> Tuple[List[Dict[str, Any]], int]:
-    """The targeted students for one batch (best first, at most SUGGESTIONS_PER_BATCH) and how many more would fit."""
+def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int], prep: Optional[_Prep] = None) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """The targeted students for one batch (best first, at most SUGGESTIONS_PER_BATCH) and who else matches it."""
     prep = prep or _Prep(board)
     level = _batch_level(b)
     cands = []
@@ -263,10 +264,10 @@ def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int], prep: Optiona
         cands.append((not exact, not own, -rem, str(s.get("student_name") or sid), sid, rem, exact, own))
     cands.sort()
     out: List[Dict[str, Any]] = []
-    extra = 0
+    extra: List[str] = []
     for _, _, _, _, sid, rem, exact, own in cands:
         if len(out) >= SUGGESTIONS_PER_BATCH:
-            extra += 1                                     # further students who match the batch (their dates are not worked out)
+            extra.append(sid)                              # further students who match the batch (their dates are not worked out)
             continue
         ok, _, needs = _student_dates(board, sid, b, rem)
         if not ok:
@@ -283,7 +284,56 @@ def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int], prep: Optiona
     return out, extra
 
 
+NEAR_STUDENTS = 5
+
+
+def _why_nobody(board, b: Dict[str, Any], needed: Dict[str, int], prep: _Prep) -> Dict[str, Any]:
+    """
+    Why no student is suggested for this batch (owner 2026-12-21: an empty card says why): {text, near, more}. `near`: students
+    who are short of classes and match the batch's level and type, each with the one thing that stands in the way.
+    """
+    if b["coach"] not in board.active_coaches:
+        return {"text": "The coach is not active, so nobody can be added.", "near": [], "more": 0}
+    if not needed:
+        return {"text": "No student is short of classes this month.", "near": [], "more": 0}
+    near = []
+    for sid, rem in sorted(needed.items(), key=lambda kv: (-kv[1], str(board.students[kv[0]].get("student_name") or kv[0]))):
+        if _compatible(board, sid, b, waive_times=True, prep=prep) is not None:
+            continue
+        why = _compatible(board, sid, b, prep=prep)        # only their own times can be left
+        if why is None:
+            _, skipped, _ = _student_dates(board, sid, b, rem)
+            why = "; ".join(sorted({s["why"] for s in skipped})) or "no date is left"
+        near.append({"student_id": sid, "student_name": board.students[sid].get("student_name") or sid, "remaining_needed": rem, "why": why})
+    if near:
+        return {"text": f"{len(near)} student{'s' if len(near) != 1 else ''} of this level {'are' if len(near) != 1 else 'is'} short of classes, but cannot come here:",
+                "near": near[:NEAR_STUDENTS], "more": max(0, len(near) - NEAR_STUDENTS)}
+    kind = " ".join(x for x in (_batch_level(b), batch_type_label(_batch_type_of(b), board.config)) if x)
+    n = len(needed)
+    return {"text": f"No {kind} student is short of classes. {n} other student{'s are' if n != 1 else ' is'} short, of another level or batch type.",
+            "near": [], "more": 0}
+
+
+def _tick(view: Dict[str, Any], fits: Iterable[str]) -> Dict[str, Any]:
+    """What this card says, for its tick box (app/ticks.py): who sits in it on each date and who could be added. A date that has
+    passed changes nothing; a freed or taken seat, or another student who fits, shows the card again."""
+    from app import ticks
+    seats = {d["date"]: f"{d['date']}:{d['students']}:{d['free']}:{ticks.short_hash('|'.join(d['who']))}" for d in view["dates"]}
+    return ticks.make("VB", view["key"], facts=(view["level"], view["batch_type"], view["capacity"], view["coach_active"]),
+                      parts=[*seats.values(), *(f"fits:{sid}" for sid in fits)])
+
+
 def vacant_board(month: str, today: Optional[date] = None, board=None) -> Dict[str, Any]:
+    """The vacant batches without the ones the Admin ticked off; those are named in `ticked`."""
+    from app import ticks
+    out = _vacant_board(month, today, board)
+    out["batches"], out["ticked"] = ticks.split(month, out["batches"], "VB")
+    out["summary"].update(batches=len(out["batches"]), open_seats=sum(v["open_seats"] for v in out["batches"]),
+                          suggested=len({s["student_id"] for v in out["batches"] for s in v["suggestions"]}))
+    return out
+
+
+def _vacant_board(month: str, today: Optional[date] = None, board=None) -> Dict[str, Any]:
     """Every Group / Squad batch of the month with an open seat, with its targeted students. Read-only.
     Kept until anything it reads changes (`_board_cache_key`); a caller passing its own `board` always works it out."""
     from app.engine import clock
@@ -305,7 +355,12 @@ def vacant_board(month: str, today: Optional[date] = None, board=None) -> Dict[s
         view = _view(board, bkey, b)
         if not any(d["free"] > 0 for d in view["dates"]):
             continue                                       # full on every remaining date: never listed
-        view["suggestions"], view["more_candidates"] = (_suggestions(board, b, needed, prep) if view["coach_active"] else ([], 0))
+        view["suggestions"], extra = _suggestions(board, b, needed, prep) if view["coach_active"] else ([], [])
+        view["more_candidates"] = len(extra)
+        view["nobody"] = None if view["suggestions"] else _why_nobody(board, b, needed, prep)
+        view["tick"] = _tick(view, [s["student_id"] for s in view["suggestions"]] + extra)
+        for d in view["dates"]:
+            del d["who"]
         batches.append(view)
     # the fullest first: that is the order in which classes are filled everywhere (coach_load.seat_order)
     batches.sort(key=lambda v: (-v["students"], v["open_seats"], WEEK.index(v["weekday"]) if v["weekday"] in WEEK else 9, v["start"], v["coach"]))

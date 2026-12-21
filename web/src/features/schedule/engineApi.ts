@@ -362,6 +362,8 @@ export interface BoardCard {
   recommended: FixView | null; alternatives: FixView[]; levers: BoardLever[]; can_resolve?: boolean; issue_ids?: string[];
   fix?: any; messages?: string[]; group?: string;
   suggestions?: ClassSuggestion[]; day_reasons?: DayReasons | null; suggestions_pending?: boolean;
+  /** What the card says, for its tick box (Ticks.tsx); absent on an engine from before it. */
+  tick?: { key: string; facts: string; parts: string[] };
 }
 export interface ActionBoard {
   month: string; month_label: string; version: number;
@@ -376,5 +378,6 @@ export interface ActionBoard {
   suggestions_pending?: number;
   waiting_error: string | null;
   done_today: { done_id: string; title: string }[];
+  ticked?: { key: string; title: string; note: string; at: string | null }[];
 }
 

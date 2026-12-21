@@ -18,11 +18,20 @@ export function rememberedMonth(): string | null {
 
 export function rememberMonth(month: string) {
   if (!MONTH.test(month)) return;
+  const before = screenMonth();
   try {
     sessionStorage.setItem(KEY, month);
   } catch {
     /* storage off: pages fall back to the current month */
   }
+  if (screenMonth() !== before) listeners.forEach((f) => f());
+}
+
+const listeners = new Set<() => void>();
+/** Called whenever another month comes on screen (the sidebar badge counts that month's problems). */
+export function onScreenMonth(f: () => void): () => void {
+  listeners.add(f);
+  return () => void listeners.delete(f);
 }
 
 export function currentMonth(): string {

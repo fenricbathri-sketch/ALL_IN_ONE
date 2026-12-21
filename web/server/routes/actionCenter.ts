@@ -13,6 +13,8 @@ import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { enginePost, previewChangeSet } from '../core/changeSets';
 import { rpc } from '../core/supabase';
+import { audit } from '../core/audit';
+import { forgetAttention } from './nav';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const recompute = (e: any) => {
@@ -33,10 +35,53 @@ async function clashWays(actor: any, id: string) {
 }
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** A tick's key names an Action Center card (AC), a waiting-list card (WT) or a vacant batch (VB). */
+const TICK_KEY = /^(AC|WT|VB)\|.{1,297}$/;
+const texts = (v: unknown) => (Array.isArray(v) && v.length <= 1000 && v.every((x) => typeof x === 'string' && x.length <= 300) ? (v as string[]) : null);
+
+/** Everything the tick routes reach outside themselves: replaced by fakes in server/lib/tickRoutes.test.ts. */
+export const tickDeps = { enginePost, audit, forgetAttention };
+
 const CODE = /^[A-Za-z0-9_-]{1,40}$/;
 const REF = /^(together|[A-Za-z0-9_-]{1,80})$/;
 
 export const actionCenterRoutes: RouteDef[] = [
+  {
+    method: 'POST',
+    path: '/api/action-center/tick',
+    auth: 'staff',
+    summary: 'The tick box of a card or a vacant batch: hidden until something about it changes (audited; no class changes, nothing re-published)',
+    handler: async (ctx) => {
+      const b = ctx.body || {};
+      const month = String(b.month || '');
+      const key = String(b.tick?.key || '');
+      const parts = texts(b.tick?.parts);
+      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      if (!TICK_KEY.test(key) || !parts || typeof b.tick?.facts !== 'string' || b.tick.facts.length > 300) throw new HttpError(400, 'Not a card that can be ticked.');
+      const title = String(b.title || '').slice(0, 300);
+      const note = String(b.note || '').trim().slice(0, 300);
+      await tickDeps.enginePost('/api/action-center/tick', { month, key, facts: b.tick.facts, parts, title, note }, ctx.actor, 'hide the card', 20_000);
+      tickDeps.forgetAttention(month);
+      await tickDeps.audit(ctx.actor.id, 'action_center.tick', 'schedule', null, { month, card: key, title, note: note || null, source: 'action_center' });
+      return ok({ success: true });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/action-center/untick',
+    auth: 'staff',
+    summary: 'Show a ticked card or vacant batch again (audited)',
+    handler: async (ctx) => {
+      const month = String(ctx.body?.month || '');
+      const key = String(ctx.body?.key || '');
+      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      if (!TICK_KEY.test(key)) throw new HttpError(400, 'Not a ticked card.');
+      await tickDeps.enginePost('/api/action-center/untick', { month, key }, ctx.actor, 'show the card again', 20_000);
+      tickDeps.forgetAttention(month);
+      await tickDeps.audit(ctx.actor.id, 'action_center.untick', 'schedule', null, { month, card: key, source: 'action_center' });
+      return ok({ success: true });
+    },
+  },
   {
     method: 'POST',
     path: '/api/action-center/fix/preview',

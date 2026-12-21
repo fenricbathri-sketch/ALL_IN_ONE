@@ -19,7 +19,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.config import active_config, batch_max_capacity, batch_type_rank, class_words, level_number, normalize_batch_type, shares_class
 from app.engine import clock, plan_cache
@@ -345,26 +345,30 @@ def _merge_items(eff: Dict[str, Any], month: str) -> List[Dict[str, Any]]:
                                      f"{class_words(batch_type_word(bt) + ' class')} ({len(rows)} date{'s' if len(rows) != 1 else ''})",
             "why": type_words("Merge small batches: a one-student {shared} class could join another batch of the same level next month."),
             "coach": coach, "status": "ready", "can_resolve": True, "best_fix": None,
+            "tick_parts": [f"{r.get('enrolled_student')}|{r.get('date')}" for r in rows],
             "score": merge_idea_score(len(rows)), "sort": (5, -len(rows), coach or ""),
         })
     return out[:15]
 
 
 @router.get("/api/action-center")
-def action_center_api(month: Optional[str] = Query(default=None), compute: bool = Query(default=False)):
+def action_center_api(month: Optional[str] = Query(default=None), compute: bool = Query(default=False), count_only: bool = Query(default=False)):
     """
     Everything that needs the admin this month in one list (Fix now, Your decision, FYI), with counts, a 0-100
     health score and today's done list. compute=1 computes missing plans inside the request (tests and scripts;
     the web page never asks for it: for a whole month that takes longer than the web proxy waits).
     """
+    if count_only:
+        return open_count(month)
     from app.storage.database import version_snapshot
     with version_snapshot():
-        return _action_center(month, compute)
+        return apply_ticks(_action_center(month, compute))
 
 
-def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool = False):
+def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool = False, warm: bool = True):
     """keep_plans (Group H, H6: the v2 board): each missing-class card also carries its plans under "_plans" (the board
-    reads them and never sends them on)."""
+    reads them and never sends them on). warm=False only looks (the sidebar badge): it never starts the plans' background work.
+    Every card carries its "tick" (app/ticks.py); ticked cards are still in this list — `apply_ticks` takes them out."""
     m = _m()
     month = m._validate_issue_month(month)
     m.ensure_active_data()
@@ -422,9 +426,11 @@ def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool
             continue
         grouped[(cat, i.get("coach") or "", sid or "")].append(i)
     for (cat, _, _), group in grouped.items():
-        items.append(_issue_item(group[0]) if len(group) == 1 else _issue_group_item(group))
+        items.append(dict(_issue_item(group[0]) if len(group) == 1 else _issue_group_item(group), tick=_issue_tick(group)))
     items += _batch_idea_items(m, missing_records, eff, month, [it for it in items if it["kind"] == "missing"])
     items += [it for it in _merge_items(eff, month) if it["id"] not in resolved]
+    for it in items:
+        it.setdefault("tick", _tick_of(it))
 
     def order(it):
         # Numbers and text never compared with each other: each part is tagged with its kind
@@ -435,6 +441,66 @@ def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool
     for it in items:
         it.pop("sort", None)
 
+    required_total = sum(int(s.get("required_classes") or 0) for s in eff.get("student_schedules", []))
+    today = clock.real_today().isoformat()
+    done = [d for d in (get_metadata_json_db(_done_key(month), []) or []) if str(d.get("at", ""))[:10] == today and not d.get("undone")]
+    if pending_plans and not compute and warm:
+        plan_cache.warm_month(month, compute_all_plans, delay=0.0)
+    return {
+        "month": month, "month_label": _month_label(month), "version": eff.get("version"),
+        **_summary(month, visible, sum(1 for it in items if it["id"] in snoozed), required_total),
+        "items": visible, "done_today": list(reversed(done))[:30],
+        "plans": {"pending": pending_plans, **plan_cache.status(month)},
+    }
+
+
+def _tick_of(it: Dict[str, Any]) -> Dict[str, Any]:
+    """What a card says, for its tick box. Never anything that moves by itself (plans, suggestions, today's date)."""
+    from app import ticks
+    kind = it["kind"]
+    if kind == "missing":
+        return ticks.make("AC", kind, it["student_id"], facts=(it["needed"], it["required"], it["level"], it["batch_type"]))
+    if kind == "batch_idea":
+        f = it["best_fix"]
+        return ticks.make("AC", kind, f["level"], f["batch_type"], f["day"], f["time_slot"], f["coach"], parts=it["student_ids"])
+    if kind == "merge_idea":
+        return ticks.make("AC", kind, it["id"], parts=it.pop("tick_parts", []))
+    return ticks.make("AC", kind, it["id"], facts=(it.get("date"), it.get("coach")))
+
+
+def _issue_tick(group: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """All dates of one problem of one coach / student are one tick; a new date or a changed text shows the card again."""
+    from app import ticks
+    g = group[0]
+    # the text of a removed coach counts the classes still ahead: it changes every week without any news
+    text = (lambda i: "") if g.get("category") == "COACH_INACTIVE" else (lambda i: ticks.short_hash(i.get("message") or ""))
+    return ticks.make("AC", "issue", g.get("category"), g.get("coach"), g.get("student_id"), parts=[f"{i['id']}#{text(i)}" for i in group])
+
+
+def apply_ticks(base: Dict[str, Any]) -> Dict[str, Any]:
+    """The list without the cards the admin ticked off (and the numbers that go with it), plus what was ticked."""
+    from app import ticks
+    visible, ticked = ticks.split(base["month"], base["items"], "AC")
+    if ticked:
+        base = dict(base, items=visible, **_summary(base["month"], visible, base["counts"]["snoozed"], base["health"]["required_total"]))
+    return dict(base, ticked=ticked)
+
+
+def is_open_problem(it: Dict[str, Any]) -> bool:
+    """A card the admin has to do something about: not a note, and not a break that ends (that is a Student changes ticket)."""
+    return it["group"] != "fyi" and it.get("category") != "BREAK_RESUME_DUE"
+
+
+def open_count(month: Optional[str]) -> Dict[str, Any]:
+    """The sidebar badge: the open problems the Action Center shows for this month. Same list as the page, no plans worked out."""
+    from app.storage.database import version_snapshot
+    with version_snapshot():
+        base = _action_center(month, warm=False)
+    return {"month": base["month"], "open_problems": sum(1 for it in apply_ticks(base)["items"] if is_open_problem(it))}
+
+
+def _summary(month: str, visible: List[Dict[str, Any]], snoozed: int, required_total: int) -> Dict[str, Any]:
+    """The counts, the status line and the health score of the cards on screen."""
     missing_classes = sum(it.get("needed", 0) for it in visible if it["kind"] == "missing")
     counts = {
         "missing_students": sum(1 for it in visible if it["kind"] == "missing"),
@@ -442,21 +508,15 @@ def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool
         "needs_fix": sum(1 for it in visible if it["card"] == "fix"),
         "needs_ok": sum(1 for it in visible if it["card"] == "ok"),
         "fyi": sum(1 for it in visible if it["card"] == "info"),
-        "snoozed": sum(1 for it in items if it["id"] in snoozed),
+        "snoozed": snoozed,
         "recommended_ready": sum(1 for it in visible if it["kind"] == "missing" and (it.get("best_fix") or {}).get("is_complete")
                                  and not (it.get("best_fix") or {}).get("needs_ok")),
     }
     counts["need_you"] = counts["missing_students"] + counts["needs_fix"] + counts["needs_ok"]
-    required_total = sum(int(s.get("required_classes") or 0) for s in eff.get("student_schedules", []))
     miss_pen = min(50, round(200 * missing_classes / max(1, required_total)))
     fix_pen = min(30, 3 * counts["needs_fix"])
     ok_pen = min(15, counts["needs_ok"])
     health = max(0, 100 - miss_pen - fix_pen - ok_pen)
-
-    today = clock.real_today().isoformat()
-    done = [d for d in (get_metadata_json_db(_done_key(month), []) or []) if str(d.get("at", ""))[:10] == today and not d.get("undone")]
-    if pending_plans and not compute:
-        plan_cache.warm_month(month, compute_all_plans, delay=0.0)
 
     parts = []
     if counts["need_you"]:
@@ -464,13 +524,11 @@ def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool
     if counts["missing_students"]:
         parts.append(f"{counts['missing_students']} student{'s are' if counts['missing_students'] != 1 else ' is'} missing classes")
     return {
-        "month": month, "month_label": _month_label(month), "version": eff.get("version"),
         "status_line": " · ".join(parts) if parts else f"All clear for {_month_name(month)}",
         "health": {"score": health, "band": "green" if health >= 90 else "amber" if health >= 70 else "red",
                    "parts": {"missing_classes": -miss_pen, "rule_problems": -fix_pen, "decisions": -ok_pen},
                    "required_total": required_total},
-        "counts": counts, "items": visible, "done_today": list(reversed(done))[:30],
-        "plans": {"pending": pending_plans, **plan_cache.status(month)},
+        "counts": counts,
     }
 
 
@@ -662,6 +720,44 @@ def snooze_api(req: ItemRequest):
                                      "snoozed_ids": [req.item_id]})
     m.ScheduleEventBus.broadcast({"type": "ActionCenterChanged", "month": req.month})
     return {"status": "success", "done_id": entry["done_id"]}
+
+
+class TickRequest(BaseModel):
+    month: str
+    key: str = Field(max_length=300)
+    facts: str = Field(default="", max_length=300)
+    parts: List[str] = Field(default=[], max_length=1000)
+    title: str = ""
+    note: str = ""
+
+
+@router.post("/api/action-center/tick")
+def tick_api(req: TickRequest):
+    """The tick box: the card (or the vacant batch) is hidden until something about it changes (app/ticks.py)."""
+    from app import ticks
+    month = _m()._validate_issue_month(req.month)
+    try:
+        ticks.save(month, {"key": req.key, "facts": req.facts, "parts": [p[:300] for p in req.parts]}, req.title, req.note)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _m().ScheduleEventBus.broadcast({"type": "ActionCenterChanged", "month": month})
+    return {"status": "success", "key": req.key}
+
+
+class UntickRequest(BaseModel):
+    month: str
+    key: str = Field(max_length=300)
+
+
+@router.post("/api/action-center/untick")
+def untick_api(req: UntickRequest):
+    """Shows a ticked card again."""
+    from app import ticks
+    month = _m()._validate_issue_month(req.month)
+    if not ticks.remove(month, req.key):
+        raise HTTPException(status_code=404, detail="This card is already shown again.")
+    _m().ScheduleEventBus.broadcast({"type": "ActionCenterChanged", "month": month})
+    return {"status": "success", "key": req.key}
 
 
 class BatchIdeaRequest(BaseModel):

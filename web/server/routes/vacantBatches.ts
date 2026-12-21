@@ -69,7 +69,13 @@ async function decorate(board: any, who: Who) {
     b.coach_id = id;
     b.coach_name = (id && names.get(id)) || b.coach;
     b.roster = (b.roster || []).map(person);
-    b.suggestions = (b.suggestions || []).map(person).filter((s: any) => s.student_id);
+    const fits = (b.suggestions || []).map(person);
+    b.suggestions = fits.filter((s: any) => s.student_id);
+    if (b.nobody) b.nobody.near = (b.nobody.near || []).map(person);
+    // everyone who fits is missing from Clevermate's own student list: say so instead of an empty card
+    else if (fits.length && !b.suggestions.length) {
+      b.nobody = { text: `${fits.map((s: any) => s.student_name).join(', ')} would fit, but the Students page has no such Student ID.`, near: [], more: 0 };
+    }
   }
   return board;
 }

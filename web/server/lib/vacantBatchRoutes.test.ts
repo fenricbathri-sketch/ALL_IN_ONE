@@ -82,6 +82,20 @@ test('the board only reads; engine codes become Clevermate ids and the fills kee
   assert.equal(calls.previews.length + calls.applied.length + calls.queued.length, 0, 'nothing written');
 });
 
+test('an empty card says why: the students named have Clevermate ids; one the Students page does not know is said so', async () => {
+  const engine = vacantDeps.enginePost;
+  const read = async (batch: any) => {
+    Object.assign(vacantDeps, { enginePost: async () => ({ batches: [{ key: KEY, coach: 'COACH BETA', roster: [], ...batch }], summary: {} }) });
+    return ((await route('GET', '/api/vacant-batches').handler(ctx({}, 'month=2030-03'))).body as any).batches[0];
+  };
+  const near = await read({ suggestions: [], nobody: { text: '1 student', near: [{ student_id: 'CMP001', student_name: 'Made Up Student', why: 'on a break' }], more: 0 } });
+  assert.deepEqual([near.nobody.near[0].student_id, near.nobody.near[0].why], [STUDENT, 'on a break']);
+  const lost = await read({ suggestions: [{ student_id: 'UNKNOWN', student_name: 'Not mapped' }], nobody: null });
+  assert.equal(lost.suggestions.length, 0);
+  assert.match(lost.nobody.text, /Not mapped would fit/);
+  Object.assign(vacantDeps, { enginePost: engine });
+});
+
 test('a suggested fill: one change set, applied at once, re-synced through the queue', async () => {
   const r = await assign({ confirm: true, month: '2030-03', batch_key: KEY, student_id: STUDENT, mode: 'suggested' });
   assert.equal(r.status, 200);

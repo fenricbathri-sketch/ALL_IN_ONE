@@ -108,7 +108,7 @@ All `rpc` arguments include `p_actor = ctx.actor.id` unless noted.
 | GET `/api/health` (`system.ts:7`) | P | | ok + time | — | — |
 | GET `/api/config-status` (`:8`) | P | | booleans: supabase configured, service key, scheduler | env | — |
 | GET `/api/supabase/status` (`:20`) | P | | anon-key probe of `profiles`; returns `url` + error text (`accounts.ts:599`) | anon client | — |
-| GET `/api/nav-counts` (`nav.ts:39`) | S | | pending approvals (approvers only) + engine attention count (UTC month, cached per `live_version`, 5 min) | `attendance_requests` count, `rpc live_version`, engine `/api/attention/issues` | — |
+| GET `/api/nav-counts` (`nav.ts:39`) | S | | pending approvals (approvers only) + open problems of the Action Center (`?month`, else this month; engine `count_only` + coach clashes; cached per `live_version`, 5 min) | `attendance_requests` count, `rpc live_version`, engine `/api/attention/issues` | — |
 
 ### 3.2 accounts.ts (account management = Settings "Users")
 | Method Path | Auth | Lock | Does | DB | Audit |

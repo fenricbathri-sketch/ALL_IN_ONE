@@ -84,11 +84,14 @@ ID_PATTERNS = [
     (re.compile(r"Run time [0-9.]+ s against [0-9.]+ s"), "Run time * s against * s"),
 ]
 # Answers that are totals of this process, a live stream or the pages' files: nothing to compare
-NOT_COMPARED = {("GET", "/"), ("GET", "/{full_path}"), ("GET", "/api/events/stream"), ("GET", "/api/system/egress")}
+NOT_COMPARED = {("GET", "/"), ("GET", "/{full_path}"), ("GET", "/api/events/stream"), ("GET", "/api/system/egress"),
+                # new 2026-12-21, after the recording; tests/test_ticks.py
+                ("POST", "/api/action-center/tick"), ("POST", "/api/action-center/untick")}
 
 
-# What the engine's answers have since the recording, whatever the value: the version of the configuration a month was built with
-NEW_ANSWER_KEYS = {"config_version"}
+# What the engine's answers have since the recording, whatever the value: the version of the configuration a month was built
+# with; the tick box of the Action Center's cards, the number of open problems and why a vacant batch is empty (2026-12-21)
+NEW_ANSWER_KEYS = {"config_version", "tick", "ticked", "open_problems", "nobody"}
 
 
 def as_recorded(obj: Any) -> Any:
