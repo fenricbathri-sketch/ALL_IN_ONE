@@ -169,6 +169,68 @@ def _schedule_sheet(wb):
             best, best_score = ws, sc
     return best
 
+def baseline_classes(classes_map, students_list: List[Dict[str, Any]], coach_reference, cfg) -> Tuple[List[Dict[str, Any]], int, List[Dict[str, Any]]]:
+    """The classes of an uploaded schedule from (date, time, coach) -> who sits there: (classes, seats, broken rules). Nothing is moved."""
+    baseline_exceptions: List[Dict[str, Any]] = []
+    # 5. Build parsed classes list & Check Baseline Exceptions (Part E4)
+    parsed_classes = []
+    total_seat_count = 0
+
+    student_map_for_rules = {s["student_id"]: s for s in students_list}
+
+    for (d_str, t_str, c_canon), c_data in classes_map.items():
+        distinct_lvls = sorted(list(c_data["levels"]))
+        primary_lvl = distinct_lvls[0] if len(distinct_lvls) == 1 else "MIXED"
+        b_types = c_data["batch_types"]
+        primary_btype = min(b_types, key=batch_type_rank, default="")
+
+        cls_id = f"CLS_{d_str.replace('-', '')}_{t_str.replace(' ', '').replace(':', '')}_{c_canon.replace(' ', '')}"
+        seat_cnt = len(c_data["student_ids"])
+        total_seat_count += seat_cnt
+
+        cls_obj = {
+            "class_id": cls_id,
+            "date": d_str,
+            "day": c_data["day"],
+            "time_slot": t_str,
+            "coach_name": c_canon,
+            "student_level": primary_lvl,
+            "batch_type": primary_btype,
+            "batch_name": f"{primary_lvl} - {c_canon}",
+            "student_ids": c_data["student_ids"],
+            "student_names": c_data["student_names"],
+            "warnings": [],
+            "is_baseline": True,
+            "is_manual_override": False
+        }
+        parsed_classes.append(cls_obj)
+
+    # Validate Baseline Exceptions across all classes (Part E4)
+    # These do NOT block activation, but are logged as Baseline Exceptions
+    for cls_obj in parsed_classes:
+        is_tourn, _ = classify_tournament(cls_obj, student_map_for_rules, cfg)
+        rule_violations = validate_all_rules_for_occurrence(
+            cls_obj,
+            parsed_classes,
+            student_map_for_rules,
+            coach_reference,
+            is_tournament=is_tourn,
+            config=cfg
+        )
+        if rule_violations:
+            cls_obj["baseline_exceptions"] = rule_violations
+            for rv in rule_violations:
+                baseline_exceptions.append({
+                    "date": cls_obj["date"],
+                    "time_slot": cls_obj["time_slot"],
+                    "coach": cls_obj["coach_name"],
+                    "rule": rv["rule_name"],
+                    "reason": rv["reason"],
+                    "severity": rv["severity"]
+                })
+    return parsed_classes, total_seat_count, baseline_exceptions
+
+
 def parse_baseline_excel_file(
     content: bytes,
     target_year: int,
@@ -506,62 +568,8 @@ def parse_baseline_excel_file(
         stud_record["classes_scheduled_count"] = stu_classes_count
         students_list.append(stud_record)
 
-    # 5. Build parsed classes list & Check Baseline Exceptions (Part E4)
-    parsed_classes = []
-    total_seat_count = 0
-
-    student_map_for_rules = {s["student_id"]: s for s in students_list}
-
-    for (d_str, t_str, c_canon), c_data in classes_map.items():
-        distinct_lvls = sorted(list(c_data["levels"]))
-        primary_lvl = distinct_lvls[0] if len(distinct_lvls) == 1 else "MIXED"
-        b_types = c_data["batch_types"]
-        primary_btype = min(b_types, key=batch_type_rank, default="")
-
-        cls_id = f"CLS_{d_str.replace('-', '')}_{t_str.replace(' ', '').replace(':', '')}_{c_canon.replace(' ', '')}"
-        seat_cnt = len(c_data["student_ids"])
-        total_seat_count += seat_cnt
-
-        cls_obj = {
-            "class_id": cls_id,
-            "date": d_str,
-            "day": c_data["day"],
-            "time_slot": t_str,
-            "coach_name": c_canon,
-            "student_level": primary_lvl,
-            "batch_type": primary_btype,
-            "batch_name": f"{primary_lvl} - {c_canon}",
-            "student_ids": c_data["student_ids"],
-            "student_names": c_data["student_names"],
-            "warnings": [],
-            "is_baseline": True,
-            "is_manual_override": False
-        }
-        parsed_classes.append(cls_obj)
-
-    # Validate Baseline Exceptions across all classes (Part E4)
-    # These do NOT block activation, but are logged as Baseline Exceptions
-    for cls_obj in parsed_classes:
-        is_tourn, _ = classify_tournament(cls_obj, student_map_for_rules, cfg)
-        rule_violations = validate_all_rules_for_occurrence(
-            cls_obj,
-            parsed_classes,
-            student_map_for_rules,
-            coach_reference,
-            is_tournament=is_tourn,
-            config=cfg
-        )
-        if rule_violations:
-            cls_obj["baseline_exceptions"] = rule_violations
-            for rv in rule_violations:
-                baseline_exceptions.append({
-                    "date": cls_obj["date"],
-                    "time_slot": cls_obj["time_slot"],
-                    "coach": cls_obj["coach_name"],
-                    "rule": rv["rule_name"],
-                    "reason": rv["reason"],
-                    "severity": rv["severity"]
-                })
+    # 5. The classes, and the rules they break (these never block: they are listed as Baseline Exceptions)
+    parsed_classes, total_seat_count, baseline_exceptions = baseline_classes(classes_map, students_list, coach_reference, cfg)
 
     is_valid = len(blocking_errors) == 0
 

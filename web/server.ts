@@ -63,7 +63,7 @@ if (isProduction) {
 // The Excel import sends its file as base64 (up to 8 MB → about 11 MB of JSON); every other request stays at 1 MB.
 // Before (security sweep 2026-12-05) a workbook over ~750 KB was refused as "Invalid request body." The route itself
 // still checks the decoded size (≤ 8 MB), the file type and the Settings lock.
-app.use('/api/schedule/upload', express.json({ limit: '12mb' }));
+app.use(['/api/schedule/upload', '/api/excel-start/check', '/api/excel-start/save'], express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 // No CORS middleware on purpose: the API is same-origin only, so browsers block other sites.

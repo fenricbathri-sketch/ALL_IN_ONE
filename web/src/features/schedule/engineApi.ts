@@ -328,6 +328,8 @@ export async function downloadEngineFile(path: string, fallbackName: string) {
 }
 
 export const engineFiles = {
+  /** The filled sample of the one Excel that starts an academy, in its own levels and batch types. */
+  startSample: () => downloadEngineFile('/excel-start/sample', 'Academy_Excel_Sample.xlsx'),
   template: () => downloadEngineFile('/download-template', 'academy_import_template.xlsx'),
   monthlyMatrix: (scheduleId: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/export-monthly-excel${q({ month })}`, `schedule_${month}.xlsx`),
   coachExcel: (scheduleId: string, coach: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/coach/${encodeURIComponent(coach)}/export-excel${q({ month })}`, `${coach}_${month}.xlsx`),

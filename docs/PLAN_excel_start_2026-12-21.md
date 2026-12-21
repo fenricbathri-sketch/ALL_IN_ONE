@@ -1,6 +1,6 @@
 # Start from Excel, own class count per student, vacant batches, badge: what I understood
 
-Written 2026-12-21 for the owner's approval. All questions answered the same day (section 8). **Steps 1 and 2 are built (2026-12-21), step 1 with the tick box the owner added; the rest is not.** Sample file: `docs/samples/Academy_Excel_Sample.xlsx`.
+Written 2026-12-21 for the owner's approval. All questions answered the same day (section 8). **All five steps are built (2026-12-21), step 1 with the tick box the owner added.** Where it is: Settings → Master data import → *Start from one Excel*; the questions are cards in the Action Center. Sample file: `docs/samples/Academy_Excel_Sample.xlsx`.
 
 ## 1. The whole idea in one picture
 
@@ -78,7 +78,7 @@ Four sheets: **How to fill**, **1 Students**, **2 Coaches**, **3 Schedule**. The
 3 coaches and 44 classes in February 2027. Every person has a date of birth, coaches have a designation, and two students have the
 same name on purpose (ARUN DEMO, DEMO01 and DEMO07). Checked by script: names, IDs, levels and counts agree on all sheets. Two students show a different monthly count (12 and 4); the others are empty.
 
-- The file is marked DRAFT: the app cannot read it until this is built.
+- *Download sample* gives the same file for the next month, with the academy's own levels and batch types.
 - Level, batch type and monthly count are written **once**, on the Students sheet, so two sheets can never disagree.
 - Schedule: one row per student; under each date the class time and the coach. The same date, time and coach = the same class.
 - Free times (students and coaches) are used for make-up classes, not to change the schedule in the Excel.
@@ -116,3 +116,18 @@ same name on purpose (ARUN DEMO, DEMO01 and DEMO07). Checked by script: names, I
 
 Default for a changed number (no question needed): a month that is not built yet uses it at once; a month that is already built changes
 at its next Build. Classes that already took place are never removed.
+
+## 9. What was decided while building (steps 3 to 5)
+
+- **Publish after saving** is ticked by default. Why: coaches only see a published month, the next month follows the latest published one,
+  and a draft would be replaced by the next Build. The admin can switch it off.
+- A new coach gets an account with role Coach and a random password that nobody sees. They can sign in after an Admin resets the password.
+- A coach who is only in the Schedule sheet is made too, with a note. A name close to one on the Coaches sheet stops the upload (a typing error).
+- Free times outside the opening hours are cut to them (4 PM - 8 PM becomes 5 PM - 8 PM when the academy opens at 5), and the check says so.
+- A student in the Schedule sheet must be on the Students sheet. A past student stops the upload: bring them back in the app first.
+- An empty box never deletes what the app knows. A date of birth is only filled in where it is missing.
+- A question can be answered on the check screen or later. The classes of that person wait and go into the month with the answer.
+- If the engine is away during Save, the people are saved and a card "not in the schedule yet" offers *Try again*.
+- Coaches follow the same rule as students: same name but no date of birth to compare is a question, never a guess.
+- A newer Excel for the same month replaces the older one; the open questions of the older one are closed.
+- A free-time box that cannot be read keeps what the app had for that day, and the check says so.

@@ -10,6 +10,7 @@ import { rebuildMonth } from '../schedule/rebuild';
 import { invalidateShared } from '../../lib/sharedCache';
 import { refreshLiveVersion } from '../../lib/useLiveVersion';
 import { refreshNavCounts } from '../../app/useNavCounts';
+import { ExcelStartCard } from '../excelStart/ExcelStartCard';
 
 /**
  * Settings → Master data import: the academy's Excel master sheet (students, coaches, availability) for
@@ -42,6 +43,7 @@ export const ImportSettings: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      <ExcelStartCard />
       <Card>
         <CardHeader title="Master data import" subtitle="Upload the academy Excel (students, coaches, availability). Existing students are matched by student code; nobody is merged by name." />
         <div className="flex flex-wrap gap-2">

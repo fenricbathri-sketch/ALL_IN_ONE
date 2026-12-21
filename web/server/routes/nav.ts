@@ -64,6 +64,15 @@ async function clashCount(actor: Actor, month: string): Promise<number> {
   }
 }
 
+/** Question cards of an uploaded Excel ("is this the same person?") and classes of it still waiting: on the page in every month. */
+async function excelCount(actor: Actor): Promise<number> {
+  try {
+    return Number(await rpc<number>('excel_questions_count', { p_actor: actor.id })) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export const navRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -75,14 +84,15 @@ export const navRoutes: RouteDef[] = [
       const month = MONTH.test(asked) ? asked : academyMonth();
       // Group G: the Approvals badge is for attendance approvers only
       // The two counts are independent: asked at the same time (optimisation pass 2026-12-14; they were one after the other)
-      const [count, engine, clashes] = await Promise.all([
+      const [count, engine, clashes, excel] = await Promise.all([
         ctx.actor.canApprove
           ? getAdmin().from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').then((r) => r.count)
           : Promise.resolve(0),
         attentionCount(month),
         clashCount(ctx.actor, month),
+        excelCount(ctx.actor),
       ]);
-      const attention = engine === undefined && !clashes ? undefined : (engine || 0) + clashes;
+      const attention = engine === undefined && !clashes && !excel ? undefined : (engine || 0) + clashes + excel;
       return ok({ counts: { approvals: count || 0, attention }, month, can_approve: ctx.actor.canApprove });
     },
   },

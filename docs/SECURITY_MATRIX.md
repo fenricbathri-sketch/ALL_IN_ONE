@@ -35,6 +35,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/action-center/clashes/:id/preview` | — | — | ✓ | ✓ | Settle a clash the chosen way → a Reschedule change set (apply closes the card; Undo opens it again) |
 | `POST` | `/api/action-center/fix-all/preview` | — | — | ✓ | ✓ | Fix all safe ones: every one-click fix that moves nobody and needs no OK, as ONE change set (one Undo); the engine checks every class |
 | `POST` | `/api/action-center/fix/preview` | — | — | ✓ | ✓ | Action Center v2: a fix by reference → the engine checks every class → a change set preview (apply / undo through the change-set routes) |
+| `POST` | `/api/action-center/tick` | — | — | ✓ | ✓ | The tick box of a card or a vacant batch: hidden until something about it changes (audited; no class changes, nothing re-published) |
+| `POST` | `/api/action-center/untick` | — | — | ✓ | ✓ | Show a ticked card or vacant batch again (audited) |
 | `POST` | `/api/admin/data/clear-all` | — | — | — | 🔒 settings | Super Admin + Force delete PIN + DELETE: clear all data (every student, the whole schedule, holidays, curriculum, audit history); accounts, coach rules and settings stay; hidden snapshot kept |
 | `GET` | `/api/admin/export` | — | — | — | 🔒 settings | Super Admin: download a JSON export (locked data only if unlocked now) |
 | `POST` | `/api/admin/users` | — | — | 🔒 settings | 🔒 settings | Create account (one of the five role combinations; an Admin never creates a Super Admin one) |
@@ -119,6 +121,12 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/engine/shadow/run` | — | — | 🔒 settings | 🔒 settings | Compare v1 and v2 for a month now (a queued, read-only engine task; poll GET /api/engine/shadow?task=...) |
 | `GET` | `/api/engine/shadow/runs/:runId` | — | — | 🔒 settings | 🔒 settings | One comparison with the Engine v2 proposal: KPIs before / after, who gets a different schedule and why, alternatives, WhatsApp texts |
 | `GET` | `/api/engine/switchover` | — | — | 🔒 settings | 🔒 settings | Engine v2 switch-over check (H8): per compared month v1 vs v2 with every difference explained, the integrity check, the verdict (Q67: two months) |
+| `POST` | `/api/excel-start/:id/close` | — | — | ✓ | ✓ | Give up what is still open of an uploaded Excel (audited); saved people and classes stay |
+| `POST` | `/api/excel-start/:id/retry` | — | — | ✓ | ✓ | Put the waiting classes of an uploaded Excel into the schedule again |
+| `POST` | `/api/excel-start/check` | — | — | 🔒 settings | 🔒 settings | One Excel (students, coaches, schedule): what Save would do, tried and rolled back; nothing is saved |
+| `GET` | `/api/excel-start/questions` | — | — | ✓ | ✓ | Question cards of an uploaded Excel ("is this the same person?") and classes still waiting for the schedule; no dates of birth |
+| `POST` | `/api/excel-start/questions/:id` | — | — | ✓ (🔒 settings: an answer that makes a new coach account) | ✓ (🔒 settings: an answer that makes a new coach account) | Answer a question card: same person / new person / leave out; their classes go into the month (audited) |
+| `POST` | `/api/excel-start/save` | — | — | 🔒 settings | 🔒 settings | Save the checked Excel: people and questions in one transaction, new coach accounts (role Coach, no login given), then the schedule; audited |
 | `GET` | `/api/fees/grid` | — | — | 🔒 fees | 🔒 fees | Fee table January–December for a year |
 | `GET` | `/api/fees/history` | — | — | 🔒 fees | 🔒 fees | A student's fee plans and payments |
 | `POST` | `/api/fees/payments` | — | — | 🔒 fees | 🔒 fees | Mark a month paid (or add an instalment) |
@@ -158,7 +166,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/my/absences` | — | ✓ | ✓ | ✓ | Coach: absences of my own classes and students (read only) |
 | `GET` | `/api/my/sessions` | — | ✓ | ✓ | ✓ | Coach: my published sessions (with roster names) |
 | `GET` | `/api/my/sessions.ics` | — | ✓ | ✓ | ✓ | Coach: my sessions as a calendar file |
-| `GET` | `/api/nav-counts` | — | — | ✓ | ✓ | Sidebar badges: pending approvals (approvers only), schedule attention |
+| `GET` | `/api/nav-counts` | — | — | ✓ | ✓ | Sidebar badges: pending approvals (approvers only), open problems of the Action Center for one month |
 | `GET` | `/api/notes/me` | — | ✓ | ✓ | ✓ | My notes: the signed-in person's own private note (read as them; nobody else's, whatever the role) |
 | `PUT` | `/api/notes/me` | — | ✓ | ✓ | ✓ | My notes: autosave or clear the signed-in person's own note (optimistic version; 60 saves a minute) |
 | `GET` | `/api/people/lookup` | — | ✓ | ✓ | ✓ | Person picker: names for already-chosen IDs (same non-sensitive fields as search) |

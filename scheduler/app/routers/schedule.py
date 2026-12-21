@@ -414,6 +414,27 @@ class MonthStatusRequest(BaseModel):
     status: str
 
 
+def _lock_uploaded_month(month: str) -> List[str]:
+    """
+    A month that came from an Excel has classes but no run of the engine, and "published" is kept on a run: it gets one, with the
+    same classes. (Before 2026-12-21 such a month answered "not built yet", so it could never be published.)
+    """
+    import calendar as _calendar
+    base = get_active_baseline_db(month)
+    classes = (base or {}).get("classes_data") or []
+    if not classes:
+        return []
+    students = len({sid for c in classes for sid in c.get("student_ids") or []})
+    run_id = f"PLAN_{month.replace('-', '')}_v{base.get('version') or 1}"
+    save_schedule_db({
+        "schedule_id": run_id, "status": "Finalized", "start_date": f"{month}-01",
+        "end_date": f"{month}-{_calendar.monthrange(*map(int, month.split('-')))[1]:02d}", "scheduled_classes": classes, "unscheduled_records": [],
+        "coach_schedule": [], "total_students_considered": students, "successfully_scheduled_students": students, "unscheduled_students_count": 0,
+        "accountability_passed": True, "created_at": clock.real_now().isoformat(timespec="seconds"),
+    })
+    return [run_id]
+
+
 @router.post("/api/schedule/month-status")
 def set_month_status(req: MonthStatusRequest):
     """
@@ -427,6 +448,8 @@ def set_month_status(req: MonthStatusRequest):
         raise HTTPException(status_code=400, detail="Status must be 'Draft' or 'Finalized'")
     from app.storage.database import set_month_schedule_status_db
     ids = set_month_schedule_status_db(req.month, req.status)
+    if not ids and req.status == "Finalized":
+        ids = _lock_uploaded_month(req.month)
     if not ids:
         raise HTTPException(status_code=404, detail=f"No schedule has been built for {req.month} yet. Build it first.")
     ScheduleEventBus.emit_change(req.month)

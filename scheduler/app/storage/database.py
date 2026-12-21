@@ -5,7 +5,7 @@ import uuid
 import hashlib
 from collections import Counter
 from datetime import datetime
-from typing import Dict, Any, List, Optional, Sequence
+from typing import Dict, Any, List, Optional, Sequence, Tuple
 
 from app.engine import clock
 from app.academy_defaults import original_form
@@ -1558,10 +1558,11 @@ def list_baselines_for_month_db(month: str, db_path: Optional[str] = None) -> Li
     conn.close()
     return [dict(r) for r in rows]
 
-def activate_baseline_db(month: str, version: int, user: str = "Admin", db_path: Optional[str] = None) -> bool:
+def activate_baseline_db(month: str, version: int, user: str = "Admin", db_path: Optional[str] = None, set_aside_changes: bool = False) -> bool:
     """
     Activates a baseline version and supersedes the previous active version.
     Refuses (returns False, changes nothing) when the version does not exist or its validation report has blocking errors.
+    set_aside_changes: the month starts again from this version (one Excel start): changes made on the plan before are not re-applied.
     """
     target_path = db_path or get_db_path()
     init_db(target_path)
@@ -1579,12 +1580,39 @@ def activate_baseline_db(month: str, version: int, user: str = "Admin", db_path:
     # Only now, with a valid target, demote the current active version and activate the target
     cursor.execute("UPDATE absolute_baselines SET status = 'Superseded' WHERE month = ? AND status = 'Active'", (month,))
     cursor.execute("UPDATE absolute_baselines SET status = 'Active', uploaded_by = ? WHERE month = ? AND version = ?", (user, month, version))
+    if set_aside_changes:
+        set_aside, kept = _set_aside_changes(cursor, month)
+        if set_aside or kept:
+            _insert_audit_row(cursor, {
+                "user": user, "action": "SET_ASIDE_CHANGES", "entity_type": "BASELINE", "entity_id": f"{month}_v{version}", "before": None,
+                "after": {"active_version": version, "changes_set_aside": set_aside, "changes_kept": kept},
+                "violated_rules": [], "source_page": "Excel upload", "month": month})
     conn.commit()
     _prune_superseded_baselines(conn, month)
     conn.close()
     return True
 
 _KEPT_ON_USE = ("holiday", "cancel_reason", "tournament", "compensation_for")
+
+
+def _set_aside_changes(cur, month: str) -> Tuple[List[Any], List[Any]]:
+    """Another plan becomes the month's: its later changes are no longer re-applied, except _KEPT_ON_USE. Returns (set aside, kept)."""
+    cur.execute("SELECT id, after_json FROM exception_records WHERE month = ? AND status = 'active'", (month,))
+    retired, kept = [], []
+    for r in cur.fetchall():
+        try:
+            after = json.loads(r[1]) if r[1] else {}
+        except (TypeError, ValueError):
+            after = {}
+        # Review 2026-12-21: holidays and cancelled classes, tournaments and make-ups belong to pages that keep their own
+        # records (Holidays, absence cases, Tournaments): they stay, or those pages would show classes that are not there
+        (kept if isinstance(after, dict) and any(after.get(k) for k in _KEPT_ON_USE) else retired).append(r[0])
+    set_aside = []
+    for rid in retired:            # by id: a change saved meanwhile is neither set aside nor missing from the audit row
+        cur.execute("UPDATE exception_records SET status = 'reverted' WHERE id = ? AND status = 'active'", (rid,))
+        if cur.rowcount and cur.rowcount > 0:
+            set_aside.append(rid)
+    return set_aside, kept
 
 
 def use_saved_baseline_db(month: str, version: int, user: str = "Admin", db_path: Optional[str] = None) -> Dict[str, Any]:
@@ -1611,23 +1639,9 @@ def use_saved_baseline_db(month: str, version: int, user: str = "Admin", db_path
             return {"ok": False, "reason": f"Version {version} has blocking problems."}
         cur.execute("SELECT version FROM absolute_baselines WHERE month = ? AND status = 'Active'", (month,))
         was = cur.fetchone()
-        cur.execute("SELECT id, after_json FROM exception_records WHERE month = ? AND status = 'active'", (month,))
-        retired, kept = [], []
-        for r in cur.fetchall():
-            try:
-                after = json.loads(r[1]) if r[1] else {}
-            except (TypeError, ValueError):
-                after = {}
-            # Review 2026-12-21: holidays and cancelled classes, tournaments and make-ups belong to pages that keep their own
-            # records (Holidays, absence cases, Tournaments): they stay, or those pages would show classes that are not there
-            (kept if isinstance(after, dict) and any(after.get(k) for k in _KEPT_ON_USE) else retired).append(r[0])
         cur.execute("UPDATE absolute_baselines SET status = 'Superseded' WHERE month = ? AND status = 'Active'", (month,))
         cur.execute("UPDATE absolute_baselines SET status = 'Active', uploaded_by = ? WHERE month = ? AND version = ?", (user, month, version))
-        set_aside = []
-        for rid in retired:            # by id: a change saved meanwhile is neither set aside nor missing from the audit row
-            cur.execute("UPDATE exception_records SET status = 'reverted' WHERE id = ? AND status = 'active'", (rid,))
-            if cur.rowcount and cur.rowcount > 0:
-                set_aside.append(rid)
+        set_aside, kept = _set_aside_changes(cur, month)
         _insert_audit_row(cur, {
             "user": user, "action": "USE_SAVED_BASELINE", "entity_type": "BASELINE", "entity_id": f"{month}_v{version}",
             "before": {"active_version": was[0] if was else None},

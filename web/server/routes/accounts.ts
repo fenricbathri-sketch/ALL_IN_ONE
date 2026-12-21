@@ -120,7 +120,7 @@ async function coachActive(id: string): Promise<boolean> {
 
 // ───────────────────────────── Handlers (moved unchanged from the coach-workspace app) ─────────────────────────────
 
-async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
+export async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
   requireStaff(actor);
 
   const username = typeof body?.username === 'string' ? body.username.trim() : '';

@@ -1995,6 +1995,9 @@ register_background_plans()
 # Clevermate (Group D): make-up / holiday / tournament plans and atomic apply-many / revert-many
 from app.routers.clevermate import router as clevermate_router  # noqa: E402
 app.include_router(clevermate_router)
+# The one Excel that starts an academy (docs/PLAN_excel_start_2026-12-21.md)
+from app.routers.excel_start import router as excel_start_router  # noqa: E402
+app.include_router(excel_start_router)
 # Engine v2 (Group H, H2): the rule book and preference inference (read-only)
 from app.engine_v2.api import router as engine_v2_router  # noqa: E402
 app.include_router(engine_v2_router)

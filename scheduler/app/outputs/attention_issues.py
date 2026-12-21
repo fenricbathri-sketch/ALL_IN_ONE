@@ -68,6 +68,8 @@ CATEGORY_GUIDANCE: Dict[str, Tuple[str, str]] = {
                              "Reassign those classes to a qualified coach when convenient."),
     "OVER_CAPACITY": ("The class holds more students than its batch type allows.",
                       "Move students to another class of the same level and batch type."),
+    "FREE_TIMES_MISSING": ("Make-up and new classes need the times the student can come.",
+                           "Add the free times on the student's page."),
     "COACH_OVERLAP": ("The coach is booked for two classes at the same time, so one of them cannot happen.",
                       "Move one class to another time or coach."),
     "STUDENT_DOUBLE_BOOKED": ("The student has more than one class on the same day.",
@@ -368,6 +370,10 @@ def build_attention_issues(
         if _level_unknown(s, config) and ("LEVEL_UNKNOWN", sid) not in covered:
             issues.append(_make_issue(_issue_id("DATA", "LEVEL_UNKNOWN", sid), "LEVEL_UNKNOWN", "action",
                                       f"{who}: level is not known ('{s.get('student_level') or 'blank'}'). Set the level before the student can be scheduled.",
+                                      student_id=sid, student_name=name))
+        if s.get("availability_missing"):              # sent by Clevermate only for a student without any free time
+            issues.append(_make_issue(_issue_id("DATA", "FREE_TIMES_MISSING", sid), "FREE_TIMES_MISSING", "action",
+                                      f"{who}: no free times yet. Make-up classes need them; add them on the student's page.",
                                       student_id=sid, student_name=name))
         if _batch_type_unknown(s) and ("BATCH_TYPE_UNKNOWN", sid) not in covered:
             issues.append(_make_issue(_issue_id("DATA", "BATCH_TYPE_UNKNOWN", sid), "BATCH_TYPE_UNKNOWN", "action",

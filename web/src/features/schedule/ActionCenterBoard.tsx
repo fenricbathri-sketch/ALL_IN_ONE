@@ -28,6 +28,7 @@ import { ClashCards, FixAllDialog, runAutoRepairs } from './actionCenter/BoardEx
 import { StudentName, StudentProfileButton } from '../students/StudentPanel';
 import { TickBox, TickedList, tickOff } from './actionCenter/Ticks';
 import { reportOpenProblems } from '../../app/useNavCounts';
+import { ExcelQuestions } from '../excelStart/ExcelQuestions';
 
 interface Preview {
   change_set_id: string; title: string; student_name: string;
@@ -196,15 +197,17 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
   const [fixAll, setFixAll] = useState(false);
   const polls = useRef(0);
   const [clashes, setClashes] = useState<{ month: string; n: number } | null>(null);
+  const [excel, setExcel] = useState<number | null>(null);
   const onClashes = useCallback((n: number) => setClashes({ month, n }), [month]);
   /** Cards ticked off since this answer was read: gone at once, until the next answer says what is left. */
   const [gone, setGone] = useState<{ of: unknown; keys: string[] }>({ of: null, keys: [] });
 
-  // The sidebar badge shows this page's own number: every card but the notes and the waiting lists, plus the coach clashes
+  // The sidebar badge shows this page's own number: every card but the notes and the waiting lists, plus the coach clashes and the
+  // questions of an uploaded Excel
   const openHere = state.status === 'ready' && (state.data as ActionBoard).month === month ? (state.data as ActionBoard).counts.open_problems : undefined;
   useEffect(() => {
-    if (typeof openHere === 'number' && clashes?.month === month) reportOpenProblems(month, openHere + clashes.n);
-  }, [openHere, clashes, month]);
+    if (typeof openHere === 'number' && clashes?.month === month && excel !== null) reportOpenProblems(month, openHere + clashes.n + excel);
+  }, [openHere, clashes, excel, month]);
   useEffect(() => () => reportOpenProblems(month, null), [month]);
 
   // Owner Q90: repairs that only add classes apply by themselves (the worker does it after changes; also on opening)
@@ -375,9 +378,10 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
               </Card>
             )}
 
+            <ExcelQuestions onChanged={reload} onCount={setExcel} />
             <ClashCards month={month} onChanged={reload} onCount={onClashes} />
 
-            {total === 0 ? (
+            {total === 0 && excel === 0 ? (
               <Card><EmptyState icon={<Check className="w-5 h-5" />} title={`All clear for ${d.month_label}`} message="Nothing needs you. Absences, holiday make-ups and student changes are in the tabs above." /></Card>
             ) : d.sections.map((s) => {
               if (!s.cards.length) return null;

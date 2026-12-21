@@ -47,6 +47,7 @@ CATEGORY_TEXT: Dict[str, str] = {
     "COACH_UNAVAILABLE": "Coach is off that day but has classes",
     "COORDINATOR_TEACHING": "Tournament-only coach on a regular class",
     "OVER_CAPACITY": "Class is over capacity",
+    "FREE_TIMES_MISSING": "Free times missing",
     "COACH_OVERLAP": "Coach booked twice at once",
     "STUDENT_DOUBLE_BOOKED": "Two classes on one day",
     "ENDS_AFTER_HOURS": "Class ends after closing time",

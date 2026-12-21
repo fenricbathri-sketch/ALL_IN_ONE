@@ -36,8 +36,9 @@ import { studentTrashRoutes } from './studentTrash';
 import { coachPriorityRoutes } from './coachPriority';
 import { coachProfileRoutes } from './coachProfile';
 import { handoverRoutes } from './handover';
+import { excelStartRoutes } from './excelStart';
 
 /** Every API route of Clevermate. Order does not matter (paths are exact patterns). */
 export function buildRoutes(): RouteDef[] {
-  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes, ...lockRoutes, ...securityRoutes, ...contactRoutes, ...recordRoutes, ...feeRoutes, ...overviewRoutes, ...exportRoutes, ...academyConfigRoutes, ...peopleRoutes, ...absenceRoutes, ...holidayRoutes, ...tournamentRoutes, ...studentLifecycleRoutes, ...auditRoutes, ...settingsRoutes, ...enginePrefsRoutes, ...waitingListRoutes, ...engineEventRoutes, ...actionCenterRoutes, ...planningRoutes, ...compensationRequestRoutes, ...vacantBatchRoutes, ...forceDeleteRoutes, ...coachAttendanceRoutes, ...ageSegregationRoutes, ...noteRoutes, ...dashboardLinkRoutes, ...studentTrashRoutes, ...coachPriorityRoutes, ...coachProfileRoutes, ...handoverRoutes];
+  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes, ...lockRoutes, ...securityRoutes, ...contactRoutes, ...recordRoutes, ...feeRoutes, ...overviewRoutes, ...exportRoutes, ...academyConfigRoutes, ...peopleRoutes, ...absenceRoutes, ...holidayRoutes, ...tournamentRoutes, ...studentLifecycleRoutes, ...auditRoutes, ...settingsRoutes, ...enginePrefsRoutes, ...waitingListRoutes, ...engineEventRoutes, ...actionCenterRoutes, ...planningRoutes, ...compensationRequestRoutes, ...vacantBatchRoutes, ...forceDeleteRoutes, ...coachAttendanceRoutes, ...ageSegregationRoutes, ...noteRoutes, ...dashboardLinkRoutes, ...studentTrashRoutes, ...coachPriorityRoutes, ...coachProfileRoutes, ...handoverRoutes, ...excelStartRoutes];
 }

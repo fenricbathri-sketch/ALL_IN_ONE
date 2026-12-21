@@ -6,6 +6,7 @@
 import { ApiResponse, HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
+import type { Actor } from '../core/actor';
 import { schedulerConfigured, schedulerFetch } from '../core/scheduler';
 import { audit } from '../core/audit';
 import { publishMonth } from '../core/publish';
@@ -53,7 +54,9 @@ const settingsEngine = {
 //   master/data   every engine table in one answer
 //   events/stream a never-ending live stream: through this proxy it only held a request open until the 55 s timeout
 const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./, /^deleted-records\/[^/]+\/permanent$/, /^master\/all$/, /^master\/clear-all$/, /^master\/forget$/,
-  /^audit-logs$/, /^master\/data$/, /^events\/stream$/];
+  /^audit-logs$/, /^master\/data$/, /^events\/stream$/,
+  // the one Excel (2026-12-21): only through /api/excel-start, which decides who is who, saves the people and audits; the sample stays open
+  /^excel-start\/(read|schedule)$/];
 /**
  * Engine writes for data Clevermate now owns (the engine reads them from Clevermate, so an engine-side edit would be
  * overwritten and silently lost). Refused with where to make the change instead.
@@ -257,6 +260,19 @@ async function buildResult(actorId: string, taskId: string, month: string, mode:
   return { done: true, protected: false, summary };
 }
 
+/** Publish a month: lock it in the engine, then its class sessions and quotas. */
+export async function publishNow(actor: Actor, month: string) {
+  const lock = await schedulerFetch('/api/schedule/month-status', { method: 'POST', body: { month, status: 'Finalized' }, actor });
+  if (lock.status === 404) throw new HttpError(409, `${month} has not been built yet. Build it first, check the Action Center, then publish.`, 'not_built');
+  if (lock.status >= 400) throw new HttpError(502, 'The engine could not lock the month.', 'scheduler_error');
+  const res = await publishMonth(month, actor.id);
+  await rpc('schedule_month_set_locked', {
+    p_actor: actor.id, p_month: month, p_locked: true,
+    p_publish: { sessions: res.sessions, cancelled: res.cancelled, quotas_seeded: res.quotasSeeded, unmatched_students: res.unmatchedStudents.length },
+  });
+  return res;
+}
+
 export const scheduleRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -363,15 +379,7 @@ export const scheduleRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const month = String(ctx.body?.month || '');
       if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
-      const lock = await schedulerFetch('/api/schedule/month-status', { method: 'POST', body: { month, status: 'Finalized' }, actor: ctx.actor });
-      if (lock.status === 404) throw new HttpError(409, `${month} has not been built yet. Build it first, check the Action Center, then publish.`, 'not_built');
-      if (lock.status >= 400) throw new HttpError(502, 'The engine could not lock the month.', 'scheduler_error');
-      const res = await publishMonth(month, ctx.actor.id);
-      await rpc('schedule_month_set_locked', {
-        p_actor: ctx.actor.id, p_month: month, p_locked: true,
-        p_publish: { sessions: res.sessions, cancelled: res.cancelled, quotas_seeded: res.quotasSeeded, unmatched_students: res.unmatchedStudents.length },
-      });
-      return ok({ success: true, state: 'locked', ...res });
+      return ok({ success: true, state: 'locked', ...(await publishNow(ctx.actor, month)) });
     },
   },
   // ───────────── The re-sync queue (Fix round 1, 1.1) ─────────────

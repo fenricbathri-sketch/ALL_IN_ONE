@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { CheckCircle2, Download, FileUp, Hammer, History, Send, Sparkles, Trash2, Unlock, Upload } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Input, Select, StatCard, StrictConfirm, Tabs, toast } from '../../components/ui';
 import { attendanceApi } from '../attendance/api';
@@ -162,6 +163,7 @@ export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
                     Save effective schedule as new version
                   </Button>
                 </div>
+                <p className="text-xs text-fg-muted mt-2">Students, coaches and the schedule in one Excel: <Link className="underline" to="/settings/import">Start from one Excel</Link>.</p>
                 {draft && (
                   <Alert tone="warning" className="mt-3 flex flex-wrap items-center gap-2 justify-between">
                     <span>
