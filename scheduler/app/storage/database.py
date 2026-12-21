@@ -9,7 +9,7 @@ from typing import Dict, Any, List, Optional, Sequence, Tuple
 
 from app.engine import clock
 from app.academy_defaults import original_form
-from app.config import active_config, main_batch_type, type_name_in_checks
+from app.config import active_config, main_batch_type, batch_type_label
 
 # Local SQLite Database Path inside backend/data/. realpath, not abspath: the project root's `app` is a symlink
 # to backend/app, and when the app is started from the root (old local launcher) abspath would point at
@@ -881,7 +881,7 @@ def get_master_statistics_db(db_path: Optional[str] = None) -> Dict[str, int]:
         "total_batches": total_batches,
         "total_students": total_students,
         "total_coaches": total_coaches,
-        **{f"{type_name_in_checks(code).lower().replace(' ', '_')}_batches": per_type[code] for code in active_config().batch_types}
+        **{f"{batch_type_label(code).lower().replace(' ', '_')}_batches": per_type[code] for code in active_config().batch_types}
     }
 
 

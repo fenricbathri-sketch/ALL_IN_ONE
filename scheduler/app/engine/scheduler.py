@@ -377,6 +377,7 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
     left out: {"student_id", "date", "time_slot", "coach", "moved_to" (or None), "capacity"}.
     """
     from app.engine.batch_builder import EngineClass
+    from app.engine.closures import coach_closed
     from app.engine.coach_load import Loads, seat_order
     from app.engine.coach_ranking import new_class_order
     from app.engine.dynamic_scheduler import PlacementState
@@ -408,7 +409,7 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
                           and not _is_tournament_class(o, config)
                           and len(o.members) < _class_capacity(o, config) and o.members
                           and all(x.level == m.level and x.batch_type == m.batch_type for x in o.members)
-                          and is_coach_qualified(o.coach_key, m.level, config)
+                          and is_coach_qualified(o.coach_key, m.level, config) and not coach_closed(o.date, o.coach_key, config)
                           and (not parallel_on(config) or PlacementState(classes, config).seat_allowed(o))),
                          key=lambda o: (o.coach_key != takes.get(m.student_id), seat_order(m.batch_type, len(o.members), config)), default=None)
             if joined is not None:
@@ -423,7 +424,8 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
             # the one order for new classes: how full the coach is, then the list for the student's level (then id)
             month = cls.date[:7]
             for coach in sorted(active, key=lambda k: (k != takes.get(m.student_id), new_class_order(config, k, [m.level], loads(month), counted[(k, month)]), k)):
-                if coach == cls.coach_key or coach in busy[(cls.date, cls.time_slot)] or not is_coach_qualified(coach, m.level, config):
+                if coach == cls.coach_key or coach in busy[(cls.date, cls.time_slot)] or not is_coach_qualified(coach, m.level, config) \
+                        or coach_closed(cls.date, coach, config):
                     continue
                 ok, _ = check_coach_new_placement(coach, cls.day, cls.time_slot, per_day[(coach, cls.date)], 0, config,
                                                   (derived or {}).get(coach))
@@ -544,8 +546,9 @@ def _run_engine(
             if clevermate:
                 from app.engine.closures import coach_closed
                 from app.engine.tournaments import build_sunday_tournaments, replace_regular_on_tournament_days, tournaments_auto_for
-                # A coach's leave day: their repeated classes that day are not generated (the students are topped up)
-                projected[:] = [c for c in projected if not coach_closed(c.date, c.coach_key, config)]
+                # A coach's leave day: their repeated classes that day are not generated (the students are topped up). The classes of a
+                # recorded break stay: Break handover gives them to other coaches
+                projected[:] = [c for c in projected if not coach_closed(c.date, c.coach_key, config, breaks=False)]
                 if tournaments_auto_for(month, config):
                     players = students
                     if keep_timetable:                      # a locked Sunday class is not replaced by a tournament

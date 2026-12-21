@@ -8,7 +8,7 @@ Three kinds of plan, each fit for its own job (set ids kept for compatibility):
 
 How plans are built
   1. Every class the student could take this month: joining an existing class with a free seat, or a new class a
-     coach can open (window, daily cap, no overlap, slot permission). A Group/Limited student is never offered a
+     coach can open (window, daily cap, no overlap, slot permission). A Group/Squad student is never offered a
      new class on a date where an exact-level class of their batch type has a free seat; one level apart is used
      only on a date with no exact-level option.
   2. Classes are grouped into weekly slots (weekday + start + coach). The ideal plan uses k = ceil(missing / weeks

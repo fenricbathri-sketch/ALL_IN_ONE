@@ -7,6 +7,7 @@ What never changes, and when nothing is merged:
   · a student keeps one coach: they move with every class they have with the coach they leave, all to one other coach. If one of those
     classes has no partner, nobody moves
   · only when classes close by it, never over the batch size, into a held golden seat, or to a coach who is not listed for the level
+    or is away that day (engine/closures.py); and a coach on a recorded break never loses students by it
   · never away from the coach a student asked for, and never so that a coach drops under their minimum (coach_load.py): packing must not
     leave a new coach without work
   · one-on-one classes, tournaments, published months and a locked timetable (timetable_style.py) are left alone
@@ -16,6 +17,7 @@ from collections import defaultdict
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from app.config import batch_max_capacity, batch_type_config, canonical_coach_name
+from app.engine.closures import coach_closed, only_on_break
 from app.engine.timetable_style import locked
 
 Move = Callable[[str, Any, Any], None]
@@ -59,6 +61,8 @@ def merge_small_classes(state: Any, rules: Any, config: Any, month: str, wishes:
         if not group or group & moved or any(wish.get(sid) == coach for sid in group):
             continue
         mine = [c for c in state.classes if c.coach_key == coach and c.date[:7] == month and not c.tournament and group & set(c.member_ids())]
+        if any(only_on_break(c.date, coach, config) for c in mine):     # the coach comes back to them: Break handover, not a merge
+            continue
         closing = [c for c in mine if set(c.member_ids()) <= group]
         if any(_kind(c) is None for c in mine) or 2 * len(closing) < len(mine) or \
                 state.coach_counted[(coach, month)] - len(closing) < load.minimum(coach):
@@ -97,7 +101,7 @@ def _partners(cls: Any, group: Set[str], state: Any, rules: Any, config: Any, he
             continue
         if other.size + len(who) + held(other) > batch_max_capacity(b_type, config) or kind is None:
             continue
-        if not rules.is_active(coach) or not rules.is_qualified(coach, level):
+        if not rules.is_active(coach) or not rules.is_qualified(coach, level) or coach_closed(cls.date, coach, config):
             continue
         if state.parallel and not (len(who) == 1 and state.seat_allowed(other)):
             continue

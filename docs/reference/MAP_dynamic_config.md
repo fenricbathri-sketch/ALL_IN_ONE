@@ -20,7 +20,7 @@ it: `app_settings.academy_name`, saved by `update_academy_settings`.
 | Function | File |
 |---|---|
 | `academy_config_json` | `20261126000000_tournaments.sql:51` |
-| `engine_config_json` | `20261125000000_absences_holidays.sql:149` |
+| `engine_config_json` | `20261231243000_breaks_stop_new_classes.sql` |
 | `academy_config_errors` / `_impact` / `_save` / `_preview` | `20261123000000_academy_config.sql:187` / `:373` / `:508` / `:613` |
 
 Since step 1 the latest bodies of `_json`, `_errors`, `_save` and `_preview` are in `20261231180000_dynamic_config_model.sql`, made of one

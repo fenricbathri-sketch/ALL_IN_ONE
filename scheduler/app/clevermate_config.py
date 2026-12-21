@@ -238,6 +238,8 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         closures.append({"date": str(x["date"])[:10], "scope": "coaches" if x.get("scope") == "coaches" else "academy",
                          "coaches": [str(k).strip().upper() for k in (x.get("coaches") or []) if str(k).strip()],
                          "holiday_id": x.get("holiday_id"), "name": x.get("name") or "Holiday"})
+    coach_breaks = [{"coach": str(b["coach"]).strip().upper(), "from": str(b["from"])[:10], "to": str(b["to"])[:10]}
+                    for b in cm.get("coach_breaks") or [] if b and b.get("coach") and b.get("from") and b.get("to")]
     auto_from = str(cm.get("tournaments_auto_from") or t.get("auto_from") or "")[:7] or None
     cfg = SystemConfig(
         profile="clevermate",
@@ -284,6 +286,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         absolute_schedule_derived_coaches=[],
         tournament_rules=tournament_rules,
         closures=closures,
+        coach_breaks=coach_breaks,
         tournament_mode="manual" if t["mode"] == "manual" else "automatic",
         tournaments_auto_from=auto_from,
         rules_registry=_registry(base),
@@ -392,7 +395,9 @@ def apply_clevermate_profile(coaches: List[Dict[str, Any]], base: Optional[Syste
 
 def refresh_engine_settings(cfg: SystemConfig):
     """The engine settings follow the academy: class sizes, tournament times and the scoring weights of its engine rules."""
+    from app.engine.objective import weight_labels
     from app.engine.suggestion_engine import ENGINE_SETTINGS
+    ENGINE_SETTINGS["objective_labels"] = weight_labels(cfg)
     if cfg.engine_rules:
         ENGINE_SETTINGS["objective_weights"].update(score_weights(cfg.engine_rules))
     rules = cfg.tournament_rules

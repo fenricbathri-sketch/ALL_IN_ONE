@@ -481,7 +481,7 @@ RULES: List[Rule] = [
          lambda f: f"{f['coach']} {f['why']} on {f['date']}." if f.get("why") else f"{f['coach']} already teaches at {f['other']} on {f['date']}.",
          sentence="A coach is never in two classes at once."),
     Rule("COACH_ON_LEAVE", "No class on a coach's leave", "coach", "hard", WITH_REASON, _coach_leave,
-         lambda f: f"{f['coach']} is on leave on {f['date']} ({f['name']}).", sentence="No class for a coach on their declared leave."),
+         lambda f: f"{f['coach']} is on leave on {f['date']} ({f['name']}).", sentence="No class for a coach on their declared leave or recorded break."),
     Rule("COACH_WORKING_HOURS", "New classes inside the coach's hours", "coach", "hard", WITH_REASON, _working_hours,
          lambda f: f"{f['coach']} can't take a new class on {f['when']}: {f['why']}.", applies_to="new_class",
          sentence="A new class lies inside the coach's general availability."),

@@ -16,6 +16,26 @@ opens a short leave for that coach and day). A class of today that has already s
 Both open the same workspace: **Break classes pool** (left: Unassigned / Matched / Assigned), **Coach compatibility
 tester** (right), **Remaining classes** (below) and **Hand-overs made** (history with Undo).
 
+## A break also stops new classes (owner 2026-12-21, `OPEN_QUESTIONS.md` 112)
+
+From the first to the last day of a recorded break, the engine puts **nothing new** with that coach: no new student (not even on a
+free seat of their own class), no new class, make-up, vacant-batch fill or automatic Sunday tournament. They also cannot be chosen
+as the cover coach on those days. For the engine the days work like the coach's leave, with one difference: **the classes the coach
+already has stay with them**, also when the month is built again, so there is something to hand over. (Their weekly classes, that is:
+a student who is new in a month not published yet is planned afresh by every build, so inside the break they go to another coach.) Before and after the break, and
+once it is ended, the coach gets new students as always. A person can still add a class by hand.
+"Give the class to …" (Action Center) leaves out the days the new coach is away; those classes keep their card.
+
+Known and harmless: the capacity page and the week lists still count free seats in the classes of a coach on a break (as they do for
+a leave); nobody is placed there.
+
+A **short leave** (Mode B) records nothing, so it stops nothing: enter the coach's leave, or record a break.
+
+How: `engine_config_json()` gives the active breaks as `coach_breaks` (`[{coach, from, to}]`, never the note; migration
+`20261231243000_breaks_stop_new_classes.sql`) → `SystemConfig.coach_breaks` → `scheduler/app/engine/closures.py`
+(`coach_closed`; `breaks=False` only where a build repeats the classes a coach already has). Tests:
+`scheduler/tests/test_coach_break_new_classes.py`, `web/scripts/db/handover.test.ts`.
+
 ## Rules (engine, `scheduler/app/engine_v2/handover.py`)
 
 * **Not takeable** (hard): a clash with the cover coach's own class (`COACH_NO_OVERLAP`), a level the coach is not listed

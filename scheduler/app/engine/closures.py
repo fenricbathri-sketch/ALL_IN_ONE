@@ -5,6 +5,10 @@ The academy's applied holidays reach the engine through its configuration (`Syst
 public.engine_config_json()). A closure is either the whole academy on a date, or some coaches on a date (coach
 leave). The reference profile has none, so nothing here changes the reference profile's behaviour.
 
+A coach's recorded break (Coaches → Break handover, `SystemConfig.coach_breaks`) closes its days for the coach in the same way, so
+nothing new is placed with them (owner 2026-12-21, OPEN_QUESTIONS 112). The one difference to a leave: the classes the coach already
+has stay with them until somebody hands them over, so a build keeps repeating them (breaks=False in engine/scheduler.py).
+
 The academy's weekly days off are here too (docs/features/14_dynamic_academy_config.md §2.4): a weekday without any opening
 hours. Every part of the engine that asks about a holiday gets the same answer for a day off.
 """
@@ -73,8 +77,22 @@ def _day_off(d_str: str, config=None) -> Optional[Dict[str, Any]]:
     return {"date": str(d_str)[:10], "scope": "academy", "coaches": [], "name": f"{weekday} is a weekly day off"} if weekly_day_off(weekday, config) else None
 
 
-def closure_for(d_str: str, coach_key: Optional[str] = None, config=None, extra: Optional[Iterable[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
-    """The closure that blocks this date (for this coach, when given), or None. `extra` = closures not saved yet."""
+def _on_break(d_str: str, key: str, config=None) -> Optional[Dict[str, Any]]:
+    """The coach's recorded break on this date as a closure, or None."""
+    from app.config import canonical_coach_name
+    d = str(d_str)[:10]
+    for b in getattr(_cfg(config), "coach_breaks", None) or []:
+        if b["from"] <= d <= b["to"] and canonical_coach_name(b["coach"]) == key:
+            return {"date": d, "scope": "coaches", "coaches": [b["coach"]], "name": "Break"}
+    return None
+
+
+def closure_for(d_str: str, coach_key: Optional[str] = None, config=None, extra: Optional[Iterable[Dict[str, Any]]] = None,
+                breaks: bool = True) -> Optional[Dict[str, Any]]:
+    """
+    The closure that blocks this date (for this coach, when given), or None. `extra` = closures not saved yet. breaks=False: without
+    the coach's recorded breaks, for the classes the coach already has.
+    """
     if not d_str:
         return None
     from app.config import canonical_coach_name
@@ -86,7 +104,7 @@ def closure_for(d_str: str, coach_key: Optional[str] = None, config=None, extra:
             return c
         if key and key in {canonical_coach_name(k) for k in c.get("coaches") or []}:
             return c
-    return _day_off(d_str, config)
+    return (_on_break(d_str, key, config) if key and breaks else None) or _day_off(d_str, config)
 
 
 def declared_holiday(d_str: str, config=None, extra: Optional[Iterable[Dict[str, Any]]] = None) -> bool:
@@ -99,6 +117,11 @@ def academy_closed(d_str: str, config=None, extra: Optional[Iterable[Dict[str, A
     return declared_holiday(d_str, config, extra) or _day_off(d_str, config) is not None
 
 
-def coach_closed(d_str: str, coach_key: str, config=None, extra: Optional[Iterable[Dict[str, Any]]] = None) -> bool:
-    """True when this coach does not teach that date (academy holiday or the coach's own leave)."""
-    return closure_for(d_str, coach_key, config, extra) is not None
+def coach_closed(d_str: str, coach_key: str, config=None, extra: Optional[Iterable[Dict[str, Any]]] = None, breaks: bool = True) -> bool:
+    """True when this coach takes nothing new that date (academy holiday, the coach's own leave or their recorded break)."""
+    return closure_for(d_str, coach_key, config, extra, breaks) is not None
+
+
+def only_on_break(d_str: str, coach_key: str, config=None) -> bool:
+    """True when the coach's recorded break is the only thing that closes this date for them: a class they already have is right there."""
+    return coach_closed(d_str, coach_key, config) and not coach_closed(d_str, coach_key, config, breaks=False)

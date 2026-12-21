@@ -192,7 +192,7 @@ const BreakPicker: React.FC<{
     setFormError('');
     try {
       const r = await handoverApi.createBreak({ coach_id: coach, from_date: from, to_date: to, note: note.trim() || undefined });
-      toast.show('Break recorded. Now hand over the classes.', { tone: 'success' });
+      toast.show('Break recorded. No new students go to this coach in those days. Now hand over the classes.', { tone: 'success' });
       setAdding(false);
       setCoach('');
       setFrom('');
@@ -261,7 +261,7 @@ const BreakPicker: React.FC<{
       )}
 
       {breaks === null ? <Skeleton lines={2} /> : list.length === 0 ? (
-        <EmptyState compact icon={<CalendarOff className="w-5 h-5" />} title="No coach is on a break" message="Record a break when a coach will be away for several days." />
+        <EmptyState compact icon={<CalendarOff className="w-5 h-5" />} title="No coach is on a break" message="Record a break when a coach will be away for several days. No new students are placed with them in those days." />
       ) : (
         <ul className="divide-y divide-border">
           {list.map((b) => (
@@ -285,7 +285,7 @@ const BreakPicker: React.FC<{
         </ul>
       )}
       <ReasonModal open={Boolean(cancelling)} title="End this break?" danger busy={busy} confirmLabel="End break"
-        description="The break record is closed. Classes already handed over stay with their cover coach until you undo them."
+        description="The break record is closed and the coach can get new students again. Classes already handed over stay with their cover coach until you undo them."
         placeholder="e.g. Coach came back early" onClose={() => setCancelling(null)} onConfirm={(r) => void cancel(r)} />
     </Card>
   );

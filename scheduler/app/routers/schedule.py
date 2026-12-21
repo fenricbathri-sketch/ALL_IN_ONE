@@ -1201,6 +1201,7 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
             detail="Choose at least one filter (old coach, batch, time slot, day or class IDs) before reassigning."
         )
 
+    _m.ensure_active_data(max_age_s=5.0)        # a break or holiday recorded a moment ago counts
     canon_new_coach = resolve_coach_canonical_name(req.new_coach_name)
     canon_old_coach = resolve_coach_canonical_name(req.old_coach_name) if req.old_coach_name else None
 
@@ -1257,6 +1258,14 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
                     status_code=400,
                     detail=f"Coach Qualification Violation: '{canon_new_coach}' is not qualified to teach {lvl} ({sid}, {cls.get('date')} {cls.get('time_slot')})."
                 )
+
+    # The days the new coach is on leave or on a recorded break stay as they are: those classes keep their own card
+    from app.engine.closures import coach_closed
+    found = len(matching_classes)
+    matching_classes = [c for c in matching_classes if not coach_closed(c.get("date", ""), canon_new_coach, _m.CURRENT_CONFIG)]
+    away_count = found - len(matching_classes)
+    if not matching_classes:
+        raise HTTPException(status_code=409, detail=f"{canon_new_coach} is away on every day of these classes. Choose another coach.")
 
     applied_exceptions = []
     for cls in matching_classes:
@@ -1321,6 +1330,7 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
         "status": "success",
         "new_coach_name": canon_new_coach,
         "reassigned_classes_count": len(matching_classes),
+        **({"away_classes_count": away_count} if away_count else {}),
         "exception_ids": applied_exceptions,
         "effective_schedule": updated_eff
     }

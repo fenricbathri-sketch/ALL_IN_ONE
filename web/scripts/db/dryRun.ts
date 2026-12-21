@@ -133,7 +133,7 @@ export async function dryRun(db: Connection, dir: string, files: string[]): Prom
 }
 
 /** Never shown with a value: who the coordinator is, whose leave a closed day is, … */
-const PEOPLE = /^closures\b|^(coordinator|tournament_\w+)_keys?$|_ids?$/;
+const PEOPLE = /^(closures|coach_breaks)\b|^(coordinator|tournament_\w+)_keys?$|_ids?$/;
 
 /** The report in plain words. The same setting of every level, batch type or weekday is one line. */
 export function describe(r: DryRunReport): string[] {
@@ -151,7 +151,7 @@ export function describe(r: DryRunReport): string[] {
   const groups = new Map<string, string[]>();
   for (const c of r.config) {
     const kind = c.before === undefined ? 'new' : c.after === undefined ? 'removed' : 'changed';
-    const at = c.path.replace(/^(batch_types|levels|hours|windows|closures)\.[^.]+/, '$1.*');
+    const at = c.path.replace(/^(batch_types|levels|hours|windows|closures|coach_breaks)\.[^.]+/, '$1.*');
     const value = PEOPLE.test(c.path) ? '(not shown)' : kind === 'changed' ? `${c.before} → ${c.after}` : c.after ?? c.before!;
     const key = `${kind.padEnd(8)} ${at}`;
     groups.set(key, [...(groups.get(key) ?? []), value]);

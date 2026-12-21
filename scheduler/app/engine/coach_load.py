@@ -168,9 +168,9 @@ class CoachLoad:
         if limits is None:
             return None
         per_day = {wd: self._per_day(coach, wd) for wd in {wd for week in self._dates() for _, wd in week}}
-        total = 0
+        total = 0                # (the days of a recorded break stay in: the coach's classes on them are counted too until they are handed over)
         for week in self._dates():
-            n = sum(per_day[wd] for iso, wd in week if per_day[wd] and not coach_closed(iso, coach, self.config))
+            n = sum(per_day[wd] for iso, wd in week if per_day[wd] and not coach_closed(iso, coach, self.config, breaks=False))
             total += min(n, self.week_max.get(coach, n))
         return min(total, limits.monthly_max) if limits.monthly_max is not None else total
 

@@ -29,7 +29,7 @@ from app.config import (
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility,
     normalize_batch_type, batch_types_compatible, batch_max_capacity, tournament_eligibility
 )
-from app.engine.closures import regular_class_day
+from app.engine.closures import coach_closed, regular_class_day
 from app.engine.weeks import days_into_week
 from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.coach_load import MonthLoad
@@ -805,6 +805,8 @@ def _collect_existing_options(
                 rejection_reasons["DATE_NOT_AVAILABLE"] += 1
             continue
         ok, reason = evaluate_hard_feasibility(vac, student, ctx.classes, {}, settings, ctx)
+        if ok and coach_closed(vac.get("date"), vac.get("coach_id") or vac.get("coach_name"), ctx.cfg):
+            ok, reason = False, "holiday"      # the coach is on leave or on a break that day: no new student in their class
         if not ok:
             if rejection_reasons is not None:
                 rejection_reasons[reason] += 1
@@ -900,6 +902,10 @@ def generate_new_slot_candidates(
         for d_str, day_name in ctx.dates:
             if kept >= max_candidates:
                 break
+            if coach_closed(d_str, c_canon, ctx.cfg):       # a holiday, or the coach is on leave or on a break that day
+                if rejection_reasons is not None:
+                    rejection_reasons["holiday"] += 1
+                continue
             for start in ctx.day_starts(day_name):
                 if ctx.started(d_str, start):
                     continue
@@ -984,7 +990,7 @@ def generate_smart_batch_opportunities(
 ) -> List[Dict[str, Any]]:
     """
     Scans all unresolved Attention records for students of the exact same level and batch type
-    (Group or Limited) who share a permitted start time, to propose one pooled new class.
+    (Group or Squad) who share a permitted start time, to propose one pooled new class.
     E.g. "1 new slot resolves 4 students at once". Read-only; capacity, slot gate and coach windows apply.
     """
     target_month = target_month or current_month()
@@ -1007,6 +1013,8 @@ def generate_smart_batch_opportunities(
 
     unified = get_unified_coaches_dict()
     registered = {k for k, v in unified.items() if v.get("is_registered")}
+    month_dates = [d for d in (date(int(target_month[:4]), int(target_month[5:7]), n + 1) for n in range(calendar.monthrange(int(target_month[:4]), int(target_month[5:7]))[1]))
+                   if d >= clock.today()]
 
     # If any level has 2 or more waiting students, test if they share available slots
     for (lvl, b_type), waiting in sorted(buckets.items(), key=lambda kv: (level_number(kv[0][0], cfg), kv[0][1])):
@@ -1032,12 +1040,14 @@ def generate_smart_batch_opportunities(
 
         found = False
         for day in WEEKDAY_ORDER[:6]:
+            open_days = [d for d in month_dates if d.strftime("%A") == day]
+            here = [c for c in qual_coaches if not open_days or not all(coach_closed(d.isoformat(), c, cfg) for d in open_days)]    # not away on all of them
             shared = None
             for s in waiting:
                 starts = set(student_day_starts(s, day, cfg))
                 shared = starts if shared is None else shared & starts
             for start in sorted(shared or [], key=lambda t: parse_time_to_minutes(t) or 0):
-                for coach in qual_coaches:
+                for coach in here:
                     ref = unified.get(coach.upper(), {})
                     derived = get_derived_coach_availability(coach) if (not ref.get("has_schedule_limits") and ref.get("derived_from_absolute_schedule")) else None
                     ok, _ = check_coach_new_placement(coach, day, start, 0, 0, cfg, derived)
@@ -1076,7 +1086,7 @@ def generate_consolidation_advisory(
     target_month: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
-    Read-only advisory report listing underfilled batches (single-student Group/Limited)
+    Read-only advisory report listing underfilled batches (single-student Group/Squad)
     that could be merged next month with expected seat gain. Never auto-applies.
     Tournament classes are not regular batches and are skipped.
     """

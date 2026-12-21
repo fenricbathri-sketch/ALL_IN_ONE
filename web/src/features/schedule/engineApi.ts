@@ -383,3 +383,8 @@ export interface ActionBoard {
   ticked?: { key: string; title: string; note: string; at: string | null }[];
 }
 
+/** After "Give the class to …": the classes that stay on their card because the new coach is away on those days. */
+export const awayNote = (res: { away_classes_count?: number } | null | undefined): string => {
+  const n = res?.away_classes_count || 0;
+  return n ? ` ${n} ${n === 1 ? 'class stays' : 'classes stay'} on the list: this coach is away then.` : '';
+};

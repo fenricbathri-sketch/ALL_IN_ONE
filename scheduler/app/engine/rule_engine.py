@@ -6,7 +6,7 @@ from datetime import datetime, date, time
 from app.config import (
     DEFAULT_CONFIG, LEVEL_NUMBERS, NON_TEACHING_STAFF, COACH_NAME_ALIASES, WEEKDAY_NAMES,
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility, is_isolated_level,
-    class_words, normalize_batch_type, batch_max_capacity, batch_type_label, batch_type_names, type_name_in_checks, is_one_on_one, level_rule, main_batch_type, tournament_eligibility, get_coach_schedule_limits,
+    class_words, normalize_batch_type, batch_max_capacity, batch_type_label, batch_type_names, is_one_on_one, level_rule, main_batch_type, tournament_eligibility, get_coach_schedule_limits,
     is_reference_academy, fallback_level
 )
 from app.engine.coach_capacity import CoachDays, busy_of_row, parallel_on
@@ -635,7 +635,7 @@ def validate_all_rules_for_occurrence(
     else:
         b_norm = normalize_batch_type(batch_type)
         cap = batch_max_capacity(b_norm, cfg)
-        b_name = type_name_in_checks(b_norm, cfg)
+        b_name = batch_type_label(b_norm, cfg)
         if is_one_on_one(b_norm, cfg) and seat_count > cap:
             violations.append({
                 "rule_name": f"{b_name} Batch Single Student Rule",

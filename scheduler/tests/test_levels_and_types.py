@@ -223,7 +223,7 @@ def test_sentences_name_the_academys_types():
     from app.engine.reason_text import batch_type_word, type_words
     text = "{main}|{one_on_one}|{shared}|{shared_types}|{types_and}|{types_or}"
     standard = build_clevermate_config(json.load(open(golden.CONFIGS["current"], encoding="utf-8")), [])
-    assert type_words(text, standard) == "Group|Individual|Group/Limited|Group / Squad|Individual, Squad and Group|Individual, Squad or Group"
+    assert type_words(text, standard) == "Group|Individual|Group/Squad|Group / Squad|Individual, Squad and Group|Individual, Squad or Group"
     assert type_words(text, build_clevermate_config(document(), [])) == (
         "Big class|Private|Big class/Squad of six/Pod/Pair|Big class / Squad of six / Pod / Pair|"
         "Private, Pair, Pod, Squad of six and Big class|Private, Pair, Pod, Squad of six or Big class")
@@ -234,3 +234,14 @@ def test_sentences_name_the_academys_types():
                                         ("Squad 3", "L"), ("Beginner 1", ""), ("", ""), (None, "")])
 def test_the_type_of_a_batch_name_in_an_uploaded_file(text, code):
     assert batch_type_in(text, build_clevermate_config(json.load(open(golden.CONFIGS["current"], encoding="utf-8")), [])) == code
+
+
+def test_the_list_of_weights_names_the_academys_own_types():
+    """It is made when the engine starts, before the academy is known, so it follows every new configuration (a saved copy never wins)."""
+    from app.academy_defaults import STANDARD
+    from app.clevermate_config import refresh_engine_settings
+    from app.engine.suggestion_engine import ENGINE_SETTINGS
+    for doc, words in ((STANDARD, "Group/Squad class"), (document(), "Big class/Squad of six/Pod/Pair class")):
+        ENGINE_SETTINGS["objective_labels"]["solo_new_class"] = "Each new Group/Limited class that starts with one student"
+        refresh_engine_settings(build_clevermate_config(doc, []))
+        assert ENGINE_SETTINGS["objective_labels"]["solo_new_class"] == f"Each new {words} that starts with one student"

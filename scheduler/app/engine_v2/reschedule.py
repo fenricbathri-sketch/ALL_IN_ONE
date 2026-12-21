@@ -391,7 +391,10 @@ def clash_options(month: str, class_id: str, to_date: str, to_start: str, to_coa
         rest.ctx = E._rule_ctx(ctx, [c for c in ctx.classes if c is not other_cls])
         if rest.check(t, coach, only=["COACH_NO_OVERLAP"]):
             subs = []
-    if other_cls is not None and subs:
+    away = next((v.text for v in g.check(t, coach, only=["COACH_ON_LEAVE"])), None)     # on leave or on a break: nothing new for them
+    if away:
+        ways.append({"keep": "moving", "coach": None, "ops": [], "text": f"{coach} cannot take the moved class: {away}", "reason": away})
+    elif other_cls is not None and subs:
         sub = subs[0]["coach"]
         ways.append({"keep": "moving", "coach": sub, "ops": [
             {"op": "move_class", "class_id": other_cls["class_id"], "month": to_date[:7], "date": to_date, "to_date": to_date,

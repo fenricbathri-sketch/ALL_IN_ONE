@@ -759,6 +759,7 @@ def _capacity(ctx: Ctx, ev: Dict[str, Any]) -> Dict[str, Any]:
 # ── A manual change: the rule book's verdict, then it stays ─────────────────
 
 def _check(ctx: Ctx, ev: Dict[str, Any]) -> Dict[str, Any]:
+    from app.engine.closures import only_on_break
     from app.engine_v2.rules import check, placement_for_class
     ref = ev.get("class_ref") or {}
     cls = None
@@ -773,11 +774,13 @@ def _check(ctx: Ctx, ev: Dict[str, Any]) -> Dict[str, Any]:
     if cls is None:
         return _result(ctx, ev, "The changed class is no longer in the schedule (removed or undone); nothing to check.", notes=[note])
     found: Dict[str, Any] = {}
+    # a class the coach keeps in their recorded break is no rule break: it is there to be handed over
+    fine = NOT_FOR_REPAIRS + (("COACH_ON_LEAVE",) if only_on_break(str(cls["date"])[:10], _coach(cls), ctx.config) else ())
     for sid in cls.get("student_ids") or []:
         without = [dict(c, student_ids=[x for x in c.get("student_ids") or [] if x != sid]) if c is cls else c for c in ctx.classes]
         base = dict(cls, student_ids=[x for x in cls.get("student_ids") or [] if x != sid])
         for v in check(_rule_ctx(ctx, without, mode="manual"), placement_for_class(base, ctx.students, [sid])):
-            if v.rule_id not in NOT_FOR_REPAIRS:
+            if v.rule_id not in fine:
                 found.setdefault(v.rule_id, v)
     problems = [{"rule_id": v.rule_id, "kind": v.kind, "text": v.text} for v in found.values()]
     hard = [p for p in problems if p["kind"] == "hard"]

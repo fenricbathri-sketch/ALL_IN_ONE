@@ -1,6 +1,18 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## A coach's break stops new classes + the word "Squad" · 2026-12-21 · **not committed, not live**
+
+- **Break (owner, question 112):** inside a recorded break the engine puts no new student or class with that coach (builds, suggestions,
+  make-ups, vacant batches, tournaments, merging, cover coach). The classes they already have stay until Break handover gives them away.
+  Migration `20261231243000_breaks_stop_new_classes.sql`; engine `closures.py` (`coach_breaks`, `only_on_break`).
+- **Squad (owner, question 115):** the month checks and the list of weights say "Squad", not "Limited". An Excel file with "Limited" is still read as Squad.
+- **Fixed on the way:** single-class suggestions and "Create batch" could use a holiday or a coach's leave day.
+- **Second review, fixed:** "Give the class to …" also moved classes to days the new coach is away; a clash could be solved by giving the
+  moved class to a coach on a break; the check after a manual change called a class kept in a break a rule break.
+- **Tests:** `scheduler/tests/test_coach_break_new_classes.py` (21), `web/scripts/db/handover.test.ts`. Golden snapshot recorded again
+  (words and holiday / leave days only; the month builds are the same).
+
 ## Coach balance (first share 20 %) + suggestions for every problem · 2026-12-21
 
 - **Cause (live January 2027, read-only copy):** the first wave was 5 classes and the next one starts at 80 %, which nobody reaches

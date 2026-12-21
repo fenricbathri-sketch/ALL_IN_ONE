@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from app.config import active_config, batch_max_capacity, batch_type_rank, class_words, level_number, normalize_batch_type, shares_class
 from app.engine import clock, plan_cache
+from app.engine.closures import coach_closed
 from app.engine.coach_capacity import CoachDays, parallel_on
 from app.engine.reason_text import (
     batch_type_word, category_text, coach_label, friendly_date, friendly_time, friendly_when, join_words, type_words, weekly_pattern_text
@@ -787,6 +788,7 @@ def accept_batch_idea_api(req: BatchIdeaRequest):
     student who still needs classes and is free that date. All classes are checked first; nothing is saved on a problem.
     """
     m = _m()
+    m.ensure_active_data(max_age_s=5.0)        # a break or holiday recorded a moment ago counts
     from app.engine.student_status import is_blocked_on
     eff = m.get_effective_schedule(req.month)
     remaining = {r["student_id"]: int(r.get("remaining_classes") or 0) for r in eff.get("attention_records", [])
@@ -801,10 +803,14 @@ def accept_batch_idea_api(req: BatchIdeaRequest):
     y, mo = map(int, req.month.split("-"))
     d = date(y, mo, 1)
     today = clock.today().isoformat()
-    pending = []
+    pending, away = [], False
     while d.month == mo:
         d_str = d.isoformat()
-        if d.strftime("%A") == req.day and d_str >= today:
+        # (no class on a holiday or while the coach is on leave or on a break: those students keep their card)
+        on_day = d.strftime("%A") == req.day and d_str >= today
+        closed = on_day and coach_closed(d_str, coach, m.CURRENT_CONFIG)
+        away = away or closed
+        if on_day and not closed:
             members = [sid for sid in req.student_ids if remaining.get(sid, 0) > 0 and d_str not in busy[sid]
                        and not (s_map.get(sid) and is_blocked_on(s_map[sid], d_str, respect_history=False))]
             if members:
@@ -828,7 +834,8 @@ def accept_batch_idea_api(req: BatchIdeaRequest):
                     remaining[sid] -= 1
         d += timedelta(days=1)
     if not pending:
-        raise HTTPException(status_code=409, detail="None of these students needs a class on that day any more.")
+        raise HTTPException(status_code=409, detail="No class fits: on the days left it is a holiday, the coach is away, or these students need no class." if away
+                            else "None of these students needs a class on that day any more.")
     for rec in pending:
         save_exception_record_db(rec)
     ids = [r["id"] for r in pending]

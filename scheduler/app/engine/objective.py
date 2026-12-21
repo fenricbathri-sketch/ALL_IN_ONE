@@ -7,7 +7,7 @@ Higher is better. The default weights keep the owner's priority order:
   2. existing seats used, new classes avoided (no new solo batches)
   3. exact level
   4. weekly timing consistency: the same weekday, time and coach every week (a one-off timing costs more than
-     joining an existing batch earns, so recurring plans rank first; a Group/Limited plan still never opens a
+     joining an existing batch earns, so recurring plans rank first; a Group/Squad plan still never opens a
      solo class just to keep the routine); one-offs at the nearest time to the routine
   5. same coach as now, same routine as before, few weekly slots and coaches
   6. the student's preferred days and times
@@ -45,10 +45,10 @@ WEIGHT_LABELS: Dict[str, str] = {
 }
 
 
-def weight_labels() -> Dict[str, str]:
+def weight_labels(config: Optional[Any] = None) -> Dict[str, str]:
     """WEIGHT_LABELS with the academy's batch types in the words."""
     from app.engine.reason_text import type_words
-    return {k: type_words(v) for k, v in WEIGHT_LABELS.items()}
+    return {k: type_words(v, config) for k, v in WEIGHT_LABELS.items()}
 
 
 def get_weights(settings: Optional[Dict[str, Any]] = None) -> Dict[str, float]:

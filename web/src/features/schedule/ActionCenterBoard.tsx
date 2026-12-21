@@ -18,7 +18,7 @@ import { AlertTriangle, Check, ChevronDown, Copy, Layers, Undo2 } from 'lucide-r
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Modal, RefreshButton, Spinner, cx, toast } from '../../components/ui';
 import { CardFulfillment } from '../../components/charts';
 import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
-import { ActionBoard, BoardCard, BoardLever, ClassSuggestion, DayReasons, engine, FixView } from './engineApi';
+import { ActionBoard, BoardCard, BoardLever, ClassSuggestion, DayReasons, awayNote, engine, FixView } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { apiFetch } from '../../lib/api';
@@ -250,8 +250,8 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
       const res: any = await engine.acceptBatchIdea({ month, day: f.day, time_slot: f.time_slot, coach: f.coach, level: f.level, batch_type: f.batch_type, student_ids: f.student_ids, item_id: c.id, title: c.title });
       toast.show(`New batch created: ${res.created_classes} classes.`, { tone: 'success', onUndo: undoDone(res.done_id) });
     } else {
-      await engine.reassignBatchCoach({ batch_name: f.batch_name, old_coach_name: f.old_coach, new_coach_name: f.coach, month, day: undefined });
-      toast.show(`Class given to ${f.coach}.`, { tone: 'success' });
+      const res: any = await engine.reassignBatchCoach({ batch_name: f.batch_name, old_coach_name: f.old_coach, new_coach_name: f.coach, month, day: undefined });
+      toast.show(`Class given to ${f.coach}.${awayNote(res)}`, { tone: 'success' });
     }
     setConfirm(null);
     reload();

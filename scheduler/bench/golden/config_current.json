@@ -73,6 +73,7 @@
  ],
  "class_minutes": 60,
  "closures": [],
+ "coach_breaks": [],
  "coach_rules": {
   "max_parallel_classes": 2,
   "max_students_at_once": null,

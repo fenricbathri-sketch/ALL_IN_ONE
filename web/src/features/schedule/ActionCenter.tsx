@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { CheckCheck, CheckCircle2, ChevronDown, MoreHorizontal, Search, Undo2, X } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, FilterBar, Input, RefreshButton, Select, Spinner, cx } from '../../components/ui';
-import { engine, FixPreviewResult, PlanOption } from './engineApi';
+import { awayNote, engine, FixPreviewResult, PlanOption } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { monthLabel } from './shared';
 import { useUrlState } from '../../lib/navigation';
@@ -249,8 +249,8 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
         });
         toast({ tone: 'success', text: `New batch created: ${res.created_classes} classes.`, doneId: res.done_id });
       } else {
-        await engine.reassignBatchCoach({ batch_name: f.batch_name, old_coach_name: f.old_coach, new_coach_name: f.coach, month, day: undefined });
-        toast({ tone: 'success', text: `Class given to ${f.coach}.` });
+        const res: any = await engine.reassignBatchCoach({ batch_name: f.batch_name, old_coach_name: f.old_coach, new_coach_name: f.coach, month, day: undefined });
+        toast({ tone: 'success', text: `Class given to ${f.coach}.${awayNote(res)}` });
       }
       setConfirm(null);
       reload();

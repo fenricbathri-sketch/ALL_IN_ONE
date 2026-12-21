@@ -132,7 +132,7 @@ Run the golden snapshot with nothing else running: engine v2 stops at a wall-clo
 
 **Waiting for the owner:** the dry run and the migrations of steps 1 and 2 on the live database. Both were rehearsed on throw-away databases
 only. Order and what a correct report looks like: `docs/DEPLOYMENT.md`, "Dynamic academy, step 1" and "step 2". Also
-`docs/OPEN_QUESTIONS.md` 115: the month checks still call Squad "Limited".
+`docs/OPEN_QUESTIONS.md` 115: the month checks called Squad "Limited" (corrected 2026-12-21).
 
 **Step 3, built:** migration `20261231200000_coach_capacity.sql` (one view); `engine/coach_capacity.py`, the one check for
 both engines, manual changes, Reschedule, handover, vacant batches, make-ups and suggestions; `solver/parallel.py` for engine v2; the same

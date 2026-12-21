@@ -404,7 +404,10 @@ def normalize_batch_type(batch_type: Optional[str], config: Optional["SystemConf
 def batch_type_in(text: Optional[str], config: Optional["SystemConfig"] = None) -> str:
     """The batch type of a batch's name in an uploaded file: as normalize_batch_type, or a type's name anywhere in it ('Beginner 1 Limited')."""
     cfg = config or active_config()
-    words = {**{type_name_in_checks(c, cfg).upper(): c for c in cfg.batch_types}, **batch_type_words(cfg)}
+    # an older file may use the test academy's word for a type of the Clevermate standard (as in the example)
+    old = {DEFAULT_CONFIG.batch_type_labels[c].upper(): c for c in (t["engine_code"] for t in STANDARD["batch_types"] if t["name"] == cfg.batch_type_labels.get(t["engine_code"]))
+           if c in cfg.batch_types}
+    words = {**old, **batch_type_words(cfg)}
     return normalize_batch_type(text, cfg) or next((words[w] for w in re.split(r"[\W_\d]+", str(text or "").upper()) if len(w) > 2 and w in words), "")
 
 def batch_type_config(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[BatchConfig]:
@@ -456,22 +459,11 @@ def may_start_class(batch_type: Optional[str], students: int, config: Optional["
     b = batch_type_config(batch_type, config)
     return b is None or b.under_size_policy != "block" or students >= b.min_capacity
 
-def type_name_in_checks(code: Optional[str], config: Optional["SystemConfig"] = None) -> str:
-    """
-    A batch type's name in the sentences of the month checks: the academy's own name, except that the Clevermate standard's Squad is
-    still called "Limited" there, as it always was. Correcting the word changes what Clevermate shows, so it waits for the owner
-    (docs/OPEN_QUESTIONS.md); then this function becomes batch_type_label.
-    """
-    cfg = config or active_config()
-    c = normalize_batch_type(code, cfg)
-    name, standard = batch_type_label(c, cfg), {b["engine_code"]: b["name"] for b in STANDARD["batch_types"]}
-    return DEFAULT_CONFIG.batch_type_labels[c] if name == standard.get(c) else name
-
 def batch_type_names(config: Optional["SystemConfig"] = None, codes: bool = False) -> List[str]:
     """The names of the academy's batch types in the order of batch_type_rank, for a sentence of the checks; codes: 'Group (G)'."""
     cfg = config or active_config()
     order = sorted(cfg.batch_types, key=lambda c: batch_type_rank(c, cfg))
-    return [type_name_in_checks(c, cfg) + (f" ({c})" if codes else "") for c in order]
+    return [batch_type_label(c, cfg) + (f" ({c})" if codes else "") for c in order]
 
 def batch_types_compatible(student_batch_type: Optional[str], class_batch_type: Optional[str], class_size: int = 0) -> bool:
     """
@@ -764,6 +756,8 @@ class SystemConfig(BaseModel):
     # ([{"date": "YYYY-MM-DD", "scope": "academy" | "coaches", "coaches": [KEY], "holiday_id", "name"}]), and the
     # engine-built Sunday tournaments ("automatic" mode, from the month tournaments_auto_from on; None = never).
     closures: List[Dict[str, Any]] = Field(default_factory=list)
+    # Recorded coach breaks (Coaches → Break handover), first to last day: [{"coach": KEY, "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"}]
+    coach_breaks: List[Dict[str, str]] = Field(default_factory=list)
     tournament_mode: str = "automatic"
     tournaments_auto_from: Optional[str] = None
 

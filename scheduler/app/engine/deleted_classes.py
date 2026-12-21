@@ -76,6 +76,7 @@ def _snapshot(rec: Dict[str, Any]) -> Dict[str, Any]:
 def _conflicts(snap: Dict[str, Any], month: str) -> Dict[str, Any]:
     """What the month as it is now says about the snapshot coming back (read-only)."""
     from app.engine import clock
+    from app.engine.closures import only_on_break
     from app.engine_v2.rules import check, context_for_month, placement_for_class
     m = _m()
     today = clock.today()
@@ -90,6 +91,8 @@ def _conflicts(snap: Dict[str, Any], month: str) -> Dict[str, Any]:
     gone = [x for x in snap["student_ids"] if x not in students]
     cls = dict(snap, student_ids=[], class_id=snap["class_id"])
     found = [v for v in check(ctx, placement_for_class(cls, students, known)) if v.kind == "hard" and v.rule_id not in SKIP]
+    if only_on_break(snap["date"], snap["coach_name"], m.CURRENT_CONFIG):     # their own class comes back, to be handed over
+        found = [v for v in found if v.rule_id != "COACH_ON_LEAVE"]
     blockers = list(dict.fromkeys(v.text for v in found if v.rule_id in CLASS_BLOCKERS))
     # The student rules stop at the first student they find: each student is checked on their own
     per_student: Dict[str, List[str]] = {}

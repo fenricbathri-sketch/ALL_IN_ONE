@@ -65,7 +65,7 @@ test('Clevermate: the engine gets the same rows, and new students the same IDs, 
     const now = await rows(db.db);
     const plain = (x: any) => x.map((r: any) => ({ ...r, config: undefined }));
     for (const v of ['students', 'engine_join_history', 'engine_waiting_list']) assert.deepEqual(plain(now[v]), plain(had[v]), v);
-    const { windows, engine_rules, ...config } = JSON.parse(now.clevermate_config[0].config);       // (these came later, with step 4)
+    const { windows, engine_rules, coach_breaks, ...config } = JSON.parse(now.clevermate_config[0].config);       // (these came later: step 4, and the recorded breaks, 20261231243000)
     delete config.scheduling.move_classes_of_closed_days;
     for (const b of config.batch_types) delete b.cover_max_classes;                                    // (same coach per type, 20261231239000)
     assert.deepEqual(config, JSON.parse(had.clevermate_config[0].config));

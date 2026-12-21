@@ -80,6 +80,24 @@ test('a break: staff only, audited; overlapping, past and too long refused', asy
   await assert.rejects(t.anon(`select * from public.class_handovers`), /permission denied/);
 });
 
+test('the engine hears of an active break (first and last day, never the note) and of its end', async () => {
+  const engine = async () => (await t.service(`select public.engine_config_json() c`))[0].c;
+  const version = async () => Number((await t.service(`select version from scheduler.data_version`))[0].version);
+  await t.service(`insert into public.coach_scheduling (profile_id, engine_key) values ($1, 'COACH ALPHA')
+                   on conflict (profile_id) do update set engine_key = excluded.engine_key`, [coachA]);
+  assert.deepEqual((await engine()).coach_breaks, [{ coach: 'COACH ALPHA', from: '2026-03-18', to: '2026-03-24' }]);
+  assert.deepEqual((await engine()).closures, [], 'a break is not a leave: the coach keeps their classes until they are handed over');
+  const before = await version();
+  const second = await rpc('coach_break_create', [admin, coachA, '2026-05-04', '2026-05-05', null]);
+  assert.equal(second.ok, true, JSON.stringify(second));
+  assert.ok((await version()) > before, 'the engine reads its configuration again');
+  assert.equal((await engine()).coach_breaks.length, 2);
+  const recorded = await version();
+  assert.equal((await rpc('coach_break_cancel', [admin, second.id, 'Not needed'])).ok, true);
+  assert.ok((await version()) > recorded);
+  assert.deepEqual((await engine()).coach_breaks.map((b: any) => b.from), ['2026-03-18'], 'an ended break is gone');
+});
+
 test('the baseline is captured once from the regular classes', async () => {
   const b = await t.service(`select coach_id, baseline_classes from public.coach_month_baselines where month = $1 order by baseline_classes desc`, [MONTH]);
   assert.deepEqual(b.map((x: any) => [x.coach_id, x.baseline_classes]), [[coachA, 4], [coachB, 1]]);
@@ -207,7 +225,7 @@ test('a short leave (no break record) marks Absent (Leave); cancelling a break n
   assert.match(a4.student_attendance_summary.hint, /^Absent \(Leave\)/);
   assert.equal((await rpc('coach_break_cancel', [admin, breakId, ''])).status, 400);
   assert.equal((await rpc('coach_break_cancel', [admin, breakId, 'Plans changed'])).ok, true);
-  assert.equal((await audits('coach.break_cancelled')).length, 1);
+  assert.equal((await audits('coach.break_cancelled')).length, 2);
 });
 
 test('Force delete of a coach takes their breaks, handovers and baselines', async () => {

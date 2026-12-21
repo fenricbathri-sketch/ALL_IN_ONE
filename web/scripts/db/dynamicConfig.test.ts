@@ -24,6 +24,7 @@ const NEW_KEYS = [
   'tournaments.enabled', 'tournaments.sunday_enabled', 'tournaments.per_student_per_month', 'tournaments.grand.date_rule',
   'scheduling.max_classes_per_student_per_day', 'scheduling.regular_classes_on_sunday',
   'scheduling.move_classes_of_closed_days',
+  'coach_breaks',                        // recorded breaks stop new classes (20261231243000)
 ];
 
 const isObject = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v);

@@ -1137,7 +1137,7 @@ def student_for_planning(student_id: str) -> Optional[Dict[str, Any]]:
 
 
 def waiting_students_for(eff: Dict[str, Any], exclude_id: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Other students of the month still missing classes (a new Group/Limited class can be shared with them)."""
+    """Other students of the month still missing classes (a new Group/Squad class can be shared with them)."""
     student_by_id = {s["student_id"]: s for s in ACTIVE_DATA.get("students", [])}
     seen, out = set(), []
     for r in eff.get("attention_records", []):

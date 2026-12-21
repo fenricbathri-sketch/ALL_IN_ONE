@@ -25,6 +25,7 @@ MONTHS_NEEDED = 2                                                       # Q67
 
 def integrity_of(res: Dict[str, Any], students: List[Any], config: Any, coaches: List[Any]) -> Dict[str, Any]:
     from app.config import batch_max_capacity, normalize_batch_type
+    from app.engine.closures import only_on_break
     from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
     from app.engine_v2.rules import check, context_for_month, placement_for_class
     classes = [c for c in res.get("scheduled_classes", []) if c.get("date")]
@@ -38,12 +39,13 @@ def integrity_of(res: Dict[str, Any], students: List[Any], config: Any, coaches:
     for c in classes:
         if c.get("tournament") or c.get("is_tournament"):
             continue
+        own_break = only_on_break(c["date"], c.get("coach_name") or "", config)      # a build keeps those classes on purpose
         for sid in c.get("student_ids") or []:
             if sid not in sdict:
                 continue
             base = dict(c, student_ids=[x for x in c.get("student_ids") or [] if x != sid])
             for v in check(ctx, placement_for_class(base, sdict, [sid])):
-                if v.kind == "hard" and v.rule_id not in CHECK_SKIP:
+                if v.kind == "hard" and v.rule_id not in CHECK_SKIP and not (own_break and v.rule_id == "COACH_ON_LEAVE"):
                     by_rule[v.rule_id] += 1
                     if len(examples) < 8:
                         examples.append(f"{c.get('date')} {c.get('time_slot')} {c.get('coach_name')}: {v.text}")

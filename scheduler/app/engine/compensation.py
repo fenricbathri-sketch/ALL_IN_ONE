@@ -188,7 +188,7 @@ def tournament_options(student_id: str, months: List[str], effs: Optional[Dict[s
             t = c.get("tournament")
             if not t or c.get("date", "") < today or c.get("date") in busy:
                 continue
-            if len(c.get("student_ids") or []) >= cfg.tournament_rules.max_size:
+            if len(c.get("student_ids") or []) >= cfg.tournament_rules.max_size or coach_closed(c["date"], c.get("coach_name", ""), cfg):
                 continue
             mixes = bool(t.get("levels")) and level not in t.get("levels", [])
             if mixes and t.get("kind") == "sunday":

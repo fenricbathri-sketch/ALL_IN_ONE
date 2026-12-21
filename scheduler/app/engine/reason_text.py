@@ -71,12 +71,12 @@ CATEGORY_TEXT: Dict[str, str] = {
 def type_words(text: str, config: Optional[Any] = None) -> str:
     """
     A sentence of a fixed table with the academy's own batch types in it (the Clevermate standard in brackets):
-    {main} (Group), {one_on_one} (Individual), {shared} (Group/Limited, see config.type_name_in_checks), {shared_types} (Group / Squad),
+    {main} (Group), {one_on_one} (Individual), {shared} (Group/Squad), {shared_types} (Group / Squad),
     {types_and} / {types_or} (Individual, Squad and / or Group); {week} the academy's week (Monday to Sunday).
     """
     if "{" not in text:
         return text
-    from app.config import WEEKDAY_NAMES, active_config, batch_type_label, batch_type_rank, class_words, is_one_on_one, main_batch_type, type_name_in_checks
+    from app.config import WEEKDAY_NAMES, active_config, batch_type_label, batch_type_rank, class_words, is_one_on_one, main_batch_type
     from app.engine import weeks
     cfg = config or active_config()
     codes = sorted(cfg.batch_types, key=lambda c: batch_type_rank(c, cfg))
@@ -84,7 +84,7 @@ def type_words(text: str, config: Optional[Any] = None) -> str:
     return class_words(text.format(
                        main=batch_type_label(main_batch_type(cfg), cfg),
                        one_on_one=" / ".join(batch_type_label(c, cfg) for c in codes if c not in shared) or "One-on-one",
-                       shared="/".join(type_name_in_checks(c, cfg) for c in shared), shared_types=" / ".join(batch_type_label(c, cfg) for c in shared),
+                       shared="/".join(batch_type_label(c, cfg) for c in shared), shared_types=" / ".join(batch_type_label(c, cfg) for c in shared),
                        types_and=join_words(names), types_or=join_words(names, "or"),
                        week=f"{WEEKDAY_NAMES[weeks.starts_on(cfg)]} to {weeks.last_weekday(cfg)}"))
 

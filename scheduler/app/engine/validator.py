@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.config import (
-    class_words, type_name_in_checks, batch_type_names,
+    class_words, batch_type_label, batch_type_names,
     SystemConfig, DEFAULT_CONFIG, canonical_coach_name, is_non_teaching_staff, normalize_batch_type,
     batch_max_capacity, are_levels_compatible, level_number, is_reference_academy
 )
@@ -211,7 +211,7 @@ def collect_schedule_findings(
             allowed_types = {normalize_batch_type(b) for b in (t_rules.eligible_batch_types or [])}
             if allowed_types and not member_types <= allowed_types:
                 add("batch_type", identity,
-                    f"Batch Type Violation: tournament on {label} has {', '.join(type_name_in_checks(t, config) for t in sorted(member_types - allowed_types))} "
+                    f"Batch Type Violation: tournament on {label} has {', '.join(batch_type_label(t, config) for t in sorted(member_types - allowed_types))} "
                     f"students, who don't play tournaments.", [idx], size)
             if t_rules.max_size and size > t_rules.max_size:
                 add("capacity", identity,
@@ -219,7 +219,7 @@ def collect_schedule_findings(
                     [idx], size)
         elif len(member_types) > 1:
             add("batch_type", identity,
-                f"Batch Type Violation: class on {label} mixes {', '.join(type_name_in_checks(t, config) for t in sorted(member_types))} students. "
+                f"Batch Type Violation: class on {label} mixes {', '.join(batch_type_label(t, config) for t in sorted(member_types))} students. "
                 f"{join_words(batch_type_names(config))} students never share a class.", [idx], size)
 
         # 7. Capacity: the batch type's most students (its minimum is only a recommendation)
@@ -228,7 +228,7 @@ def collect_schedule_findings(
             max_cap = batch_max_capacity(class_type, config)
             if max_cap and size > max_cap:
                 add("capacity", identity,
-                    class_words(f"Batch Capacity Violation: class on {label} has {size} students; a {type_name_in_checks(class_type, config)} class holds at most {max_cap}."),
+                    class_words(f"Batch Capacity Violation: class on {label} has {size} students; a {batch_type_label(class_type, config)} class holds at most {max_cap}."),
                     [idx], size)
 
         # 8. Level compatibility: the batch type's rule (normally at most one level apart), an isolated level never mixes
