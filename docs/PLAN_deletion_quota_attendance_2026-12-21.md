@@ -110,8 +110,10 @@ The remaining test runs are handed to Gemini: `docs/GEMINI_TESTS_2026-12-22.md`.
    The golden recording in the working tree is this round's (reason: the owner's rules of 2026-12-21). Browser check of "Coach needed"
    not run (disk C: full); the code was read instead: the active month reads the live schedule, which carries `pending_coach_reassignment`.
    Open: ask the owner before deleting the two Excel sample files in `.playwright-mcp/`.
-1. Commit and push. Break + Squad (28d6a68) goes along.
-2. `cd web && npm run db:migrate:dry`, then `npm run db:migrate`: 20261231243000 and 20261231244000.
+1. **Done 2026-12-22:** committed d7db4f7 and pushed to origin `integration-expansion`, origin `main` and the Railway repo `main`.
+   Break + Squad (28d6a68) went along. The two Excel samples in `.playwright-mcp/` were deleted (owner OK).
+2. **Done 2026-12-22:** dry run (2208 rows before and after, no value changed, new setting `coach_breaks` only), then
+   `npm run db:migrate`: 20261231243000 and 20261231244000 applied on live.
 3. Deploy the scheduler, then the web app.
 4. Before Build on January: list, read-only, January's active suggested classes (exception records with action `add` or `add_student` and subtype
    `normal_assignment` or `repair`). The Build sets the ones above the count aside; the Build window lists them.
