@@ -166,7 +166,7 @@ export const AttendancePage: React.FC = () => {
           <Skeleton lines={8} />
         </Card>
       ) : (
-        <Table columns={columns} rows={shown} rowKey={(r) => r.student_id} onRowClick={setOpen} initialSort={{ key: 'remaining', dir: 'asc' }} empty={<Card><EmptyState title="No students match" /></Card>} />
+        <Table<QuotaRow> columns={columns} rows={shown} rowKey={(r) => r.student_id} onRowClick={setOpen} initialSort={{ key: 'remaining', dir: 'asc' }} empty={<Card><EmptyState title="No students match" /></Card>} />
       )}
       {open && <StudentAttendanceDrawer row={open} month={month} onClose={() => setOpen(null)} onChanged={load} />}
     </>

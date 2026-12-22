@@ -115,7 +115,7 @@ export const FixPreview: React.FC<{
 
 /** One combined preview for "Accept all recommended". */
 export const BulkPreview: React.FC<{
-  entries: { id: string; student_name: string; label: string; classes: number }[];
+  entries: { id: string; student_id: string; student_name: string; label: string; classes: number }[];
   saving: boolean;
   onClose: () => void;
   onSave: () => void;

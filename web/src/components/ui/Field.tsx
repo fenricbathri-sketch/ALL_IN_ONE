@@ -78,19 +78,21 @@ export const SearchInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> 
 const CONTROLS: unknown[] = [Input, Select, Textarea, SearchInput, 'input', 'select', 'textarea'];
 
 /** Inline banner for form/page messages. */
-export const Alert: React.FC<{ tone?: 'info' | 'success' | 'warning' | 'danger'; children: React.ReactNode; className?: string }> = ({
+export const Alert: React.FC<{ id?: string; tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'; children: React.ReactNode; className?: string }> = ({
+  id,
   tone = 'info',
   children,
   className,
 }) => {
   const t = {
+    neutral: 'bg-surface-muted border-border text-fg-muted',
     info: 'bg-primary-50 border-primary-200 text-primary-800',
     success: 'bg-success-50 border-success-200 text-success-800',
     warning: 'bg-warning-50 border-warning-200 text-warning-900',
     danger: 'bg-danger-50 border-danger-200 text-danger-800',
   }[tone];
   return (
-    <div role={tone === 'danger' ? 'alert' : 'status'} className={cx('rounded-md border px-3 py-2 text-sm', t, className)}>
+    <div id={id} role={tone === 'danger' ? 'alert' : 'status'} className={cx('rounded-md border px-3 py-2 text-sm', t, className)}>
       {children}
     </div>
   );

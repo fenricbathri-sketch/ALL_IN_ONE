@@ -1,6 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2022",
+    "strict": false,
+    "types": ["node", "react", "react-dom"],
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
     "module": "ESNext",

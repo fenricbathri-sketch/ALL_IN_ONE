@@ -80,10 +80,8 @@ export const MailSettingsCard: React.FC = () => {
     <Badge tone="success">Set up</Badge>
   ) : info.delivery !== 'send' ? (
     <Badge tone="warning">Not set up</Badge>
-  ) : info.source === 'settings' ? (
-    <Badge tone="success">Set up</Badge>
   ) : (
-    <Badge tone="info">From server variables</Badge>
+    <Badge tone="primary">From server variables</Badge>
   );
   // Links open where the server says; on another address (e.g. links to this computer from the live site) they fail.
   const here = typeof window !== 'undefined' ? window.location.origin : '';

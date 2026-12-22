@@ -39,7 +39,7 @@ export function fideSummary(r: FideRecord | null | undefined): string {
 }
 
 /** Form validation (the database checks the same): ID 3–12 digits; rating 1–3500; 0 refused. */
-export function fideFieldErrors(values: Record<string, string>): Record<string, string> {
+export function fideFieldErrors(values: Partial<Record<`fide_${FideFormat}${"" | "_id"}`, string>>): Record<string, string> {
   const err: Record<string, string> = {};
   for (const f of FIDE_FORMATS) {
     const id = (values[`fide_${f}_id`] || '').trim();

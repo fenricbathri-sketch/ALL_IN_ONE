@@ -134,7 +134,7 @@ export const StudentChangesSection: React.FC<{ onCount?: (n: number) => void }> 
         </Alert>
       )}
       {rows === null ? !err && <Card><Skeleton lines={4} /></Card> : open.length === 0 ? (
-        <EmptyState title="Nothing to decide" description="Preference changes, conversions waiting for classes, breaks about to end and returns appear here." />
+        <EmptyState title="Nothing to decide" message="Preference changes, conversions waiting for classes, breaks about to end and returns appear here." />
       ) : (
         <ul className="space-y-2" aria-label="Student changes">
           {open.map((t) => (
