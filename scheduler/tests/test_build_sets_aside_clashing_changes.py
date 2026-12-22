@@ -44,7 +44,8 @@ def _setup(client, monkeypatch):  # noqa: F811
     # 1. an Action Center fix accepted before the rebuild: a second class for the student on a day the plan already has one
     _change("EXC_DUP", "add", day, "08:00 PM", coach, [sid], student_level=level, batch_type=bt)
     # 2. a make-up on a Sunday (no regular class then): keeps working, must stay
-    _change("EXC_SUNDAY", "add", sunday, "10:00 AM", coach, [sid], student_level=level, batch_type=bt)
+    _change("EXC_SUNDAY", "add", sunday, "10:00 AM", coach, [sid], student_level=level, batch_type=bt,
+            compensation_for={sid: {"missed_date": "2026-12-02"}})
     # 3. "add to a class" that no longer finds its class: does nothing, is set aside
     _change("EXC_DEAD", "add_student", day, "07:30 AM", "NOBODY", [sid])
     return sid, day

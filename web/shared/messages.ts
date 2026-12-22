@@ -8,6 +8,8 @@ export interface MessageClass {
   date: string;
   time_slot: string;
   coach_name: string;
+  /** The coach was deleted or made inactive: the class says "Coach needed" (owner 2026-12-21) */
+  pending_coach_reassignment?: boolean;
   is_tournament?: boolean;
   exception_metadata?: { subtype?: string } | null;
   is_compensation?: boolean;
@@ -54,7 +56,7 @@ export function buildDayMessages(classes: MessageClass[], opts: { changedOnly?: 
         .sort(([a], [b]) => slotMinutes(a) - slotMinutes(b))
         .map(([time, cs]) => ({
           time,
-          coaches: [...new Set(cs.map((c) => displayCoachName(c.coach_name)))],
+          coaches: [...new Set(cs.map((c) => (c.pending_coach_reassignment ? 'Coach needed' : displayCoachName(c.coach_name))))],
           markers: [...new Set(cs.flatMap(markerOf))],
         }));
       const heading = new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

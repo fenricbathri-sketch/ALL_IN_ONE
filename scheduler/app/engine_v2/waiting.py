@@ -202,11 +202,13 @@ class _Board:
         self.classes = [c for c in self.eff.get("scheduled_classes", []) if not (c.get("tournament") or c.get("is_tournament"))]
         self.by_slot: Dict[Tuple[str, int], List[Dict[str, Any]]] = {}
         self.on_date: Dict[Tuple[str, str], Dict[str, Any]] = {}
-        self.count: Dict[str, int] = {}
+        # the month's count as app.engine.month_count counts it: a make-up ("C") does not count, a class a holiday cancelled does
+        self.holiday = {s["student_id"]: int(s.get("holiday_cancelled") or 0) for s in self.eff.get("student_schedules", [])}
+        self.count: Dict[str, int] = {sid: n for sid, n in self.holiday.items() if n}
         for c in self.eff.get("scheduled_classes", []):
             for sid in c.get("student_ids") or []:
                 self.on_date[(sid, str(c.get("date")))] = c
-                if str(c.get("date", ""))[:7] == month:
+                if str(c.get("date", ""))[:7] == month and sid not in (c.get("compensation_for") or {}):
                     self.count[sid] = self.count.get(sid, 0) + 1
         for c in self.classes:
             t = _start_of(c)
@@ -348,7 +350,7 @@ def _offer_for(board: _Board, entry: Dict[str, Any]) -> Optional[Dict[str, Any]]
             leaves.append({"date": d, "time_slot": other.get("time_slot"), "coach": _coach(other)})
         # owner Q87: the booked time is the student's weekly time from now on (the next months keep it)
         ops.append({"op": "add_student", "class_id": c["class_id"], "month": str(d)[:7], "date": d, "student_ids": [sid],
-                    "subtype": "normal_assignment", "reason": f"Waiting list: {wd} {slot}", "label": f"{name} joins {slot} on {d}",
+                    "within_count": True, "subtype": "normal_assignment", "reason": f"Waiting list: {wd} {slot}", "label": f"{name} joins {slot} on {d}",
                     "permanent": True})
     first = plan[0][0]
     offer = {

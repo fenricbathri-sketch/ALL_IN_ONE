@@ -98,7 +98,7 @@ export async function enginePost<T = any>(path: string, body: unknown, actor: Ac
 }
 
 export async function engineApplyMany(actor: Actor, ops: EngineOp[], tag: Record<string, unknown>, dryRun: boolean) {
-  return enginePost<{ exception_ids?: string[]; results: { index: number; exception_id: string; month: string; class_id: string }[]; months?: string[] }>(
+  return enginePost<{ exception_ids?: string[]; results: { index: number; exception_id: string; month: string; class_id: string }[]; months?: string[]; over_count?: { student_id: string; name: string; will_have: number; of: number }[] }>(
     '/api/exceptions/apply-many', { ops, tag, dry_run: dryRun, user: actor.username || 'Admin' }, actor, 'save the changes');
 }
 

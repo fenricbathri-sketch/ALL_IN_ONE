@@ -6,7 +6,8 @@
 import React from 'react';
 import { AlertTriangle, Ban } from 'lucide-react';
 import { Alert, Badge, Field, Textarea, cx } from '../../components/ui';
-import type { Checked } from './changes';
+import type { Checked, OverCount } from './changes';
+import { displayStudentName } from '../../../shared/names';
 import { EXCEPTION_KINDS, ExceptionKind } from './actionCenter/FixPreview';
 import { isBlocking, isHard, violationText, violationTitle } from './shared';
 
@@ -15,16 +16,26 @@ export interface Override {
   reason: string;
 }
 
+/** "13 of 12": the admin may add a class above the month's count; the page only says so before it is saved (owner 2026-12-21). */
+export const OverCountNote: React.FC<{ over?: OverCount[] }> = ({ over = [] }) => (over.length ? (
+  <Alert tone="warning">
+    <p className="font-medium">More than the month's class count</p>
+    <ul className="text-sm">{over.map((o) => <li key={o.student_id}>{displayStudentName(o.name)} will have {o.will_have} of {o.of} classes.</li>)}</ul>
+    <p className="text-xs mt-1">You can still save it. It counts as an ordinary class of this month only.</p>
+  </Alert>
+) : null);
+
 export const RuleProblems: React.FC<{
   checked: Checked;
   override: Override;
   onOverride: (o: Override) => void;
 }> = ({ checked, override, onOverride }) => {
   const { violations } = checked;
-  if (violations.length === 0) return <Alert tone="success">All scheduling rules pass.</Alert>;
+  if (violations.length === 0) return <div className="space-y-3"><Alert tone="success">All scheduling rules pass.</Alert><OverCountNote over={checked.overCount} /></div>;
   const hard = violations.filter(isHard).length;
   return (
     <div className="space-y-3">
+      <OverCountNote over={checked.overCount} />
       <Alert tone={checked.blocked ? 'danger' : 'warning'}>
         <div className="flex flex-wrap items-center gap-2 font-medium mb-1">
           {checked.blocked ? <Ban className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}

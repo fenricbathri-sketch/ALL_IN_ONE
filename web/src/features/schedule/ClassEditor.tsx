@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Drawer, Field, Input, Select, cx, toast } from '.
 import { PersonPicker } from '../../components/people/PersonPicker';
 import type { PersonOption } from '../people/api';
 import { engine, EngineClass } from './engineApi';
-import { addStudentProposal, cancelProposal, Checked, checkChange, moveProposal, newClassProposal, Proposal, removeStudentProposal, saveChange } from './changes';
+import { addStudentProposal, cancelProposal, Checked, checkChange, mergeChecks, moveProposal, newClassProposal, Proposal, removeStudentProposal, saveChange } from './changes';
 import { Override, RuleProblems } from './RuleProblems';
 import { useBatchTypes } from '../academy/batchTypes';
 import { levelNumber, useCoaches, useStartTimes } from './lookups';
@@ -91,11 +91,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
         if (p) steps.push(p);
       }
       const results = await Promise.all(steps.map(checkChange));
-      setChecked({
-        violations: results.flatMap((r) => r.violations),
-        blocked: results.some((r) => r.blocked),
-        needsReason: results.some((r) => r.needsReason),
-      });
+      setChecked(mergeChecks(results));
     } catch (e: any) {
       setError(e.message);
     } finally {

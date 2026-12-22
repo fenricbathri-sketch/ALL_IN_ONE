@@ -1286,6 +1286,9 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
 
     applied_ids = []
     pending: List[Dict[str, Any]] = []
+    from app.engine.month_count import above_count
+    for c in above_count(get_effective_schedule(req.month), {req.student_id: len(items_to_apply)}):    # the engine never gives more than the count
+        raise HTTPException(status_code=409, detail=f"{c['name']} would have {c['will_have']} of {c['of']} classes this month. Nothing was saved. Generate the suggestions again.")
 
     for itm in items_to_apply:
         cls_id = itm.get("class_id")

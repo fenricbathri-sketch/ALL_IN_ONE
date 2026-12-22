@@ -4,7 +4,9 @@
  */
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
+import { queueResync } from '../core/resync';
 import { getAdmin, rpc } from '../core/supabase';
+import { academyToday, monthsFrom } from './studentLifecycle';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,6 +29,15 @@ function pick(body: any, allowed: string[]): Record<string, unknown> {
   for (const k of allowed) if (body && Object.prototype.hasOwnProperty.call(body, k)) out[k] = body[k];
   return out;
 }
+
+/** The student's own class count and start date decide how many classes they get (owner 2026-12-21: at once, from this month on). */
+const COUNT_FIELDS = ['monthly_classes', 'start_date'] as const;
+async function countFields(id: string): Promise<Record<string, unknown> | null> {
+  const { data } = await getAdmin().from('students').select(COUNT_FIELDS.join(', ')).eq('id', id).maybeSingle();
+  return data as unknown as Record<string, unknown> | null;
+}
+
+export const peopleDeps = { rpc, queueResync, countFields, today: () => academyToday() };
 
 const uuidParam = (v: string) => {
   if (!UUID.test(v)) throw new HttpError(400, 'Invalid id.');
@@ -101,9 +112,13 @@ export const peopleRoutes: RouteDef[] = [
     auth: 'staff',
     summary: 'Edit a student (missing required details must be completed on edit)',
     handler: async (ctx) => {
-      const r = await rpc<{ id: string; student_code: string }>('student_save', {
-        p_actor: ctx.actor.id, p_id: uuidParam(ctx.params.id), p_fields: pick(ctx.body, STUDENT_FIELDS),
-      });
+      const id = uuidParam(ctx.params.id);
+      const fields = pick(ctx.body, STUDENT_FIELDS);
+      const before = COUNT_FIELDS.some((k) => k in fields) ? await peopleDeps.countFields(id) : null;
+      const r = await peopleDeps.rpc<{ id: string; student_code: string }>('student_save', { p_actor: ctx.actor.id, p_id: id, p_fields: fields });
+      // The form sends every field: only a real change brings the published months up to date (in the background)
+      const changed = before && COUNT_FIELDS.some((k) => k in fields && String(fields[k] ?? '') !== String(before[k] ?? ''));
+      if (changed) await peopleDeps.queueResync(monthsFrom(peopleDeps.today()), `Class count changed: ${r.student_code}`);
       return ok({ success: true, id: r.id, student_code: r.student_code });
     },
   },

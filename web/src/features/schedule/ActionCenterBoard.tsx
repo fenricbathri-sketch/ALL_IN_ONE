@@ -27,6 +27,8 @@ import { changeSets } from '../absences/api';
 import { ClashCards, FixAllDialog, runAutoRepairs } from './actionCenter/BoardExtras';
 import { StudentName, StudentProfileButton } from '../students/StudentPanel';
 import { TickBox, TickedList, tickOff } from './actionCenter/Ticks';
+import { OverCountClasses } from './actionCenter/OverCount';
+import { batchConfirmText, batchCreatedText } from './actionCenter/batchIdea';
 import { reportOpenProblems } from '../../app/useNavCounts';
 import { ExcelQuestions } from '../excelStart/ExcelQuestions';
 
@@ -248,7 +250,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
     const f = c.fix;
     if (c.kind === 'batch_idea') {
       const res: any = await engine.acceptBatchIdea({ month, day: f.day, time_slot: f.time_slot, coach: f.coach, level: f.level, batch_type: f.batch_type, student_ids: f.student_ids, item_id: c.id, title: c.title });
-      toast.show(`New batch created: ${res.created_classes} classes.`, { tone: 'success', onUndo: undoDone(res.done_id) });
+      toast.show(batchCreatedText(res), { tone: 'success', onUndo: undoDone(res.done_id) });
     } else {
       const res: any = await engine.reassignBatchCoach({ batch_name: f.batch_name, old_coach_name: f.old_coach, new_coach_name: f.coach, month, day: undefined });
       toast.show(`Class given to ${f.coach}.${awayNote(res)}`, { tone: 'success' });
@@ -327,6 +329,9 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                     <TickBox title={c.title} disabled={busy} onTick={() => tick(full, c)} />
                     {c.cause === 'days_full' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => tick(full, c, 'Family has no other day')}>Family has no other day</Button>}
                   </div>
+                )}
+                {c.kind === 'over_count' && c.student_id && (c.classes || []).length > 0 && (
+                  <OverCountClasses month={month} studentCode={c.student_id} studentName={c.student_name || c.student_id} classes={c.classes!} onChanged={reload} />
                 )}
                 {isOther && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -426,7 +431,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
             <ConfirmDialog open={Boolean(confirm)} danger={false} busy={busy}
               title={confirm?.kind === 'batch_idea' ? 'Create this batch?' : 'Give the class to another coach?'}
               message={confirm?.kind === 'batch_idea'
-                ? `${confirm?.fix?.label}: ${confirm?.title}. One class is created on each remaining ${confirm?.fix?.day} of the month; every class is checked first and nothing is saved if one breaks a rule.`
+                ? batchConfirmText(confirm?.title, confirm?.fix?.day)
                 : `${confirm?.fix?.label}. Other coaches who could take it: ${((confirm as any)?.alternatives || []).join(', ') || 'none'}.`}
               confirmLabel={confirm?.kind === 'batch_idea' ? 'Create batch' : 'Give the class'}
               onClose={() => setConfirm(null)} onConfirm={runOther} />

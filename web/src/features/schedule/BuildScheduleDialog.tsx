@@ -231,13 +231,13 @@ export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; 
       )}
       {setAside > 0 && (
         <p className="text-fg">
-          {setAside} earlier change{setAside === 1 ? ' was' : 's were'} set aside because {setAside === 1 ? 'it' : 'they'} clashed with the new plan
-          (a second class for a student on one day, or a class that is no longer there). They stay in the change history.
+          {setAside} earlier change{setAside === 1 ? ' was' : 's were'} set aside because {setAside === 1 ? 'it does' : 'they do'} not fit the new plan
+          (a second class for a student on one day, a suggested class above the month’s count, or a class that is no longer there). They stay in the change history.
         </p>
       )}
       {left > 0 && (
         <p className="text-fg">
-          {left} earlier change{left === 1 ? ' clashes' : 's clash'} with the new plan but {left === 1 ? 'was' : 'were'} left for you to decide
+          {left} earlier change{left === 1 ? ' does' : 's do'} not fit the new plan but {left === 1 ? 'was' : 'were'} left for you to decide
           (a tournament, a make-up class, or a class shared with students who do not clash). The Action Center shows {left === 1 ? 'it' : 'them'}.
         </p>
       )}

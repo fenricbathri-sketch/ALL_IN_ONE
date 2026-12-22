@@ -10,6 +10,7 @@ import { addMonths, monthLabel } from './shared';
 import { BuildScheduleDialog, BuildSummaryCard, withLiveFigures } from './BuildScheduleDialog';
 import { reloadAllViews, useLiveVersion } from '../../lib/useLiveVersion';
 import { ResyncNotice } from './ResyncNotice';
+import { CoachNeeded, coachNeeded } from './ClassMarkers';
 import { StudentName, StudentNames } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useBatchTypes } from '../academy/batchTypes';
@@ -423,7 +424,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean; l
                   <td className="pr-2 whitespace-nowrap">{c.date}</td>
                   <td className="pr-2">{String(c.day || '').slice(0, 3)}</td>
                   <td className="pr-2 whitespace-nowrap">{c.time_slot}</td>
-                  <td className="pr-2">{displayCoachName(c.coach_name || '')}</td>
+                  <td className="pr-2">{coachNeeded(c) ? <CoachNeeded was={c.coach_name} /> : displayCoachName(c.coach_name || '')}</td>
                   <td className="pr-2">{c.batch_name ? levelsInText(c.batch_name) : levelText(c.student_level)}</td>
                   <td className="pr-2">{types.find(c.batch_type)?.code ?? c.batch_type}</td>
                   <td className="text-xs"><StudentNames people={((c.student_names || []) as string[]).map((n, k) => ({ code: c.student_ids?.[k], label: n }))} empty="—" /></td>

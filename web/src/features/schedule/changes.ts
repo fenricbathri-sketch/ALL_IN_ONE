@@ -108,7 +108,18 @@ export interface Checked {
   blocked: boolean;
   /** Hard rules broken that the admin may accept with a reason. */
   needsReason: boolean;
+  /** Students this change takes above the month's class count ("13 of 12"): said before saving, never refused. */
+  overCount: OverCount[];
 }
+export interface OverCount { student_id: string; name: string; will_have: number; of: number }
+
+/** Several checks of one save as one answer. */
+export const mergeChecks = (rs: Checked[]): Checked => ({
+  violations: rs.flatMap((r) => r.violations),
+  blocked: rs.some((r) => r.blocked),
+  needsReason: rs.some((r) => r.needsReason),
+  overCount: [...new Map(rs.flatMap((r) => r.overCount).map((o) => [o.student_id, o])).values()],
+});
 
 /** Asks the engine which rules the change would break (the same check the server repeats when saving). */
 export async function checkChange(p: Proposal): Promise<Checked> {
@@ -132,7 +143,7 @@ export async function checkChange(p: Proposal): Promise<Checked> {
         `${stopped.map((v) => `${v.rule_name || 'Rule'}: ${v.reason || ''}`).join('; ')}. This rule can never be overridden.`)
       .catch(() => undefined);
   }
-  return { violations, blocked: stopped.length > 0, needsReason: violations.some((v) => isHard(v) && !v.pre_existing) };
+  return { violations, blocked: stopped.length > 0, needsReason: violations.some((v) => isHard(v) && !v.pre_existing), overCount: (res?.over_count || []) as OverCount[] };
 }
 
 /** Saves a change that was checked. Hard breaks are saved as an approved exception with the admin's kind and reason. */

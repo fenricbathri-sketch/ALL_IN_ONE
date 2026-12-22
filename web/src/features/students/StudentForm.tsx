@@ -253,7 +253,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
             </Select>
           </Field>
           <Field label="Monthly classes" htmlFor="sf-mc" error={errors.monthly_classes}
-            hint={f.monthly_classes ? 'Only for this student. A month already built changes at its next Build.' : usual ? `Empty = ${usual.count}, the number of ${usual.from}` : 'Empty = the number in Settings'}>
+            hint={f.monthly_classes ? 'Only for this student, from this month on. Classes already planned stay.' : usual ? `Empty = ${usual.count}, the number of ${usual.from}` : 'Empty = the number in Settings'}>
             <Input id="sf-mc" inputMode="numeric" maxLength={2} value={f.monthly_classes} placeholder={usual ? String(usual.count) : ''} invalid={!!errors.monthly_classes}
               onChange={(e) => set('monthly_classes', e.target.value.replace(/\D/g, ''))} />
           </Field>

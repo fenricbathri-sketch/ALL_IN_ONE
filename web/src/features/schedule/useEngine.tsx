@@ -22,6 +22,8 @@ export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList)
   // Fix round 1 (3.1): a reload keeps the old data on screen, so pages show that it is happening and when it last worked
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  /** When the data on screen was asked for (a change seen after this moment is not in it). */
+  const [loadedFrom, setLoadedFrom] = useState(0);
   const timer = useRef<number | undefined>(undefined);
   const alive = useRef(true);
   /** Only the newest request may change the screen: a slow answer for the month before must not replace this one's. */
@@ -34,6 +36,7 @@ export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList)
     async (attempt = 0) => {
       window.clearTimeout(timer.current);
       const mine = ++seq.current;
+      const from = Date.now();
       if (attempt === 0) {
         setRefreshing(true);
         setState((s) => (s.status === 'ready' ? s : { status: 'loading' }));
@@ -44,6 +47,7 @@ export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList)
           holds.current = want.current;
           setState({ status: 'ready', data });
           setUpdatedAt(Date.now());
+          setLoadedFrom(from);
           setRefreshing(false);
         }
       } catch (err) {
@@ -85,7 +89,7 @@ export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList)
     invalidateShared();
     return run(0);
   };
-  return { state, reload, data: state.status === 'ready' ? state.data : undefined, refreshing, updatedAt };
+  return { state, reload, data: state.status === 'ready' ? state.data : undefined, refreshing, updatedAt, loadedFrom };
 }
 
 /** Renders the loading / waking / not-configured / error states; children only when data is ready. */

@@ -402,6 +402,29 @@ def test_a_new_coach_places_students_who_are_short(h5):
     assert apply(h5, p["ops"], dry=True).status_code == 200
 
 
+def test_a_class_a_holiday_cancelled_counts_so_no_repair_or_offer_goes_above_the_count(h5):
+    """Owner 2026-12-21 (app/engine/month_count.py): a class a holiday cancelled counts as given. A repair or a waiting-list
+    offer that gave it back would be above the count, and the count check would refuse the whole repair."""
+    from app.engine_v2 import waiting as W
+    from app.storage.database import save_single_coach_db
+    students, classes = base_month()
+    install(students, classes)
+    wed = cls_on(h5, "2030-03-13", "07:00 PM", "COACH ALPHA")
+    assert wed["student_ids"] == ["S3"]
+    r = apply(h5, [{"op": "delete_class", "month": MONTH, "class_id": wed["class_id"], "holiday": {"id": "hol-1", "name": "Festival"},
+                    "reason": "Holiday: Festival"}])
+    assert r.status_code == 200, r.text
+    save_single_coach_db(coach("COACH EPSILON", {"Level 3": 1}))
+    p = repair(h5, type="coach_added", coach="COACH EPSILON", month=MONTH)
+    assert not any("S3" in o["student_ids"] for o in p["ops"]), p["ops"]
+    back = repair(h5, type="break_resumed", student_id="S3", from_date="2030-03-01",
+                  seeds=[{"weekday": "Tuesday", "time_slot": "06:00 PM", "coach": "COACH BETA"}])
+    assert not any("S3" in (o.get("student_ids") or []) for o in back["ops"] if o["op"] in ("add_student", "add_class")), back["ops"]
+    W.sqlite_add_waiting({"entry_id": "E3", "student_id": "S3", "weekday": "Tuesday", "start": "18:00", "level": "Level 3",
+                          "batch_type": "G", "requested_at": "2030-02-01T10:00:00", "status": "waiting", "change_set_id": None, "note": ""})
+    assert W.waiting_board(MONTH)["offers"] == [], "S3 has 3 classes + 1 the holiday cancelled = 4 of 4"
+
+
 # ── A made-up week, one event after another ─────────────────────────────────
 
 def test_replay_a_made_up_week_every_repair_in_time_and_no_rule_ever_broken(h5):

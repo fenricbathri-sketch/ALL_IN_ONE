@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, FilterBar } from '../../components/ui';
+import { Button, Card, EmptyState, FilterBar } from '../../components/ui';
+import { CoachNeeded, coachNeeded } from './ClassMarkers';
 import { engine, EngineClass, EffectiveSchedule } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { useLiveVersion } from '../../lib/useLiveVersion';
@@ -65,7 +66,7 @@ export const WeekView: React.FC<{ date: string; onDate: (d: string) => void; onO
                             {list.map((c) => (
                               <div key={c.class_id} className="rounded border border-border bg-surface-muted px-1.5 py-1" title={c.student_names.map((n, i) => `${n} (${c.student_ids[i]})`).join(', ')}>
                                 <div className="font-medium text-fg">{c.time_slot}</div>
-                                {c.pending_coach_reassignment && <Badge tone="danger" title="This coach was deleted or made inactive. Pick a new coach in the Day Planner or the Action Center.">Needs a coach</Badge>}
+                                {coachNeeded(c) && <CoachNeeded was={c.coach_name} />}
                                 <div className="text-fg-muted truncate">{c.batch_name ? levelsInText(c.batch_name) : levelText(c.student_level)} · {c.student_ids.length}</div>
                               </div>
                             ))}

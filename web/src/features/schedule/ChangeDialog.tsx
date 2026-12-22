@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Alert, Button, Modal, Skeleton } from '../../components/ui';
-import { Checked, checkChange, Proposal, saveChange } from './changes';
+import { Checked, checkChange, mergeChecks, Proposal, saveChange } from './changes';
 import { Override, RuleProblems } from './RuleProblems';
 
 export const ChangeDialog: React.FC<{
@@ -24,7 +24,7 @@ export const ChangeDialog: React.FC<{
   useEffect(() => {
     let alive = true;
     Promise.all(steps.map(checkChange))
-      .then((rs) => alive && setChecked({ violations: rs.flatMap((r) => r.violations), blocked: rs.some((r) => r.blocked), needsReason: rs.some((r) => r.needsReason) }))
+      .then((rs) => alive && setChecked(mergeChecks(rs)))
       .catch((e) => alive && setError(e.message));
     return () => {
       alive = false;

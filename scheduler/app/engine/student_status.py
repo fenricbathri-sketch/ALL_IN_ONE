@@ -85,20 +85,21 @@ def available_share(student: Dict[str, Any], month: str) -> float:
     return (total - blocked_days_in_range(student, first, last)) / total
 
 
-def adjusted_quota(student: Dict[str, Any], month: str, required: int) -> int:
+def adjusted_quota(student: Dict[str, Any], month: str, required: int, share_counted: bool = False) -> int:
     """
     The month's class count: break days taken out in proportion to the days the student is available, and a
     student who joins mid-month gets the weekly share for the weeks left (8 a month = 2 a week).
+    share_counted: `required` is the number a build gave the student, so a joiner's share is already in it (never taken twice).
     """
     from app.config import active_config
     share = available_share(student, month)
     quota = required if share >= 1 else int(round((required or 0) * share))
     if getattr(active_config(), "profile", "") == "clevermate":
-        # Clevermate (Q5): a joiner gets the classes that fit from the start date (break days skipped), once
+        # Clevermate (owner 2026-12-21): a joiner gets the share of the full weeks left, as far as their days allow
         start = _parse(student.get("start_date"))
         first, last = month_bounds(month)
         if start and first < start <= last:
-            return mid_month_fit_quota(student, month, required)
+            return min(required or 0, joiner_dates(student, month)) if share_counted else mid_month_fit_quota(student, month, required)
         return 0 if (start and start > last) else quota
     return min(quota, mid_month_quota(student, month, required))
 
@@ -120,14 +121,22 @@ def mid_month_quota(student: Dict[str, Any], month: str, required: int) -> int:
 
 def mid_month_fit_quota(student: Dict[str, Any], month: str, required: int) -> int:
     """
-    Clevermate (owner, Q5): a student who starts during the month gets as many classes as fit in that month only —
-    the dates from the start date on which they are available, never more than the monthly count, nothing carried over.
+    Clevermate (owner 2026-12-21, replaces Q5 "as many as fit"): a month is 4 weeks, a week is the count / 4 (12 = 2 classes
+    + the Sunday tournament). A student who starts during the month gets that for every FULL week left (12: half a month = 6,
+    one week = 3), never more than the dates they can come; nothing is carried over.
     """
-    from datetime import timedelta
     start = _parse(student.get("start_date"))
     first, last = month_bounds(month)
     if not start or start <= first or start > last:
         return required if not (start and start > last) else 0
+    weeks_left = ((last - start).days + 1) // 7
+    return min((required or 0) * min(weeks_left, 4) // 4, joiner_dates(student, month))
+
+
+def joiner_dates(student: Dict[str, Any], month: str) -> int:
+    """The dates of the month from the start date on which the student is available (no break day)."""
+    first, last = month_bounds(month)
+    start = max(_parse(student.get("start_date")) or first, first)
     prefs = {"Monday": "mon_pref", "Tuesday": "tue_pref", "Wednesday": "wed_pref", "Thursday": "thu_pref",
              "Friday": "fri_pref", "Saturday": "sat_pref", "Sunday": "sun_pref"}
     avail = student.get("availability") or {}
@@ -139,7 +148,7 @@ def mid_month_fit_quota(student: Dict[str, Any], month: str, required: int) -> i
         if available and not is_blocked_on(student, d, respect_history=False):
             dates += 1
         d += timedelta(days=1)
-    return min(required or 0, dates)
+    return dates
 
 
 def open_dates_in_month(student: Dict[str, Any], month: str) -> int:

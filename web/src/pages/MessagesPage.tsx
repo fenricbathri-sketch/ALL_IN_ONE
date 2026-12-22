@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PersonPicker } from '../components/people/PersonPicker';
 import { useCoaches } from '../features/schedule/lookups';
 import { Copy, MessageSquare, Send, Share2 } from 'lucide-react';
-import { Alert, Button, Card, EmptyState, FilterBar, PageHeader, Select, Skeleton, Tabs } from '../components/ui';
+import { Alert, Button, Card, EmptyState, FilterBar, PageHeader, RefreshButton, Skeleton, Tabs } from '../components/ui';
 import { engine } from '../features/schedule/engineApi';
 import { EngineView, useEngine } from '../features/schedule/useEngine';
 import { DatePicker, todayISO } from '../features/schedule/shared';
@@ -15,7 +15,8 @@ import { copyToClipboard, shareToWhatsApp } from '../lib/reportUtils';
 import { DailyReportSection } from '../components/DailyReportSection';
 import { allDaysText, buildDayMessages } from '../../shared/messages';
 import { Toggle, StatCard } from '../components/ui';
-import { useLiveVersion } from '../lib/useLiveVersion';
+import { useChangedAt } from '../lib/useLiveVersion';
+import { useLatest } from '../lib/useLatest';
 import { getSupabase } from '../lib/supabase';
 import { NEUTRAL_THEME } from '../lib/themes';
 import type { Batch, CoachDirectoryEntry } from '../types';
@@ -26,6 +27,8 @@ type Tab = 'days' | 'coach' | 'academy' | 'daily';
 /**
  * ONE Messages page (ARCHITECTURE §4): the engine's WhatsApp coach schedule (+ whole-academy text) and
  * the coach-workspace daily class report, each with copy / share.
+ * A text never changes by itself while somebody copies it (owner 2026-12-21): the page says that something changed, and
+ * Refresh loads the latest.
  */
 export const MessagesPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
@@ -38,7 +41,7 @@ export const MessagesPage: React.FC = () => {
   });
   return (
     <>
-      <PageHeader title="Messages" icon={<MessageSquare className="w-5 h-5" />} description="Ready-to-send WhatsApp texts: coach schedules and daily class reports." />
+      <PageHeader title="Messages" icon={<MessageSquare className="w-5 h-5" />} description="Ready-to-send WhatsApp texts: coach schedules and daily class reports." actions={<RefreshButton />} />
       <Tabs<Tab>
         value={tab}
         onChange={(t) => setParams((p) => {
@@ -58,6 +61,16 @@ export const MessagesPage: React.FC = () => {
       {tab === 'academy' && <AcademyMessage month={month} />}
       {tab === 'daily' && <DailyReport />}
     </>
+  );
+};
+
+/** "The schedule changed, press Refresh" — until the text on screen was asked for after the change. */
+const ChangedNote: React.FC<{ changedAt: number; loadedFrom: number; what?: string }> = ({ changedAt, loadedFrom, what = 'The schedule' }) => {
+  if (!loadedFrom || changedAt <= loadedFrom) return null;
+  return (
+    <div className="mb-3">
+      <Alert tone="warning">{what} changed. This is still the earlier text: press Refresh to load the latest.</Alert>
+    </div>
   );
 };
 
@@ -90,49 +103,30 @@ const CoachSchedule: React.FC<{ month: string }> = ({ month }) => {
   const coachRows = useCoaches();
   const [coach, setCoach] = useState('');
   const [dispatch, setDispatch] = useState(false);
-  const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
-  useLiveVersion(reload);
-  const [text, setText] = useState<string | null>(null);
-  const [error, setError] = useState('');
+  const { state, reload, loadedFrom } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
+  const changedAt = useChangedAt(reload);
   // A new month: pick the coach again (their text is for one month)
-  useEffect(() => {
-    setCoach('');
-    setText(null);
-    setError('');
-  }, [month]);
+  useEffect(() => setCoach(''), [month]);
 
   return (
+    <>
+    {!coach && <ChangedNote changedAt={changedAt} loadedFrom={loadedFrom} />}
     <EngineView state={state} reload={reload}>
       {([eff, active]: [any, any]) => {
-        const coaches: string[] = (eff.coach_summaries || []).map((c: any) => c.coach_name).sort();
         const scheduleId = active?.schedule_id || active?.schedule?.schedule_id;
-        const load = async (name: string) => {
-          setCoach(name);
-          setText(null);
-          setError('');
-          if (!name) return;
-          try {
-            if (!scheduleId) throw new Error('No schedule for this month yet (Schedule → Month Plans).');
-            const r: any = await engine.coachWhatsApp(scheduleId, name, month);
-            setText(r.message || r.text || r.whatsapp || r.whatsapp_text || JSON.stringify(r));
-          } catch (e: any) {
-            setError(e.message);
-          }
-        };
         return (
           <>
             <FilterBar>
               <div className="w-72">
                 <PersonPicker kind="coach" aria-label="Coach" placeholder="Choose a coach"
                   value={coachRows.find((c) => c.engine_key.toUpperCase() === coach.toUpperCase())?.profile_id || null}
-                  onChange={(id) => load(coachRows.find((x) => x.profile_id === id)?.engine_key || '')} />
+                  onChange={(id) => setCoach(coachRows.find((x) => x.profile_id === id)?.engine_key || '')} />
               </div>
-              {coach && text !== null && (
+              {coach && scheduleId && (
                 <Button variant="primary" icon={<Share2 className="w-4 h-4" />} onClick={() => setDispatch(true)}>Send… (Excel + calendar + WhatsApp)</Button>
               )}
             </FilterBar>
             <DispatchDialog open={dispatch} onClose={() => setDispatch(false)} coach={coach} scheduleId={scheduleId || null} month={month} />
-            {error && <Alert tone="danger">{error}</Alert>}
             {!coach ? (
               (eff.coach_summaries || []).length ? (() => {
                 const list: { coach_name: string; classes_scheduled: number }[] = [...(eff.coach_summaries || [])].sort((a: any, b: any) => b.classes_scheduled - a.classes_scheduled);
@@ -148,7 +142,7 @@ const CoachSchedule: React.FC<{ month: string }> = ({ month }) => {
                   <ChartCard title="Classes per coach this month" subtitle="Click a coach to open their message" live={['schedule']}
                     table={{ columns: ['Coach', 'Classes'], rows: list.map((c) => [displayCoachName(c.coach_name), c.classes_scheduled]) }}>
                     <BarChart horizontal endLabels ariaLabel="Classes per coach" data={list.map((c) => ({ label: displayCoachName(c.coach_name), values: [c.classes_scheduled || 0] }))}
-                      series={[{ key: 'n', label: 'Classes', color: C.accent }]} onSelect={(i) => load(list[i].coach_name)} />
+                      series={[{ key: 'n', label: 'Classes', color: C.accent }]} onSelect={(i) => setCoach(list[i].coach_name)} />
                   </ChartCard>
                   </>
                 );
@@ -157,25 +151,43 @@ const CoachSchedule: React.FC<{ month: string }> = ({ month }) => {
                   <EmptyState title="Choose a coach" message="Their schedule for the month appears here, ready to send." />
                 </Card>
               )
-            ) : text === null && !error ? (
-              <Card>
-                <Skeleton lines={8} />
-              </Card>
-            ) : text ? (
-              <MessageBox text={text} />
-            ) : null}
+            ) : (
+              <CoachText key={`${month} ${coach}`} month={month} coach={coach} />
+            )}
           </>
         );
       }}
     </EngineView>
+    </>
+  );
+};
+
+/** One coach's text for the month: loaded when the coach is picked and again with Refresh (it finds the newest plan itself). */
+const CoachText: React.FC<{ month: string; coach: string }> = ({ month, coach }) => {
+  const { state, reload, loadedFrom } = useEngine(async () => {
+    const active: any = await engine.activeSchedule(month);
+    const scheduleId = active?.schedule_id || active?.schedule?.schedule_id;
+    if (!scheduleId) throw new Error('No schedule for this month yet (Schedule → Month Plans).');
+    const r: any = await engine.coachWhatsApp(scheduleId, coach, month);
+    return String(r.message || r.text || r.whatsapp || r.whatsapp_text || '');
+  }, [month, coach]);
+  const changedAt = useChangedAt(reload);
+  return (
+    <>
+      <ChangedNote changedAt={changedAt} loadedFrom={loadedFrom} />
+      <EngineView state={state} reload={reload}>
+        {(text: string) => (text ? <MessageBox text={text} /> : <Card><EmptyState title="No classes this month" /></Card>)}
+      </EngineView>
+    </>
   );
 };
 
 const AcademyMessage: React.FC<{ month: string }> = ({ month }) => {
-  const { state, reload } = useEngine(() => engine.effective(month), [month]);
-  useLiveVersion(reload);
+  const { state, reload, loadedFrom } = useEngine(() => engine.effective(month), [month]);
+  const changedAt = useChangedAt(reload);
   return (
     <>
+      <ChangedNote changedAt={changedAt} loadedFrom={loadedFrom} />
       <EngineView state={state} reload={reload}>
         {(eff: any) => (eff.whatsapp_plain_text ? <MessageBox text={eff.whatsapp_plain_text} /> : <Card><EmptyState title="No classes this month" /></Card>)}
       </EngineView>
@@ -200,20 +212,32 @@ const DailyReport: React.FC = () => {
       });
   }, []);
 
-  useEffect(() => {
+  const [loadedFrom, setLoadedFrom] = useState(0);
+  const latest = useLatest();
+  const load = () => {
     if (!coachId) return;
-    setBatches(null);
-    getSupabase()!
+    const mine = latest();
+    const from = Date.now();
+    return getSupabase()!
       .from('batches')
       .select('id, user_id, syllabus_id, work_date, start_time, end_time, class_name, topic, homework, class_type, class_status, notes, created_at, updated_at')
       .eq('user_id', coachId)
       .eq('work_date', date)
       .is('deleted_at', null)
       .then(({ data, error: e }) => {
-        if (e) setError(e.message);
+        if (!mine()) return;
+        setError(e?.message || '');
+        if (e) return; // a refresh that failed keeps the text on screen
         setBatches((data || []) as Batch[]);
+        setLoadedFrom(from);
       });
+  };
+  useEffect(() => {
+    setBatches(null);
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coachId, date]);
+  const changedAt = useChangedAt(load, ['class_logs']);
 
   const theme = useMemo(() => ({ name: 'Monday' as const, ...NEUTRAL_THEME }), []);
   return (
@@ -225,11 +249,12 @@ const DailyReport: React.FC = () => {
         </div>
       </FilterBar>
       {error && <Alert tone="danger">{error}</Alert>}
+      {coachId && <ChangedNote changedAt={changedAt} loadedFrom={loadedFrom} what="The class log" />}
       {!coachId ? (
         <Card>
           <EmptyState title="Choose a coach" message="Their logged classes for the day become a WhatsApp report (demo classes are never included)." />
         </Card>
-      ) : batches === null ? (
+      ) : batches === null && error ? null : batches === null ? (
         <Card>
           <Skeleton lines={5} />
         </Card>
@@ -247,8 +272,8 @@ const ByDay: React.FC<{ month: string }> = ({ month }) => {
   const [hide, setHide] = useState(false);
   const [changedOnly, setChangedOnly] = useState(false);
   const [copied, setCopied] = useState('');
-  const { state, reload } = useEngine(() => engine.effective(month), [month]);
-  useLiveVersion(reload);
+  const { state, reload, loadedFrom } = useEngine(() => engine.effective(month), [month]);
+  const changedAt = useChangedAt(reload);
   const copy = async (key: string, text: string) => {
     if (await copyToClipboard(text)) {
       setCopied(key);
@@ -257,6 +282,7 @@ const ByDay: React.FC<{ month: string }> = ({ month }) => {
   };
   return (
     <>
+      <ChangedNote changedAt={changedAt} loadedFrom={loadedFrom} />
       <FilterBar>
         <Toggle checked={changedOnly} onChange={setChangedOnly} label="Changed classes only" />
         <Toggle checked={hide} onChange={setHide} label="Hide markers in copy" />

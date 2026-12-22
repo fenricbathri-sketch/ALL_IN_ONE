@@ -286,24 +286,27 @@ def test_students_without_a_pattern_or_with_a_new_level_are_placed_afresh(cm):
     assert {c.coach_name for c in dec.scheduled_classes} == {"ARAVIND"} and len(dec.scheduled_classes) == 12
 
 
-def test_mid_month_joiner_gets_what_fits_this_month_only():
-    """Owner (Q5): as many classes as fit in the joining month (the reference academy's weekly-share count stays for its own profile)."""
+def test_mid_month_joiner_gets_the_full_weeks_left():
+    """Owner 2026-12-21 (replaces Q5): count / 4 for every full week left, never more than the dates they can come (the reference
+    academy counts every week begun, in its own profile)."""
     from app.engine.student_status import mid_month_fit_quota, mid_month_quota
     s = {"start_date": "2026-11-16", "availability": {"Monday": ["17:00-21:00"], "Thursday": ["17:00-21:00"]}}
-    # Mondays 16, 23, 30 and Thursdays 19, 26 are left in November 2026
+    # 15 days left = 2 full weeks x 3 = 6, but only 5 dates fit: Mondays 16, 23, 30 and Thursdays 19, 26
     assert mid_month_fit_quota(s, "2026-11", 12) == 5
+    assert mid_month_fit_quota({"start_date": "2026-11-16"}, "2026-11", 12) == 6
     assert mid_month_quota(s, "2026-11", 12) == 9
     assert mid_month_fit_quota(s, "2026-12", 12) == 12  # the next month is a normal month
     assert mid_month_fit_quota({"start_date": "2027-01-05"}, "2026-12", 12) == 0
 
 
-def test_effective_quota_of_a_joiner_is_what_fits_once(cm):
-    """The month's quota shown and published for a joiner is the classes that fit — not reduced a second time."""
+def test_effective_quota_of_a_joiner_is_reduced_only_once(cm):
+    """The month's quota shown and published for a joiner: the number a build gave them already holds their share."""
     from app.engine.student_status import adjusted_quota
     cm(build_clevermate_config(academy(), []))
     s = {"start_date": "2026-11-16", "availability": {"Monday": ["17:00-21:00"], "Thursday": ["17:00-21:00"]}}
     assert adjusted_quota(s, "2026-11", 12) == 5
-    assert adjusted_quota(s, "2026-11", 5) == 5      # the build's own quota for the month stays 5
+    assert adjusted_quota(s, "2026-11", 5, share_counted=True) == 5      # the build's own quota for the month stays 5
+    assert adjusted_quota(s, "2026-11", 12, share_counted=True) == 5     # and never more than the dates left
     assert adjusted_quota(s, "2026-12", 12) == 12
     on_break = dict(s, breaks=[{"start_date": "2026-11-23", "status": "resumed", "resumed_on": "2026-11-27"}])
     assert adjusted_quota(on_break, "2026-11", 12) == 3  # Monday 23 and Thursday 26 fall in the break

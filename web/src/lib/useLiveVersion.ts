@@ -11,7 +11,7 @@
  * reports), coach attendance (Group K), curriculum, audit (the newest audit entry: Recent changes), and sessions (a
  * re-published month's class sessions, rosters and quotas: Today, My schedule, quota views — Part A4, 2026-12-13).
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from './api';
 import { getSupabase } from './supabase';
 import { duringRefresh } from './sharedCache';
@@ -26,6 +26,8 @@ const MIN_GAP_MS = 4_000;
 interface Listener {
   kinds: LiveKind[];
   fn: () => unknown;
+  /** A page that waits for its Refresh button: told that something changed, instead of being loaded again */
+  changed?: () => unknown;
 }
 const listeners = new Set<Listener>();
 let last: Versions | null = null;
@@ -98,7 +100,7 @@ async function check(): Promise<void> {
     if (!changed.length) return;
     duringRefresh(() => {
       listeners.forEach((l) => {
-        if (l.kinds.some((k) => changed.includes(k))) l.fn();
+        if (l.kinds.some((k) => changed.includes(k))) (l.changed ?? l.fn)();
       });
     });
   } catch {
@@ -188,6 +190,28 @@ export function useLiveVersion(onChange: () => unknown, kinds: LiveKind[] = ['sc
       stop();
     };
   }, [kindsKey, enabled]);
+}
+
+/**
+ * For a page whose text must not change while somebody reads or copies it (Messages, owner 2026-12-21): a change is only
+ * noted — the answer is when it was seen — and a Refresh button calls `load`. The page compares it with the time its
+ * data was asked for (useEngine: loadedFrom), so a refresh that failed keeps the note and one that worked drops it.
+ */
+export function useChangedAt(load: () => unknown, kinds: LiveKind[] = ['schedule', 'config']): number {
+  const [at, setAt] = useState(0);
+  const ref = useRef(load);
+  ref.current = load;
+  const kindsKey = kinds.join(',');
+  useEffect(() => {
+    const l: Listener = { kinds: kindsKey.split(',') as LiveKind[], fn: () => ref.current(), changed: () => setAt(Date.now()) };
+    listeners.add(l);
+    start();
+    return () => {
+      listeners.delete(l);
+      stop();
+    };
+  }, [kindsKey]);
+  return at;
 }
 
 /** After an own write: check right away (others' screens pick it up within 30 s). */

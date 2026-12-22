@@ -8,11 +8,21 @@ import { Undo2, Trophy } from 'lucide-react';
 import { Badge, Button } from '../../components/ui';
 import { engine, EngineClass } from './engineApi';
 import { StudentName } from '../students/StudentPanel';
+import { CoachName } from '../coaches/CoachPanel';
+import { displayCoachName } from '../../../shared/names';
 
 const KIND: Record<string, string> = {
   rule_exception: 'Rule exception', compensation: 'Compensation', manual: 'Manual change', normal_assignment: 'Placed by the engine plan',
   repair: 'Repair after a change', waiting_list: 'Waiting list', golden_swap: 'Golden-hour swap', reschedule: 'Class rescheduled',
 };
+
+/** The coach was deleted or made inactive: the class stays where it is and says "Coach needed" (owner 2026-12-21). */
+export const coachNeeded = (c: EngineClass) => Boolean(c.pending_coach_reassignment);
+export const CoachNeeded: React.FC<{ was?: string | null }> = ({ was }) => (
+  <Badge tone="danger" title={`${was ? `${displayCoachName(was)} is no longer active. ` : ''}Pick a new coach in the Day Planner (Edit) or in the Action Center.`}>Coach needed</Badge>
+);
+/** The coach of a class, or "Coach needed". */
+export const ClassCoach: React.FC<{ c: EngineClass }> = ({ c }) => (coachNeeded(c) ? <CoachNeeded was={c.coach_name} /> : <CoachName name={c.coach_name} />);
 
 export const isChanged = (c: EngineClass) => Boolean(c.exception_metadata);
 /** C: a student in this class makes up a missed / holiday class (never just "an exception touched it"). */

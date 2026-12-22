@@ -25,15 +25,15 @@ from pydantic import BaseModel, Field
 from app.config import active_config, batch_max_capacity, batch_type_rank, class_words, level_number, normalize_batch_type, shares_class
 from app.engine import clock, plan_cache
 from app.engine.closures import coach_closed
-from app.engine.coach_capacity import CoachDays, parallel_on
+from app.engine.coach_capacity import CoachDays, class_to_join, parallel_on
 from app.engine.reason_text import (
-    batch_type_word, category_text, coach_label, friendly_date, friendly_time, friendly_when, join_words, type_words, weekly_pattern_text
+    COACH_NEEDED, batch_type_word, category_text, coach_label, friendly_date, friendly_time, friendly_when, join_words, type_words, weekly_pattern_text
 )
 from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
 from app.engine.time_utils import normalize_start_time
 from app.storage.database import (
     get_metadata_json_db, get_resolved_attention_issue_ids_db, log_audit_event_db, resolve_attention_issue_db,
-    revert_exception_record_db, save_exception_record_db, set_metadata_json_db, unresolve_attention_issue_db
+    revert_exception_record_db, save_exception_record_db, save_exception_records_db, set_metadata_json_db, unresolve_attention_issue_db
 )
 
 router = APIRouter()
@@ -221,7 +221,7 @@ def _coach_item(r: Dict[str, Any]) -> Dict[str, Any]:
     when = friendly_when(r.get('date') or r.get('affected_class_date'), normalize_start_time(r.get('time_slot')) or '')
     return {
         "id": f"COACH-{r.get('class_id')}", "kind": "coach_reassign", "group": "fix_now", "card": "fix",
-        "title": f"{batch} · {when} — {coach_label(coach)} was removed", "why": "Nobody is set to teach this class.",
+        "title": f"{batch} · {when} — {COACH_NEEDED}", "why": f"{coach_label(coach)} is no longer active, so nobody is set to teach this class.",
         "coach": coach, "date": r.get("date"), "category": "COACH_INACTIVE",
         "best_fix": ({"type": "reassign", "label": f"Give the class to {rec}", "coach": rec, "batch_name": batch,
                       "old_coach": coach} if rec and rec not in ("Unassigned", "Any qualified coach") else None),
@@ -248,6 +248,20 @@ def _issue_item(i: Dict[str, Any]) -> Dict[str, Any]:
         "student_id": i.get("student_id"), "student_name": i.get("student_name"), "coach": i.get("coach"),
         "date": i.get("date"), "status": "ready", "can_resolve": True, "best_fix": None,
         "sort": (2 if group == "fix_now" else 0, cat, i.get("date") or "", who or ""),
+    }
+
+
+def _over_count_item(o: Dict[str, Any], month: str) -> Dict[str, Any]:
+    """Owner 2026-12-21: a student with more classes than their count. Nothing is taken away: the admin picks which classes go."""
+    n = o["over"]
+    return {
+        "id": f"OVER-{o['student_id']}", "kind": "over_count", "group": "decision", "card": "ok", "status": "ready", "can_resolve": False,
+        "title": f"{o['student_name']} has {o['have']} of {o['of']} classes in {_month_name(month)}",
+        "why": f"{n} class{'es' if n != 1 else ''} more than the month's count.",
+        "next": "Take out the classes you don't want, or tick the card when the extra is meant. Nothing is removed by itself.",
+        "student_id": o["student_id"], "student_name": o["student_name"], "scheduled": o["have"], "required": o["of"], "over": n,
+        "classes": [dict(c, when=f"{friendly_date(c['date'])} – {friendly_time(c['time'])}") for c in o["classes"]],
+        "best_fix": None, "sort": (0, -n, o["student_name"]),
     }
 
 
@@ -429,6 +443,9 @@ def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool
         grouped[(cat, i.get("coach") or "", sid or "")].append(i)
     for (cat, _, _), group in grouped.items():
         items.append(dict(_issue_item(group[0]) if len(group) == 1 else _issue_group_item(group), tick=_issue_tick(group)))
+    from app.engine.month_count import over_count
+    if month >= clock.today().isoformat()[:7]:
+        items += [_over_count_item(o, month) for o in over_count(eff, clock.today().isoformat())]
     items += _batch_idea_items(m, missing_records, eff, month, [it for it in items if it["kind"] == "missing"])
     items += [it for it in _merge_items(eff, month) if it["id"] not in resolved]
     for it in items:
@@ -462,6 +479,8 @@ def _tick_of(it: Dict[str, Any]) -> Dict[str, Any]:
     kind = it["kind"]
     if kind == "missing":
         return ticks.make("AC", kind, it["student_id"], facts=(it["needed"], it["required"], it["level"], it["batch_type"]))
+    if kind == "over_count":
+        return ticks.make("AC", kind, it["student_id"], facts=(it["over"], it["required"]))
     if kind == "batch_idea":
         f = it["best_fix"]
         return ticks.make("AC", kind, f["level"], f["batch_type"], f["day"], f["time_slot"], f["coach"], parts=it["student_ids"])
@@ -785,7 +804,9 @@ class BatchIdeaRequest(BaseModel):
 def accept_batch_idea_api(req: BatchIdeaRequest):
     """
     Opens the new batch: one class on each remaining <day> of the month at <time> with <coach>, holding every listed
-    student who still needs classes and is free that date. All classes are checked first; nothing is saved on a problem.
+    student who still needs classes and is free that date. When the coach already teaches a class of this type and level
+    then, the students join it. A date that breaks a rule (the coach teaches another class, a holiday, …) is left out and
+    named in the answer (owner 2026-12-21: one clash refused the whole batch before). Saved in one step with its audit row.
     """
     m = _m()
     m.ensure_active_data(max_age_s=5.0)        # a break or holiday recorded a moment ago counts
@@ -803,23 +824,30 @@ def accept_batch_idea_api(req: BatchIdeaRequest):
     y, mo = map(int, req.month.split("-"))
     d = date(y, mo, 1)
     today = clock.today().isoformat()
-    pending, away = [], False
+    level_of_class, bt = req.level, normalize_batch_type(req.batch_type)
+    pending, joined, left_out, away = [], 0, [], False
     while d.month == mo:
         d_str = d.isoformat()
         # (no class on a holiday or while the coach is on leave or on a break: those students keep their card)
         on_day = d.strftime("%A") == req.day and d_str >= today
         closed = on_day and coach_closed(d_str, coach, m.CURRENT_CONFIG)
         away = away or closed
+        if closed:
+            left_out.append({"date": d_str, "why": "a holiday, or the coach is away"})
         if on_day and not closed:
             members = [sid for sid in req.student_ids if remaining.get(sid, 0) > 0 and d_str not in busy[sid]
                        and not (s_map.get(sid) and is_blocked_on(s_map[sid], d_str, respect_history=False))]
+            there = class_to_join(eff.get("scheduled_classes", []), coach, d_str, start, level_of_class, bt, m.CURRENT_CONFIG) if members else None
+            if there:
+                members = members[:batch_max_capacity(bt, m.CURRENT_CONFIG) - len(there["student_ids"])]
             if members:
                 rec = {
                     "id": f"EXC_{uuid.uuid4().hex[:8].upper()}", "month": req.month, "date": d_str, "start_time": start,
-                    "coach_id": coach, "class_key": f"{d_str}||{start}||{coach}", "action_type": "add",
-                    "affected_student_ids": members, "before": {},
-                    "after": {"student_level": req.level, "batch_type": normalize_batch_type(req.batch_type),
-                              "student_ids": members, "day": req.day},
+                    "coach_id": coach, "class_key": f"{d_str}||{start}||{coach}", "action_type": "add_student" if there else "add",
+                    "affected_student_ids": members, "before": {"class_id": there["class_id"], "student_ids": list(there["student_ids"])} if there else {},
+                    "after": {"student_ids": list(there["student_ids"]) + members} if there else
+                             {"student_level": req.level, "batch_type": bt, "student_ids": members, "day": req.day},
+                    **({"class_id": there["class_id"]} if there else {}),
                     "subtype": "normal_assignment", "violated_rules": [], "reason": "New batch idea accepted (Action Center)",
                     "created_by": req.user or "Admin", "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),
                     "status": "active", "version": 1,
@@ -828,22 +856,30 @@ def accept_batch_idea_api(req: BatchIdeaRequest):
                     m.check_exception_against_rules(rec, SimpleNamespace(violated_rules=[], reason=rec["reason"],
                                                                          subtype="normal_assignment"), prior=pending)
                 except HTTPException as e:
-                    raise HTTPException(status_code=e.status_code, detail=f"{friendly_date(d_str)}: {e.detail} Nothing was saved.")
+                    left_out.append({"date": d_str, "why": str(e.detail).replace("Not saved. ", "", 1)})
+                    d += timedelta(days=1)
+                    continue
                 pending.append(rec)
+                joined += 1 if there else 0
                 for sid in members:
                     remaining[sid] -= 1
         d += timedelta(days=1)
     if not pending:
-        raise HTTPException(status_code=409, detail="No class fits: on the days left it is a holiday, the coach is away, or these students need no class." if away
+        clashes = [x for x in left_out if not x["why"].startswith("a holiday")]
+        raise HTTPException(status_code=409, detail=f"No date fits. {friendly_date(clashes[0]['date'])}: {clashes[0]['why']} Nothing was saved." if clashes
+                            else "No class fits: on the days left it is a holiday, the coach is away, or these students need no class." if away
                             else "None of these students needs a class on that day any more.")
-    for rec in pending:
-        save_exception_record_db(rec)
     ids = [r["id"] for r in pending]
+    save_exception_records_db(pending, audit=dict(
+        user=req.user or "Admin", action="CREATE_BATCH", entity_type="EXCEPTION_RECORD", entity_id=ids[0], before={},
+        after={"exceptions": ids, "day": req.day, "time_slot": start, "coach": coach, "student_ids": req.student_ids,
+               "left_out": left_out}, violated_rules=[], source_page="Action Center", month=req.month))
     entry = _record_done(req.month, {"kind": "batch_idea", "item_id": req.item_id or "IDEA",
                                      "title": req.title or f"New {req.day} {friendly_time(start)} batch with {coach}",
                                      "exception_ids": ids})
     m.ScheduleEventBus.emit_change(req.month, student_ids=req.student_ids)
-    return {"status": "success", "created_classes": len(pending), "exception_ids": ids, "done_id": entry["done_id"]}
+    return {"status": "success", "created_classes": len(pending) - joined, "joined_classes": joined, "left_out": left_out,
+            "exception_ids": ids, "done_id": entry["done_id"]}
 
 
 # ─────────────────────────────────────────────────────────────────────────────

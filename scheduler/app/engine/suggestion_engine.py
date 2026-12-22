@@ -1016,6 +1016,26 @@ def generate_smart_batch_opportunities(
     month_dates = [d for d in (date(int(target_month[:4]), int(target_month[5:7]), n + 1) for n in range(calendar.monthrange(int(target_month[:4]), int(target_month[5:7]))[1]))
                    if d >= clock.today()]
 
+    # Owner 2026-12-21: only a coach who can really take the class is offered (their booked times count), on a date when at
+    # least two of the students have no class yet. Creating the batch leaves the other dates out.
+    from app.engine.coach_capacity import CoachDays, class_to_join
+    booked = CoachDays(all_classes, cfg, {sid: s.get("student_level") for sid, s in student_master_map.items()})
+    busy_students = defaultdict(set)
+    for c in all_classes:
+        for sid in c.get("student_ids") or []:
+            busy_students[c.get("date")].add(sid)
+
+    def coach_has_a_date(coach, start, open_days, waiting, lvl, b_type):
+        at = parse_time_to_minutes(start) or 0
+        for d in open_days:
+            iso = d.isoformat()
+            free = [s for s in waiting if s["student_id"] not in busy_students[iso]]
+            if len(free) < 2 or coach_closed(iso, coach, cfg):
+                continue
+            if booked.clash(coach, iso, booked.new(at, lvl, b_type, len(free))) is None or class_to_join(all_classes, coach, iso, start, lvl, b_type, cfg):
+                return True
+        return False
+
     # If any level has 2 or more waiting students, test if they share available slots
     for (lvl, b_type), waiting in sorted(buckets.items(), key=lambda kv: (level_number(kv[0][0], cfg), kv[0][1])):
         waiting = sorted(waiting, key=lambda s: s["student_id"])[:batch_max_capacity(b_type, cfg)]
@@ -1051,7 +1071,7 @@ def generate_smart_batch_opportunities(
                     ref = unified.get(coach.upper(), {})
                     derived = get_derived_coach_availability(coach) if (not ref.get("has_schedule_limits") and ref.get("derived_from_absolute_schedule")) else None
                     ok, _ = check_coach_new_placement(coach, day, start, 0, 0, cfg, derived)
-                    if not ok:
+                    if not ok or not coach_has_a_date(coach, start, open_days, waiting, lvl, b_type):
                         continue
                     opportunities.append({
                         "opportunity_id": f"POOL_{lvl.replace(' ', '')}_{b_type}_{day}_{minutes_to_bit(parse_time_to_minutes(start))}",

@@ -22,6 +22,7 @@ import { WeekDrawer, WeekTarget } from './actionCenter/WeekDrawer';
 import { MORE_TITLES, MoreId, MoreSection } from './actionCenter/MoreSections';
 import { AbsenceSection, AbsenceSections } from '../absences/AbsenceSections';
 import { ActionCenterBoard } from './ActionCenterBoard';
+import { batchConfirmText, batchCreatedText } from './actionCenter/batchIdea';
 import { SingleClassDialog } from './actionCenter/SingleClassDialog';
 import { changeSets } from '../absences/api';
 import { absences as absencesApi, CaseCounts } from '../absences/api';
@@ -247,7 +248,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
         const res: any = await engine.acceptBatchIdea({
           month, day: f.day, time_slot: f.time_slot, coach: f.coach, level: f.level, batch_type: f.batch_type, student_ids: f.student_ids, item_id: it.id, title: it.title,
         });
-        toast({ tone: 'success', text: `New batch created: ${res.created_classes} classes.`, doneId: res.done_id });
+        toast({ tone: 'success', text: batchCreatedText(res), doneId: res.done_id });
       } else {
         const res: any = await engine.reassignBatchCoach({ batch_name: f.batch_name, old_coach_name: f.old_coach, new_coach_name: f.coach, month, day: undefined });
         toast({ tone: 'success', text: `Class given to ${f.coach}.${awayNote(res)}` });
@@ -533,7 +534,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
         open={Boolean(confirm)} danger={false} busy={busy}
         title={confirm?.kind === 'batch_idea' ? 'Create this batch?' : 'Give the class to another coach?'}
         message={confirm?.kind === 'batch_idea'
-          ? `${confirm?.best_fix?.label}: ${confirm?.title}. One class is created on each remaining ${confirm?.best_fix?.day} of the month; every class is checked first and nothing is saved if one breaks a rule.`
+          ? batchConfirmText(confirm?.title, confirm?.best_fix?.day)
           : `${confirm?.best_fix?.label}. Other coaches who could take it: ${(confirm?.alternatives || []).join(', ') || 'none'}.`}
         confirmLabel={confirm?.kind === 'batch_idea' ? 'Create batch' : 'Give the class'}
         onClose={() => setConfirm(null)} onConfirm={confirmed}

@@ -7,7 +7,7 @@ import time
 import asyncio
 from datetime import datetime, date
 from app.engine import clock
-from app.engine.reason_text import type_words
+from app.engine.reason_text import COACH_NEEDED, type_words
 from typing import Dict, Any, List, Optional, Set
 from collections import Counter, defaultdict
 
@@ -237,13 +237,18 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     # A generated future-month baseline carries each student's dynamic monthly quota (recurring dates in
     # that month); it replaces the usual count for that month only. Students it could not schedule keep
     # their count and carry the reason (recurrence_status) to Attention.
+    # Owner 2026-12-21: a student's own count and start date changed since the build work at once (month_count.built_number).
+    share_counted: set = set()
     if active_base:
+        from app.engine.month_count import built_number
         generated = {s["student_id"]: s for s in active_base.get("students_data", []) if s.get("recurrence_status")}
         for s in base_students:
             src = generated.get(s["student_id"])
             if src:
-                if src.get("dynamic_quota") is not None:
-                    s["required_classes"] = src["dynamic_quota"]
+                number = built_number(s, src, month, current_month())
+                if number is not None:
+                    s["required_classes"] = number
+                    share_counted.add(s["student_id"])
                 s["recurrence_status"] = src.get("recurrence_status")
                 s["recurring_weekdays"] = src.get("recurring_weekdays", [])
 
@@ -253,9 +258,9 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     quota_without_break: Dict[str, int] = {}
     for s in base_students:
         if student_breaks(s):
-            quota_without_break[s["student_id"]] = adjusted_quota(dict(s, breaks=[]), month, s.get("required_classes", 12))
+            quota_without_break[s["student_id"]] = adjusted_quota(dict(s, breaks=[]), month, s.get("required_classes", 12), s["student_id"] in share_counted)
         if student_breaks(s) or s.get("start_date"):
-            s["required_classes"] = adjusted_quota(s, month, s.get("required_classes", 12))
+            s["required_classes"] = adjusted_quota(s, month, s.get("required_classes", 12), s["student_id"] in share_counted)
     student_name_map = {s["student_id"]: s.get("student_name", s["student_id"]) for s in base_students}
     for sid, s in left_students.items():
         student_name_map.setdefault(sid, s.get("student_name", sid))
@@ -770,7 +775,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     # The coordinator (HOPE) counts as present: their committed Uploaded-schedule classes are preserved as-is.
     master_coaches = master_data.get("coaches", [])
     coach_reference = get_coach_reference(cfg)
-    if master_coaches:
+    # Clevermate lists only the active coaches: an empty list means nobody teaches any more (never the names of an old list)
+    if master_coaches or getattr(cfg, "profile", "") == "clevermate":
         active_coach_names = {
             resolve_coach_canonical_name(c.get("coach_name", "")).lower() for c in master_coaches
             if str(c.get("status") or "").upper() != "INACTIVE" and c.get("is_active") is not False
@@ -889,7 +895,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     for c in effective_classes:
         c_name = c.get("coach_name", "")
         if c_name and c_name != "Unassigned":
-            c_canon = resolve_coach_canonical_name(c_name)
+            c_canon = COACH_NEEDED if c.get("pending_coach_reassignment") else resolve_coach_canonical_name(c_name)
             slot_key = (c.get("date"), c.get("day"), c.get("time_slot"))
             c_tag = " [ⓒ]" if (c.get("is_compensation") or c.get("has_compensation")) else ""
             t_tag = " [Tournament]" if c.get("is_tournament") else ""
@@ -958,7 +964,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     # trainers, not the coordinator HOPE). Without a master coach list, whoever teaches this month is shown.
     master_active = [resolve_coach_canonical_name(n) for n, c in active_coaches_map.items()
                      if c.get("is_active") is not False and str(c.get("status") or "").upper() not in ("INACTIVE", "ARCHIVED", "DELETED")]
-    source_names = master_active if master_active else sorted(coach_classes_count)
+    source_names = master_active if master_active or getattr(cfg, "profile", "") == "clevermate" else sorted(coach_classes_count)
     summary_names = []
     for name in source_names:
         canon = resolve_coach_canonical_name(name)

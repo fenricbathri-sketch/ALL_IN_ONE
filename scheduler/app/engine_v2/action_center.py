@@ -59,7 +59,8 @@ CAUSES = {
     "coaches_full": "All coaches are full on the student's days",
     "nothing_fits": "Nothing fits the rules this month",
     "computing": "Working out the best fix…",
-    "coach_removed": "A coach was removed",
+    "over_count": "More classes than the month's count",
+    "coach_removed": "Coach needed",
     "rule_problem": "A rule is broken",
     "batch_idea": "A new batch could start",
     "decision": "Your decision",
@@ -253,10 +254,11 @@ def _missing_card(it: Dict[str, Any], together: Optional[Dict[str, Any]]) -> Dic
 def _other_card(it: Dict[str, Any]) -> Dict[str, Any]:
     kind = it["kind"]
     fix = it.get("best_fix")
-    cause = ("coach_removed" if kind == "coach_reassign" else "batch_idea" if kind == "batch_idea" else "info" if it["group"] == "fyi"
+    cause = ("coach_removed" if kind == "coach_reassign" else kind if kind in ("batch_idea", "over_count") else "info" if it["group"] == "fyi"
              else "decision" if it["group"] == "decision" else "rule_problem")
     card = {k: it.get(k) for k in ("id", "kind", "title", "why", "next", "detail", "category", "student_id", "student_name", "coach", "date",
-                                   "can_resolve", "issue_ids", "student_ids", "alternatives", "tick")}
+                                   "can_resolve", "issue_ids", "student_ids", "alternatives", "tick", "scheduled", "required", "over", "classes")
+            if k in it or k not in ("scheduled", "required", "over", "classes")}
     card.update({"cause": cause, "group": it["group"], "recommended": None, "alternatives": (it.get("alternatives") or [])[:MAX_ALTERNATIVES],
                  "levers": [], "fix": fix, "dates": it.get("dates") or []})
     return card
@@ -514,7 +516,7 @@ def _ops_for(student: Dict[str, Any], slots: List[Dict[str, Any]], eff: Dict[str
                 and len(cls.get("student_ids") or []) < cap_of(cls):
             n, cap = len(cls.get("student_ids") or []), cap_of(cls)
             ops.append({"op": "add_student", "class_id": cls["class_id"], "month": d[:7], "date": d, "student_ids": [sid],
-                        "subtype": "normal_assignment", "reason": reason, "label": f"{name} joins {coach_label(coach)}'s class, {label_when}"})
+                        "within_count": True, "subtype": "normal_assignment", "reason": reason, "label": f"{name} joins {coach_label(coach)}'s class, {label_when}"})
             changes.append({"action": "join", "date": d, "when": label_when, "coach": coach, "size_before": n, "size_after": n + 1, "capacity": cap,
                             "classmates": [c for c in cls.get("student_names") or []][:8]})
         elif not may_start_class(bt, 1):
@@ -523,7 +525,7 @@ def _ops_for(student: Dict[str, Any], slots: List[Dict[str, Any]], eff: Dict[str
                                 f"it), or open the class by hand."))
         else:
             ops.append({"op": "add_class", "date": d, "start_time": slot, "coach": coach, "student_ids": [sid], "level": student.get("student_level"),
-                        "batch_type": bt or None, "subtype": "normal_assignment", "reason": reason,
+                        "batch_type": bt or None, "within_count": True, "subtype": "normal_assignment", "reason": reason,
                         "label": f"New class with {coach_label(coach)} for {name}, {label_when}"})
             changes.append({"action": "new", "date": d, "when": label_when, "coach": coach, "size_before": 0, "size_after": 1,
                             "capacity": batch_max_capacity(bt) if bt else 1, "classmates": []})
@@ -690,7 +692,7 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
             if how == "join":
                 seats_taken[obj["class_id"]] += 1
                 ops.append({"op": "add_student", "class_id": obj["class_id"], "month": d[:7], "date": d, "student_ids": [sid],
-                            "subtype": "normal_assignment", "reason": "Action Center: fix all safe ones",
+                            "within_count": True, "subtype": "normal_assignment", "reason": "Action Center: fix all safe ones",
                             "label": f"{name} joins {coach_label(coach)}'s class, {friendly_date(d)} – {friendly_time(slot)}"})
             elif how == "share":
                 obj["student_ids"].append(sid)
@@ -698,7 +700,7 @@ def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int
                 obj["_names"].append(name)
             else:
                 op = {"op": "add_class", "date": d, "start_time": slot, "coach": coach, "student_ids": [sid], "level": student.get("student_level"),
-                      "batch_type": bt or None, "subtype": "normal_assignment", "reason": "Action Center: fix all safe ones",
+                      "batch_type": bt or None, "within_count": True, "subtype": "normal_assignment", "reason": "Action Center: fix all safe ones",
                       "label": f"New class with {coach_label(coach)}, {friendly_date(d)} – {friendly_time(slot)} for {name}", "_names": [name]}
                 opened[key] = op
                 ops.append(op)

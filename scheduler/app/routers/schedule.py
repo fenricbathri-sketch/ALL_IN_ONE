@@ -98,7 +98,7 @@ def engine_students(s_date: date, e_date: date) -> List[StudentModel]:
         start = str(s.get("start_date") or "")[:10]
         if start and s_date.isoformat() < start <= e_date.isoformat():
             from app.engine.student_status import mid_month_fit_quota, mid_month_quota
-            # Clevermate (Q5): as many classes as fit from the start date; Reference academy: the weekly share for the weeks left
+            # Clevermate (owner 2026-12-21): count / 4 for every full week left; Reference academy: for every week begun
             fit = mid_month_fit_quota if getattr(_m.CURRENT_CONFIG, "profile", "") == "clevermate" else mid_month_quota
             s = dict(s, required_classes=fit(s, s_date.strftime("%Y-%m"), s.get("required_classes") or 0))
         students.append(StudentModel(**s))
@@ -288,7 +288,8 @@ def export_monthly_matrix_excel_api(schedule_id: str, month: Optional[str] = Que
     if not res_dict.get("scheduled_classes"):
         raise HTTPException(status_code=404, detail=f"No classes scheduled for {res_dict['start_date'][:7]}")
 
-    result = ScheduleResult(**res_dict)
+    from app.engine.reason_text import say_coach_needed
+    result = ScheduleResult(**dict(res_dict, scheduled_classes=say_coach_needed(res_dict["scheduled_classes"])))
     students = [StudentModel(**s) for s in _m.ACTIVE_DATA["students"]]
     coaches = [CoachModel(**c) for c in _m.ACTIVE_DATA["coaches"]]
 
@@ -399,7 +400,8 @@ def export_individual_student_ics(schedule_id: str, student_id: str, month: Opti
             )
         )
 
-    ics_content = generate_student_ics(student_id, classes)
+    from app.engine.reason_text import say_coach_needed
+    ics_content = generate_student_ics(student_id, say_coach_needed(classes))
     safe_id = student_id.strip().replace(" ", "_")
     filename = f"clevermate_student_{safe_id}_calendar.ics"
     return Response(
@@ -737,7 +739,7 @@ def assign_unscheduled_student_to_class(schedule_id: str, req: AssignStudentRequ
             "action_type": "add_student",
             "affected_student_ids": [req.student_id],
             "before": {"student_ids": [sid for sid in tc.get("student_ids", []) if sid != req.student_id]},
-            "after": {"student_ids": list(tc.get("student_ids", [])) + ([req.student_id] if req.student_id not in tc.get("student_ids", []) else [])},
+            "after": {"student_ids": list(tc.get("student_ids", [])) + ([req.student_id] if req.student_id not in tc.get("student_ids", []) else []), "by_hand": True},
             "subtype": "normal_assignment",
             "violated_rules": [],
             "reason": f"Assigned student {req.student_id} to class",
@@ -823,7 +825,8 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
             "student_level": level,
             "batch_type": req.batch_type or main_batch_type(),
             "student_ids": [req.student_id],
-            "day": datetime.strptime(req.date, "%Y-%m-%d").strftime("%A") if req.date else "Monday"
+            "day": datetime.strptime(req.date, "%Y-%m-%d").strftime("%A") if req.date else "Monday",
+            "by_hand": True
         },
         "subtype": "normal_assignment",
         "violated_rules": [],
@@ -913,7 +916,8 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
             "student_level": level,
             "batch_type": req.batch_type or main_batch_type(),
             "student_ids": req.student_ids or [],
-            "day": datetime.strptime(req.date, "%Y-%m-%d").strftime("%A") if req.date else "Monday"
+            "day": datetime.strptime(req.date, "%Y-%m-%d").strftime("%A") if req.date else "Monday",
+            "by_hand": True
         },
         "subtype": "normal_assignment",
         "violated_rules": [],
@@ -1058,10 +1062,13 @@ def validate_exception_api(req: ValidateExceptionRequest):
                     v["overridable"] = True
 
     hard_violations = [v for v in violations if v["severity"] == "hard"]
+    from app.engine.month_count import above_by_hand
+    adds = not is_tourn and (req.action_type or "") not in ("remove_student", "delete")
     return {
         "is_valid": len(hard_violations) == 0,
         "has_violations": len(violations) > 0,
-        "violations": violations
+        "violations": violations,
+        "over_count": above_by_hand(sched, req.class_id, req.student_ids or []) if adds else []     # "13 of 12": said before saving, never refused
     }
 
 

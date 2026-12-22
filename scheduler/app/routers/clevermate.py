@@ -395,6 +395,8 @@ def _build(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[Dict[
     else:
         raise HTTPException(status_code=400, detail=f"Unknown change '{kind}'.")
     rec["after"]["change_set"] = dict(tag or {})
+    if op.get("by_hand") and kind in ("add_class", "add_student"):
+        rec["after"]["by_hand"] = True          # the admin's own extra class: a Build never sets it aside for the month's count
     if op.get("permanent") and kind in ("add_student", "remove_student"):
         rec["after"]["permanent"] = True
     return rec
@@ -635,6 +637,10 @@ def apply_many_api(req: ApplyManyRequest):
         raise HTTPException(status_code=413, detail="Too many changes at once (max 600).")
     pending: List[Dict[str, Any]] = []
     results = []
+    from app.engine.month_count import by_hand_above_count, engine_above_count
+    too_many = engine_above_count(req.ops, m.get_effective_schedule)     # two previews side by side: the second one stops here
+    if too_many:
+        raise HTTPException(status_code=409, detail=too_many)
     fast = _fast_check(req) if _fast_eligible(req.ops) else None
     if fast is not None:                                # Group H, H7: one in-memory month instead of one rebuild per op
         pending, results = fast
@@ -662,7 +668,7 @@ def apply_many_api(req: ApplyManyRequest):
                         "class_id": rec.get("class_id") or f"CLS_{rec['id']}",
                         **({"exception_ids": [r["id"] for r in recs]} if len(recs) > 1 else {})})
     if req.dry_run:
-        return {"status": "ok", "dry_run": True, "results": results}
+        return {"status": "ok", "dry_run": True, "results": results, "over_count": by_hand_above_count(req.ops, m.get_effective_schedule)}
     saved = [rec["id"] for rec in pending]
     months = sorted({r["month"] for r in pending})
     try:  # MASTER_ENGINEERING_PROMPT A1: every record and the audit row in ONE transaction — nothing half-saved

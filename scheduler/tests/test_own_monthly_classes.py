@@ -42,7 +42,8 @@ def test_the_build_gives_a_student_their_own_number(api, engine, mode):  # noqa:
         assert {got[s] for s in others} == {5}, "the others still get their usual weekday (5 Tuesdays)"
 
 
-def test_a_built_month_keeps_its_number_until_the_next_build(api):  # noqa: F811
+def test_a_new_own_count_works_in_a_built_month_at_once(api):  # noqa: F811
+    """Owner 2026-12-21 (replaces "keeps its number until the next Build"): this month and later ones follow the new count at once."""
     from app.engine.effective_schedule_service import get_effective_schedule
     people = pupils(4)
     install(people, weekly("A", people))
@@ -53,6 +54,6 @@ def test_a_built_month_keeps_its_number_until_the_next_build(api):  # noqa: F811
     assert build().status_code == 200
     before = required()
     set_own(sid, 3)
-    assert required() == before != 3
+    assert before != 3 and required() == 3, "at once, before the next Build"
     assert build().status_code == 200
     assert required() == 3

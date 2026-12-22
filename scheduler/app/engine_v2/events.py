@@ -244,9 +244,14 @@ def _quota(ctx: Ctx, sid: str) -> int:
     return int(q if q is not None else (ctx.students.get(sid) or {}).get("required_classes") or 0)
 
 
+def _holiday(ctx: Ctx, sid: str) -> int:
+    """Classes a holiday cancelled count as given (app.engine.month_count): a repair never gives one back above the count."""
+    return int((getattr(ctx.board, "holiday", None) or {}).get(sid, 0))
+
+
 def _counted(ctx: Ctx, sid: str, classes: Iterable[Dict[str, Any]]) -> int:
     """Classes that count towards the month (a "C" make-up replaces a missed class: it never counts twice)."""
-    return sum(1 for c in classes if str(c.get("date", ""))[:7] == ctx.month and sid not in (c.get("compensation_for") or {}))
+    return _holiday(ctx, sid) + sum(1 for c in classes if str(c.get("date", ""))[:7] == ctx.month and sid not in (c.get("compensation_for") or {}))
 
 
 def _rule_ctx(ctx: Ctx, classes: List[Dict[str, Any]], mode: str = "engine"):
@@ -365,12 +370,12 @@ def neighbourhood_solve(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: O
         names = ", ".join(_name(ctx, sid) for sid in added)
         if cls.class_id in before:
             ops.append({"op": "add_student", "class_id": cls.class_id, "month": cls.date[:7], "date": cls.date, "student_ids": added,
-                        "subtype": "normal_assignment", "reason": reason, "label": f"{names} joins {cls.time_slot} with {cls.coach_key} on {cls.date}"})
+                        "within_count": True, "subtype": "normal_assignment", "reason": reason, "label": f"{names} joins {cls.time_slot} with {cls.coach_key} on {cls.date}"})
         else:
             first = ctx.students.get(added[0]) or {}
             ops.append({"op": "add_class", "date": cls.date, "start_time": cls.time_slot, "coach": cls.coach_key, "student_ids": added,
                         "level": first.get("student_level"), "batch_type": normalize_batch_type(first.get("batch_type")) or None,
-                        "subtype": "normal_assignment", "reason": reason, "label": f"New {cls.time_slot} class with {cls.coach_key} on {cls.date} for {names}"})
+                        "within_count": True, "subtype": "normal_assignment", "reason": reason, "label": f"New {cls.time_slot} class with {cls.coach_key} on {cls.date} for {names}"})
     placed = {sid: (res.get(sid) or {}).get("placed", 0) for sid in needs}
     short = {sid: needs[sid] - placed.get(sid, 0) for sid in needs if needs[sid] - placed.get(sid, 0) > 0}
     reasons = {sid: (res.get(sid) or {}).get("reason") for sid in short}
@@ -737,7 +742,7 @@ def _capacity(ctx: Ctx, ev: Dict[str, Any]) -> Dict[str, Any]:
             have.update(sid for sid in c.get("student_ids") or [] if sid not in comp)
     short: Dict[str, int] = {}
     for sid, s in sorted(ctx.students.items()):
-        need = _quota(ctx, sid) - have.get(sid, 0)
+        need = _quota(ctx, sid) - have.get(sid, 0) - _holiday(ctx, sid)
         if need <= 0 or is_blocked_on(s, tomorrow, respect_history=False):
             continue
         if model is not None and not model.can_handle_level(s.get("student_level") or "", ctx.config):

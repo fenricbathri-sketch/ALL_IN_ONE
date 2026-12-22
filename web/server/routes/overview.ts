@@ -21,6 +21,10 @@ const addDays = (iso: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 const mins = (t: string | null) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 0);
+/** "Coach needed" on Today (owner 2026-12-21): a class still to come whose coach is no active coach any more (`active`: the active
+ *  coaches' names in capitals; null when no class is still to come, so nothing was looked up). */
+export const coachNeededToday = (coachName: string | null | undefined, status: string, active: Set<string> | null) =>
+  Boolean(active && coachName && status === 'upcoming' && !active.has(coachName.trim().toUpperCase()));
 
 export const overviewRoutes: RouteDef[] = [
   {
@@ -67,10 +71,15 @@ export const overviewRoutes: RouteDef[] = [
         return endedMin > 120; // ended more than 2 hours ago
       });
       const low = quota.filter((q) => q.quota !== null && q.remaining !== null && q.remaining > 0 && q.remaining <= 2);
+      // "Coach needed" (owner 2026-12-21): a class still to come whose coach was deleted or made inactive
+      const working = sessions.some((s) => statusOf(s) === 'upcoming')
+        ? new Set((await rpc<{ coach_name: string; active: boolean }[]>('scheduler_coach_map', {})).filter((c) => c.active).map((c) => c.coach_name.trim().toUpperCase()))
+        : null;
+      const coachNeeded = (s: (typeof sessions)[number]) => coachNeededToday(s.coach_name, statusOf(s), working);
       const zero = quota.filter((q) => q.quota !== null && q.remaining !== null && q.remaining <= 0);
       return ok({
         today,
-        classes: sessions.map((s) => ({ id: s.id, start_time: s.start_time, end_time: s.end_time, coach_name: s.coach_name, coach_id: s.coach_id, batch_label: s.batch_label || s.level_name, students: s.students.length, status: statusOf(s) })),
+        classes: sessions.map((s) => ({ id: s.id, start_time: s.start_time, end_time: s.end_time, coach_name: s.coach_name, coach_id: s.coach_id, coach_needed: coachNeeded(s), batch_label: s.batch_label || s.level_name, students: s.students.length, status: statusOf(s) })),
         approvals: { count: pending.count || 0, top: pending.data || [], can_approve: ctx.actor.canApprove },
         student_changes: studentChanges.count || 0,
         not_submitted: notSubmitted.map((s) => ({ id: s.id, class_date: s.class_date, start_time: s.start_time, coach_name: s.coach_name, batch_label: s.batch_label || s.level_name, students: s.students.length })),

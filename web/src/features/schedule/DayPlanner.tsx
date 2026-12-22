@@ -15,7 +15,7 @@ import { ClassChips, DatePicker, dayLabel, monthOf, slotMinutes, todayISO } from
 import { absences, ClassStatus } from '../absences/api';
 import { ClassEditor, EditorState } from './ClassEditor';
 import { RescheduleDialog } from './RescheduleDialog';
-import { ClassMarkers, isChanged, isCompensation, StudentC } from './ClassMarkers';
+import { ClassCoach, ClassMarkers, isChanged, isCompensation, StudentC } from './ClassMarkers';
 import { ChangeDialog } from './ChangeDialog';
 import { MoveStudentDialog } from './MoveStudentDialog';
 import { addStudentProposal, moveProposal, Proposal, removeStudentProposal } from './changes';
@@ -26,7 +26,6 @@ import { BatchTypeName, useBatchTypes } from '../academy/batchTypes';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { levelText, levelsInText } from '../../../shared/levels';
 import { StudentName } from '../students/StudentPanel';
-import { CoachName } from '../coaches/CoachPanel';
 import { useCoaches } from './lookups';
 
 type Drag =
@@ -241,8 +240,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="font-semibold text-fg flex items-center gap-1"><GripVertical className="w-3.5 h-3.5 text-fg-subtle cursor-grab shrink-0" />
-                                  {c.pending_coach_reassignment ? <span className="line-through text-fg-muted"><CoachName name={c.coach_name} /></span> : <CoachName name={c.coach_name} />}
-                                  {c.pending_coach_reassignment && <Badge tone="danger" title="This coach was deleted or made inactive. Pick a new coach here (Edit) or in the Action Center.">Needs a coach</Badge>}
+                                  <ClassCoach c={c} />
                                 </div>
                                 <div className="text-xs text-fg-muted truncate">{levelsInText(c.batch_name) || '—'}</div>
                               </div>

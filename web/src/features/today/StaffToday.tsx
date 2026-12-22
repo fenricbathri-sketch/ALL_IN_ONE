@@ -21,10 +21,11 @@ import { MonthHealthCards } from './MonthHealth';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { StudentName, StudentNames } from '../students/StudentPanel';
 import { CoachName } from '../coaches/CoachPanel';
+import { CoachNeeded } from '../schedule/ClassMarkers';
 
 interface TodayData {
   today: string;
-  classes: { id: string; start_time: string; coach_name: string | null; batch_label: string | null; students: number; status: string }[];
+  classes: { id: string; start_time: string; coach_name: string | null; coach_needed?: boolean; batch_label: string | null; students: number; status: string }[];
   approvals: { count: number; top: { id: string; class_date: string; start_time: string; batch_label: string | null; coach: { full_name: string } | null }[] };
   not_submitted: { id: string; class_date: string; start_time: string; coach_name: string | null; batch_label: string | null; students: number }[];
   quota: { low: { student_id: string; full_name: string; remaining: number }[]; low_count: number; zero: { student_id: string; full_name: string; remaining: number }[]; zero_count: number };
@@ -288,7 +289,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
               subtitle={`${d.classes.length} scheduled`}
               live={['attendance', 'schedule']}
               action={<Link className="text-xs text-primary-700 hover:underline" to="/schedule/day">Day Planner</Link>}
-              table={{ columns: ['Time', 'Class', 'Students', 'Status'], rows: d.classes.map((c) => [clock(c.start_time), `${displayCoachName(c.coach_name)} · ${c.batch_label || ''}`, c.students, (STATUS[c.status] || { label: c.status }).label]) }}
+              table={{ columns: ['Time', 'Class', 'Students', 'Status'], rows: d.classes.map((c) => [clock(c.start_time), `${c.coach_needed ? 'Coach needed' : displayCoachName(c.coach_name)} · ${c.batch_label || ''}`, c.students, (STATUS[c.status] || { label: c.status }).label]) }}
             >
               {d.classes.length === 0 ? <Done text="No classes scheduled today" /> : (
                 <>
@@ -297,7 +298,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
                     {d.classes.map((c) => (
                       <li key={c.id} className="py-1.5 flex items-center gap-2 text-sm">
                         <span className="w-16 shrink-0 font-mono text-xs text-fg-muted">{clock(c.start_time)}</span>
-                        <span className="flex-1 min-w-0 truncate text-fg"><CoachName name={c.coach_name} /> · {c.batch_label}</span>
+                        <span className="flex-1 min-w-0 truncate text-fg">{c.coach_needed ? <CoachNeeded was={c.coach_name} /> : <CoachName name={c.coach_name} />} · {c.batch_label}</span>
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: (STATUS[c.status] || STATUS.upcoming).color }} title={(STATUS[c.status] || { label: c.status }).label} />
                       </li>
                     ))}

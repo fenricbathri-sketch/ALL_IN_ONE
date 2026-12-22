@@ -11,7 +11,7 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
-import { applyChangeSet, discardChangeSet, enginePost, engineClock, identity, monthOf, optionOp, previewChangeSet, undoChangeSet } from '../core/changeSets';
+import { applyChangeSet, discardChangeSet, engineApplyMany, enginePost, engineClock, identity, monthOf, optionOp, previewChangeSet, undoChangeSet } from '../core/changeSets';
 import { queueResync } from '../core/resync';
 import { academyToday } from '../core/dates';
 
@@ -269,10 +269,12 @@ export const absenceRoutes: RouteDef[] = [
       const op: any = optionOp(option, [code], {}, 'One class placed from the Action Center');
       delete op.compensation_for;
       op.subtype = 'normal_assignment';
+      op.by_hand = true;          // the admin's own class: a later Build never takes it away for the month's count
       const name = who.student(sid)?.full_name || code;
       const title = `One class for ${name} (${option.date})`;
-      const id = await previewChangeSet(ctx.actor, 'bulk', title, [monthOf(String(option.date))], { student_id: sid, option }, { ops: [op] });
-      return ok({ success: true, change_set_id: id, title });
+      const checked = await engineApplyMany(ctx.actor, [op], { kind: 'bulk' }, true);
+      const id = await previewChangeSet(ctx.actor, 'bulk', title, [monthOf(String(option.date))], { student_id: sid, option }, { ops: [op] }, { engineCheck: false });
+      return ok({ success: true, change_set_id: id, title, over_count: checked.over_count || [] });       // "13 of 12": said first, then allowed
     },
   },
   {

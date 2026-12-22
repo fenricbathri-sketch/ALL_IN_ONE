@@ -216,6 +216,20 @@ class CoachDays:
             day[class_id] = with_student(day[class_id], n)
 
 
+def class_to_join(classes: Iterable[Dict[str, Any]], coach: str, d: str, start: str, level: Any, batch_type: Any, config: Any) -> Optional[Dict[str, Any]]:
+    """The coach's own class at this date and start that a student of this type and level can join (a free seat), or None."""
+    from app.config import batch_max_capacity, normalize_batch_type
+    from app.engine.time_utils import normalize_start_time
+    for c in classes:
+        if (str(c.get("date"))[:10] == d and canonical_coach_name(c.get("coach_name")) == canonical_coach_name(coach)
+                and normalize_start_time(c.get("time_slot") or "") == start and not (c.get("tournament") or c.get("is_tournament"))
+                and not c.get("pending_coach_reassignment") and c.get("student_level") == level
+                and normalize_batch_type(c.get("batch_type")) == normalize_batch_type(batch_type)
+                and 0 < len(c.get("student_ids") or []) < batch_max_capacity(batch_type, config)):
+            return c
+    return None
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Telling parallel classes apart
 # ─────────────────────────────────────────────────────────────────────────────

@@ -10,6 +10,9 @@ A change clashes when, from today on,
     classes on one day, or
   • it no longer finds the class it was made for (it does nothing any more; "add_student", "remove_student"). A "delete"
     (holiday or cancelled class) is never set aside: a rebuild leaves holidays out, and the record still counts the class owed.
+  • it is a class the engine suggested (Action Center, Fix all, a repair) and it puts the student above the month's count
+    (owner 2026-12-21: a plan of 12 + 5 earlier ones = 17): the latest dates go first, only as many as are too many.
+    Classes the admin added by hand stay.
 Days before today are history (attendance may be marked) and are never touched. Two changes that clash only with each
 other are not the plan's doing: the Action Center shows them ("Two classes on one day") and the admin decides.
 
@@ -88,16 +91,53 @@ def classify_clashing_changes(month: str) -> Tuple[List[Dict[str, Any]], List[Di
                            f"{'has' if len(row['student_ids']) == 1 else 'have'} a class in the plan that day; "
                            "this earlier change gave a second one.")
 
+    aside, left = _sorted_out(list(out.values()), changes)
+    gone = {r["exception_id"] for r in aside if r["reason"] == "second_class"}
+    more, more_left = _sorted_out(_above_the_count(eff, changes, set(out), gone, today), changes)
+    by_date = lambda r: (r["date"], r["exception_id"])
+    return sorted(aside + more, key=by_date), sorted(left + more_left, key=by_date)
+
+
+def _sorted_out(rows: List[Dict[str, Any]], changes: Dict[str, Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """(set aside, left for the admin with the reason why), oldest date first."""
     aside, left = [], []
-    for row in sorted(out.values(), key=lambda r: (r["date"], r["exception_id"])):
+    for row in sorted(rows, key=lambda r: (r["date"], r["exception_id"])):
         why = _owned_elsewhere(changes[row["exception_id"]])
-        if not why and row["reason"] == "second_class" and len(set(row["student_ids"])) < row["students_in_change"]:
+        if not why and row["reason"] in ("second_class", "over_count") and len(set(row["student_ids"])) < row["students_in_change"]:
             why = "shared"
         if why:
             left.append(dict(row, reason=why, text=f"{row['text']} Not set aside: {LEFT_TEXT[why]}."))
         else:
             aside.append(row)
     return aside, left
+
+
+def _above_the_count(eff: Dict[str, Any], changes: Dict[str, Dict[str, Any]], seen: set, gone: set, today: str) -> List[Dict[str, Any]]:
+    """The suggested classes that put a student above the month's count, the latest first (month_count.suggested_by_engine).
+    seen = changes already looked at; gone = the ones of them that are set aside, so their class does not count any more."""
+    from app.engine.month_count import counts_of, suggested_by_engine
+    counts = counts_of(eff)
+    in_class = {(sid, c.get("date")) for c in eff.get("scheduled_classes") or [] for sid in c.get("student_ids") or []}
+    for cid in gone:
+        for sid in changes[cid].get("affected_student_ids") or []:
+            if sid in counts:
+                counts[sid]["have"] -= 1
+    rows = []
+    for e in sorted(changes.values(), key=lambda e: (str(e.get("date")), str(e.get("start_time")), e["id"]), reverse=True):
+        d, sids = str(e.get("date") or ""), list(e.get("affected_student_ids") or [])
+        if e["id"] in seen or d < today or not suggested_by_engine(e):
+            continue
+        over = [sid for sid in sids if sid in counts and counts[sid]["have"] > counts[sid]["of"] and (sid, d) in in_class]
+        if not over:
+            continue
+        whole = len(over) == len(sids)
+        rows.append({"exception_id": e["id"], "date": d, "student_ids": over, "students_in_change": len(sids), "reason": "over_count",
+                     "text": f"{friendly_date(d)}: {', '.join(counts[s]['name'] for s in over)} would have more than the month's count "
+                             f"({', '.join(str(n) for n in sorted({counts[s]['of'] for s in over}))}); this earlier suggested class was one too many."})
+        if whole:
+            for sid in over:
+                counts[sid]["have"] -= 1
+    return rows
 
 
 def find_clashing_changes(month: str) -> List[Dict[str, Any]]:

@@ -62,9 +62,76 @@ test('only 1 to 31; a coach is refused; every change is in the audit log, no cha
   assert.equal(await audits(), n + 1);
 });
 
-test('Attendance: a number typed for a month ahead follows the student’s own number; this month stays', async () => {
-  for (const m of ['2030-03', '2030-04']) await one(`select public.set_monthly_quota($1, $2, $3, 9)`, [admin, id, m]);
+const quotas = () => t.service(`select month, quota, source from public.monthly_quotas where student_id = $1 order by month`, [id]);
+const shown = async (month: string, sid = id) => {
+  const [r] = await t.service(`select quota, quota_source from public.attendance_quota_rows($1, $2, $3)`, [admin, month, sid]);
+  return r && [r.quota, r.quota_source];
+};
+
+test('Attendance: a new own number counts from this month on, also over a number typed there; a month that is over keeps its number', async () => {
+  await t.service(`update public.students set start_date = '2030-01-01' where id = $1`, [id]);
+  for (const m of ['2030-02', '2030-03', '2030-04']) await one(`select public.set_monthly_quota($1, $2, $3, 9)`, [admin, id, m]);
   await save(id, { monthly_classes: 10 });
-  const rows = await t.service(`select month, quota, source from public.monthly_quotas where student_id = $1 order by month`, [id]);
-  assert.deepEqual(rows, [{ month: '2030-03', quota: 9, source: 'manual' }, { month: '2030-04', quota: 10, source: 'scheduler' }]);
+  assert.deepEqual(await quotas(), [
+    { month: '2030-02', quota: 9, source: 'manual' }, { month: '2030-03', quota: 10, source: 'scheduler' }, { month: '2030-04', quota: 10, source: 'scheduler' }]);
+  const n = await one(`select count(*)::int from public.attendance_audit where student_id = $1 and action = 'quota_set' and meta ->> 'why' = 'own_monthly_classes_changed'`, [id]);
+  assert.equal(n, 2, 'each changed month is in the audit log');
+  await save(id, { monthly_classes: null });
+  assert.deepEqual((await quotas()).map((q: any) => q.quota), [9, 12, 12], 'empty = the number in Settings again');
+});
+
+test('a new start date also counts at once over a number typed in Attendance; a month that is over keeps its number', async () => {
+  await save(id, { monthly_classes: 12 });
+  await t.service(`update public.students set start_date = '2030-01-01' where id = $1`, [id]);
+  for (const m of ['2030-02', '2030-03', '2030-04']) await one(`select public.set_monthly_quota($1, $2, $3, 9)`, [admin, id, m]);
+  await t.service(`update public.students set start_date = '2030-03-18' where id = $1`, [id]);
+  const share = (month: string) => one(`select public.student_month_share($1, $2, 12)`, [id, month]);
+  const [march, april] = [await share('2030-03'), await share('2030-04')];
+  assert.ok(march < 12 && april === 12, 'joins during March: a share of March, all of April');
+  assert.deepEqual(await quotas(), [
+    { month: '2030-02', quota: 9, source: 'manual' }, { month: '2030-03', quota: march, source: 'scheduler' }, { month: '2030-04', quota: april, source: 'scheduler' }]);
+  const n = await one(`select count(*)::int from public.attendance_audit where student_id = $1 and action = 'quota_set' and meta ->> 'why' = 'start_date_changed'`, [id]);
+  assert.equal(n, 2, 'each changed month is in the audit log');
+  await t.service(`update public.students set start_date = '2030-01-01' where id = $1`, [id]);
+  await save(id, { monthly_classes: null });
+});
+
+test('a month without a saved number shows the own number at once; without an own number, and in a past month, it stays empty', async () => {
+  await save(id, { monthly_classes: 7 });
+  assert.deepEqual([await shown('2030-05'), await shown('2030-01')], [[7, 'own'], [null, null]]);
+  const month = await one(`select public.student_month_json($1, '2030-05')`, [id]);
+  assert.equal(month.counts.promised, 7, 'the student’s profile says the same');
+  await save(id, { monthly_classes: null });
+  assert.deepEqual(await shown('2030-05'), [null, null]);
+});
+
+test('the share is the engine’s: full weeks for who starts during the month, break days taken out', async () => {
+  const share = (month: string, n: number) => one(`select public.student_month_share($1, $2, $3)`, [id, month, n]);
+  const start = (d: string, free: object = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((k) => [k, [['17:00', '21:00']]]))) =>
+    t.service(`update public.students set start_date = $2, availability = $3::jsonb where id = $1`, [id, d, JSON.stringify(free)]);
+  // The owner's own table for January 2027, count 12
+  for (const [d, want] of [['01', 12], ['11', 9], ['16', 6], ['20', 3], ['25', 3], ['28', 0]] as const) {
+    await start(`2027-01-${d}`);
+    assert.equal(await share('2027-01', 12), want, `joins on the ${d}`);
+  }
+  assert.equal(await share('2026-12', 12), 0, 'not there yet');
+  await start('2027-01-11', { 6: [['10:00', '12:00']] });
+  assert.equal(await share('2027-01', 12), 3, 'only Sundays: never more than the dates they can come');
+  await start('2027-01-01');
+  const breaks = (list: object[]) => t.service(`insert into scheduler.student_prefs (student_id, data_json) values ($1, $2)
+    on conflict (student_id) do update set data_json = excluded.data_json`, [id, JSON.stringify({ breaks: list })]);
+  await breaks([{ break_id: 'B1', start_date: '2027-04-16', status: 'active' }]);
+  assert.deepEqual([await share('2027-04', 12), await share('2027-04', 9), await share('2027-05', 12)], [6, 4, 0]);
+  await breaks([{ break_id: 'B1', start_date: '2027-04-16', status: 'cancelled' }]);
+  assert.equal(await share('2027-04', 12), 12);
+});
+
+test('a student who left keeps what the leaving set', async () => {
+  await save(id, { monthly_classes: 8 });
+  await one(`select public.student_left_recorded($1, $2, '2030-03-20', 'Moved away')`, [admin, id]);
+  const before = await quotas();
+  assert.equal(before[2].quota, 0);
+  await t.service(`update public.students set monthly_classes = 11 where id = $1`, [id]);
+  assert.deepEqual(await quotas(), before);
+  assert.deepEqual(await shown('2030-06'), undefined, 'not listed in a month after they left');
 });

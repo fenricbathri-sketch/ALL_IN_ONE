@@ -22,6 +22,8 @@ import { getAcademyConfig } from '../core/config';
 import { forceDeps, forceInput } from './forceDelete';
 import { checkOwnPassword } from '../core/passwordCheck';
 import { academyToday } from '../../shared/zone';
+import { queueResync } from '../core/resync';
+import { monthsFrom } from './studentLifecycle';
 
 /** Structured security event for the server/function logs. Never pass passwords, PINs or tokens. */
 export function securityLog(event: string, data: Record<string, unknown>) {
@@ -116,6 +118,26 @@ async function coachingImpact(id: string): Promise<CoachingImpact> {
 async function coachActive(id: string): Promise<boolean> {
   const { data } = await getAdmin().from('coach_profiles').select('coach_status').eq('user_id', id).maybeSingle();
   return data?.coach_status === 'active';
+}
+
+/** Does this account teach now (an active account with active coaching)? The engine plans with the same two flags. */
+async function teaches(id: string): Promise<boolean> {
+  const { data } = await getAdmin().from('profiles').select('account_status').eq('id', id).maybeSingle();
+  return data?.account_status === 'active' && (await coachActive(id));
+}
+
+export const accountDeps = { teaches, queueResync, today: () => academyToday() };
+
+/**
+ * A coach who stops or starts teaching: the published months follow in the background (owner 2026-12-21) — their classes
+ * from today on say "Coach needed", or have the coach again. Nothing is queued when the change is about something else.
+ */
+export async function followCoach(id: string, change: () => Promise<ApiResponse>): Promise<ApiResponse> {
+  const before = await accountDeps.teaches(id);
+  const r = await change();
+  const after = await accountDeps.teaches(id);
+  if (before !== after) await accountDeps.queueResync(monthsFrom(accountDeps.today()), after ? 'A coach teaches again' : 'A coach stopped teaching');
+  return r;
 }
 
 // ───────────────────────────── Handlers (moved unchanged from the coach-workspace app) ─────────────────────────────
@@ -669,11 +691,11 @@ async function supabaseStatus(): Promise<ApiResponse> {
 export const accountRoutes: RouteDef[] = [
   // Users (account management) is part of Settings: behind the Settings PIN when that lock is ON (requirement 16)
   { method: 'POST', path: '/api/admin/users', auth: 'staff', page: 'settings', summary: 'Create account (one of the five role combinations; an Admin never creates a Super Admin one)', handler: (c) => createUser(c.actor, c.body) },
-  { method: 'PATCH', path: '/api/admin/users/:id', auth: 'staff', page: 'settings', summary: 'Update account / change role combination (Super Admin) / activate · deactivate; never the owner account', handler: (c) => updateUser(c.actor, c.params.id, c.body) },
+  { method: 'PATCH', path: '/api/admin/users/:id', auth: 'staff', page: 'settings', summary: 'Update account / change role combination (Super Admin) / activate · deactivate; never the owner account', handler: (c) => followCoach(c.params.id, () => updateUser(c.actor, c.params.id, c.body)) },
   { method: 'POST', path: '/api/admin/users/:id/reset-password', auth: 'staff', page: 'settings', summary: 'Reset password (never the owner account; Admins never a Super Admin)', handler: (c) => resetPassword(c.actor, c.params.id, c.body) },
   { method: 'POST', path: '/api/admin/users/:id/delete', auth: 'super_admin', page: 'settings', summary: 'Super Admin: delete an inactive / left account (Coach, Admin, Super Admin) completely; never the owner; refused while counted attendance exists; typed login ID', handler: (c) => deleteAccount(c.actor, c.params.id, c.body) },
   { method: 'POST', path: '/api/admin/data/clear-all', auth: 'super_admin', page: 'settings', summary: 'Super Admin + Force delete PIN + DELETE: clear all data (every student, the whole schedule, holidays, curriculum, audit history); accounts, coach rules and settings stay; hidden snapshot kept', handler: (c) => clearAllData(c.actor, c.body) },
-  { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role', handler: (c) => upsertCoach(c.actor, c.params.id, c.body) },
+  { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role', handler: (c) => followCoach(c.params.id, () => upsertCoach(c.actor, c.params.id, c.body)) },
   { method: 'PATCH', path: '/api/account/profile', auth: 'user', summary: 'Update own profile', handler: (c) => updateOwnProfile(c.actor, c.body) },
   {
     method: 'GET',

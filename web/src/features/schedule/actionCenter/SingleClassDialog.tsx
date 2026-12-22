@@ -13,6 +13,8 @@ import { displayCoachName } from '../../../../shared/names';
 import { apiFetch } from '../../../lib/api';
 import { MakeupOption, changeSets, clock12, shortDate } from '../../absences/api';
 import { searchPeople } from '../../people/api';
+import type { OverCount } from '../changes';
+import { OverCountNote } from '../RuleProblems';
 
 export const SingleClassDialog: React.FC<{
   target: { code: string; name: string; month: string } | null;
@@ -25,7 +27,7 @@ export const SingleClassDialog: React.FC<{
   const [manual, setManual] = useState({ date: '', time: null as string | null, coachId: null as string | null });
   const { config } = useAcademyConfig();
   const manualTime = manual.time ?? firstStart(config, '18:00');
-  const [preview, setPreview] = useState<{ change_set_id: string; title: string } | null>(null);
+  const [preview, setPreview] = useState<{ change_set_id: string; title: string; over_count?: OverCount[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -93,7 +95,7 @@ export const SingleClassDialog: React.FC<{
         <><Button variant="secondary" onClick={close}>Close</Button><Button loading={busy} disabled={pick === null} onClick={doPreview}>Preview</Button></>
       )}>
       {err && <Alert tone="danger" className="mb-3">{err}</Alert>}
-      {preview ? <Alert tone="success">Checked by the engine — {preview.title}. Nothing is saved until you book it.</Alert> : !opts && !err ? <Spinner label="Finding classes…" /> : (
+      {preview ? <div className="space-y-3"><Alert tone="success">Checked by the engine — {preview.title}. Nothing is saved until you book it.</Alert><OverCountNote over={preview.over_count} /></div> : !opts && !err ? <Spinner label="Finding classes…" /> : (
         <div className="space-y-3">
           {opts && !opts.options.length && <Alert tone="warning">No single class fits the rules{opts.reasons?.length ? `: ${opts.reasons.join('; ')}.` : '.'} Enter one by hand.</Alert>}
           {opts?.options.map((o, i) => (

@@ -10,7 +10,7 @@ import { engine, engineFiles, EffectiveSchedule, EngineClass } from './engineApi
 import { EngineView, useEngine } from './useEngine';
 import { slotMinutes } from './shared';
 import { BatchTypeName } from '../academy/batchTypes';
-import { ClassMarkers } from './ClassMarkers';
+import { ClassCoach, ClassMarkers } from './ClassMarkers';
 import { ClassEditor, EditorState } from './ClassEditor';
 import { ChangeDialog } from './ChangeDialog';
 import { moveProposal, Proposal } from './changes';
@@ -19,7 +19,6 @@ import { useUrlState } from '../../lib/navigation';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { StudentNames } from '../students/StudentPanel';
 import { ScheduleInsights } from './ScheduleInsights';
-import { CoachName } from '../coaches/CoachPanel';
 import { levelText, levelsInText } from '../../../shared/levels';
 
 type SortKey = 'date' | 'coach' | 'level' | 'size';
@@ -133,7 +132,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
                       <tr key={c.class_id} className="border-t border-border align-top">
                         <td className="p-2 whitespace-nowrap">{c.day?.slice(0, 3)} {c.date.slice(5)}</td>
                         <td className="whitespace-nowrap">{c.time_slot} <ClassMarkers c={c} onReverted={reload} /></td>
-                        <td className="font-medium"><CoachName name={c.coach_name} /></td>
+                        <td className="font-medium"><ClassCoach c={c} /></td>
                         <td>{levelText(c.student_level)} · <BatchTypeName code={c.batch_type} /></td>
                         <td className="text-right pr-3 tabular-nums">{c.student_ids.length}</td>
                         <td className="text-fg-muted max-w-xs"><StudentNames people={c.student_names.map((n, i) => ({ code: c.student_ids[i], label: `${displayStudentName(n)} (${c.student_ids[i]})`, after: c.compensation_for?.[c.student_ids[i]] ? ' C' : '' }))} /></td>
@@ -181,7 +180,7 @@ const Board: React.FC<{
                 onClick={() => onEdit(c)}
                 className="text-left rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs cursor-grab hover:bg-surface-muted"
               >
-                <div className="font-medium">{c.time_slot} · <CoachName name={c.coach_name} /> <ClassMarkers c={c} /></div>
+                <div className="font-medium">{c.time_slot} · <ClassCoach c={c} /> <ClassMarkers c={c} /></div>
                 <div className="text-fg-muted">{levelText(c.student_level)} · <BatchTypeName code={c.batch_type} /> · {c.student_ids.length}</div>
               </button>
             ))}

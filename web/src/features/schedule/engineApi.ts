@@ -361,6 +361,8 @@ export interface BoardCard {
   id: string; kind: string; cause: string; section: string; title: string; why: string; next?: string; detail?: string; category?: string;
   student_id?: string | null; student_name?: string | null; level?: string; batch_type?: string; coach?: string | null; date?: string | null;
   needed?: number; required?: number; scheduled?: number; urgent?: boolean; computing?: boolean; reasons?: string[];
+  /** "17 of 12": how many too many, and the student's upcoming classes (actionCenter/OverCount.tsx). */
+  over?: number; classes?: { class_id: string; date: string; time: string; when: string; coach: string }[];
   recommended: FixView | null; alternatives: FixView[]; levers: BoardLever[]; can_resolve?: boolean; issue_ids?: string[];
   fix?: any; messages?: string[]; group?: string;
   suggestions?: ClassSuggestion[]; day_reasons?: DayReasons | null; suggestions_pending?: boolean;

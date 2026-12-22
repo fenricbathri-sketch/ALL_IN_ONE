@@ -427,7 +427,7 @@ def fill_plan(month: str, key: str, student_id: str, mode: str, dates: Optional[
     ops = [{"op": "add_student", "class_id": c["class_id"], "month": str(c["date"])[:7], "date": str(c["date"]), "student_ids": [student_id],
             "subtype": "manual" if manual else "normal_assignment",
             # Q95: a suggested fill covers missing classes → the student's time from now on; an override is an extra class → this month
-            **({} if manual else {"permanent": True}),
+            **({} if manual else {"permanent": True, "within_count": True}),
             **({"violated_rules": [TIMES_RULE_NAME]} if outside else {}),
             "reason": (f"Vacant batch — manual override: {name} added to {view['weekday']} {view['time_slot']}" if manual
                        else f"Vacant batch: {name} fills a free seat on {view['weekday']} {view['time_slot']}"),

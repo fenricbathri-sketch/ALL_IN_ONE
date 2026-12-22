@@ -180,6 +180,14 @@ def friendly_when(d_str: str, start: str) -> str:
     return f"{friendly_date(d_str)} – {t}" if t else friendly_date(d_str)
 
 
+COACH_NEEDED = "Coach needed"      # a class whose coach was deleted or made inactive (owner 2026-12-21): in every schedule and download
+
+
+def say_coach_needed(classes):
+    """The classes for a download: one whose coach left says "Coach needed" where the coach's name stands."""
+    return [dict(c, coach_name=COACH_NEEDED) if c.get("pending_coach_reassignment") else c for c in classes]
+
+
 def coach_label(name: str) -> str:
     """Coach name with the designation: 'VINCE' -> 'COACH VINCE'; the coordinator is 'COORDINATOR HOPE'."""
     from app.config import canonical_coach_name, is_non_teaching_staff
