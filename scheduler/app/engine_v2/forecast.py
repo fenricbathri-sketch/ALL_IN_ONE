@@ -206,9 +206,17 @@ def _split(total: int, weights: Dict[str, float]) -> Dict[str, int]:
     return {k: v for k, v in out.items() if v > 0}
 
 
+def _in_use(level: str, numbers: Optional[set]) -> bool:
+    """A level the academy uses now (`numbers`: the numbers of its levels in use; None = all). A text without a number stays."""
+    n = _level_key(level)[0]
+    return numbers is None or n == 999 or n in numbers
+
+
 def forecast(month: str, history: Optional[List[Dict[str, Any]]] = None, today: Optional[date] = None,
-             horizon: int = HORIZON) -> Dict[str, Any]:
-    """Expected joins and leavers for the `horizon` months after `month`, per level, from the full months before today."""
+             horizon: int = HORIZON, levels_in_use: Optional[set] = None) -> Dict[str, Any]:
+    """Expected joins and leavers for the `horizon` months after `month`, per level, from the full months before today.
+    `levels_in_use`: the numbers of the levels in use; a level removed in Settings gets no share of the expected joins (its past
+    joins still count in the totals), so nobody made up lands on it (docs/LEVELS_CUSTOMIZABLE_PLAN_2026-12-22.md)."""
     from app.engine import clock
     today = today or clock.today()
     history = load_history() if history is None else history
@@ -237,6 +245,7 @@ def forecast(month: str, history: Optional[List[Dict[str, Any]]] = None, today: 
     by_level = Counter()
     for m in share_ms:
         by_level.update(sr["joins"][m])
+    by_level = Counter({lv: n for lv, n in by_level.items() if _in_use(lv, levels_in_use)})
     total_share = sum(by_level.values()) or 1
     leave_ms = ms[-LEAVE_MONTHS:]
     left_n = sum(sum(sr["leaves"][m].values()) for m in leave_ms)
@@ -244,7 +253,7 @@ def forecast(month: str, history: Optional[List[Dict[str, Any]]] = None, today: 
     rate = (left_n / exposure) if exposure else 0.0
     now_active = Counter(h["level"] for h in history if h["joined"] <= today and (h["left"] is None or h["left"] > today))
     out["leaving_rate_pct"] = round(100.0 * rate, 1)
-    levels = sorted(set(by_level) | set(now_active), key=_level_key)
+    levels = sorted((lv for lv in set(by_level) | set(now_active) if _in_use(lv, levels_in_use)), key=_level_key)
     for h, mk in enumerate(targets, start=1):
         # months beyond the history's end: the target month is h + (months between `last` and `month`) ahead
         steps = max(1, len(_months(last, mk)) - 1)
@@ -371,7 +380,8 @@ def plan_ahead(month: str, horizon: int = HORIZON, history: Optional[List[Dict[s
     horizon = max(1, min(HORIZON, int(horizon or HORIZON)))
     m.ensure_active_data()
     history = load_history() if history is None else history
-    fc = forecast(month, history, today, horizon)
+    in_use = {_level_key(k)[0] for k in (getattr(m.CURRENT_CONFIG, "level_groups", None) or {})} or None
+    fc = forecast(month, history, today, horizon, levels_in_use=in_use)
     out = {**fc, "builds": [], "hire_before": None, "advice": [], "stopped": None, "after": None, "hard_rule_findings": 0,
            "note": "Read-only: nothing is saved, published or hired. Expected students are made up from the last joiners' days and times."}
     if not fc["enough_history"]:

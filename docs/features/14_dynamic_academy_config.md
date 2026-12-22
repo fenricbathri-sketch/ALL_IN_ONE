@@ -51,7 +51,30 @@ The academy's name stays in Settings → Academy (`app_settings.academy_name`).
 | `isolated` | Never shares a class with another level | 1 and 2 |
 | `tournament_day` | `sunday` = plays the regular tournaments, `none` = does not | 3–10 `sunday` |
 | `tournament_group` | Levels with the same number play together | empty (each its own) |
-| `active` | Hidden when off | all on |
+| `active` | Off = **removed**: gone from every list about today, old records keep it | all on |
+
+**Removed levels (2026-12-22, `docs/LEVELS_CUSTOMIZABLE_PLAN_2026-12-22.md`).** Every picker, filter, chart and count shows the
+levels in use, in the `sort_order`, plus a removed level only while a shown record still has it, marked "(removed)" (one helper:
+`shownLevels` / `levelList` in `shared/levels.ts`; the Curriculum page, the topic picker and "Mark as learned" use `inUseLevels`).
+Name look-ups (`levelLabel`, `levelCode`) keep every level. A removed level keeps its place in the order, so its neighbours never
+become neighbours for the engine. Settings → Levels folds the removed levels under *Removed levels* with **Bring back** and
+**Delete**: `POST /api/academy-config/levels/:level/delete` → `academy_level_delete` (staff, Settings PIN, audited; refused while the
+level is in use, ever used, or the only level of a slot window). Coach rows of a removed level stay and are filtered when read
+(`levelsNow()` in `server/core/config.ts`). After a Delete or Bring back every open screen reloads the levels (live `config` /
+`curriculum` versions, `AuthContext`). "Next level" in the student profile is the next level in use in the order.
+
+**Deleting a batch type (owner 2026-12-22).** Like a level: in Settings → Batch types a type in use has **Remove** (hidden when
+saved) and **Delete** (Save hides it, then it is erased if nothing ever used it); a hidden type has **Bring back** and **Delete**
+(behind a strict confirm, not while there are unsaved changes). `POST /api/academy-config/batch-types/:code/delete` →
+`academy_batch_type_delete` (staff, Settings PIN, audited with the whole row, one new configuration version). Refused while the type
+is in use, when anything ever had it under any of its spellings (code, the engine's code, name, other spellings: students of any
+status, classes, the engine's batches, ID counters, compensation requests, coach attendance, handovers, tournaments), or when a slot
+window is only for it (an empty list would mean every type). It is taken out of the other slot windows and the tournament types; ID
+counters are never touched. The setup wizard does not erase hidden types.
+
+**ID start (`academy_settings.student_id_start`).** New student IDs are the start + the batch type + the level's counter (`CMG3001`).
+Clevermate's start is `CM`. The setup wizard suggests the academy's initials (`shared/studentIds.ts`); Settings → Batch types →
+Student IDs changes it (`GET / PUT /api/academy-config/id-start`, Settings PIN, audited). IDs already given never change.
 
 ### 2.3 `batch_types` (`academy_batch_types`, any number)
 

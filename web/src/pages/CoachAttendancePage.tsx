@@ -15,7 +15,7 @@ import {
   monthOfWeek, rangeLabelOf, summarize, weekBreakdown, weekRange,
 } from '../../shared/coachAttendance';
 import { displayCoachName } from '../../shared/names';
-import { levelCode } from '../../shared/levels';
+import { levelCode, sortLevels } from '../../shared/levels';
 import { ratioPercent } from '../../shared/percentScale';
 import { listCoachProfiles } from '../lib/coaches';
 import { refreshLiveVersion, useLiveVersion } from '../lib/useLiveVersion';
@@ -235,7 +235,7 @@ const CoachView: React.FC<{
           <h2 className="text-lg font-semibold text-fg">{name || 'Coach'}</h2>
           <p className="text-sm text-fg-muted">
             {[
-              info?.levels.length ? `Teaches ${info.levels.map((l) => l.level).sort((a, b) => a - b).map(levelCode).join(', ')}` : '',
+              info?.levels.length ? `Teaches ${sortLevels(info.levels.map((l) => l.level)).map(levelCode).join(', ')}` : '',
               profile?.specialization || '',
               profile?.experience || '',
             ].filter(Boolean).join(' · ') || 'No coaching details yet'}

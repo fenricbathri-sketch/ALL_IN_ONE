@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Drawer, PercentBadge, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/cx';
 import { displayCoachName } from '../../../shared/names';
-import { levelCode, levelLabel, levelTitle } from '../../../shared/levels';
+import { compareLevels, levelCode, levelLabel, levelTitle } from '../../../shared/levels';
 import { resetCoachCache, useCoaches, type CoachOption } from '../schedule/lookups';
 import { CoachRuleForm, type Coach as CoachRulesRow } from './CoachRules';
 import { coachAtt, type CoachPeriod } from '../coachAttendance/api';
@@ -172,7 +172,7 @@ const CoachDrawer: React.FC<{ coach: string; onClose: () => void }> = ({ coach, 
               <p className="text-fg-muted">Not listed for any level: new students are never placed with this coach.</p>
             ) : (
               <ul className="flex flex-wrap gap-1.5">
-                {[...(classes?.levels || found.levels.map((l) => ({ ...l, tier_override: null, effective_tier: tier })))].sort((a, b) => a.level - b.level).map((l) => (
+                {[...(classes?.levels || found.levels.map((l) => ({ ...l, tier_override: null, effective_tier: tier })))].sort((a, b) => compareLevels(a.level, b.level)).map((l) => (
                   <li key={l.level}>
                     <Badge title={levelTitle(l.level, levelName(l.level))}><span className="font-mono">{levelCode(l.level)}</span> · #{l.rank}{l.tier_override ? ` · ${TIER_LABEL[l.tier_override]}` : ''}</Badge>
                   </li>

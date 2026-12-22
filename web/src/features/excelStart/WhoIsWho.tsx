@@ -1,6 +1,6 @@
 import React from 'react';
 import { clock12 } from '../../../shared/academyConfig';
-import { levelText } from '../../../shared/levels';
+import { levelText, removedMark, sortLevels } from '../../../shared/levels';
 import type { AnswerKind, Who } from '../../../shared/excelStart';
 import { cx } from '../../components/ui';
 import { useBatchTypes } from '../academy/batchTypes';
@@ -13,7 +13,7 @@ const Details: React.FC<{ who: Who }> = ({ who }) => {
   const types = useBatchTypes();
   const rows: [string, string][] = [
     ['ID', who.code || who.id || 'none'],
-    ['Level', who.levels.length ? who.levels.map((l) => levelText(`Level ${l}`)).join(', ') : 'none'],
+    ['Level', who.levels.length ? sortLevels(who.levels).map((l) => `${levelText(`Level ${l}`)}${removedMark(l)}`).join(', ') : 'none'],
     ...(who.batch_type ? [['Batch type', types.name(who.batch_type)] as [string, string]] : []),
     ...(who.designation ? [['Designation', who.designation] as [string, string]] : []),
     ['Classes', who.classes.length ? who.classes.map((c) => `${DAYS[c.weekday]} ${clock12(c.start)}${c.coach ? ` · ${c.coach}` : ''}`).join('; ') : 'none'],

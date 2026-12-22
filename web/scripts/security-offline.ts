@@ -146,6 +146,8 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['POST', /^\/api\/academy-config\/preview$/],
     ['PUT', /^\/api\/academy-config$/],
     ['GET', /^\/api\/academy-config\/(versions(\/[^/]+)?|engine-rules)$/],
+    ['POST', /^\/api\/academy-config\/(levels|batch-types)\/[^/]+\/delete$/],
+    ['*', /^\/api\/academy-config\/id-start$/],
     ['*', /^\/api\/academy-setup$/],
     ['PUT', /^\/api\/coach-priority\//],
   ];
@@ -313,6 +315,13 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   check('The Settings unlock does NOT open Fees', crossFees.status === 423);
   const superNoPin = await call('PUT', '/api/academy-config', 'super', `${cookieName('settings')}=tok-settings-admin`);
   check("Super Admins need the Settings PIN too (another user's session does not count)", superNoPin.status === 423);
+  // Customizable levels (2026-12-22): Delete a removed level or a hidden batch type and the ID start of new student IDs — a Coach is refused (also with a
+  // Settings session that is not theirs), and so is an Admin without the Settings PIN
+  for (const [m, p] of [['POST', '/api/academy-config/levels/4/delete'], ['POST', '/api/academy-config/batch-types/G/delete'], ['GET', '/api/academy-config/id-start'], ['PUT', '/api/academy-config/id-start']] as const) {
+    const coach = await call(m, p, 'coach', `${cookieName('settings')}=tok-settings-admin`);
+    const noPin = await call(m, p, 'admin');
+    check(`${m} ${p}: a Coach is refused (403) and an Admin without the Settings PIN (423)`, coach.status === 403 && noPin.status === 423 && !JSON.stringify(coach.body).includes('DATA'));
+  }
 
   // 5. Correct session opens only its own page and only for its own user.
   locks.grant(ACTORS.admin.id, 'fees', 'tok-fees-admin');

@@ -253,7 +253,8 @@ export function matchFile(file: StartFile, known: Known, answers: Answers = {}):
       used.set(id, name);
     }
     people.push({ key, kind, action, person, ...(id ? { id } : {}), ...(action === 'ask' ? { candidates: v.candidates, why: v.why } : {}) });
-    if (action === 'new' || action === 'same') shown.push({ key, kind, name, code: kind === 'student' ? (id && students.get(id)?.code) || (person.id as string) || null : null, row: row || null, action, changes: changes(id) });
+    // A new student always gets the academy's own ID (owner 2026-12-22): the file's ID is only an old ID, so no code is shown yet.
+    if (action === 'new' || action === 'same') shown.push({ key, kind, name, code: kind === 'student' ? (id && students.get(id)?.code) || null : null, row: row || null, action, changes: changes(id) });
   };
   for (const s of file.students) {
     const key = sKey(s);
@@ -265,6 +266,11 @@ export function matchFile(file: StartFile, known: Known, answers: Answers = {}):
         const k = id ? students.get(id) : undefined;
         const out: string[] = [];
         if (!k) {
+          // As the database does it (excel_student, migration 20261231245000): a new ID; the file's ID is kept as an old ID unless it is
+          // another student's already.
+          // (one note for all of them below; only an ID that is another student's is named here)
+          const fileId = normId(s.id || '');
+          if (fileId && codeOwner.has(fileId)) out.push(`The file's ID ${s.id} is another student's, so it is not kept`);
           if (s.level == null) out.push('Level missing: the Action Center will ask for it');
           return out;
         }
@@ -276,6 +282,8 @@ export function matchFile(file: StartFile, known: Known, answers: Answers = {}):
         return out;
       });
   }
+  const newOnes = people.filter((p) => p.kind === 'student' && p.action === 'new').length;
+  if (newOnes) notes.push({ text: `${newOnes === 1 ? '1 new student gets' : `${newOnes} new students get`} the academy's own ID. An ID written in the file is kept as an old ID, so search and later uploads still find the student.` });
   for (const [key, c] of coachPeople) {
     const mine = seats.filter((x) => x.coach === key);
     add(key, 'coach', c.row || null, c.name, { name: c.name, dob: c.dob, designation: c.designation, levels: c.levels, free: c.free, free_unread: c.free_unread || [] },

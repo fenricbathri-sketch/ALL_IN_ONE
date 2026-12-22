@@ -17,7 +17,11 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/absences/reschedule/preview` | — | — | ✓ | ✓ | Preview make-up classes for one or many cases (checked by the engine, nothing saved) |
 | `GET` | `/api/academy-config` | — | — | ✓ | ✓ | Academy Configuration (batch types, levels, hours, morning, tournaments, quota) — read by every form |
 | `PUT` | `/api/academy-config` | — | — | 🔒 settings | 🔒 settings | Save the configuration (version check, impact confirmation, audited) |
+| `POST` | `/api/academy-config/batch-types/:code/delete` | — | — | 🔒 settings | 🔒 settings | Delete a hidden batch type that nothing ever used, under any of its spellings (audited with the whole row) |
 | `GET` | `/api/academy-config/engine-rules` | — | — | 🔒 settings | 🔒 settings | The engine rules with their names, meanings, limits and standard values (saved as a part of the configuration) |
+| `GET` | `/api/academy-config/id-start` | — | — | 🔒 settings | 🔒 settings | Where new student IDs start (the letters before the batch type, e.g. CM in CMG3001) |
+| `PUT` | `/api/academy-config/id-start` | — | — | 🔒 settings | 🔒 settings | Change where new student IDs start (IDs already given never change; audited) |
+| `POST` | `/api/academy-config/levels/:level/delete` | — | — | 🔒 settings | 🔒 settings | Delete a removed level that nothing ever used (its topics, coach rows and tournament target go with it; audited) |
 | `POST` | `/api/academy-config/preview` | — | — | 🔒 settings | 🔒 settings | Check a proposed configuration: errors and what it would affect (changes nothing) |
 | `GET` | `/api/academy-config/versions` | — | — | 🔒 settings | 🔒 settings | Configuration history (who changed what, when, why) |
 | `GET` | `/api/academy-config/versions/:version` | — | — | 🔒 settings | 🔒 settings | The configuration of one version, to go back to it (through the same check and save) |

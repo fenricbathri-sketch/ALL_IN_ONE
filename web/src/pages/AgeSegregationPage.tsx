@@ -22,7 +22,7 @@ import { CheckSettings, ConfigPanel } from '../features/ageSegregation/ConfigPan
 import { eligibleText, Student, studentName, StudentRows } from '../features/ageSegregation/StudentRows';
 import { DobDrawer } from '../features/ageSegregation/DobDrawer';
 import { BarChart, C, ChartCard, SegmentedBar } from '../components/charts';
-import { levelLabel } from '../../shared/levels';
+import { levelLabel, removedMark, sortLevels } from '../../shared/levels';
 
 export const AgeSegregationPage: React.FC = () => (
   <>
@@ -137,7 +137,7 @@ const Results: React.FC<{ data: AgeRoster }> = ({ data }) => {
     (!type || s.batch_type === type) &&
     (!coach || (coach === 'none' ? !s.coach_id : s.coach_id === coach));
 
-  const levels = [...new Set(result.valid.map((s) => s.level).filter((x): x is number => x !== null))].sort((a, b) => a - b);
+  const levels = sortLevels(new Set(result.valid.map((s) => s.level).filter((x): x is number => x !== null)));
   const types = [...new Map(result.valid.filter((s) => s.batch_type).map((s) => [s.batch_type!, s.batch_type_name || s.batch_type!]))];
   const coaches = [...new Map(result.valid.filter((s) => s.coach_id).map((s) => [s.coach_id!, displayCoachName(s.coach_name)]))].sort((a, b) => a[1].localeCompare(b[1]));
   const countOf = (n: number) => result.categories.find((c) => c.n === n)!.count;
@@ -200,7 +200,7 @@ const Results: React.FC<{ data: AgeRoster }> = ({ data }) => {
         <SearchInput value={get('q')} onChange={(e) => go({ q: e.target.value })} placeholder="Search name or student ID" />
         <Select aria-label="Level" className="w-32" value={level} onChange={(e) => go({ level: e.target.value })}>
           <option value="">All levels</option>
-          {levels.map((l) => <option key={l} value={l}>{levelLabel(l)}</option>)}
+          {levels.map((l) => <option key={l} value={l}>{levelLabel(l)}{removedMark(l)}</option>)}
         </Select>
         <Select aria-label="Class type" className="w-40" value={type} onChange={(e) => go({ type: e.target.value })}>
           <option value="">All class types</option>

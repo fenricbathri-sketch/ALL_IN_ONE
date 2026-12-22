@@ -110,7 +110,7 @@ export const coachPriorityRoutes: RouteDef[] = [
     handler: async () => {
       const admin = getAdmin();
       const [levels, eff] = await Promise.all([
-        admin.from('curriculum_levels').select('level_number, name, active').order('level_number'),
+        admin.from('curriculum_levels').select('level_number, name, active, sort_order').order('sort_order', { nullsFirst: false }).order('level_number'),
         admin.from('coach_level_priority_effective').select('level, profile_id, rank, tier_override, default_tier, effective_tier, effective_rank'),
       ]);
       if (levels.error) throw new HttpError(500, 'Could not load the levels.');

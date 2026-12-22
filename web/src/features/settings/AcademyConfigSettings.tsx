@@ -12,10 +12,11 @@ import { Alert, Button, Card, CardHeader, Input, Spinner, StrictConfirm, Tabs } 
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../app/AuthContext';
 import { AcademyConfig, configFromVersion, WEEKDAYS } from '../../../shared/academyConfig';
-import { ConfigPreview, ConfigVersion, getConfigVersion, getSetupState, listConfigVersions, loadAcademyConfig, previewAcademyConfig, saveAcademyConfig } from '../academy/api';
+import { ConfigPreview, ConfigVersion, deleteBatchType, deleteLevel, getConfigVersion, getIdStart, getSetupState, listConfigVersions, loadAcademyConfig, previewAcademyConfig, saveAcademyConfig } from '../academy/api';
 import { BatchTypesCard } from './academySetup/BatchTypesCard';
 import { HoursCard } from './academySetup/HoursCard';
 import { ImpactList } from './academySetup/ImpactList';
+import { IdStartCard } from './academySetup/IdStartCard';
 import { LevelsCard } from './academySetup/LevelsCard';
 import { CoachRulesCard, QuotaCard, TimetableCard } from './academySetup/RulesCards';
 import { TournamentsCard } from './academySetup/TournamentsCard';
@@ -47,9 +48,15 @@ export const AcademyConfigSettings: React.FC = () => {
   const [reason, setReason] = useState('');
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string; stale?: boolean } | null>(null);
 
+  /** Levels marked Delete: Save removes them, then each is erased if nothing ever used it (Settings → Levels). */
+  const [toDelete, setToDelete] = useState<number[]>([]);
+  /** Batch types marked Delete, the same way (Settings → Batch types). */
+  const [typesToDelete, setTypesToDelete] = useState<string[]>([]);
   const show = (c: AcademyConfig) => {
     setConfig(c);
     setDraft(clone(c));
+    setToDelete([]);
+    setTypesToDelete([]);
   };
   /** Always the newest: another page (the engine rules) may have saved a version since. */
   const load = () => loadAcademyConfig(true).then((c) => {
@@ -58,6 +65,9 @@ export const AcademyConfigSettings: React.FC = () => {
     setMsg(null);
   }).catch((e) => setLoadError(e.message));
   useEffect(() => void load(), []);
+  /** Where new student IDs start; null until read (or before the migration that adds it: the card stays away). */
+  const [idStart, setIdStart] = useState<string | null>(null);
+  useEffect(() => void getIdStart().then(setIdStart).catch(() => setIdStart(null)), []);
   useEffect(() => {
     if (isSuperAdmin) getSetupState().then((s) => setCanSetUp(s.can_apply)).catch(() => undefined);
   }, [isSuperAdmin]);
@@ -99,12 +109,37 @@ export const AcademyConfigSettings: React.FC = () => {
   const doSave = async (p: ConfigPreview) => {
     setSaving(true);
     try {
+      // only the levels this Save removes (in use as saved, removed in the draft): never a stale mark
+      const erase = toDelete.filter((n) => draft.levels.some((l) => l.number === n && !l.active) && config.levels.some((l) => l.number === n && l.active));
+      const eraseTypes = typesToDelete.filter((c) => draft.batch_types.some((b) => b.code === c && b.active === false) && config.batch_types.some((b) => b.code === c && b.active !== false));
       const r = await saveAcademyConfig(settingsOf(draft), config.version, p.needs_confirm ? p.impact_hash : null, reason);
-      show(r.config);
+      // then the levels and types marked Delete, one by one; one that something used stays removed, with the reason
+      let now = r.config;
+      const gone: string[] = [];
+      const kept: string[] = [];
+      for (const n of erase) {
+        try {
+          now = await deleteLevel(n, now.version);
+          gone.push(`Level ${n}`);
+        } catch (e: any) {
+          kept.push(e.message);
+        }
+      }
+      for (const c of eraseTypes) {
+        try {
+          now = await deleteBatchType(c, now.version);
+          gone.push(`batch type ${c}`);
+        } catch (e: any) {
+          kept.push(e.message);
+        }
+      }
+      show(now);
       setPreview(null);
       setReason('');
       setConfirmOpen(false);
-      setMsg({ tone: 'success', text: r.changed.length ? `Saved as version ${r.version}. The engine uses it from the next schedule build.` : 'Nothing changed.' });
+      const saved = r.changed.length ? `Saved as version ${now.version}. The engine uses it from the next schedule build.` : 'Nothing changed.';
+      const deleted = gone.length ? ` Deleted: ${gone.join(', ')}.` : '';
+      setMsg(kept.length ? { tone: 'warning', text: `${saved}${deleted} ${kept.join(' ')}` } : { tone: 'success', text: `${saved}${deleted}` });
     } catch (e: any) {
       setConfirmOpen(false);
       if (e instanceof ApiError && e.code === 'stale') {
@@ -137,8 +172,14 @@ export const AcademyConfigSettings: React.FC = () => {
       </Alert>
       <Tabs<Part> value={part} onChange={setPart} tabs={PARTS.map(([id, label]) => ({ id, label, count: errors.filter(([k]) => partOf(k) === id).length || undefined }))} />
 
-      {part === 'levels' && <LevelsCard {...card} saved={config.levels.map((l) => l.number)} />}
-      {part === 'types' && <BatchTypesCard {...card} saved={config.batch_types.map((b) => b.code)} />}
+      {part === 'levels' && (
+        <LevelsCard {...card} saved={config.levels} version={config.version} dirty={dirty} toDelete={toDelete} onToDelete={setToDelete}
+          onDeleted={(c, n) => { show(c); setMsg({ tone: 'success', text: `Level ${n} deleted (version ${c.version}).` }); }} />
+      )}
+      {part === 'types' && idStart !== null && <IdStartCard value={idStart} onSaved={setIdStart} example={config.batch_types.find((b) => b.active !== false)?.code} />}
+      {part === 'types' && <BatchTypesCard {...card} saved={config.batch_types.map((b) => b.code)} savedActive={config.batch_types.filter((b) => b.active !== false).map((b) => b.code)} idStart={idStart ?? 'CM'}
+        version={config.version} dirty={dirty} toDelete={typesToDelete} onToDelete={setTypesToDelete}
+        onDeleted={(c, code) => { show(c); setMsg({ tone: 'success', text: `Batch type ${code} deleted (version ${c.version}).` }); }} />}
       {part === 'hours' && <HoursCard {...card} />}
       {part === 'coaches' && <CoachRulesCard {...card} />}
       {part === 'tournaments' && <TournamentsCard {...card} />}

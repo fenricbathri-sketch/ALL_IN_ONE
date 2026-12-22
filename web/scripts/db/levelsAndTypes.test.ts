@@ -172,7 +172,9 @@ test('a level or type in use can’t be hidden; a hidden one stays with past stu
   assert.equal((await engineRow('DUO12001')).batch_type, 'P');
   assert.equal((await addStudent('Test Pair Two', { batch_type: 'P' })).details.batch_type, 'Choose Individual, Squad, Group or Pod.');
   await assert.rejects(t.service(`update public.students set status = 'current' where student_code = 'DUO12001'`), /The batch type Pair is hidden/);
-  await t.service(`update public.students set status = 'current', batch_type = 'S' where student_code = 'DUO12001'`);
+  // a removed level takes nobody back either (owner 2026-12-22): the student comes back on a level in use
+  await assert.rejects(t.service(`update public.students set status = 'current', batch_type = 'S' where student_code = 'DUO12001'`), /Level 12 is removed/);
+  await t.service(`update public.students set status = 'current', batch_type = 'S', level = 11 where student_code = 'DUO12001'`);
   // ... and back: nothing was lost
   c = await cfg();
   const back = structuredClone(c);

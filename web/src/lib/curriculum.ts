@@ -1,4 +1,5 @@
 import { getSupabase } from './supabase';
+import { rememberLevels } from '../../shared/levels';
 
 // ───────────────────────────── Types ─────────────────────────────
 export interface CurriculumTopic {
@@ -15,13 +16,21 @@ export interface CurriculumLevel {
   name: string;
   updated_at: string;
   topics: CurriculumTopic[];
+  /** false = removed in Settings: lists leave it out (inUseLevels), name look-ups still find it. */
+  active?: boolean;
+  sort_order?: number | null;
+  short_code?: string | null;
 }
 
 export interface Curriculum {
   version: number;
   updated_at: string;
+  /** Every level of the academy in the Settings order, removed ones too (old classes name their topics). */
   levels: CurriculumLevel[];
 }
+
+/** The levels a list, picker or count shows: those in use, in the Settings order (owner 2026-12-22: Curriculum hides removed levels). */
+export const inUseLevels = (c: Curriculum | null | undefined): CurriculumLevel[] => (c?.levels || []).filter((l) => l.active !== false);
 
 /** A topic chosen for a class ("Syllabus Covered"). */
 export type ClassTopic =
@@ -96,7 +105,8 @@ const db = () => {
 export async function fetchCurriculum(): Promise<Curriculum> {
   const supabase = db();
   const [levels, topics, state] = await Promise.all([
-    supabase.from('curriculum_levels').select('level_number, name, updated_at').order('level_number'),
+    supabase.from('curriculum_levels').select('level_number, name, updated_at, active, sort_order, short_code')
+      .order('sort_order', { nullsFirst: false }).order('level_number'),
     supabase.from('curriculum_topics').select('id, level_number, name, position, is_other').order('level_number').order('position'),
     supabase.from('curriculum_state').select('version, updated_at').eq('id', 1).maybeSingle(),
   ]);
@@ -111,6 +121,7 @@ export async function fetchCurriculum(): Promise<Curriculum> {
     if (!byLevel.has(t.level_number)) byLevel.set(t.level_number, []);
     byLevel.get(t.level_number)!.push(t);
   }
+  rememberLevels(levels.data as CurriculumLevel[]);
   return {
     version: (state.data as any)?.version ?? 0,
     updated_at: (state.data as any)?.updated_at ?? '',
@@ -121,12 +132,17 @@ export async function fetchCurriculum(): Promise<Curriculum> {
   };
 }
 
-/** Level number → level name (e.g. 3 → "Tactics Starter"). Empty if not available yet. */
+/**
+ * Level number → level name (e.g. 3 → "Tactics Starter") for every level, removed ones too (name look-ups). Empty if not available
+ * yet. Also renews which levels are in use and their order (shared/levels.ts), so the lists built with levelList follow Settings.
+ */
 export async function fetchLevelNames(): Promise<Record<number, string>> {
   const supabase = getSupabase();
   if (!supabase) return {};
-  const { data, error } = await supabase.from('curriculum_levels').select('level_number, name').order('level_number');
+  const { data, error } = await supabase.from('curriculum_levels').select('level_number, name, short_code, active, sort_order')
+    .order('sort_order', { nullsFirst: false }).order('level_number');
   if (error || !data) return {};
+  rememberLevels(data as { level_number: number; name: string }[]);
   return Object.fromEntries((data as { level_number: number; name: string }[]).map((l) => [l.level_number, l.name]));
 }
 

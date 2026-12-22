@@ -18,16 +18,74 @@ export function levelSpan(levels: number[]): string {
 /** The highest number a level can have (the same limit as in the database). How many levels there are is the academy's choice. */
 export const MAX_LEVEL = 50;
 
-export interface LevelName { number?: number; level_number?: number; name: string; short_code?: string | null }
+/** `active` false = removed in Settings (hidden everywhere, the records keep it); `sort_order` = the order set in Settings. */
+export interface LevelName { number?: number; level_number?: number; name: string; short_code?: string | null; active?: boolean | null; sort_order?: number | null }
 let byName = false;
 let known = new Map<number, LevelName>();
 /** Set with the academy's other basics (shared/basics.ts). Without a list the names of before stay. */
 export function setLevels(display: string | null | undefined, levels?: LevelName[] | null): void {
   byName = display === 'name';
-  if (levels) known = new Map(levels.map((l) => [Number(l.number ?? l.level_number), l]));
+  if (levels) rememberLevels(levels);
+}
+/**
+ * The academy's levels as a fresh read found them (curriculum, level names): names, short names, in use or removed, order.
+ * Leaves the way levels are shown alone. Every level of the academy, so a level deleted in Settings leaves the list.
+ */
+export function rememberLevels(levels: LevelName[] | null | undefined): void {
+  if (!levels) return;
+  const next = new Map(levels.map((l) => [Number(l.number ?? l.level_number), l]));
+  const sig = (m: Map<number, LevelName>) => JSON.stringify([...m].sort((a, b) => a[0] - b[0]).map(([n, l]) => [n, l.name, l.short_code ?? null, l.active !== false, l.sort_order ?? null]));
+  const changed = sig(next) !== sig(known);
+  known = next;
+  if (changed) {
+    version++;
+    watchers.forEach((w) => w());
+  }
+}
+/* Lists built from the levels follow a change at once (a level removed, brought back, deleted, renamed or moved): a page subscribes
+   (src/lib/useLevels.ts) and is drawn again. Only a real change counts, so reading the same levels again redraws nothing. */
+let version = 0;
+const watchers = new Set<() => void>();
+export const levelsVersion = (): number => version;
+export function watchLevels(w: () => void): () => void {
+  watchers.add(w);
+  return () => void watchers.delete(w);
 }
 /** The academy shows names instead of numbers: a page that prints the name under the number leaves it out then. */
 export const showsLevelNames = (): boolean => byName;
+
+/*
+ * Customizable levels (docs/LEVELS_CUSTOMIZABLE_PLAN_2026-12-22.md, plan §1): every picker, filter, chart and count shows the levels
+ * in use, in the order set in Settings, plus a removed level only while a shown record still has it. Name look-ups (levelLabel …)
+ * keep every level, so old classes and reports still show the right name.
+ */
+/** A level Settings removed (hidden). A level not known yet (names not loaded) counts as in use. */
+export const isLevelRemoved = (n: number | string | null | undefined): boolean => known.get(Number(n))?.active === false;
+/** Settings order: the level's sort_order, then its number; a level the academy does not know (any more) goes last. */
+export function compareLevels(a: number, b: number): number {
+  const x = known.get(a)?.sort_order, y = known.get(b)?.sort_order;
+  const ox = x == null ? Number.MAX_SAFE_INTEGER : x, oy = y == null ? Number.MAX_SAFE_INTEGER : y;
+  return ox - oy || a - b;
+}
+/** A level's place for a chart that sorts by a number: its sort_order (unknown levels after, before 90), the number breaking ties. */
+export const levelRank = (n: number): number => (known.get(n)?.sort_order ?? 60) + n / 1000;
+/** The numbers in the Settings order (a copy). */
+export const sortLevels = (levels: Iterable<number>): number[] => [...levels].sort(compareLevels);
+/** The levels in use, in the Settings order. Empty before the levels have loaded. */
+export const levelsInUse = (): number[] => sortLevels([...known.values()].filter((l) => l.active !== false).map((l) => Number(l.number ?? l.level_number)));
+/**
+ * The levels a list shows: the levels in use, in the Settings order, then the removed ones a shown record still has (`used`).
+ * `all` = the levels to choose from when the registry has not loaded yet (e.g. the keys of a names map).
+ */
+export function shownLevels(used: Iterable<number | null | undefined> = [], all: Iterable<number> = []): number[] {
+  const keep = new Set<number>();
+  for (const n of [...known.keys(), ...all]) if (Number.isInteger(n) && n > 0 && !isLevelRemoved(n)) keep.add(n);
+  for (const n of used) if (Number.isInteger(n) && (n as number) > 0) keep.add(n as number);
+  const list = [...keep];
+  return [...sortLevels(list.filter((n) => !isLevelRemoved(n))), ...sortLevels(list.filter(isLevelRemoved))];
+}
+/** " (removed)" after a removed level's name in a list about the past (owner 2026-12-22); empty for a level in use. */
+export const removedMark = (n: number | string | null | undefined): string => (isLevelRemoved(n) ? ' (removed)' : '');
 
 export const levelCode = (n: number | string | null | undefined): string => {
   const v = Number(n);

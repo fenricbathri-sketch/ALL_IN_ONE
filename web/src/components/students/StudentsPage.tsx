@@ -22,6 +22,7 @@ import { StudentName } from '../../features/students/StudentPanel';
 import { useBatchTypes } from '../../features/academy/batchTypes';
 import { StudentInsights } from '../../features/students/StudentInsights';
 import { fetchLevelNames } from '../../lib/curriculum';
+import { useLevelsVersion } from '../../lib/useLevels';
 import { engine } from '../../features/schedule/engineApi';
 import { WEEKDAYS } from '../../../shared/academyConfig';
 import { BandTab, Button, PageBand, RefreshButton } from '../ui';
@@ -30,7 +31,7 @@ import { ForceDeleteDialog } from '../../features/forceDelete/ForceDeleteDialog'
 import { forceApi } from '../../features/forceDelete/api';
 import { refreshLiveVersion } from '../../lib/useLiveVersion';
 import { DeletedStudent, DeletedStudents, SoftDeleteDialog, trashApi } from '../../features/students/StudentTrash';
-import { levelLabel, showsLevelNames } from '../../../shared/levels';
+import { compareLevels, levelLabel, removedMark, showsLevelNames } from '../../../shared/levels';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -198,7 +199,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   /** The trash icon: a delete that can be undone; the permanent one only while the database update is missing. */
   const askDelete = (rows: Student[]) => (trash.ready ? setToSoftDelete(rows) : setToDelete(rows));
 
-  const levels = useMemo(() => levelList(levelNames, students.map((s) => s.level)), [levelNames, students]);
+  // the levels in use, in the Settings order, and a removed one only while a student of this tab still has it (marked "(removed)")
+  const levelsNow = useLevelsVersion();
+  const levels = useMemo(() => levelList(levelNames, students.filter((s) => s.status === tab).map((s) => s.level)), [levelNames, students, tab, levelsNow]);
   // the types in use, and a hidden one that (past) students still have
   const typeOptions = useMemo(() => {
     const used = new Set(students.map((s) => types.find(s.batch_type)?.code));
@@ -225,7 +228,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
       sort === 'joined'
         ? b.joining_date.localeCompare(a.joining_date) || a.full_name.localeCompare(b.full_name)
         : sort === 'level'
-          ? a.level - b.level || a.full_name.localeCompare(b.full_name)
+          ? compareLevels(a.level, b.level) || a.full_name.localeCompare(b.full_name)
           : a.full_name.localeCompare(b.full_name)
     );
   }, [students, tab, query, levelFilter, coachFilter, typeFilter, missingOnly, sort, coachById, profile.id, batchNames]);
@@ -321,7 +324,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           </div>
           <select id="students-level-filter" aria-label="Level" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} className={filterSel}>
             <option value="all">All levels</option>
-            {levels.map((l) => <option key={l} value={String(l)}>{levelLabel(l, levelNames[l])}</option>)}
+            {levels.map((l) => <option key={l} value={String(l)}>{levelLabel(l, levelNames[l])}{removedMark(l)}</option>)}
           </select>
           <select id="students-type-filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={filterSel} aria-label="Batch type">
             <option value="all">All batch types</option>

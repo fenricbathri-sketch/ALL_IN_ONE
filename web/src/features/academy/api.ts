@@ -83,15 +83,37 @@ export async function saveAcademyConfig(config: AcademyConfig, version: number, 
 
 export const getSetupState = () => apiFetch<{ setup_done: boolean; can_apply: boolean }>('/api/academy-setup');
 
-/** The end of the setup wizard: the whole configuration, the names of the levels included. */
-export async function saveAcademySetup(config: AcademyConfig, version: number, confirmHash: string | null): Promise<AcademyConfig> {
-  const r = await apiFetch<{ config: AcademyConfig }>('/api/academy-setup', { method: 'POST', body: { config, version, confirm_hash: confirmHash } });
-  cached = r.config;
-  setBatchTypes(r.config.batch_types);
-  applyBasicsOf(r.config);
-  listeners.forEach((l) => l(r.config));
-  return r.config;
+/** A configuration the server answered with: kept for every form, and the levels and batch types every page follows renewed. */
+function adopt(c: AcademyConfig): AcademyConfig {
+  cached = c;
+  setBatchTypes(c.batch_types);
+  applyBasicsOf(c);
+  listeners.forEach((l) => l(c));
+  return c;
 }
+
+/** The end of the setup wizard: the whole configuration, the names of the levels included, and where new student IDs start. */
+export async function saveAcademySetup(config: AcademyConfig, version: number, confirmHash: string | null, idStart?: string | null): Promise<AcademyConfig> {
+  const r = await apiFetch<{ config: AcademyConfig }>('/api/academy-setup', { method: 'POST', body: { config, version, confirm_hash: confirmHash, id_start: idStart || null } });
+  return adopt(r.config);
+}
+
+/** Settings → Levels → Removed levels → Delete: only a removed level nothing ever used (the database checks; audited). */
+export async function deleteLevel(level: number, version: number): Promise<AcademyConfig> {
+  const r = await apiFetch<{ config: AcademyConfig }>(`/api/academy-config/levels/${level}/delete`, { method: 'POST', body: { version } });
+  return adopt(r.config);
+}
+
+/** Settings → Batch types → Delete: a hidden type nothing ever used (the database checks every spelling). */
+export async function deleteBatchType(code: string, version: number): Promise<AcademyConfig> {
+  const r = await apiFetch<{ config: AcademyConfig }>(`/api/academy-config/batch-types/${encodeURIComponent(code)}/delete`, { method: 'POST', body: { version } });
+  return adopt(r.config);
+}
+
+/** Where new student IDs start (CM for Clevermate); IDs already given never change. */
+export const getIdStart = () => apiFetch<{ student_id_start: string }>('/api/academy-config/id-start').then((r) => r.student_id_start);
+export const saveIdStart = (start: string) =>
+  apiFetch<{ student_id_start: string; changed: boolean }>('/api/academy-config/id-start', { method: 'PUT', body: { student_id_start: start } });
 
 export const getConfigVersion = (version: number) => apiFetch<{ config: AcademyConfig }>(`/api/academy-config/versions/${version}`).then((r) => r.config);
 

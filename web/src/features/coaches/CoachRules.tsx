@@ -13,7 +13,7 @@ import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Inpu
 import { AvailabilityEditor, AvailabilitySummary } from '../../components/people/AvailabilityEditor';
 import { ApiError, apiFetch } from '../../lib/api';
 import { displayCoachName } from '../../../shared/names';
-import { levelCode, levelTitle } from '../../../shared/levels';
+import { compareLevels, levelCode, levelTitle } from '../../../shared/levels';
 import { Availability, normalizeAvailability, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
 import { useAcademyConfig } from '../academy/api';
 import { resetCoachCache } from '../schedule/lookups';
@@ -94,7 +94,7 @@ export const CoachRules: React.FC = () => {
                     <div className="text-xs text-fg-muted font-mono">{c.engine_key}{c.is_flex ? ' · flex' : ''}</div>
                   </td>
                   <td className="pr-3">
-                    {c.levels.length ? <div className="flex flex-wrap gap-1">{[...c.levels].sort((a, b) => a.level - b.level).map((l) => <Badge key={l.level} tone={l.rank === 1 ? 'primary' : 'neutral'} title={`${levelTitle(l.level, levelNames[l.level])} · priority ${l.rank}`}>{levelCode(l.level)}</Badge>)}</div> : <span className="text-warning-800 text-xs">No level yet</span>}
+                    {c.levels.length ? <div className="flex flex-wrap gap-1">{[...c.levels].sort((a, b) => compareLevels(a.level, b.level)).map((l) => <Badge key={l.level} tone={l.rank === 1 ? 'primary' : 'neutral'} title={`${levelTitle(l.level, levelNames[l.level])} · priority ${l.rank}`}>{levelCode(l.level)}</Badge>)}</div> : <span className="text-warning-800 text-xs">No level yet</span>}
                   </td>
                   <td className="pr-3 text-xs max-w-xs"><AvailabilitySummary value={Object.values(c.general_availability || {}).some((w: [string, string][]) => w.length > 0) ? c.general_availability : null} /></td>
                   <td className="pr-3 text-xs max-w-xs"><AvailabilitySummary value={Object.values(c.preferred_availability || {}).some((w: [string, string][]) => w.length > 0) ? c.preferred_availability : null} /></td>

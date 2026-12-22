@@ -8,7 +8,7 @@
  */
 
 import { STANDARD_BATCH_TYPES } from './academyConfig';
-import { levelLabel, levelText } from './levels';
+import { levelLabel, levelRank, levelText, removedMark } from './levels';
 
 export type CoachAttStatus = 'PRESENT' | 'ABSENT' | 'PENDING' | 'CANCELLED';
 export type CoachAttSource = 'SCHEDULE_SYNC' | 'STUDENT_INFERRED' | 'ADMIN_VERIFIED';
@@ -312,7 +312,8 @@ export function classDistribution(rows: CoachAttendanceRow[], typeOrder: string[
       return { key: r.class_type_code, label: r.class_type_snapshot || r.class_type_code, order: i < 0 ? 50 : i };
     }),
     byLevel: bucketize(rows, (r) =>
-      r.level_number ? { key: `L${r.level_number}`, label: r.level_snapshot ? levelText(r.level_snapshot) : levelLabel(r.level_number), order: r.level_number }
+      // the Settings order; a level removed since keeps its classes here, marked "(removed)" (owner 2026-12-22)
+      r.level_number ? { key: `L${r.level_number}`, label: `${r.level_snapshot ? levelText(r.level_snapshot) : levelLabel(r.level_number)}${removedMark(r.level_number)}`, order: levelRank(r.level_number) }
                      : { key: 'none', label: r.level_snapshot || 'No level', order: 99 }),
   };
 }

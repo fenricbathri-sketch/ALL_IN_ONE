@@ -11,6 +11,7 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin } from '../core/supabase';
+import { levelsNow } from '../core/config';
 import { academyToday } from '../../shared/zone';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,10 +68,15 @@ export const coachProfileRoutes: RouteDef[] = [
       const month = String(ctx.query.get('month') || academyToday().slice(0, 7));
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
       const admin = getAdmin();
-      const eff = await admin.from('coach_level_priority_effective').select('level, rank, tier_override, effective_tier').eq('profile_id', id).order('level');
-      const levels = eff.error
+      const [eff, lv] = await Promise.all([
+        admin.from('coach_level_priority_effective').select('level, rank, tier_override, effective_tier').eq('profile_id', id).order('level'),
+        levelsNow(),
+      ]);
+      const all: any[] = eff.error
         ? ((await admin.from('coach_level_priority').select('level, rank').eq('profile_id', id).order('level')).data || []).map((x: any) => ({ ...x, tier_override: null, effective_tier: 'NORMAL' }))
         : eff.data || [];
+      // The levels in use, in the Settings order (a removed level's rows stay in the database for Bring back).
+      const levels = all.filter((x) => lv.inUse(x.level)).sort((a, b) => lv.order(a.level, b.level));
       const r = await admin.from('class_sessions')
         .select('id, class_date, start_time, batch_label, batch_type, level, level_name, kind, status, class_session_students(student_id, students(id, student_code, full_name))')
         .eq('coach_id', id).eq('month', month).eq('status', 'scheduled')

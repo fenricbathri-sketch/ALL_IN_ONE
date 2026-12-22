@@ -11,7 +11,7 @@ import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Fiel
 import type { BadgeTone } from '../../components/ui/Badge';
 import { apiFetch } from '../../lib/api';
 import { Curriculum, fetchCurriculum } from '../../lib/curriculum';
-import { levelLabel } from '../../../shared/levels';
+import { levelLabel, removedMark } from '../../../shared/levels';
 
 interface Topic { topic_id: string; name: string; position: number; status: 'done' | 'waiting' | 'continuing' | 'missed' | 'remaining'; done_on: string | null; done_by: string | null; missed_on: string | null }
 interface Mark { id: string; topic_id: string | null; concept: string; level: number; other: boolean; marked_on: string; note: string | null; by: string | null; at: string; undone_at: string | null; undone_by: string | null; undo_reason: string | null }
@@ -201,8 +201,9 @@ export const MarkDialog: React.FC<{ s: Syllabus; studentId: string; activeTopicI
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Level" htmlFor="mark-level">
             <Select id="mark-level" value={String(level)} onChange={(e) => { setLevel(Number(e.target.value)); setTopic(''); }}>
-              {(cur?.levels || [{ level_number: s.current_level, name: s.level_name }]).map((l) => (
-                <option key={l.level_number} value={l.level_number}>{levelLabel(l.level_number, l.name, ' – ')}{l.level_number === s.current_level ? ' (current)' : ''}</option>
+              {/* the levels in use, in the Settings order; a removed level only when it is this student's own (a past student) */}
+              {(cur ? cur.levels.filter((l) => l.active !== false || l.level_number === s.current_level) : [{ level_number: s.current_level, name: s.level_name }]).map((l) => (
+                <option key={l.level_number} value={l.level_number}>{levelLabel(l.level_number, l.name, ' – ')}{removedMark(l.level_number)}{l.level_number === s.current_level ? ' (current)' : ''}</option>
               ))}
             </Select>
           </Field>

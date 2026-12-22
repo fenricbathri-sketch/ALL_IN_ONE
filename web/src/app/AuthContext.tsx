@@ -10,8 +10,12 @@ import { invalidateShared } from '../lib/sharedCache';
 import { resetNavCounts } from './useNavCounts';
 import { DEFAULT_DISPLAY, normalizeDisplay, setDisplay } from '../lib/display';
 import { loadAcademyBasics } from '../features/academy/basics';
+import { loadAcademyConfig } from '../features/academy/api';
+import { useLevelsVersion } from '../lib/useLevels';
 
 export interface AuthState {
+  /** Changes when the academy's levels change (shared/levels.ts), so every page using useAuth is drawn again. */
+  levelsVersion: number;
   authUserId: string | null;
   checkingSession: boolean;
   loadingProfile: boolean;
@@ -126,6 +130,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (authUserId) return loadProfile(authUserId);
   }, ['accounts'], Boolean(authUserId));
 
+  // Settings changed the levels or the curriculum (a level removed, brought back, deleted, renamed or moved): the level lists of
+  // every screen follow, also those already open and after One Refresh (docs/LEVELS_CUSTOMIZABLE_PLAN_2026-12-22.md, point 5).
+  // A coach may not read the whole configuration: the basics (level names, in use, order) are enough there.
+  useLiveVersion(
+    () => (isStaffRole(profile?.role) ? loadAcademyConfig(true).catch(() => loadAcademyBasics()) : loadAcademyBasics()),
+    ['config', 'curriculum'],
+    Boolean(authUserId && profile),
+  );
+
   useEffect(() => {
     // another account (or none): nothing the previous account loaded may be shown again
     invalidateShared();
@@ -153,8 +166,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [authUserId]
   );
 
+  // a change of the levels draws every page again (their lists follow Settings at once, also after One Refresh)
+  const levelsVersion = useLevelsVersion();
   const value = useMemo<AuthState>(
     () => ({
+      levelsVersion,
       authUserId,
       checkingSession,
       loadingProfile,
@@ -176,7 +192,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signOut,
       loginNotice,
     }),
-    [authUserId, checkingSession, loadingProfile, profileError, profile, coachProfile, settings, loadProfile, reloadSettings, signOut, loginNotice]
+    [authUserId, checkingSession, loadingProfile, profileError, profile, coachProfile, settings, loadProfile, reloadSettings, signOut, loginNotice, levelsVersion]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

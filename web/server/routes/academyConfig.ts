@@ -8,6 +8,7 @@ import type { RouteDef } from '../core/router';
 import { getAdmin } from '../core/supabase';
 import { getAcademyConfig } from '../core/config';
 import { applyBasicsOf } from '../../shared/basics';
+import { MAX_LEVEL } from '../../shared/levels';
 
 function asConfig(body: any) {
   const c = body?.config;
@@ -43,9 +44,12 @@ export const academyConfigRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const version = Number(ctx.body?.version);
       if (!Number.isInteger(version) || version < 1) throw new HttpError(400, 'The configuration version is missing.');
+      // The ID start the wizard suggests from the academy's name (sent only when there is one, so an older database still answers).
+      const idStart = typeof ctx.body?.id_start === 'string' && ctx.body.id_start.trim() ? ctx.body.id_start.trim().slice(0, 20) : null;
       const { data, error } = await getAdmin().rpc('academy_setup_apply', {
         p_actor: ctx.actor.id, p: asConfig(ctx.body), p_expected_version: version,
         p_confirm_hash: typeof ctx.body?.confirm_hash === 'string' ? ctx.body.confirm_hash : null,
+        ...(idStart ? { p_id_start: idStart } : {}),
       });
       if (error) {
         if ((error as any).code === '42501') throw new HttpError(403, 'Super Admins only.', 'forbidden');
@@ -159,6 +163,88 @@ export const academyConfigRoutes: RouteDef[] = [
         .order('sort_order');
       if (error) throw new HttpError(500, 'Could not load the engine rules.');
       return ok({ success: true, rules: data || [] });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/academy-config/levels/:level/delete',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Delete a removed level that nothing ever used (its topics, coach rows and tournament target go with it; audited)',
+    handler: async (ctx) => {
+      const level = Number(ctx.params.level);
+      if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) throw new HttpError(400, 'Choose a level.');
+      const version = ctx.body?.version == null ? null : Number(ctx.body.version);
+      if (version !== null && (!Number.isInteger(version) || version < 1)) throw new HttpError(400, 'The configuration version is missing.');
+      const { data, error } = await getAdmin().rpc('academy_level_delete', { p_actor: ctx.actor.id, p_level: level, p_expected_version: version });
+      if (error) {
+        if ((error as any).code === '42501') throw new HttpError(403, 'Admins only.', 'forbidden');
+        console.error('[academy-config] level delete failed:', error.message);
+        throw new HttpError(500, 'Could not delete the level.');
+      }
+      const r = data as any;
+      if (!r?.ok) return refused(r);
+      // As after a save: the level names and the order every answer follows are renewed at once.
+      const { engine_rules: _behindThePin, ...config } = r.config;
+      applyBasicsOf(config);
+      return ok({ success: true, version: r.version, config });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/academy-config/batch-types/:code/delete',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Delete a hidden batch type that nothing ever used, under any of its spellings (audited with the whole row)',
+    handler: async (ctx) => {
+      const code = String(ctx.params.code ?? '').trim().toUpperCase();
+      if (!/^[A-Z]{1,4}$/.test(code)) throw new HttpError(400, 'Choose a batch type.');
+      const version = ctx.body?.version == null ? null : Number(ctx.body.version);
+      if (version !== null && (!Number.isInteger(version) || version < 1)) throw new HttpError(400, 'The configuration version is missing.');
+      const { data, error } = await getAdmin().rpc('academy_batch_type_delete', { p_actor: ctx.actor.id, p_code: code, p_expected_version: version });
+      if (error) {
+        if ((error as any).code === '42501') throw new HttpError(403, 'Admins only.', 'forbidden');
+        console.error('[academy-config] batch type delete failed:', error.message);
+        throw new HttpError(500, 'Could not delete the batch type.');
+      }
+      const r = data as any;
+      if (!r?.ok) return refused(r);
+      // As after a save: the batch types every answer reads are renewed at once.
+      const { engine_rules: _behindThePin, ...config } = r.config;
+      applyBasicsOf(config);
+      return ok({ success: true, version: r.version, config });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/academy-config/id-start',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Where new student IDs start (the letters before the batch type, e.g. CM in CMG3001)',
+    handler: async () => {
+      const { data, error } = await getAdmin().from('academy_settings').select('student_id_start').eq('id', 1).maybeSingle();
+      if (error) throw new HttpError(500, 'Could not load the ID start.');
+      return ok({ success: true, student_id_start: (data as any)?.student_id_start ?? 'CM' });
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/api/academy-config/id-start',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Change where new student IDs start (IDs already given never change; audited)',
+    handler: async (ctx) => {
+      const start = ctx.body?.student_id_start;
+      if (typeof start !== 'string' || start.length > 20) throw new HttpError(400, 'Send the ID start as "student_id_start".');
+      const { data, error } = await getAdmin().rpc('academy_id_start_save', { p_actor: ctx.actor.id, p_start: start });
+      if (error) {
+        if ((error as any).code === '42501') throw new HttpError(403, 'Admins only.', 'forbidden');
+        console.error('[academy-config] id start save failed:', error.message);
+        throw new HttpError(500, 'Could not save the ID start.');
+      }
+      const r = data as any;
+      if (!r?.ok) return refused(r);
+      return ok({ success: true, changed: !!r.changed, student_id_start: r.student_id_start });
     },
   },
 ];

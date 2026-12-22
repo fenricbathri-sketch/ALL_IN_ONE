@@ -29,13 +29,13 @@ test('a Coach, an Admin and the browser itself cannot use the setup', async () =
   const now = await cfg();
   for (const who of [coach, admin]) await assert.rejects(apply(configFromTemplate(template('blank'), now), now.version, who), /Super Admins only/);
   const rights = await t.service<any>(`select r.rolname from pg_roles r where r.rolname in ('anon', 'authenticated')
-    and (has_function_privilege(r.rolname, 'public.academy_setup_apply(uuid, jsonb, bigint, text)', 'execute') or has_function_privilege(r.rolname, 'public.academy_setup_state()', 'execute'))`);
+    and (has_function_privilege(r.rolname, 'public.academy_setup_apply(uuid, jsonb, bigint, text, text)', 'execute') or has_function_privilege(r.rolname, 'public.academy_setup_state()', 'execute'))`);
   assert.deepEqual(rights, []);
   assert.equal((await cfg()).version, now.version);
 });
 
 for (const { key } of [...TEMPLATES, TEMPLATES[0]]) {
-  test(`template ${key}: saved as it is, the rest is hidden`, async () => {
+  test(`template ${key}: saved as it is, the levels nothing used are deleted, the rest is hidden`, async () => {
     const before = await cfg();
     const wanted = template(key);
     const r = await apply(configFromTemplate(wanted, before), before.version);
@@ -48,7 +48,8 @@ for (const { key } of [...TEMPLATES, TEMPLATES[0]]) {
     assert.deepEqual(now.scheduling, wanted.scheduling);
     assert.deepEqual(now.timetable, wanted.timetable);
     assert.deepEqual(now.levels.filter((l) => l.active), wanted.levels);
-    assert.deepEqual(now.levels.map((l) => l.number).sort((a, b) => a - b), before.levels.map((l) => l.number).sort((a, b) => a - b), 'no level is removed');
+    // owner 2026-12-22: a level the academy does not keep and that nothing used is deleted, so the next new one takes the next number
+    assert.deepEqual(now.levels.filter((l) => !l.active), [], 'the levels nothing used are deleted');
     assert.deepEqual(now.batch_types.filter((b) => b.active).map((b) => [b.code, b.name, b.min_size, b.max_size, b.one_on_one]),
       wanted.batch_types.map((b) => [b.code, b.name, b.min_size, b.max_size, b.one_on_one]));
     for (const b of before.batch_types) assert.equal(now.batch_types.find((x) => x.code === b.code)?.engine_code, b.engine_code);
@@ -77,7 +78,7 @@ test('the new names are audited and in the curriculum history; a refused setup r
   assert.equal((await names())[0], 'Beginner');
   const [audit] = await t.service<any>(`select actor_user_id, metadata from public.audit_logs where action = 'curriculum.level_renamed' order by id desc limit 1`);
   assert.deepEqual([audit.actor_user_id, audit.metadata.from, audit.metadata.to], [owner, old[0], 'Beginner']);
-  const [version] = await t.service<any>(`select action, changed_by from public.curriculum_versions order by version desc limit 1`);
+  const [version] = await t.service<any>(`select action, changed_by from public.curriculum_versions where action = 'level_renamed' order by version desc limit 1`);
   assert.deepEqual([version.action, version.changed_by], ['level_renamed', owner]);
 });
 

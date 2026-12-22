@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Wand2 } from 'lucide-react';
-import { Alert, Button, Card, CardHeader, PageHeader, Spinner, Tabs } from '../components/ui';
+import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Spinner, Tabs } from '../components/ui';
 import { ApiError } from '../lib/api';
 import { AcademyConfig, batchSizeText, openingText, WEEKDAYS_SHORT } from '../../shared/academyConfig';
 import { configFromTemplate, TEMPLATES } from '../../shared/academyTemplates';
@@ -21,6 +21,8 @@ import { Choice } from '../features/settings/academySetup/parts';
 import { CoachRulesCard, QuotaCard, TimetableCard } from '../features/settings/academySetup/RulesCards';
 import { TournamentsCard } from '../features/settings/academySetup/TournamentsCard';
 import { setUpLater } from '../features/setup/SetupFirst';
+import { useAuth } from '../app/AuthContext';
+import { cleanIdStart, suggestIdStart } from '../../shared/studentIds';
 
 type Step = 'template' | 'levels' | 'types' | 'hours' | 'coaches' | 'classes' | 'tournaments' | 'finish';
 const STEPS: [Step, string][] = [['template', 'Template'], ['levels', 'Levels'], ['types', 'Batch types'], ['hours', 'Opening hours'], ['coaches', 'Coach rules'],
@@ -28,7 +30,7 @@ const STEPS: [Step, string][] = [['template', 'Template'], ['levels', 'Levels'],
 /** The step that shows a setting, by the first word of its key. */
 const STEP_OF: Record<string, Step> = {
   levels: 'levels', batch_types: 'types', basics: 'hours', windows: 'hours', hours: 'hours', morning: 'hours', class_minutes: 'hours', slot_step_minutes: 'hours',
-  coach_rules: 'coaches', scheduling: 'classes', timetable: 'classes', tournaments: 'tournaments',
+  coach_rules: 'coaches', scheduling: 'classes', timetable: 'classes', tournaments: 'tournaments', student_id_start: 'types',
 };
 const stepOf = (key: string): Step => (key === 'basics.level_display' ? 'levels' : STEP_OF[key.split('.')[0]] ?? 'finish');
 const STYLES = { build: 'The engine builds each month', follow: 'Your own timetable repeats', mixed: 'Your timetable repeats and the engine adds what is missing' };
@@ -42,6 +44,10 @@ export const SetupPage: React.FC = () => (
 
 const Wizard: React.FC = () => {
   const navigate = useNavigate();
+  const { settings } = useAuth();
+  /** Where new student IDs start: the initials of the academy's name until the admin types another (owner 2026-12-22). */
+  const [idStart, setIdStart] = useState<string | null>(null);
+  const idStartNow = idStart ?? suggestIdStart(settings?.academy_name);
   const [config, setConfig] = useState<AcademyConfig | null>(null);
   const [state, setState] = useState<{ setup_done: boolean; can_apply: boolean } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -103,7 +109,7 @@ const Wizard: React.FC = () => {
     setErrors({});
     const grand = draft.tournaments.grand;
     try {
-      await saveAcademySetup({ ...draft, tournaments: { ...draft.tournaments, grand: { ...grand, groups: grand.groups.filter((g) => g.length) } } }, config.version, hash);
+      await saveAcademySetup({ ...draft, tournaments: { ...draft.tournaments, grand: { ...grand, groups: grand.groups.filter((g) => g.length) } } }, config.version, hash, cleanIdStart(idStartNow));
       setDone(true);
     } catch (e: any) {
       setConfirm(null);
@@ -150,13 +156,22 @@ const Wizard: React.FC = () => {
           {draft && <p className="mt-2 text-xs text-fg-muted">Choosing another template replaces what you changed in the next steps.</p>}
         </Card>
       )}
-      {card && step === 'levels' && <LevelsCard {...card} saved={config.levels.map((l) => l.number)} />}
-      {card && step === 'types' && <BatchTypesCard {...card} saved={config.batch_types.map((b) => b.code)} />}
+      {card && step === 'levels' && <LevelsCard {...card} saved={config.levels} />}
+      {card && step === 'types' && (
+        <Card>
+          <CardHeader title="Student IDs" subtitle="The letters every new student ID starts with, before the batch type. Taken from the academy's name; you can change it later in Settings." />
+          <Field label="ID start" htmlFor="setup-id-start" className="w-48" error={errors.student_id_start || (idStartNow && !cleanIdStart(idStartNow) ? 'Use 1 to 8 letters (A–Z) or digits.' : null)}
+            hint={cleanIdStart(idStartNow) ? `For example ${cleanIdStart(idStartNow)}${draft!.batch_types.find((b) => b.active !== false)?.code ?? ''}3001` : 'Empty keeps the start the academy has now.'}>
+            <Input id="setup-id-start" value={idStartNow} maxLength={8} placeholder="Enter letters, e.g. AB" onChange={(e) => setIdStart(e.target.value.toUpperCase())} />
+          </Field>
+        </Card>
+      )}
+      {card && step === 'types' && <BatchTypesCard {...card} saved={config.batch_types.map((b) => b.code)} idStart={cleanIdStart(idStartNow) ?? undefined} />}
       {card && step === 'hours' && <HoursCard {...card} />}
       {card && step === 'coaches' && <CoachRulesCard {...card} />}
       {card && step === 'classes' && <><QuotaCard {...card} /><TimetableCard {...card} /></>}
       {card && step === 'tournaments' && <TournamentsCard {...card} />}
-      {draft && step === 'finish' && <Summary draft={draft} />}
+      {draft && step === 'finish' && <Summary draft={draft} idStart={cleanIdStart(idStartNow)} />}
 
       {msg && (
         <Alert tone="danger">
@@ -189,10 +204,11 @@ const Wizard: React.FC = () => {
   );
 };
 
-const Summary: React.FC<{ draft: AcademyConfig }> = ({ draft }) => {
+const Summary: React.FC<{ draft: AcademyConfig; idStart: string | null }> = ({ draft, idStart }) => {
   const c = draft.coach_rules;
   const t = draft.tournaments;
   const rows: [string, React.ReactNode][] = [
+    ...(idStart ? [['Student IDs start with', idStart] as [string, React.ReactNode]] : []),
     ['Levels', [...draft.levels].filter((l) => l.active).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.name).join(', ')],
     ['Batch types', draft.batch_types.filter((b) => b.active !== false).map((b) => `${b.name} (${batchSizeText(b)})`).join(', ')],
     ['Opening hours', <ul>{WEEKDAYS_SHORT.map((d, i) => <li key={d}>{d}: {openingText(draft, i) || 'day off'}</li>)}</ul>],

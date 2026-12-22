@@ -6,6 +6,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { queueResync } from '../core/resync';
 import { getAdmin, rpc } from '../core/supabase';
+import { levelsNow } from '../core/config';
 import { academyToday, monthsFrom } from './studentLifecycle';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -129,9 +130,10 @@ export const peopleRoutes: RouteDef[] = [
     summary: 'Coach scheduling rules (availability, limits, levels and priority) for every coach account',
     handler: async () => {
       const admin = getAdmin();
-      const [rules, prio] = await Promise.all([
+      const [rules, prio, lv] = await Promise.all([
         admin.from('coach_scheduling').select('*'),
         admin.from('coach_level_priority').select('level, profile_id, rank').order('level').order('rank'),
+        levelsNow(),
       ]);
       if (rules.error || prio.error) throw new HttpError(500, 'Could not load the coach rules.');
       const ids = (rules.data || []).map((r: any) => r.profile_id);
@@ -155,7 +157,9 @@ export const peopleRoutes: RouteDef[] = [
           fide_blitz_id: p.fide_blitz_id ?? null,
           fide_blitz: p.fide_blitz ?? null,
           active: p.account_status === 'active' && cp?.coach_status === 'active',
-          levels: (prio.data || []).filter((x: any) => x.profile_id === r.profile_id).map((x: any) => ({ level: x.level, rank: x.rank })),
+          // Only the levels in use, in the Settings order: a removed level's rows stay (Bring back), Edit coach never sees them.
+          levels: (prio.data || []).filter((x: any) => x.profile_id === r.profile_id && lv.inUse(x.level)).sort((a: any, b: any) => lv.order(a.level, b.level))
+            .map((x: any) => ({ level: x.level, rank: x.rank })),
         };
       });
       return ok({ success: true, coaches, priority: prio.data || [] });

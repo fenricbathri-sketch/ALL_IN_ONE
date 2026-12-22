@@ -7,7 +7,7 @@ export async function loadAcademyBasics(): Promise<void> {
     const supabase = getSupabase()!;
     const [settings, levels] = await Promise.all([
       supabase.from('academy_settings').select('timezone, week_starts_on, level_display, tournaments_enabled, setup_done').limit(1).maybeSingle(),
-      supabase.from('curriculum_levels').select('level_number, name, short_code'),
+      supabase.from('curriculum_levels').select('level_number, name, short_code, active, sort_order'),
     ]);
     applyBasics(settings.data, levels.data);
   } catch {

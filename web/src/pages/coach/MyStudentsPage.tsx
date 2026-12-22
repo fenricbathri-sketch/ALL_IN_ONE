@@ -9,7 +9,7 @@ import { StudentName } from '../../features/students/StudentPanel';
 import { BarChart, C, ChartCard, SegmentedBar, slot } from '../../components/charts';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { didNotArrive } from '../../lib/reads';
-import { levelCode, levelLabel } from '../../../shared/levels';
+import { levelCode, levelLabel, removedMark, shownLevels } from '../../../shared/levels';
 
 /** Coach: my students — level, quota remaining this month, last class. No contacts, fees or records. */
 export const MyStudentsPage: React.FC = () => {
@@ -82,15 +82,16 @@ export const MyStudentsPage: React.FC = () => {
 
 /** My students by level, and where their month's quota stands. */
 const MyStudentCharts: React.FC<{ rows: QuotaRow[] }> = ({ rows }) => {
-  const levels: number[] = Array.from(new Set<number>(rows.map((r) => r.level))).sort((a, b) => a - b);
+  // every level in use, in the Settings order (also with 0 students), and a removed one only while a student here has it
+  const levels: number[] = shownLevels(rows.map((r) => r.level));
   const withQuota = rows.filter((r) => r.quota !== null);
   const over = withQuota.filter((r) => r.over_quota).length;
   const low = withQuota.filter((r) => !r.over_quota && (r.remaining ?? 0) <= 2).length;
   return (
     <div className="grid md:grid-cols-5 gap-4 mb-4">
       <ChartCard className="md:col-span-3" title="Students by level" subtitle={`${rows.length} students`} live={['attendance', 'schedule']}
-        table={{ columns: ['Level', 'Students'], rows: levels.map((l) => [levelLabel(l), rows.filter((r) => r.level === l).length]) }}>
-        <BarChart height={160} ariaLabel="My students by level" data={levels.map((l) => ({ label: levelCode(l), hint: levelLabel(l), values: [rows.filter((r) => r.level === l).length] }))}
+        table={{ columns: ['Level', 'Students'], rows: levels.map((l) => [`${levelLabel(l)}${removedMark(l)}`, rows.filter((r) => r.level === l).length]) }}>
+        <BarChart height={160} ariaLabel="My students by level" data={levels.map((l) => ({ label: `${levelCode(l)}${removedMark(l)}`, hint: `${levelLabel(l)}${removedMark(l)}`, values: [rows.filter((r) => r.level === l).length] }))}
           series={[{ key: 'n', label: 'Students', color: C.accent }]} />
       </ChartCard>
       <ChartCard className="md:col-span-2" title="Quota this month" subtitle={`${withQuota.length} with a quota`} live={['attendance']}

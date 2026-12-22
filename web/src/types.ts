@@ -1,3 +1,5 @@
+import { shownLevels } from '../shared/levels';
+
 export type BatchType = 'general' | 'demo';
 export type ClassStatus = 'scheduled' | 'completed' | 'cancelled';
 
@@ -218,6 +220,9 @@ export interface CoachDirectoryEntry {
   active: boolean;
 }
 
-/** The academy's levels (Settings → curriculum levels), by number, with those the shown students have (also before the names have loaded). */
-export const levelList = (names: Record<number, string> | null | undefined, used: number[] = []): number[] =>
-  [...new Set([...Object.keys(names || {}).map(Number), ...used])].filter((n) => Number.isInteger(n)).sort((a, b) => a - b);
+/**
+ * The levels a list shows (shared/levels.ts shownLevels): the academy's levels in use, in the Settings order, then a removed level
+ * only while a shown student still has it (also before the names have loaded).
+ */
+export const levelList = (names: Record<number, string> | null | undefined, used: (number | null | undefined)[] = []): number[] =>
+  shownLevels(used, Object.keys(names || {}).map(Number));

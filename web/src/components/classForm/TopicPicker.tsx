@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, PenLine, X, Check, Plus, RefreshCw } from 'lucide-react';
-import { topicLabel, type ClassTopic, type Curriculum } from '../../lib/curriculum';
+import { inUseLevels, topicLabel, type ClassTopic, type Curriculum } from '../../lib/curriculum';
 import { levelCode, levelLabel } from '../../../shared/levels';
 
 interface Props {
@@ -30,14 +30,21 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
   const [otherLevel, setOtherLevel] = useState<number | null>(null);
   const otherTopic = (n: number | null) =>
     n === null ? undefined : curriculum?.levels.find((l) => l.level_number === n)?.topics.find((t) => t.is_other);
-  const hasOther = Boolean(curriculum?.levels.some((l) => l.topics.some((t) => t.is_other)));
-  const otherLevelNow = otherLevel ?? suggestedLevel ?? level ?? curriculum?.levels[0]?.level_number ?? null;
+  // The levels to pick from: those in use, in the Settings order (a removed level is hidden; its topics keep their names).
+  const shown = useMemo(() => inUseLevels(curriculum), [curriculum]);
+  const inUse = (n: number | null | undefined) => n != null && shown.some((l) => l.level_number === n);
+  const hasOther = shown.some((l) => l.topics.some((t) => t.is_other));
+  const otherLevelNow = otherLevel ?? (inUse(suggestedLevel) ? suggestedLevel : null) ?? (inUse(level) ? level : null) ?? shown[0]?.level_number ?? null;
 
+  // Only as a starting point, once per suggested level (the coach can pick another level or none): also when the curriculum arrives
+  // after the form opened, since a removed level is never preselected.
+  const suggested = useRef<number | null>(null);
   useEffect(() => {
-    if (suggestedLevel && level === null && !query) setLevel(suggestedLevel);
-    // only as a starting point; the coach can pick another level
+    if (!suggestedLevel || suggested.current === suggestedLevel || !inUse(suggestedLevel)) return;
+    suggested.current = suggestedLevel;
+    if (level === null && !query) setLevel(suggestedLevel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggestedLevel]);
+  }, [suggestedLevel, shown.length]);
 
   const selectedIds = useMemo(
     () => new Set(value.filter((t) => t.kind === 'curriculum' && t.topic_id).map((t) => (t as any).topic_id as string)),
@@ -49,7 +56,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
     const q = norm(query);
     const words = q.split(' ').filter(Boolean);
     const rows: { id: string; name: string; level_number: number; level_name: string }[] = [];
-    for (const l of curriculum.levels) {
+    for (const l of shown) {
       if (!q && level !== l.level_number) continue;
       const levelText = norm(`level ${l.level_number} ${l.name}`);
       for (const t of l.topics) {
@@ -62,7 +69,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
       }
     }
     return rows.slice(0, 60);
-  }, [curriculum, query, level]);
+  }, [curriculum, shown, query, level]);
 
   const toggle = (r: { id: string; name: string; level_number: number; level_name: string }) => {
     if (selectedIds.has(r.id)) {
@@ -146,7 +153,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                   />
                 </div>
                 <div className="mt-2 flex gap-1 overflow-x-auto pb-0.5" role="tablist" aria-label="Levels">
-                  {curriculum.levels.map((l) => (
+                  {shown.map((l) => (
                     <button
                       key={l.level_number}
                       type="button"
@@ -162,7 +169,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                           : 'bg-surface border-neutral-200 text-neutral-600 hover:border-primary-400'
                       }`}
                     >
-                      L{l.level_number}
+                      {levelCode(l.level_number)}
                     </button>
                   ))}
                 </div>
@@ -210,7 +217,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
         <div className="mt-2 rounded-md border border-neutral-200 bg-surface p-2">
           {hasOther && curriculum && (
             <div className="mb-2 flex gap-1 overflow-x-auto pb-0.5" role="radiogroup" aria-label="Level of this Other">
-              {curriculum.levels.map((l) => (
+              {shown.map((l) => (
                 <button
                   key={l.level_number}
                   type="button"
@@ -223,7 +230,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                     otherLevelNow === l.level_number ? 'bg-warning-600 border-warning-600 text-on-warning' : 'bg-surface border-neutral-200 text-neutral-600 hover:border-warning-400'
                   }`}
                 >
-                  L{l.level_number}
+                  {levelCode(l.level_number)}
                 </button>
               ))}
             </div>

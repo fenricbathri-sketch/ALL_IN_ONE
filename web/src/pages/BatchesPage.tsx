@@ -25,7 +25,7 @@ import { CoachName } from '../features/coaches/CoachPanel';
 import { WEEKDAYS } from '../../shared/academyConfig';
 import { StudentName, StudentNames } from '../features/students/StudentPanel';
 import { zoned } from '../../shared/zone';
-import { levelLabel, levelText } from '../../shared/levels';
+import { compareLevels, levelLabel, levelNumber, levelText } from '../../shared/levels';
 
 interface Batch {
   batch_id: string;
@@ -103,7 +103,9 @@ export const BatchesPage: React.FC = () => {
           const capTotal = batches.reduce((n, b) => n + maxOf(b), 0);
           const typeCodes = [...new Set(batches.map((b) => b.batch_type))];
           const typeParts = typeCodes.map((code, i) => ({ key: code, label: cap(code)?.name || code, value: batches.filter((b) => b.batch_type === code).length, color: slot(i) }));
-          const levels = [...new Set(batches.map((b) => b.level))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+          // in the Settings order (a text the engine wrote without a number goes last)
+          const levels = [...new Set(batches.map((b) => b.level))].sort((a, b) =>
+            compareLevels(levelNumber(a) ?? 999, levelNumber(b) ?? 999) || a.localeCompare(b, undefined, { numeric: true }));
           const levelRows = levels.map((l) => {
             const bs = batches.filter((b) => b.level === l);
             const used = bs.reduce((n, b) => n + (b.student_ids || []).length, 0);

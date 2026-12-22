@@ -8,7 +8,7 @@ import {
 import { UserProfile, isStaffRole } from '../../types';
 import {
   Curriculum, CurriculumConflictError, CurriculumLevel, CurriculumTopic,
-  addTopic, deleteTopic, editTopic, fetchCurriculum, renameLevel, reorderTopics,
+  addTopic, deleteTopic, editTopic, fetchCurriculum, inUseLevels, renameLevel, reorderTopics,
 } from '../../lib/curriculum';
 import { useFlash } from '../../lib/useFlash';
 import { ModalShell } from '../admin/AccountModals';
@@ -254,7 +254,8 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
     setError('');
     try {
       const next = await fetchCurriculum();
-      setCur(next);
+      // Only the levels in use, in the Settings order (owner 2026-12-22): a removed level is not shown, counted or searched here.
+      setCur({ ...next, levels: inUseLevels(next) });
       setLocalOrder({});
     } catch (err: any) {
       setError(err.message);
@@ -269,7 +270,8 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
 
   // Keep every screen on the latest published version: the shared refresh check reports a new curriculum version
   // (it used to run its own 30 s check). Not while this screen is in the middle of its own change.
-  useLiveVersion(() => (quietRef.current ? undefined : load(true)), ['curriculum']);
+  // also on a configuration change: a level removed or brought back in Settings leaves or joins this page at once
+  useLiveVersion(() => (quietRef.current ? undefined : load(true)), ['curriculum', 'config']);
 
   const orderOf = (l: CurriculumLevel) => localOrder[l.level_number] ?? l.topics.filter((t) => !t.is_other).map((t) => t.id);
 

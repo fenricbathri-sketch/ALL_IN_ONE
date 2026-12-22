@@ -49,12 +49,12 @@ test('the check does the same work and saves nothing', async () => {
 
 test('one person that cannot be saved stops everything, and says who', async () => {
   const p = plan();
-  p.people.push(student('s9', 'No Type Demo', { batch_type: null }), student('s8', 'Same Id Demo', { id: 'DEMO01' }));
+  p.people.push(student('s9', 'No Type Demo', { batch_type: null }), student('s8', 'Bad Id Demo', { id: 'DEMO/01' }));
   const r = await save(p);
   assert.equal(r.clean, false);
   assert.deepEqual(r.errors.map((e: any) => e.key), ['s9', 's8']);
   assert.match(r.errors[0].text, /batch type is missing/);
-  assert.match(r.errors[1].text, /already used/);
+  assert.match(r.errors[1].text, /an ID only letters/);
   assert.equal(await one(`select count(*)::int from public.students where full_name = 'Arun Demo'`), 0);
 });
 
@@ -63,8 +63,9 @@ test('Save: person, private birthday, levels at the end of the list, one audit r
   const r = await save(plan());
   assert.equal(r.clean, true);
   imp = r.import_id;
-  const [s] = await t.service(`select s.student_code, s.monthly_classes, s.availability, s.joining_date::text jd, c.date_of_birth::text dob from public.students s join public.student_contacts c on c.student_id = s.id where s.full_name = 'Arun Demo'`);
-  assert.deepEqual([s.student_code, s.monthly_classes, s.jd, s.dob], ['DEMO01', 4, '2026-03-01', '2015-02-03']);
+  // a new student gets the academy's own ID; the file's ID is kept as an old ID (owner 2026-12-22)
+  const [s] = await t.service(`select s.student_code, s.previous_codes, s.monthly_classes, s.availability, s.joining_date::text jd, c.date_of_birth::text dob from public.students s join public.student_contacts c on c.student_id = s.id where s.full_name = 'Arun Demo'`);
+  assert.deepEqual([s.student_code, s.previous_codes, s.monthly_classes, s.jd, s.dob], ['CMG2001', ['DEMO01'], 4, '2026-03-01', '2015-02-03']);
   assert.deepEqual(s.availability['0'], [['17:00', '20:00']]);
   assert.equal(await one(`select count(*)::int from public.coach_level_priority where profile_id = $1 and level in (2, 4)`, [coach]), 2);
   assert.equal(await one(`select count(*)::int from public.audit_logs where action = 'excel_start.saved'`), 1);
@@ -79,7 +80,7 @@ test('Save: person, private birthday, levels at the end of the list, one audit r
 
 test('the classes that are clear go first; an answered card releases the rest; an answer counts once', async () => {
   const a = await ready(imp);
-  assert.deepEqual(a.seats.map((x: any) => [x.n, x.student_id, x.date]), [[1, 'DEMO01', '2026-03-04']]);
+  assert.deepEqual(a.seats.map((x: any) => [x.n, x.student_id, x.date]), [[1, 'CMG2001', '2026-03-04']]);
   assert.equal(a.seats[0].coach, await one(`select engine_key from public.coach_scheduling where profile_id = $1`, [coach]));
   assert.equal((await one(`select public.excel_seats_placed($1, $2, '{1}')`, [admin, imp])).left, 2);
   const q = (await list()).questions[0].id;

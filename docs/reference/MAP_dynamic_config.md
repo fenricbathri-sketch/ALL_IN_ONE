@@ -174,6 +174,45 @@ The zone is in `engine/clock.py` (`set_zone`, step 7a); nothing else may ask for
 `schedule.built`. Since step 1 it has `config_version`. Shown by `BuildSummaryCard` (`MonthPlans.tsx`, `today/ScheduleCard.tsx`); engine v2's answer is in
 `web/server/routes/enginePrefs.ts:42` `applyResult`.
 
+### Removed levels: what was checked (sweep 2026-12-22, `docs/LEVELS_CUSTOMIZABLE_PLAN_2026-12-22.md`)
+
+Rule: a list shows the levels in use in the Settings order, plus a removed level only while a shown record has it ("(removed)");
+a name look-up keeps every level.
+
+**Database** (newest bodies; migration `20261231245000_custom_levels.sql` changed the first five):
+- changed: `student_progress` (next / previous level in use by `sort_order`), `tournament_targets_get` / `_save` (in use only),
+  `students_before_write` (nobody new or coming back onto a removed level), `scheduler.students_view_write` (removed = unresolved),
+  `next_clevermate_id` (ID start), `excel_student` (new ID, file ID kept as an old ID), `academy_setup_apply` (ID start, erases unused
+  removed levels), new `academy_level_delete`, `level_used_by`, `level_erase`, `academy_id_start_save`.
+- checked, no change (look-ups of one person or one record): `syllabus_json`, `student_header_json`, `student_timeline_json`,
+  `people_search` (coach by level), `excel_who` / `excel_people` (the web marks removed levels), `tournament_age_roster`,
+  `level_from_name`, `fees_year_grid`, `academy_config_impact` (already blocks removing a level with current students),
+  `coach_level_priority_effective` and `scheduler.coaches` (filtered by the web server and the engine).
+- `cfg_read_levels` / `academy_config_json` give the levels in `sort_order`, so every form built from the configuration follows it.
+
+**Web and server:**
+- `shared/levels.ts`: `rememberLevels`, `isLevelRemoved`, `compareLevels`, `sortLevels`, `levelRank`, `levelsInUse`, `shownLevels`,
+  `removedMark`; `src/types.ts` `levelList`; `src/lib/curriculum.ts` `inUseLevels` (both fetchers read `active`, `sort_order`).
+- Lists that follow it: Students page level filter and sort (per tab), Students by level chart, Curriculum page (counts, chart,
+  cards, search), topic picker (class form, Finish class, batch form), "Mark as learned", Batches page level rows, the coach's
+  "My students by level" (a bar per level in use, also 0), Age groups filter, Coach attendance "By level", Excel "Who is who",
+  Coach drawer, Coach rules badges, Coach attendance "Teaches …", Edit coach, Action Center trainer finder, Coach priority page.
+- Server: `levelsNow()` (`server/core/config.ts`) for `/api/coaches/scheduling` and `/api/coaches/:id/classes`; `/api/coach-priority`
+  in `sort_order`; Delete and ID start routes in `server/routes/academyConfig.ts`.
+- Refresh: `AuthContext` reloads the levels on a `config` or `curriculum` change and on One Refresh.
+
+**Engine:** a removed level is not in `level_groups` and keeps its place (`clevermate_config.py`); `engine_v2/forecast.py` gives it
+no share of the expected joins (`levels_in_use`); coach rules naming a deleted level match nobody (`tests/test_custom_levels.py`).
+
+**Deleting a batch type (2026-12-22, same migration):** `public.academy_batch_type_delete(p_actor, p_code, p_expected_version)`;
+`app_private.batch_type_spellings` (code, engine code, name, other spellings: every word means one type only) and
+`app_private.batch_type_used_by` look in `students` (any status), `class_sessions`, `scheduler.batches`, `student_id_counters`,
+`compensation_requests`, `coach_attendance_records.class_type_code`, `class_handovers`, `tournaments.batch_types`. It strips
+`academy_slot_windows.batch_types` and `academy_settings.tournament_batch_types` (a window only for the type blocks). Route
+`POST /api/academy-config/batch-types/:code/delete`; screen `BatchTypesCard` + `AcademyConfigSettings.doSave` (`typesToDelete`).
+Test: `web/scripts/db/customLevels.test.ts` "Batch type Delete" (also: a Settings save right after works). A new type must have
+engine code = code; the code `T` is kept for something else.
+
 ## 5. Tests that depend on the configuration
 
 | Test | What it expects |
