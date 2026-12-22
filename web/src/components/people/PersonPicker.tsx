@@ -60,7 +60,7 @@ function describe(p: PersonOption): string {
 
 export const PersonPicker: React.FC<SingleProps | MultiProps> = (props) => {
   const { kind, placeholder, level, coach, status = 'current', exclude, disabled, invalid } = props;
-  const ids = useMemo(() => (props.multiple ? props.value : props.value ? [props.value] : []), [props.multiple, props.value]);
+  const ids = useMemo(() => (props.multiple === true ? props.value : props.value ? [props.value] : []), [props.multiple, props.value]);
   const [selected, setSelected] = useState<PersonOption[]>(() => ids.map((i) => cache.get(i)).filter(Boolean) as PersonOption[]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -115,7 +115,7 @@ export const PersonPicker: React.FC<SingleProps | MultiProps> = (props) => {
   }, []);
 
   const choose = (p: PersonOption) => {
-    if (props.multiple) {
+    if (props.multiple === true) {
       const next = [...selected, p];
       props.onChange(next.map((x) => x.id), next);
       setQ('');
@@ -127,7 +127,7 @@ export const PersonPicker: React.FC<SingleProps | MultiProps> = (props) => {
     }
   };
   const remove = (id: string) => {
-    if (props.multiple) {
+    if (props.multiple === true) {
       const next = selected.filter((x) => x.id !== id);
       props.onChange(next.map((x) => x.id), next);
     } else props.onChange(null, null);

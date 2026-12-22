@@ -174,7 +174,7 @@ const ContactsBody: React.FC = () => {
           <Skeleton lines={8} />
         </Card>
       ) : (
-        <Table columns={columns} rows={shown} rowKey={(r) => r.id} onRowClick={setEditing} initialSort={{ key: 'name', dir: 'asc' }} empty={<Card><EmptyState title="Nobody matches" /></Card>} />
+        <Table<Row> columns={columns} rows={shown} rowKey={(r) => r.id} onRowClick={setEditing} initialSort={{ key: 'name', dir: 'asc' }} empty={<Card><EmptyState title="Nobody matches" /></Card>} />
       )}
       {editing && (
         <ContactForm

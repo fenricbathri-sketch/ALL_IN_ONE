@@ -319,7 +319,7 @@ export function classDistribution(rows: CoachAttendanceRow[], typeOrder: string[
 
 /** Drawer tabs (brief 1.5): which rows each tab shows. */
 export type DrawerTab = 'all' | 'present' | 'absent' | 'pending' | 'extra' | 'cancelled';
-export function drawerFilter(rows: CoachAttendanceRow[], tab: DrawerTab): CoachAttendanceRow[] {
+export function drawerFilter<T extends CoachAttendanceRow>(rows: T[], tab: DrawerTab): T[] {
   switch (tab) {
     case 'present': return rows.filter((r) => r.status === 'PRESENT');
     case 'absent': return rows.filter((r) => r.status === 'ABSENT');

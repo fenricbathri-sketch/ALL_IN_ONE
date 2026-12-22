@@ -44,7 +44,7 @@ export const FideHistoryCard: React.FC<{ studentId: string; current: FideRecord 
         })}
       </div>
       {err ? <p className="text-sm text-danger-700">{err}</p> : rows === null ? <Skeleton lines={3} /> : rows.length === 0 ? (
-        <EmptyState compact title="No FIDE history yet" description="Ratings typed at registration and FIDE tournament records appear here." />
+        <EmptyState compact title="No FIDE history yet" message="Ratings typed at registration and FIDE tournament records appear here." />
       ) : (
         <div className="space-y-3">
           <RatingLine rows={rows} />

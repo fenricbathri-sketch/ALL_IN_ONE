@@ -96,7 +96,11 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
             />
             <button
               id="open-calendar-picker-btn"
-              onClick={() => dateInputRef.current?.showPicker?.() || dateInputRef.current?.focus()}
+              onClick={() => {
+                const input = dateInputRef.current;
+                if (input?.showPicker) input.showPicker();
+                else input?.focus();
+              }}
               className="p-2 rounded-lg bg-surface hover:bg-neutral-50 text-neutral-600 border border-neutral-200 transition-colors cursor-pointer"
               title="Select specific date from calendar"
             >
