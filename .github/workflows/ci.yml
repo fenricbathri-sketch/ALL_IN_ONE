@@ -76,16 +76,49 @@ jobs:
         env:
           RACE_PG_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
 
+  scheduler-kpi:
+    name: Scheduler KPI - recorded Windows baseline
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: scheduler
+    env:
+      PYTHONHASHSEED: '1'
+      SOLVER_WORKERS: '1'
+      KPI_REQUIRE_DETERMINISTIC: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q -p no:cacheprovider -W ignore tests/test_kpi_gate.py
+
   scheduler:
+    needs: scheduler-kpi
     name: Scheduler — pytest (SQLite)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: scheduler
+    env:
+      PYTHONHASHSEED: '1'
+      SOLVER_WORKERS: '1'
+      KPI_REQUIRE_DETERMINISTIC: '1'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
+      # Compare native CP-SAT builds on the same OS. Keep this pinned to the
+      # commit that accepted kpi_baseline.json, never the current PR head.
+      - uses: actions/checkout@v7
+        with:
+          ref: 69f09a44c75a738fb600c453f51645e59c79e13b
+          path: .kpi-reference
+          sparse-checkout: scheduler
+          persist-credentials: false
       - run: python -m pytest -q -p no:cacheprovider -W ignore
+        env:
+          KPI_REFERENCE_DIR: ${{ github.workspace }}/.kpi-reference/scheduler
