@@ -1,8 +1,16 @@
 name: CI
 
+# 2026-12-24: one run for each change. A push to a branch with an open pull request used to run everything twice, and a private repository
+# has a limited number of free minutes a month: when they are gone, every commit is red within seconds (docs/DEPLOYMENT.md, "CI minutes").
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer push to a pull request stops the run of the older one. Every commit on main keeps its own run (a stopped run shows as red).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -10,23 +18,42 @@ permissions:
 jobs:
   secrets:
     name: Secret scan (gitleaks)
-    runs-on: ubuntu-latest
+    # ubuntu-24.04 in every job, not ubuntu-latest: that label moved to Ubuntu 26.04 in October and November 2026 by itself. Move on purpose.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     # On pull requests gitleaks-action lists the PR's commits through the GitHub API, which needs pull-requests: read
     # (without it every PR, Dependabot's included, fails with 403 "Resource not accessible by integration"). Read-only.
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      web: ${{ steps.changed.outputs.web }}
+      engine: ${{ steps.changed.outputs.engine }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Which half has to be tested: a change of documents only needs neither. The halves read a few files of each other (academy templates,
+      # golden configuration, shared test data). Unknown (first push, rewritten history, empty commit) = both.
+      - id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          files=$(git diff --name-only "$BASE...HEAD" 2>/dev/null || true)
+          [ -n "$files" ] || files='.github/'
+          touched() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
+          echo "web=$(touched '^(web/|scheduler/bench/|scheduler/tests/data/|\.github/)')" | tee -a "$GITHUB_OUTPUT"
+          echo "engine=$(touched '^(scheduler/|web/shared/|\.github/)')" | tee -a "$GITHUB_OUTPUT"
       - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   web:
     name: Web — type-check, build, offline security + database tests
-    runs-on: ubuntu-latest
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.web == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: web
@@ -45,7 +72,10 @@ jobs:
 
   concurrency:
     name: Web — simultaneous users on a real PostgreSQL (race test)
-    runs-on: ubuntu-latest
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.web == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     # Owner 2026-12-03: "4 to 5 connections simultaneously, it should work". PGlite has one connection, so the race test needs a
     # real server: approvals, direct entries, withdrawals and reversals fired at once (bursts of 8) must leave exactly one
     # official record and an exact quota. The script refuses any host but localhost and drops its database at the end.
@@ -78,7 +108,10 @@ jobs:
 
   scheduler-kpi:
     name: Scheduler KPI - recorded Windows baseline
+    needs: secrets
+    if: ${{ !cancelled() && needs.secrets.outputs.engine == 'true' }}
     runs-on: windows-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: scheduler
@@ -95,9 +128,11 @@ jobs:
       - run: python -m pytest -q -p no:cacheprovider -W ignore tests/test_kpi_gate.py
 
   scheduler:
-    needs: scheduler-kpi
+    needs: [secrets, scheduler-kpi]
+    if: ${{ !cancelled() && needs.secrets.outputs.engine == 'true' && needs.scheduler-kpi.result == 'success' }}
     name: Scheduler — pytest (SQLite)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: scheduler
@@ -115,7 +150,7 @@ jobs:
       # commit that accepted kpi_baseline.json, never the current PR head.
       - uses: actions/checkout@v7
         with:
-          ref: 69f09a44c75a738fb600c453f51645e59c79e13b
+          ref: 8244aede7e88c70e07d78666e6aacd986185a472
           path: .kpi-reference
           sparse-checkout: scheduler
           persist-credentials: false

@@ -1,3 +1,5 @@
 # False positives only (reviewed 2026-11-18). One fingerprint per line: commit:file:rule:line.
 # A test class code (session_key: CLS_<date>_<coach>_<time>) read as an API key by the generic rule.
 6578b932e22d837311dc559694bd5acf25380207:web/scripts/db/lifecycle.test.ts:generic-api-key:296
+# A made-up service token in the test that strong-looking tokens are accepted (reviewed 2026-12-24).
+3b87b79d3c55fd127bf48e27915119ece188096e:scheduler/tests/test_security.py:generic-api-key:236
