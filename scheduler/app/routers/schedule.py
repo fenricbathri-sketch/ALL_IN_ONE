@@ -12,6 +12,8 @@ from fastapi import APIRouter
 from app.storage.database import data_epoch_db, load_clevermate_config_db, read_only_request
 from app import main as _m
 from app.config import main_batch_type
+from app.engine.effective_schedule_service import get_effective_schedule_shared
+from app.engine.rule_engine import needs_named_reason, past_date
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
 globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__") and k not in ("ACTIVE_DATA", "CURRENT_CONFIG")})
@@ -107,6 +109,24 @@ def engine_students(s_date: date, e_date: date) -> List[StudentModel]:
 
 _UNCHECKED = object()
 
+
+def is_complete_month(s_date: date, e_date: date) -> bool:
+    """SCH-10: one whole calendar month, its first day to its last. Only such a run is the month's plan: it becomes the
+    active baseline, records the month's build mode and starts the month's background comparison."""
+    return s_date.day == 1 and s_date.strftime("%Y-%m") == e_date.strftime("%Y-%m") and (e_date + timedelta(days=1)).day == 1
+
+
+def _set_aside_after_build(month: str) -> Dict[str, Any]:
+    """SCH-09: the clash check after a build, with one quick retry. On failure the plan stays saved and the build says
+    "not checked" ({"count": None, "status": "failed"}): never 0, and the error text stays in the engine's log only."""
+    from app.engine.clashing_changes import set_aside_clashing_changes
+    for attempt in (1, 2):
+        try:
+            return set_aside_clashing_changes(month, user="Schedule build")
+        except Exception as e:     # the plan is saved: never report the build as failed (the check can run again)
+            print(f"[BUILD] clashing changes of {month} not checked (attempt {attempt}): {type(e).__name__}: {str(e)[:200]}", flush=True)
+    return {"count": None, "status": "failed"}
+
 CLEARED_DURING_BUILD = ("All data was cleared while this month was being built, so this build was not saved "
                         "(it was made from the old students). Build the month again.")
 
@@ -144,19 +164,15 @@ def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str,
     save_schedule_db(res_dict)
 
     # A run over one whole calendar month becomes that month's active baseline, which every page reads
-    if s_date.day == 1 and s_date.strftime("%Y-%m") == e_date.strftime("%Y-%m") and (e_date + timedelta(days=1)).day == 1:
+    whole_month = is_complete_month(s_date, e_date)
+    if whole_month:
         saved = save_engine_run_baseline(res_dict, s_date.strftime("%Y-%m"))
         if saved:
             res_dict["baseline_version"] = saved["version"]
             # Owner 2026-12-20: earlier changes that clash with the new plan (a second class that day, or no class to
             # change any more) are set aside in one audited step; make-ups and every other change stay
-            from app.engine.clashing_changes import set_aside_clashing_changes
-            try:
-                res_dict["changes_set_aside"] = set_aside_clashing_changes(s_date.strftime("%Y-%m"), user="Schedule build")
-            except Exception as e:     # the plan is saved: never report the build as failed (the repair can run later)
-                print(f"[BUILD] clashing changes of {s_date.strftime('%Y-%m')} not checked: {e}", flush=True)
-                res_dict["changes_set_aside"] = {"count": None, "error": str(e)[:200]}
-    whole_month = s_date.day == 1 and s_date.strftime("%Y-%m") == e_date.strftime("%Y-%m")
+            res_dict["changes_set_aside"] = _set_aside_after_build(s_date.strftime("%Y-%m"))
+    # SCH-10: the same complete-month rule (a run from the 1st to the 15th used to record the month's mode and comparison)
     if whole_month:
         from app.engine_v2.shadow import remember_mode
         remember_mode(s_date.strftime("%Y-%m"), mode or None)
@@ -317,14 +333,17 @@ def validate_schedule_endpoint(schedule_id: str, month: Optional[str] = Query(de
     """
     res_dict = schedule_for_export(schedule_id, month)
 
-    # Problems in classes kept unchanged from the protected schedule are reported, never blocking
+    # Problems in classes kept unchanged from the protected schedule are reported, never blocking; so is what an admin allowed
+    # on one day with a reason (owner 2026-12-24)
     historical: List[str] = []
+    information: List[str] = []
     is_valid, violations = validate_schedule_state(
         res_dict,
         _m.ACTIVE_DATA["students"],
         _m.ACTIVE_DATA["coaches"],
         _m.CURRENT_CONFIG,
-        historical_out=historical
+        historical_out=historical,
+        information_out=information
     )
     return {
         "schedule_id": schedule_id,
@@ -333,7 +352,9 @@ def validate_schedule_endpoint(schedule_id: str, month: Optional[str] = Query(de
         "violations_count": len(violations),
         "violations": violations,
         "historical_count": len(historical),
-        "historical": historical
+        "historical": historical,
+        "information_count": len(information),
+        "information": information
     }
 
 
@@ -1038,7 +1059,13 @@ def validate_exception_api(req: ValidateExceptionRequest):
         "student_ids": req.student_ids or []
     }
 
-    is_tourn = bool(req.is_tournament)
+    # Class kind (owner 2026-12-23): the rules of the class's own kind. A new class made by hand as a tournament sends its
+    # details; a change to an existing class (add a student, edit) keeps the kind the class already has
+    existing = next((c for c in classes if req.class_id and c.get("class_id") == req.class_id), None)
+    t_info = (existing or {}).get("tournament") or req.tournament
+    if t_info:
+        target_cls["tournament"] = dict(t_info)
+    is_tourn = bool(req.is_tournament or t_info or (existing or {}).get("is_tournament"))
 
     violations = validate_all_rules_for_occurrence(
         target_cls,
@@ -1054,12 +1081,18 @@ def validate_exception_api(req: ValidateExceptionRequest):
         current = next((c for c in classes if c.get("class_id") == req.class_id), None)
         if current:
             others = [c for c in classes if c.get("class_id") != req.class_id]
-            existing = {v["rule_name"] for v in validate_all_rules_for_occurrence(
+            # (the rule and its text, as the save compares them: a second guest from another level is a new break of the same rule)
+            existing = {(v["rule_name"], v["reason"]) for v in validate_all_rules_for_occurrence(
                 current, others, master_students, get_coach_reference(), is_tournament=bool(current.get("is_tournament")))}
             for v in violations:
-                if v["rule_name"] in existing:
+                if (v["rule_name"], v["reason"]) in existing:
                     v["pre_existing"] = True
                     v["overridable"] = True
+
+    # A day that has passed: the class's own day, or the day it goes to (review 2026-12-24)
+    over = past_date(req.date, (next((c for c in classes if req.class_id and c.get("class_id") == req.class_id), None) or {}).get("date"))
+    if over:
+        violations.insert(0, over)
 
     hard_violations = [v for v in violations if v["severity"] == "hard"]
     from app.engine.month_count import above_by_hand
@@ -1097,9 +1130,19 @@ def apply_exception_api(req: ApplyExceptionRequest):
             raise HTTPException(status_code=400, detail=f"Unknown coach '{canon_coach}': not in the master coach list.")
         coach_model = CoachModel(**coach_row)
         affected = set(req.affected_student_ids or [])
+
+        def joins_a_tournament() -> bool:
+            """A tournament an admin makes, or a class that already is one (class kind, 2026-12-23): any coach may run it
+            (owner 2026-12-24, docs/features/15 §7), so its coach's levels are not asked."""
+            if req.action_type != "add_student" and (req.after or {}).get("tournament"):
+                return True                      # (who joins a class never changes its kind: only the stored class counts there)
+            return bool(req.class_id) and any(c.get("class_id") == req.class_id and c.get("tournament")
+                                              for c in get_effective_schedule(req.month).get("scheduled_classes", []))
         for s in master.get("students", []):
             if s.get("student_id") in affected and s.get("student_level"):
                 if not coach_model.can_handle_level(s["student_level"], _m.CURRENT_CONFIG):
+                    if joins_a_tournament():
+                        break
                     raise HTTPException(
                         status_code=400,
                         detail=f"Coach Qualification Violation: '{canon_coach}' is not qualified to teach {s['student_level']}."
@@ -1147,6 +1190,13 @@ def apply_exception_api(req: ApplyExceptionRequest):
                     "affected_student_ids": list((req.after or {}).get("student_ids") or before_dict.get("student_ids") or req.affected_student_ids),
                     "before": {}, "reason": (req.reason or "") + f" (moved from {src_date})"})
 
+    # A day that has passed: the admin may correct it, with a reason that names the warning (review 2026-12-24)
+    stands = next((c for c in get_effective_schedule_shared(src_date[:7] or req.month).get("scheduled_classes", [])
+                   if req.class_id and c.get("class_id") == req.class_id), None) or {}
+    over = past_date(req.date, src_date, stands.get("date"))
+    if over and (not (req.reason or "").strip() or needs_named_reason(over, req.violated_rules)):
+        raise HTTPException(status_code=400, detail=f"Not saved. {over['rule_name']}: {over['reason']} To save it anyway, confirm it as a rule exception with a reason.")
+
     check_exception_against_rules(rec, req)
 
     # MASTER_ENGINEERING_PROMPT A1/A2: the companion, the record and the audit row in ONE transaction
@@ -1177,10 +1227,13 @@ def apply_exception_api(req: ApplyExceptionRequest):
 @router.post("/api/schedule/exception/{exception_id}/revert")
 def revert_exception_api(exception_id: str, month: Optional[str] = Query(default=None)):
     """
-    Reverts a single-occurrence ExceptionRecord (ⓒ) and restores baseline occurrence.
+    Reverts a single-occurrence ExceptionRecord (ⓒ) and restores baseline occurrence. Refused (409) when somebody would be in two
+    classes at one time then (undo_check.py).
     """
     month = month or current_month()
+    from app.engine.undo_check import refuse_a_clash
     from app.storage.database import save_exception_records_db
+    refuse_a_clash([exception_id], [month])
     # One transaction (revert + audit row); idempotent: a second revert changes nothing and is refused.
     ok = save_exception_records_db([], revert_ids=[exception_id], audit=dict(
         user="Admin", action="REVERT_EXCEPTION", entity_type="EXCEPTION_RECORD", entity_id=exception_id,
@@ -1200,6 +1253,8 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
     Rule 4: Reassigns all classes of a batch from a deleted or unavailable coach
     to a replacement coach across the entire month to complete its full quota.
     Persists atomically to SQLite via ExceptionRecord / Baseline and synchronizes across all pages.
+    From today on: a class that has happened keeps the coach who gave it. A day on which the new coach is away or already teaches at
+    that time stays as it is too, and the answer says how many (the caller found them free on ONE date; review 2026-12-24).
     """
     # Without any filter every class in the month would match, so at least one filter is required
     if not (req.class_ids or req.old_coach_name or req.batch_name or req.time_slot or req.day):
@@ -1215,6 +1270,9 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
     eff = get_effective_schedule(req.month)
     all_classes = eff.get("scheduled_classes", [])
 
+    # A tournament is only meant by its own full name: "Level 3" is not "Level 3 + Level 4 Sunday Tournament", and the other way round
+    asked = (req.batch_name or "").strip().lower()
+    of_a_tournament = any(c.get("tournament") and (c.get("batch_name") or "").strip().lower() == asked for c in all_classes) if asked else False
     matching_classes = []
     for c in all_classes:
         c_coach = resolve_coach_canonical_name(c.get("coach_name", ""))
@@ -1227,10 +1285,13 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
             matching_classes.append(c)
             continue
 
-        match = True
+        # (only class IDs given: exactly those classes, never the whole month)
+        match = bool(req.old_coach_name or req.batch_name or req.time_slot or req.day)
         if canon_old_coach and c_coach.lower() != canon_old_coach.lower():
             match = False
         if req.batch_name and c_bname and req.batch_name.lower() not in c_bname.lower() and c_bname.lower() not in req.batch_name.lower():
+            match = False
+        if asked and (of_a_tournament or c.get("tournament")) and c_bname.strip().lower() != asked:
             match = False
         if req.time_slot and c_slot != req.time_slot:
             match = False
@@ -1245,8 +1306,13 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
             status_code=404,
             detail="No matching classes found to reassign with the provided parameters."
         )
+    today = clock.today().isoformat()
+    matching_classes = [c for c in matching_classes if str(c.get("date", "")) >= today]
+    if not matching_classes:
+        raise HTTPException(status_code=409, detail="These classes have already happened, so they keep their coach. Nothing was changed.")
 
-    # The new coach must be a real, teaching coach qualified for every student in the moved classes (spec §3, §5).
+    # The new coach must be a real, teaching coach qualified for every student in the moved classes (spec §3, §5); a
+    # tournament may go to any coach (owner 2026-12-24, docs/features/15 §7).
     # Checked for all classes before anything is saved, so a refusal leaves nothing half reassigned.
     master = load_master_data_db()
     coach_rows = {resolve_coach_canonical_name(c.get("coach_name", "")).upper(): c for c in master.get("coaches", [])}
@@ -1254,11 +1320,11 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
     if new_coach_row is None:
         raise HTTPException(status_code=400, detail=f"Unknown coach '{canon_new_coach}': not in the master coach list.")
     new_coach_model = CoachModel(**new_coach_row)
-    if new_coach_model.is_non_teaching():
+    if new_coach_model.is_non_teaching() and not all(c.get("tournament") for c in matching_classes):
         raise HTTPException(status_code=400, detail=f"{canon_new_coach} is a coordinator and cannot take regular classes.")
     level_of = {s.get("student_id"): s.get("student_level") for s in master.get("students", [])}
     for cls in matching_classes:
-        for sid in cls.get("student_ids", []):
+        for sid in cls.get("student_ids", []) if not cls.get("tournament") else []:
             lvl = level_of.get(sid)
             if lvl and not new_coach_model.can_handle_level(lvl, _m.CURRENT_CONFIG):
                 raise HTTPException(
@@ -1274,7 +1340,25 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
     if not matching_classes:
         raise HTTPException(status_code=409, detail=f"{canon_new_coach} is away on every day of these classes. Choose another coach.")
 
-    applied_exceptions = []
+    # ... and so do the days the new coach already teaches at that time: a coach is never in two classes at once
+    from app.engine.coach_capacity import CoachDays, busy_of_row
+    moving = {c.get("class_id") for c in matching_classes}
+    theirs = CoachDays([c for c in all_classes if c.get("class_id") not in moving
+                        and resolve_coach_canonical_name(c.get("coach_name", "")) == canon_new_coach], _m.CURRENT_CONFIG, level_of)
+    free = []
+    for c in sorted(matching_classes, key=lambda c: (str(c.get("date")), str(c.get("class_id")))):
+        d, me = str(c.get("date"))[:10], busy_of_row(c, theirs.minutes, level_of)
+        if me is not None:
+            if theirs.clash(canon_new_coach, d, me):
+                continue
+            theirs.put(canon_new_coach, d, c.get("class_id"), me)
+        free.append(c)
+    busy_count, matching_classes = len(matching_classes) - len(free), free
+    if not matching_classes:
+        raise HTTPException(status_code=409, detail=f"{canon_new_coach} already teaches at the time of {'these classes' if busy_count > 1 else 'this class'}"
+                                                    f"{' (or is away)' if away_count else ''}. Choose another coach. Nothing was changed.")
+
+    recs = []
     for cls in matching_classes:
         exc_id = f"EXC_{uuid.uuid4().hex[:8].upper()}"
         c_date = cls.get("date", "")
@@ -1306,26 +1390,22 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
             "status": "active",
             "version": 1
         }
-        save_exception_record_db(rec)
-        applied_exceptions.append(exc_id)
+        recs.append(rec)
+    applied_exceptions = [r["id"] for r in recs]
+
+    # Every class and the audit row in one transaction (CLAUDE.md rule 6): never half a batch, never without its audit row
+    from app.storage.database import save_exception_records_db
+    save_exception_records_db(recs, audit=dict(
+        user=req.user or "Admin", action="REASSIGN_BATCH_COACH", entity_type="BATCH", entity_id=req.batch_name or canon_new_coach,
+        before={"old_coach": req.old_coach_name},
+        after={"new_coach": canon_new_coach, "reassigned_classes": len(recs), "stayed_away": away_count, "stayed_busy": busy_count},
+        violated_rules=[], source_page="Attention Required", month=req.month))
 
     if req.batch_name:
         for b in _m.ACTIVE_DATA.get("batches", []):
             if req.batch_name.lower() in b.get("batch_name", "").lower():
                 b["assigned_coach"] = canon_new_coach
                 save_single_batch_db(b)
-
-    log_audit_event_db(
-        user=req.user or "Admin",
-        action="REASSIGN_BATCH_COACH",
-        entity_type="BATCH",
-        entity_id=req.batch_name or canon_new_coach,
-        before={"old_coach": req.old_coach_name},
-        after={"new_coach": canon_new_coach, "reassigned_classes": len(matching_classes)},
-        violated_rules=[],
-        source_page="Attention Required",
-        month=req.month
-    )
 
     ScheduleEventBus.emit_change(
         req.month,
@@ -1338,6 +1418,7 @@ def reassign_batch_coach_api(req: ReassignBatchCoachRequest):
         "new_coach_name": canon_new_coach,
         "reassigned_classes_count": len(matching_classes),
         **({"away_classes_count": away_count} if away_count else {}),
+        **({"busy_classes_count": busy_count} if busy_count else {}),
         "exception_ids": applied_exceptions,
         "effective_schedule": updated_eff
     }

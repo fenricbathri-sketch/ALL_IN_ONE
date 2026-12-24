@@ -502,17 +502,84 @@ def is_established_slot(student: Dict[str, Any], day_name: str, start: str) -> b
 # The owner decides: every rule, hard ones included, can be approved by an admin as a rule exception with a
 # reason, except a student on break (end the break in Master Data first). The flag is shared by the UI
 # rule window and the save check.
-# Breaks no reason can justify (owner, Q73, 2026-11-22): a student in two classes on one day, a coach in two classes at
-# once, batch types mixed in one class, a class on a break day. Everything else (e.g. more students than the batch type's
-# maximum, one level apart, a permission-only slot) may be saved by an admin with a reason, and is logged.
-NON_OVERRIDABLE_RULE_PREFIXES: tuple = ("Student On Break", "One Class Per Student Per Day", "Coach Schedule Overlap",
-                                        "Batch Type Incompatibility", "Conflict Warning: Duplicate Student Assignment")
+# Breaks no reason can justify: a coach or a student in two classes at one time, a class on a break day, a student listed
+# twice. Everything else may be saved by an admin after the warning, with a reason, and is logged (owner Q73, 2026-11-22;
+# since Q134, 2026-12-24, also a second class of a student that day at another time, and batch types mixed in one class:
+# ASK_BY_NAME). The engine itself still never plans either of them. A change to a day that has passed ("Past Date") asks in the
+# same way: before 2026-12-24 the Day planner saved it without a word.
+def _extra_pair(is_tournament: bool, start_min: Optional[int], duration: int, other: Dict[str, Any], cfg) -> bool:
+    """A regular class and a tournament on one day that do not overlap in time (class kind, owner 2026-12-23)."""
+    other_t = other.get("tournament") or {}
+    if bool(is_tournament) == bool(other_t or other.get("is_tournament")):
+        return False
+    o_start = parse_time_to_minutes(other.get("time_slot") or "")
+    if start_min is None or o_start is None:
+        return False
+    o_dur = int(other_t.get("duration_minutes") or cfg.class_duration_minutes) if other_t else cfg.class_duration_minutes
+    return start_min + duration <= o_start or o_start + o_dur <= start_min
+
+
+NON_OVERRIDABLE_RULE_PREFIXES: tuple = ("Student On Break", "Coach Schedule Overlap",
+                                        "Conflict Warning: Duplicate Student Assignment")
+
+ONE_A_DAY, PAST_DATE = "One Class Per Student Per Day", "Past Date"
+ASK_BY_NAME: tuple = (ONE_A_DAY, "Batch Type Incompatibility", PAST_DATE)
+
 
 def is_overridable(violation: Dict[str, Any]) -> bool:
     """False for a hard rule that can never be saved, whatever the reason."""
     if violation.get("severity") != "hard" or not NON_OVERRIDABLE_RULE_PREFIXES:
         return True
     return not str(violation.get("rule_name", "")).startswith(NON_OVERRIDABLE_RULE_PREFIXES)
+
+def class_at_the_same_time(cls: Dict[str, Any], sid: str, classes: List[Dict[str, Any]], cfg=None) -> Optional[Dict[str, Any]]:
+    """Another class of the student that overlaps `cls` in time (a time that can't be read counts as an overlap)."""
+    cfg = cfg or get_active_config()
+
+    def span(c):
+        start = parse_time_to_minutes(c.get("time_slot") or "")
+        return start, int((c.get("tournament") or {}).get("duration_minutes") or cfg.class_duration_minutes)
+    start, minutes = span(cls)
+    for c in classes:
+        if c.get("date") != cls.get("date") or sid not in (c.get("student_ids") or []) or (
+                c.get("class_id") and c.get("class_id") == cls.get("class_id")):
+            continue
+        o_start, o_minutes = span(c)
+        if start is None or o_start is None or (start < o_start + o_minutes and o_start < start + minutes):
+            return c
+    return None
+
+
+def needs_named_reason(violation: Dict[str, Any], accepted: Optional[List[Any]]) -> bool:
+    """One of ASK_BY_NAME, and what the admin accepted does not name it: a reason given for another rule says nothing about it."""
+    name = next((r for r in ASK_BY_NAME if str(violation.get("rule_name", "")).startswith(r)), None)
+    return bool(name) and not any(name in str(a.get("rule_name", "") if isinstance(a, dict) else a) for a in accepted or [])
+
+
+def approves_a_second_class(rec: Dict[str, Any]) -> bool:
+    """This saved change gave a second class that day, and the admin saw the warning and gave a reason for it (owner 2026-12-24, Q134)."""
+    return bool(str(rec.get("reason") or "").strip()) and not needs_named_reason({"rule_name": ONE_A_DAY}, rec.get("violated_rules"))
+
+
+def past_date(*days: Any) -> Optional[Dict[str, Any]]:
+    """The warning for a change to a day that has passed (the class's day, or the day it goes to); None = every day is today or later."""
+    from app.engine import clock
+    from app.engine.reason_text import friendly_date
+    today = clock.today().isoformat()
+    gone = sorted({str(d)[:10] for d in days if d and str(d)[:10] < today})
+    if not gone:
+        return None
+    return {"rule_name": PAST_DATE, "reason": f"{' and '.join(friendly_date(d) for d in gone)} {'has' if len(gone) == 1 else 'have'} passed: this changes "
+                                              f"what is on record for a day that is over.",
+            "exact_values": f"Date: {', '.join(gone)}", "severity": "hard", "overridable": True}
+
+
+def makeup_students(rec: Dict[str, Any]) -> List[str]:
+    """The students a change gives a make-up to; [] when it is not (only) a make-up."""
+    sids = [str(x) for x in rec.get("affected_student_ids") or []]
+    comp = (rec.get("after") or {}).get("compensation_for") or {}
+    return sids if rec.get("action_type") in ("add", "add_student") and sids and all(s in comp for s in sids) else []
+
 
 def validate_all_rules_for_occurrence(
     cls_dict: Dict[str, Any],
@@ -682,7 +749,7 @@ def validate_all_rules_for_occurrence(
             s_name = s_obj.get("student_name", sid)
             violations.append({
                 "rule_name": "Batch Type Incompatibility",
-                "reason": f"Batch type violation (Hard): Student {s_name} ({sid}) is enrolled in '{s_btype}' but assigned to a '{class_btype}' batch. Mixing batch types is strictly prohibited (Rule 1).",
+                "reason": f"Batch type violation (Hard): Student {s_name} ({sid}) is enrolled in '{s_btype}' but assigned to a '{class_btype}' batch. Batch types are not mixed (Rule 1).",
                 "exact_values": f"Student Batch Type: {s_btype}, Class Batch Type: {class_btype}",
                 "severity": "hard"
             })
@@ -690,7 +757,7 @@ def validate_all_rules_for_occurrence(
         *first_types, last_type = batch_type_names(cfg, codes=True)
         violations.append({
             "rule_name": "Batch Type Incompatibility",
-            "reason": f"Batch type violation (Hard): Class contains mixed student batch types ({', '.join(sorted(distinct_btypes))}). {', '.join(first_types)}, and {last_type} students must never be mixed (Rule 1).",
+            "reason": f"Batch type violation (Hard): Class contains mixed student batch types ({', '.join(sorted(distinct_btypes))}). {', '.join(first_types)}, and {last_type} students are not mixed (Rule 1).",
             "exact_values": f"Batch types in class: {sorted(distinct_btypes)}",
             "severity": "hard"
         })
@@ -711,8 +778,20 @@ def validate_all_rules_for_occurrence(
     known_levels = [l for l in student_levels if level_number(l, cfg) is not None]
 
     if is_tournament and academy_tournament:
-        # The academy picked the levels and batch types (owner: weekday tournaments may mix them, case by case)
-        pass
+        # The academy picked the levels and batch types (owner: weekday tournaments may mix them, case by case). Class kind
+        # (owner 2026-12-23, rule 7): a student of a level that is not one of the tournament's own levels is the admin's
+        # override, saved only as a rule exception with a reason (kept on the record and in the audit row)
+        own_levels = {str(l) for l in (t_info.get("levels") or [])}
+        outside = [(sid, lvl) for sid, lvl in zip(student_ids, student_levels) if own_levels and lvl not in own_levels]
+        if outside:
+            names = ", ".join(f"{student_master_map.get(sid, {}).get('student_name', sid)} ({lvl})" for sid, lvl in outside)
+            violations.append({
+                "rule_name": "Tournament Across Levels",
+                "reason": f"{names} {'is' if len(outside) == 1 else 'are'} not of this tournament's levels "
+                          f"({', '.join(sorted(own_levels))}). An admin may still add them, with a short reason.",
+                "exact_values": f"Levels in tournament: {sorted(own_levels)}; students' levels: {sorted({l for _, l in outside})}",
+                "severity": "hard"
+            })
     elif is_tournament:
         # Tournament eligibility for each student
         for sid, lvl in zip(student_ids, student_levels):
@@ -792,6 +871,8 @@ def validate_all_rules_for_occurrence(
                     "exact_values": f"Coach: {coach_name}, Class Type: Tournament",
                     "severity": "hard"
                 })
+            elif getattr(cfg, "profile", "") == "clevermate":
+                pass                             # any coach may run a tournament, whatever level they teach (owner 2026-12-24)
             elif coach_name in coordinators:
                 outside = sorted(set(l for l in known_levels if l not in coordinators[coach_name]))
                 if outside:
@@ -923,12 +1004,24 @@ def validate_all_rules_for_occurrence(
     for sid in student_ids:
         s_obj = student_master_map.get(sid, {})
         s_name = s_obj.get("student_name", sid)
-        # Check if student already has another class on this date
+        # Check if student already has another class on this date. Class kind (owner 2026-12-23): a tournament on a day the
+        # student keeps a regular class is extra, so that pair stands unless the two are at the same time; two regular
+        # classes, or two tournaments, on one day stay refused
         other_same_day = [
             oc for oc in all_classes_in_month
             if oc.get("date") == c_date and oc.get("class_id") != cls_dict.get("class_id") and sid in oc.get("student_ids", [])
+            and not _extra_pair(is_tournament, start_min, duration, oc, cfg)
         ]
-        if other_same_day:
+        at_once = class_at_the_same_time(cls_dict, sid, all_classes_in_month, cfg) if other_same_day else None
+        if at_once:
+            violations.append({
+                "rule_name": "One Class Per Student Per Day",
+                "reason": f"Student {s_name} ({sid}) is in another class at the same time on {c_date} ({at_once.get('time_slot')}).",
+                "exact_values": f"Duplicate date: {c_date}",
+                "severity": "hard",
+                "overridable": False
+            })
+        elif other_same_day:
             violations.append({
                 "rule_name": "One Class Per Student Per Day",
                 "reason": f"Student {s_name} ({sid}) is already scheduled for another class on {c_date} at {other_same_day[0].get('time_slot')}.",
@@ -955,5 +1048,5 @@ def validate_all_rules_for_occurrence(
             })
 
     for v in violations:
-        v["overridable"] = is_overridable(v)
+        v["overridable"] = v.get("overridable", True) and is_overridable(v)
     return violations

@@ -12,7 +12,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import openpyxl
 
-from app.config import SystemConfig, active_config, batch_type_in, level_number
+from openpyxl.utils import get_column_letter
+from app.config import SystemConfig, active_config, batch_type_in, level_id
 from app.engine.time_utils import parse_time_to_minutes
 from app.ingestion.excel_parser import UNKNOWN_LEVEL, normalize_student_level
 
@@ -85,9 +86,25 @@ def read_birth_date(v: Any) -> Tuple[Optional[str], bool]:
     return None, False                                 # 03/04/2014 could be two days: never guessed
 
 
+def _past_limits(ws) -> Tuple[Optional[int], Optional[int]]:
+    """APP-09: the first row past MAX_ROWS and the first column past MAX_COLS that hold a value (None = none). Walks only the
+    cells the file itself holds (openpyxl keeps them in ws._cells), so a formatting-only tail to row 1,048,576 costs nothing."""
+    if (ws.max_row or 0) <= MAX_ROWS and (ws.max_column or 0) <= MAX_COLS:
+        return None, None
+    row = col = None
+    for (r, c), cell in getattr(ws, "_cells", {}).items():
+        if (r > MAX_ROWS or c > MAX_COLS) and _text(cell.value):
+            if r > MAX_ROWS:
+                row = r if row is None else min(row, r)
+            if c > MAX_COLS:
+                col = c if col is None else min(col, c)
+    return row, col
+
+
 class _Sheet:
     def __init__(self, ws):
         self.title = ws.title
+        self.past_row, self.past_col = _past_limits(ws)
         self.rows = [list(r) for r in ws.iter_rows(min_row=1, max_row=min(ws.max_row or 1, MAX_ROWS), max_col=min(ws.max_column or 1, MAX_COLS), values_only=True)]
         self.header = None
         self.kind: Optional[str] = None
@@ -181,6 +198,14 @@ def read_start_excel(content: bytes, today: date, config: Optional[SystemConfig]
         s = _Sheet(ws)
         if not s.kind:
             continue
+        # APP-09: never a part of a sheet: data past what is read stops the file, before anything is checked or saved
+        if s.past_row:
+            stop(f"“{s.title}” has data past row {MAX_ROWS:,} (first at row {s.past_row:,}). The import reads at most {MAX_ROWS:,} rows "
+                 "a sheet and never part of one. Nothing was saved: remove or move what is below that row, then load the file again.", s.title, s.past_row)
+        if s.past_col:
+            stop(f"“{s.title}” has data past column {get_column_letter(MAX_COLS)} (first in column {get_column_letter(s.past_col)}). The "
+                 f"import reads at most {MAX_COLS} columns a sheet and never part of one. Nothing was saved: remove or move what is right "
+                 "of that column, then load the file again.", s.title)
         if s.kind in found:
             stop(f"Two sheets look like the {s.kind.capitalize()} sheet: “{found[s.kind].title}” and “{s.title}”. Keep one.")
         found.setdefault(s.kind, s)
@@ -211,7 +236,7 @@ def read_start_excel(content: bytes, today: date, config: Optional[SystemConfig]
         rec: Dict[str, Any] = {"row": no, "name": name, "id": _text(row[c_id]) if c_id is not None else "", "dob": birth(st, row, no, name)}
         raw_level, raw_type = (_text(row[c]) if c is not None else "" for c in (c_level, c_type))
         level = normalize_student_level(f"Level {raw_level}" if raw_level.isdigit() else raw_level, cfg)
-        rec["level"] = None if level == UNKNOWN_LEVEL else level_number(level, cfg)
+        rec["level"] = None if level == UNKNOWN_LEVEL else level_id(level, cfg)
         rec["batch_type"] = batch_type_in(raw_type, cfg) or None
         for key, raw, what in (("level", raw_level, "level"), ("batch_type", raw_type, "batch type")):
             if raw and rec[key] is None:
@@ -236,7 +261,7 @@ def read_start_excel(content: bytes, today: date, config: Optional[SystemConfig]
                 if lvl == UNKNOWN_LEVEL:
                     problems.append({"sheet": co.title, "row": no, "text": f"{name}: the level “{part}” is not one of the academy's.", "stops": False})
                 else:
-                    levels.append(level_number(lvl, cfg))
+                    levels.append(level_id(lvl, cfg))
             out["coaches"].append({"row": no, "name": name, "dob": birth(co, row, no, name), "designation": _text(row[c_des]) if c_des is not None else "",
                                    "levels": sorted(set(levels)), **_free_times(co, row, no, name, problems)})
 

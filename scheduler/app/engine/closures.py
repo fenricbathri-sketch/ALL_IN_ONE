@@ -43,7 +43,12 @@ def regular_class_day(weekday: str, config=None) -> bool:
     cfg = _cfg(config)
     if weekly_day_off(weekday, cfg):
         return False
-    return weekday != "Sunday" or getattr(cfg, "regular_classes_on_sunday", None) is not False
+    button = getattr(cfg, "regular_classes_on_sunday", None)
+    if weekday == "Sunday" and getattr(cfg, "profile", "") == "clevermate":
+        # Class kind (owner 2026-12-23, docs/features/15 rule 1): every Sunday is a tournament day, for v1 as for v2. Only the
+        # button pressed ON gives regular Sunday classes to everyone; an admin may still add a regular class on a Sunday by hand.
+        return button is True
+    return weekday != "Sunday" or button is not False
 
 
 def coach_may_differ(weekday: str, config=None) -> bool:

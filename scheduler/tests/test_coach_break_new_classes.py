@@ -91,10 +91,10 @@ def test_the_sunday_tournaments_do_not_go_to_a_coach_on_a_break(cm, fresh_db):  
         res = run_scheduler(kids, [CoachModel(**c) for c in coaches], datetime.date(2027, 1, 1), datetime.date(2027, 1, 31), cfg)
         return {c.date: c.coach_name for c in res.scheduled_classes if c.tournament}
 
-    before = by_date([])
-    assert before["2027-01-10"] == "MORA"
-    after = by_date([{"coach": "MORA", "from": "2027-01-10", "to": "2027-01-10"}])
-    assert after.keys() == before.keys() and after["2027-01-10"] == "ARAVIND"
+    before = by_date([])                                       # (the two take turns: the fewest classes of the month, owner 2026-12-24)
+    runs = before["2027-01-10"]
+    after = by_date([{"coach": runs, "from": "2027-01-10", "to": "2027-01-10"}])
+    assert after.keys() == before.keys() and {runs, after["2027-01-10"]} == {"MORA", "ARAVIND"}
 
 
 # ─────────────── the pages, on a month that is built ───────────────

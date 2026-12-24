@@ -10,7 +10,7 @@ import os
 import pytest
 
 from app.academy_defaults import BATCH_TYPE_RULES, STANDARD, original_form
-from app.clevermate_config import build_clevermate_config
+from app.clevermate_config import TOURNAMENT_NO_CAP, build_clevermate_config
 from app.config import SystemConfig
 from bench import golden_snapshot as golden
 
@@ -54,7 +54,7 @@ PINS = {
 def test_a_month_built_before_this_work_is_not_out_of_date(fingerprint, name, recorded):
     change, pin = PINS[name]
     cfg = build_clevermate_config(document(recorded, change), coaches())
-    assert fingerprint(cfg) == (pin if recorded == "before" else COVER_PINS[name])
+    assert fingerprint(cfg) == (pin if recorded == "before" else CLASS_KIND_PINS[name])
 
 
 # The owner's limit for a second coach (2026-12-20: Squad 2, Group 3, Individual no limit) changes the schedule on purpose: a month
@@ -65,6 +65,19 @@ COVER_PINS = {
     "mixed": "a254e13f496087886df90b2e0cd6ec45bd8bd09054dd65da5869b4b2529d961e",
     "groups": "8d49072c2a40419b1da1a5dc7ab7fd315c03f60a95e608132c626b75af5d09ab",
     "weekdays": "7e7b4930f8e4151457d496c70624da45395d3392673ccb9453d70da81aa47eda",
+}
+
+# Class kind (owner 2026-12-23, docs/features/15_class_kind.md, migration 20261231250000): the Sunday tournaments go in pairs of
+# levels (3&4, 5&6, 7&8, 9&10) and have no player limit (the tournament rule's text says "2 or more players"). That changes the
+# schedule on purpose, so a month built before it is out of date once the academy has it. Only those settings differ from
+# COVER_PINS (test_a_setting_the_configuration_does_not_have_is_the_standard names each one).
+# 2026-12-24: the same rule's text also says who runs a tournament ("the coach with the fewest classes of the month"); nothing else moved.
+CLASS_KIND_PINS = {
+    "standard": "5b3f1cd847073ef7cf408e531e0ffc3b7f6f9a6a8e2b54ea7f78756a6143306e",
+    "morning": "6a830f13cfcf9f38df95ae2b7703fff94c2b5cba60706855ad41841d73a7a46e",
+    "mixed": "82bf044151b7b114385e8e84ae09ad010dde96eaad01d22ebcc7cb24bbed0574",
+    "groups": "eaba6f36099edfca66efeeb78970e04d3c2023501949c12a4ea59756e30e795f",
+    "weekdays": "d90f8121a97052277a5bfc3dafda4a5ae6706b999e9f448f38284033b0b752c7",
 }
 
 
@@ -105,6 +118,19 @@ def test_a_setting_the_configuration_does_not_have_is_the_standard():
     # the one setting that differs: the limit for a second coach the owner set (2026-12-20); without it, no limit
     assert {c: (b.pop("cover_max_classes"), now["batch_types"][c].pop("cover_max_classes")) for c, b in before["batch_types"].items()} == \
         {"I": (None, None), "L": (None, 2), "G": (None, 3)}
+    # class kind (owner 2026-12-23, migration 20261231250000): Sunday pairs 3&4 / 5&6 / 7&8 / 9&10 and no player cap, nothing else
+    pairs = [{"group_id": f"T{n}", "levels": [f"Level {n}", f"Level {n + 1}"]} for n in (3, 5, 7, 9)]
+    assert [g["levels"] for g in before["tournament_rules"]["groups"]] == [[f"Level {n}"] for n in range(3, 11)]
+    assert now["tournament_rules"]["groups"] == pairs
+    assert (before["tournament_rules"]["max_size"], now["tournament_rules"]["max_size"]) == (20, TOURNAMENT_NO_CAP)
+    for side in (before, now):
+        side["tournament_rules"].pop("groups"), side["tournament_rules"].pop("max_size")
+    rule = {s: next(r for r in side["rules_registry"] if r["rule_id"] == "RULE_TOURNAMENT_SYSTEM") for s, side in (("before", before), ("now", now))}
+    assert rule["before"]["description"].startswith("Each eligible level plays its own Sunday tournament") and "2–20 players" in rule["before"]["description"]
+    assert rule["now"]["description"] == rule["before"]["description"].replace("2–20 players", "2 or more players") \
+        .replace("run by that level's coach", "run by the coach with the fewest classes of the month")      # (owner 2026-12-24)
+    for r in rule.values():
+        r.pop("description"), r["params"].pop("groups"), r["params"].pop("max_size")
     assert before == now
     # nothing but the levels: everything else is the standard (a weekday without hours is closed)
     bare = build_clevermate_config({"levels": new["levels"]}, [])

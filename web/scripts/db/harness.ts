@@ -79,6 +79,23 @@ export interface TestDb {
 
 export const MIGRATIONS_DIR = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../../supabase/migrations');
 
+/**
+ * What migration 20261231250000 (class kind, owner 2026-12-23) writes into an academy configuration document, for tests that
+ * compare a document taken before an older migration with the one after all of them: Levels 3–10 play the Sunday tournaments
+ * in pairs (group n - (n + 1) % 2: 3&4 → 3, 5&6 → 5, 7&8 → 7, 9&10 → 9), every other level plays none, no player cap, no
+ * most-a-month limit, and one new version. Changes `c` and returns it (as bench/golden_snapshot.seeded() does for the engine).
+ */
+export function classKindMigration(c: any): any {
+  for (const l of c.levels) {
+    const n = l.number;
+    [l.tournament_day, l.tournament_group] = n >= 3 && n <= 10 ? ['sunday', n - ((n + 1) % 2)] : ['none', null];
+  }
+  c.tournaments.max_size = null;
+  if ('per_student_per_month' in c.tournaments) c.tournaments.per_student_per_month = null;
+  if (typeof c.version === 'number') c.version += 1;
+  return c;
+}
+
 /** before: run something just before one migration, e.g. to give an academy its own settings first (then the rest is applied). */
 export async function createTestDb(before?: { migration: string; run: (db: PGlite) => Promise<void> }): Promise<TestDb> {
   const db = new PGlite({ extensions: { pgcrypto } });

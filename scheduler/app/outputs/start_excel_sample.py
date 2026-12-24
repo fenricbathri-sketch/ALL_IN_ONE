@@ -4,7 +4,8 @@ import io
 from datetime import date
 from typing import List, Tuple
 
-from app.config import SystemConfig, batch_type_config, level_number, main_batch_type
+from app.config import SystemConfig, batch_type_config, level_id, main_batch_type
+from app.engine.tournaments import excel_sunday_rule
 
 STUDENTS = ["ARUN DEMO", "BHAVYA DEMO", "CHARAN DEMO", "DIVYA DEMO", "ESHAN DEMO", "FARAH DEMO", "ARUN DEMO", "HEMA DEMO", "ISHAN DEMO", "JAYA DEMO"]
 COACHES = [("COACH ANAND", date(1990, 4, 12), "Coach"), ("COACH BEENA", date(1988, 9, 5), "Admin + Coach"), ("COACH CHITRA", date(1995, 2, 20), "Coach")]
@@ -50,6 +51,8 @@ def sample_workbook(year: int, month: int, config: SystemConfig) -> bytes:
         ("Levels (coaches): the levels they teach. Levels they teach in the Schedule are added by the app.", "1, 2"),
         ("Schedule: one row per student. Under each date write the class time and the coach. No class = leave both empty.", "05:00 PM | COACH ANAND"),
         ("The same date, time and coach = the same class.", "ARUN DEMO and BHAVYA DEMO"),
+        *([("Sunday: 2 or more students at one time with one coach = a tournament. Any coach may run it, and the months built after this one "
+            "keep that coach and time.", "11:00 AM | COACH BEENA")] if excel_sunday_rule(f"{year:04d}-{month:02d}", config) else []),
     ]:
         how.append(row)
     finish(how, 1, [95, 34], "A2")
@@ -77,7 +80,7 @@ def sample_workbook(year: int, month: int, config: SystemConfig) -> bytes:
         cells = [x for d in days for x in ((start, COACHES[coach][0]) if d in mine else (None, None))]
         sc.append([STUDENTS[i], code, *cells])
     for n, (name, born, job) in enumerate(COACHES):
-        taught = [level_number(levels[k], config) or k + 1 for k in range(len(levels)) if PLAN[k][2] == n]
+        taught = [level_id(levels[k], config) or k + 1 for k in range(len(levels)) if PLAN[k][2] == n]
         if taught:
             co.append([name, born, job, ", ".join(map(str, taught)), *(["4 PM - 9 PM"] * 6), None])
     for ws, col in ((st, "C"), (co, "B")):

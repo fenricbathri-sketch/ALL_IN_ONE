@@ -684,8 +684,14 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
         for a, b in zip(ordered, ordered[1:]):
             if _slot_minutes(b.get("time_slot")) - _slot_minutes(a.get("time_slot")) < 60:
                 note("COACH_OVERLAP", "action", b, f"{coach} already teaches at {a.get('time_slot')}")
+    # Class kind (owner 2026-12-23): a regular class and a tournament on one day are allowed when their times do not overlap
+    from app.engine.rule_engine import _extra_pair
+    from app.engine.time_utils import parse_time_to_minutes as _start_of
+    is_t = lambda c: bool(c.get("tournament") or c.get("is_tournament"))
+    minutes_of = lambda c: int((c.get("tournament") or {}).get("duration_minutes") or cfg.class_duration_minutes or 60)
     for (sid, _d), day_classes in student_day.items():
-        if len(day_classes) > 1:
+        if len(day_classes) > 1 and any(not _extra_pair(is_t(a), _start_of(a.get("time_slot") or ""), minutes_of(a), b, cfg)
+                                        for n, a in enumerate(day_classes) for b in day_classes[n + 1:]):
             s = student_map.get(sid)
             note("STUDENT_DOUBLE_BOOKED", "action", day_classes[-1], f"{_student_label(s, sid)} has {len(day_classes)} classes that day", student_id=sid)
 

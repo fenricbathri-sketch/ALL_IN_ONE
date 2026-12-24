@@ -52,6 +52,36 @@ test('duplicate payment for the same month without "new instalment" is refused; 
   assert.equal(Number((await summary(1)).pending_amount), 0);
 });
 
+test('LOG-001: the same press sent again gives the same payment back; another window can record the same amount', async () => {
+  const key = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const press = (k: string | null, amount: number | null, over: { m?: number; remarks?: string | null; inst?: boolean; s?: string } = {}) =>
+    rpc('fees_record_payment', [admin, over.s || late, Y, over.m ?? 4, amount, `${Y}-04-05`, over.remarks ?? null, over.inst ?? true, k]);
+  const rows = async (m = 4) => (await t.service(
+    `select amount::float8 a, status, instalment_no n from public.fee_payments where student_id = $1 and month = $2 order by created_at, instalment_no`, [late, m]));
+
+  const first = await press(key(1), null, { inst: false });
+  assert.deepEqual([first.ok, first.amount, first.already_recorded], [true, 7000, undefined]);
+  const again = await press(key(1), null, { inst: false });
+  assert.deepEqual([again.ok, again.id, again.already_recorded], [true, first.id, true], 'a first payment sent again is no "already has a payment" error');
+
+  const inst = await press(key(2), 20);
+  for (let i = 0; i < 3; i++) assert.deepEqual([(await press(key(2), 20)).id, (await rows()).length], [inst.id, 2]);
+  assert.equal((await press(key(3), 20)).instalment_no, 3, 'a real second instalment of the same amount has its own key');
+  assert.equal((await rows()).length, 3);
+  assert.equal(Number((await t.service(`select count(*) n from public.fee_audit where payment_id = $1`, [inst.id]))[0].n), 1, 'one history line');
+
+  for (const other of [await press(key(2), 25), await press(key(2), 20, { m: 5 }), await press(key(2), 20, { remarks: 'UPI' }), await press(key(2), 20, { s: a })])
+    assert.deepEqual([other.ok, other.error, other.status], [false, 'conflict', 409], 'the same key never stands for another payment');
+  await rpc('fees_void_payment', [admin, inst.id, 'Entered by mistake']);
+  assert.match((await press(key(2), 20)).message, /undone/);
+  assert.equal((await rows()).filter((r: any) => r.status === 'active').length, 2);
+
+  // The web app from before sends no key: every call is its own payment, as it was
+  const old = () => rpc('fees_record_payment', [admin, late, Y, 5, 10, `${Y}-05-05`, null, true]);
+  assert.deepEqual([(await old()).ok, (await old()).ok, (await rows(5)).length], [true, true, 2]);
+  await t.service(`update public.fee_payments set status = 'voided', voided_at = now() where student_id = $1`, [late]);
+});
+
 test('fee change from July keeps Jan–Jun pending / collected unchanged', async () => {
   for (let m = 2; m <= 6; m++) await pay(a, m, null);
   const before = await summary();

@@ -1,0 +1,26 @@
+{
+  "about": "SCH-04 (2026-12-23): one table read by scheduler/tests/test_joiner_share_parity.py (engine: student_status.mid_month_fit_quota) and web/scripts/db/ownMonthlyClasses.test.ts (database: public.student_month_share). Owner rule 2026-12-21: a month is 4 weeks; who starts during the month gets count x full weeks left (at most 4) / 4, never more than the dates they can come. Free days: all = every day; none = no free time saved (unknown: the dates are not counted down, the engine still cannot place the student); explicit_empty = a saved availability with no day; mondays / sundays = only that day.",
+  "cases": [
+    {"month": "2027-01", "count": 12, "start": "2027-01-01", "days": "all", "want": 12},
+    {"month": "2027-01", "count": 12, "start": "2027-01-11", "days": "all", "want": 9},
+    {"month": "2027-01", "count": 12, "start": "2027-01-16", "days": "all", "want": 6},
+    {"month": "2027-01", "count": 12, "start": "2027-01-20", "days": "all", "want": 3},
+    {"month": "2027-01", "count": 12, "start": "2027-01-25", "days": "all", "want": 3},
+    {"month": "2027-01", "count": 12, "start": "2027-01-28", "days": "all", "want": 0},
+    {"month": "2027-01", "count": 12, "start": "2027-02-03", "days": "all", "want": 0},
+    {"month": "2027-01", "count": 12, "start": "2026-12-15", "days": "all", "want": 12},
+    {"month": "2027-01", "count": 12, "start": "2027-01-11", "days": "mondays", "want": 3},
+    {"month": "2027-01", "count": 12, "start": "2027-01-20", "days": "mondays", "want": 1},
+    {"month": "2027-01", "count": 12, "start": "2027-01-11", "days": "sundays", "want": 3},
+    {"month": "2027-01", "count": 12, "start": "2027-01-11", "days": "none", "want": 9},
+    {"month": "2027-01", "count": 12, "start": "2027-01-16", "days": "none", "want": 6},
+    {"month": "2027-01", "count": 12, "start": "2027-01-28", "days": "none", "want": 0},
+    {"month": "2027-01", "count": 12, "start": "2027-01-16", "days": "explicit_empty", "want": 0},
+    {"month": "2027-01", "count": 9, "start": "2027-01-16", "days": "all", "want": 4},
+    {"month": "2027-01", "count": 0, "start": "2027-01-11", "days": "all", "want": 0},
+    {"month": "2028-02", "count": 12, "start": "2028-02-15", "days": "all", "want": 6},
+    {"month": "2027-02", "count": 12, "start": "2027-02-15", "days": "all", "want": 6},
+    {"month": "2027-02", "count": 12, "start": "2027-02-16", "days": "all", "want": 3},
+    {"month": "2026-12", "count": 12, "start": "2026-12-25", "days": "all", "want": 3}
+  ]
+}

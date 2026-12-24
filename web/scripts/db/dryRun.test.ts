@@ -44,11 +44,13 @@ const count = async (table: string) => (await t.db.query<{ n: number }>(`select 
 test('it reports what the migration then really did', async () => {
   const rows = Object.fromEntries(tried.rowChanges.map((c) => [c.table, c.after]));
   assert.deepEqual(Object.keys(rows).sort(), ['public.academy_config_versions', 'public.audit_logs']);
-  for (const [table, expected] of Object.entries(rows)) assert.equal(await count(table), expected, table);
+  // the database then gets every later migration too: class kind (20261231250000, 2026-12-23) adds one version and its audit row
+  const later: Record<string, number> = { 'public.academy_config_versions': 1, 'public.audit_logs': 1 };
+  for (const [table, expected] of Object.entries(rows)) assert.equal(await count(table), Number(expected) + (later[table] ?? 0), table);
 
   const engine = (await t.db.query<{ c: any }>(`select public.engine_config_json() c`)).rows[0].c;
   const change = (at: string) => tried.config.find((c) => c.path === at);
-  assert.equal(change('version')!.after, String(engine.version));
+  assert.equal(change('version')!.after, String(Number(engine.version) - 1));        // (class kind's version came after it)
   assert.deepEqual(change('levels.8.tournament_day'), { path: 'levels.8.tournament_day', before: '"friday"', after: '"none"' });
   assert.equal(change('coach_rules.max_parallel_classes')!.before, undefined, 'a new setting');
   assert.equal(tried.config.filter((c) => c.after === undefined).length, 0, 'no setting goes away');

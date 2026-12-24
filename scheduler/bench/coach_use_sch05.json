@@ -1,0 +1,728 @@
+{
+ "students": 80,
+ "coaches": 6,
+ "seed": 7,
+ "month": "2030-03",
+ "scenarios": {
+  "base": {
+   "v1": {
+    "needed": 960,
+    "placed": 640,
+    "short_students": 45,
+    "short_classes": 320,
+    "zero_class_students": 7,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 3.6,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 88,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 51,
+      "use_pct": 131
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 95,
+      "use_pct": 119
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 70,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 91,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 66,
+      "first_share": 14,
+      "first_old": 5,
+      "classes": 70,
+      "use_pct": 106
+     }
+    ]
+   },
+   "v2": {
+    "needed": 960,
+    "placed": 688,
+    "short_students": 55,
+    "short_classes": 272,
+    "zero_class_students": 3,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 40.6,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 75,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 39,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 80,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 66,
+      "use_pct": 110
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 78,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 66,
+      "first_share": 14,
+      "first_old": 5,
+      "classes": 66,
+      "use_pct": 100
+     }
+    ]
+   }
+  },
+  "equal": {
+   "v1": {
+    "needed": 960,
+    "placed": 682,
+    "short_students": 41,
+    "short_classes": 278,
+    "zero_class_students": 8,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 6.8,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 90,
+      "use_pct": 120
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 90,
+      "use_pct": 120
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 90,
+      "use_pct": 120
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 90,
+      "use_pct": 120
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 88,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 88,
+      "use_pct": 117
+     }
+    ]
+   },
+   "v2": {
+    "needed": 960,
+    "placed": 760,
+    "short_students": 44,
+    "short_classes": 200,
+    "zero_class_students": 0,
+    "maybe_served_by_idle_coach": 44,
+    "seconds": 41.8,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 67,
+      "use_pct": 89
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 74,
+      "use_pct": 99
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 72,
+      "use_pct": 96
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 71,
+      "use_pct": 95
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 71,
+      "use_pct": 95
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 70,
+      "use_pct": 93
+     }
+    ]
+   }
+  },
+  "scarce": {
+   "v1": {
+    "needed": 960,
+    "placed": 527,
+    "short_students": 49,
+    "short_classes": 433,
+    "zero_class_students": 24,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 3.2,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 15,
+      "first_share": 5,
+      "first_old": 5,
+      "classes": 15,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 54,
+      "use_pct": 138
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 95,
+      "use_pct": 119
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 69,
+      "use_pct": 115
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 79,
+      "use_pct": 101
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 66,
+      "first_share": 14,
+      "first_old": 5,
+      "classes": 79,
+      "use_pct": 120
+     }
+    ]
+   },
+   "v2": {
+    "needed": 960,
+    "placed": 539,
+    "short_students": 53,
+    "short_classes": 421,
+    "zero_class_students": 21,
+    "maybe_served_by_idle_coach": 3,
+    "seconds": 32.6,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 15,
+      "first_share": 5,
+      "first_old": 5,
+      "classes": 15,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 39,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 64,
+      "use_pct": 80
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 65,
+      "use_pct": 108
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 78,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 66,
+      "first_share": 14,
+      "first_old": 5,
+      "classes": 66,
+      "use_pct": 100
+     }
+    ]
+   }
+  },
+  "capacities": {
+   "v1": {
+    "needed": 960,
+    "placed": 551,
+    "short_students": 46,
+    "short_classes": 409,
+    "zero_class_students": 17,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 3.2,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 88,
+      "first_share": 18,
+      "first_old": 5,
+      "classes": 103,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 54,
+      "use_pct": 138
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 95,
+      "use_pct": 119
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 70,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 91,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 22,
+      "first_share": 5,
+      "first_old": 5,
+      "classes": 27,
+      "use_pct": 123
+     }
+    ]
+   },
+   "v2": {
+    "needed": 960,
+    "placed": 642,
+    "short_students": 57,
+    "short_classes": 318,
+    "zero_class_students": 3,
+    "maybe_served_by_idle_coach": 22,
+    "seconds": 37.6,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 88,
+      "first_share": 18,
+      "first_old": 5,
+      "classes": 78,
+      "use_pct": 89
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 39,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 78,
+      "use_pct": 98
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 66,
+      "use_pct": 110
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 78,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 22,
+      "first_share": 5,
+      "first_old": 5,
+      "classes": 22,
+      "use_pct": 100
+     }
+    ]
+   }
+  },
+  "zero_hour": {
+   "v1": {
+    "needed": 960,
+    "placed": 520,
+    "short_students": 53,
+    "short_classes": 440,
+    "zero_class_students": 18,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 3.5,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 88,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 54,
+      "use_pct": 138
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 95,
+      "use_pct": 119
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 70,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 93,
+      "use_pct": 119
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 0,
+      "first_share": 0,
+      "first_old": 0,
+      "classes": 0,
+      "use_pct": null
+     }
+    ]
+   },
+   "v2": {
+    "needed": 960,
+    "placed": 630,
+    "short_students": 49,
+    "short_classes": 330,
+    "zero_class_students": 7,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 41.0,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 75,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 39,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 80,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 70,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 78,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 0,
+      "first_share": 0,
+      "first_old": 0,
+      "classes": 0,
+      "use_pct": null
+     }
+    ]
+   }
+  },
+  "priority": {
+   "v1": {
+    "needed": 960,
+    "placed": 625,
+    "short_students": 42,
+    "short_classes": 335,
+    "zero_class_students": 10,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 3.5,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 89,
+      "use_pct": 119
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 50,
+      "use_pct": 128
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 95,
+      "use_pct": 119
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 70,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 86,
+      "use_pct": 110
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 66,
+      "first_share": 14,
+      "first_old": 5,
+      "classes": 81,
+      "use_pct": 123
+     }
+    ]
+   },
+   "v2": {
+    "needed": 960,
+    "placed": 676,
+    "short_students": 46,
+    "short_classes": 284,
+    "zero_class_students": 4,
+    "maybe_served_by_idle_coach": 0,
+    "seconds": 39.0,
+    "coaches": [
+     {
+      "coach": "COACH01",
+      "class_times": 75,
+      "first_share": 15,
+      "first_old": 5,
+      "classes": 75,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH02",
+      "class_times": 39,
+      "first_share": 8,
+      "first_old": 5,
+      "classes": 39,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH03",
+      "class_times": 80,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 80,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH04",
+      "class_times": 60,
+      "first_share": 12,
+      "first_old": 5,
+      "classes": 70,
+      "use_pct": 117
+     },
+     {
+      "coach": "COACH05",
+      "class_times": 78,
+      "first_share": 16,
+      "first_old": 5,
+      "classes": 78,
+      "use_pct": 100
+     },
+     {
+      "coach": "COACH06",
+      "class_times": 66,
+      "first_share": 14,
+      "first_old": 5,
+      "classes": 66,
+      "use_pct": 100
+     }
+    ]
+   }
+  }
+ }
+}

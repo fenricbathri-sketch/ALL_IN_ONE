@@ -54,8 +54,11 @@ def is_engine_or_seeded_baseline(baseline: Optional[Dict[str, Any]]) -> bool:
 
 def _baseline_to_source(baseline: Dict[str, Any], source: str) -> Dict[str, Any]:
     classes = list(baseline.get("classes_data") or [])
+    excel: List[Dict[str, Any]] = []
     if source == "locked":
-        # Clevermate: Sunday tournaments are rebuilt every month, so they never become anyone's weekly pattern
+        # Clevermate: Sunday tournaments are rebuilt every month, so they never become anyone's weekly pattern; the ones of the
+        # academy's own Excel are kept apart, their time and coach repeat (tournaments.excel_sundays)
+        excel = [c for c in classes if (c.get("tournament") or {}).get("excel")]
         classes = [c for c in classes if not c.get("tournament")]
     return {
         "source": source,
@@ -63,6 +66,7 @@ def _baseline_to_source(baseline: Dict[str, Any], source: str) -> Dict[str, Any]
         "version": baseline.get("version"),
         "file_name": baseline.get("file_name", ""),
         "classes": classes,
+        "excel_sundays": excel,
         "students": {s["student_id"]: s for s in (baseline.get("students_data") or []) if s.get("student_id")},
         "exceptions": list(baseline.get("baseline_exceptions") or [])
     }

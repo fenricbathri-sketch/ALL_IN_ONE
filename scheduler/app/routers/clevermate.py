@@ -5,6 +5,7 @@ one place their changes are saved — several exception records at once, all che
   POST /api/plans/compensation     where one owed class could go (+ tournaments the student could play)   read-only
   POST /api/plans/holiday          what a holiday cancels + a suggested make-up for every student          read-only
   POST /api/plans/tournament       who a tournament on a date converts / could add                         read-only
+  GET  /api/tournaments/coaches    who is free to run one, the coach with the fewest classes of the month first   read-only
   POST /api/plans/compensation-request           Group J: 1–10 compensation classes inside the Admin's times  read-only
   POST /api/plans/compensation-request/context   Group J: what the request form shows for one student / month  read-only
   POST /api/plans/compensation-request/classes   Group J: the classes carrying one request's C marker NOW      read-only
@@ -68,6 +69,42 @@ def compensation_plan_api(req: CompensationRequest):
     return res
 
 
+class MakeupCheckRequest(BaseModel):
+    op: Dict[str, Any]                   # one apply-many op: add_student (a class of any level) or add_class (an own class)
+
+
+@router.post("/api/plans/makeup-check")
+@read_only_request
+def makeup_check_api(req: MakeupCheckRequest):
+    """
+    Owner 2026-12-24 (Q133): which rules ONE make-up class the admin chose would break, before it is previewed. Nothing is saved.
+    `blocked` = a rule no reason can break (two places at one time, a break day); `needs_reason` = saved only with the admin's reason.
+    """
+    from app.engine.rule_engine import makeup_students
+    from app.routers.schedule import validate_exception_api
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    if req.op.get("op") not in ("add_student", "add_class"):
+        raise HTTPException(status_code=400, detail="A make-up is a seat in a class or a new class.")
+    rec = _build(req.op, {}, "Admin", [])
+    sids = makeup_students(rec)
+    if not sids:
+        raise HTTPException(status_code=400, detail="Say whose class is made up.")
+    after = rec["after"]
+    cls = _find_class(rec["month"], rec["class_id"], []) if rec.get("class_id") else None
+    if cls and any(s in (cls.get("student_ids") or []) for s in sids):
+        raise HTTPException(status_code=400, detail="The student is already in this class.")
+    here = cls or {"student_level": after.get("student_level"), "batch_type": after.get("batch_type")}
+    said = validate_exception_api(m.ValidateExceptionRequest(
+        month=rec["month"], date=rec["date"], time_slot=(cls or {}).get("time_slot") or rec["start_time"],
+        coach_name=(cls or {}).get("coach_name") or rec["coach_id"], class_id=rec.get("class_id") if cls else None,
+        student_level=here.get("student_level"), batch_type=here.get("batch_type"), student_ids=after["student_ids"],
+        action_type=rec["action_type"]))
+    new = [v for v in said["violations"] if v.get("severity") in ("hard", "soft") and not v.get("pre_existing")]
+    hard = [v for v in new if v["severity"] == "hard"]
+    return {"violations": new, "blocked": any(v.get("overridable") is False for v in hard), "needs_reason": bool(hard)}
+
+
 class HolidayPlanRequest(BaseModel):
     dates: List[str]
     scope: str = "academy"               # academy | coaches
@@ -110,6 +147,32 @@ def tournament_plan_api(req: TournamentPlanRequest):
     bts = [normalize_batch_type(b) or b for b in req.batch_types]
     return tournament_plan(req.date, req.levels, bts, req.start_time, req.duration_minutes, req.coaches, req.kind,
                            req.groups, req.add_without_class, req.label)
+
+
+@router.get("/api/tournaments/coaches")
+@read_only_request
+def tournament_coaches_api(date: str, start_time: str, duration_minutes: Optional[int] = None, levels: str = "", class_id: str = ""):
+    """
+    Any coach may run a tournament; the one with the fewest classes of the month is asked first (owner 2026-12-24, docs/features/15 §7).
+    levels ("Level 3,Level 4") only decides between two with the same number; class_id = the tournament that is being edited.
+    """
+    from app.engine.tournaments import coaches_of_the_month
+    try:
+        day = datetime.strptime(date, "%Y-%m-%d").strftime("%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="The date is not a date.")
+    start = parse_time_to_minutes(start_time)
+    if start is None:
+        raise HTTPException(status_code=400, detail="The start time cannot be read.")
+    if duration_minutes is not None and not 30 <= duration_minutes <= 240:
+        raise HTTPException(status_code=400, detail="A tournament lasts 30 minutes to 4 hours.")
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    rows = [c for c in m.get_effective_schedule(day[:7]).get("scheduled_classes", []) if not (class_id and c.get("class_id") == class_id)]
+    who = coaches_of_the_month(rows, m.ACTIVE_DATA.get("coaches", []), m.CURRENT_CONFIG)
+    asked = [x.strip() for x in levels.split(",") if x.strip()]
+    return {"coaches": [{"coach": c, "classes": who.load.get((c, day[:7]), 0)} for c in who.order(asked, day[:7])
+                        if who.free(c, day, start, minutes=duration_minutes)]}
 
 
 _MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -397,6 +460,10 @@ def _build(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[Dict[
     rec["after"]["change_set"] = dict(tag or {})
     if op.get("by_hand") and kind in ("add_class", "add_student"):
         rec["after"]["by_hand"] = True          # the admin's own extra class: a Build never sets it aside for the month's count
+    if kind in ("add_class", "add_student"):    # SCH-02: who added it, kept on the record (month_count.origin_of)
+        from app.engine.month_count import SUGGESTED_SUBTYPES
+        rec["after"]["origin"] = ("by_hand" if op.get("by_hand") else
+                                  "engine" if rec["subtype"] in SUGGESTED_SUBTYPES else "manual")
     if op.get("permanent") and kind in ("add_student", "remove_student"):
         rec["after"]["permanent"] = True
     return rec
@@ -407,7 +474,7 @@ def _build_move(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[
     move_class (Group H, H5): the whole class (every student in it) to another date / start / coach, one occurrence.
     Same month: one "move" record (the effective schedule moves the class, its id stays). Another month: the old month
     drops it and the new month gets it as an added class (as the Day Planner's move does), so each month shows it once.
-    The rule checks of apply-many run on the result: two classes a day for a student, a coach in two classes at once and
+    The rule checks of apply-many run on the result: a student or a coach in two classes at once and
     a break day are never saved; an overridable break (a coach not qualified for the level) needs violated_rules + a reason.
     """
     today = clock.today().isoformat()
@@ -457,8 +524,9 @@ def _build_move(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[
                     "batch_type": normalize_batch_type(cls.get("batch_type") or first.get("batch_type")) or main_batch_type(),
                     "student_ids": sids, "day": datetime.strptime(to_date, "%Y-%m-%d").strftime("%A"),
                     "moved_from": cls["date"], "change_set": dict(tag or {})}
-    if cls.get("batch_name"):
-        add["after"]["batch_name"] = cls["batch_name"]
+    for k in ("batch_name", "tournament"):                     # (a tournament stays one in the other month)
+        if cls.get(k):
+            add["after"][k] = cls[k]
     return [drop, add]
 
 
@@ -506,16 +574,40 @@ def _build_move_student(op: Dict[str, Any], tag: Dict[str, Any], user: str, pend
 
 
 def _student_free(rec: Dict[str, Any], prior: List[Dict[str, Any]]) -> None:
-    """One class per student per day (a student taken out of a class that day by an earlier op is free again)."""
+    """
+    A student is never in two classes at one time; a second class that day at another time is the admin's decision, with a
+    reason that names the rule (owner 2026-12-24, Q134). A student taken out of a class that day by an earlier op is free again.
+    A moved class is asked only about what the move adds: a pair that stood there before (approved, or uploaded so) does not stop
+    another coach from taking the class (a break handover), nor another start that day.
+    """
     if rec["action_type"] not in ("add", "add_student", "move"):
         return
-    sched = _m().get_effective_schedule(rec["month"], pending_exceptions=prior or None)
+    from app.engine.rule_engine import _extra_pair, class_at_the_same_time, needs_named_reason
+    m = _m()
+    sched = m.get_effective_schedule(rec["month"], pending_exceptions=prior or None)
+    classes = sched.get("scheduled_classes", [])
+    # Class kind (owner 2026-12-23): a regular class and a tournament on one day stand together when not at the same time
+    target = next((c for c in classes if rec.get("class_id") and c.get("class_id") == rec["class_id"]), None)
+    t_info = (rec.get("after") or {}).get("tournament") or (target or {}).get("tournament") or {}
+    minutes = int(t_info.get("duration_minutes") or m.CURRENT_CONFIG.class_duration_minutes)
+    this = {"class_id": rec.get("class_id"), "date": rec["date"], "time_slot": rec.get("start_time"), "tournament": t_info}
+    start = parse_time_to_minutes(rec.get("start_time") or "")
+    accepted = bool((rec.get("reason") or "").strip()) and rec.get("subtype") != "normal_assignment" \
+        and not needs_named_reason({"rule_name": "One Class Per Student Per Day"}, rec.get("violated_rules"))
+    stood = target if rec["action_type"] == "move" and target and target.get("date") == rec["date"] else None    # the moved class, on that day already
     for sid in rec["affected_student_ids"]:
-        for c in sched.get("scheduled_classes", []):
-            if c.get("date") == rec["date"] and sid in (c.get("student_ids") or []) and c.get("class_id") != rec.get("class_id"):
-                name = _student(sid).get("student_name") or sid
-                raise HTTPException(status_code=409, detail=f"{name} already has a class on {rec['date']} "
-                                                            f"({c.get('time_slot')}, {c.get('coach_name')}). One class a day.")
+        both = bool(stood) and sid in (stood.get("student_ids") or [])
+        at_once = class_at_the_same_time(this, sid, classes, m.CURRENT_CONFIG)
+        if at_once and both and class_at_the_same_time(stood, sid, [at_once], m.CURRENT_CONFIG):
+            at_once = None
+        other = at_once or (None if accepted or both else next(
+            (c for c in classes if c.get("date") == rec["date"] and sid in (c.get("student_ids") or []) and c.get("class_id") != rec.get("class_id")
+             and not _extra_pair(bool(t_info), start, minutes, c, m.CURRENT_CONFIG)), None))
+        if other:
+            name = _student(sid).get("student_name") or sid
+            raise HTTPException(status_code=409, detail=f"{name} already has a class {'at the same time ' if at_once else ''}on {rec['date']} "
+                                                        f"({other.get('time_slot')}, {other.get('coach_name')})."
+                                                        + ("" if at_once else " One class a day."))
 
 
 FAST_KINDS = ("add_student", "add_class")
@@ -525,7 +617,9 @@ FAST_SKIP = ("STUDENT_MONTHLY_COUNT", "PUBLISHED_MONTH")    # counts and locks a
 def _fast_eligible(ops: List[Dict[str, Any]]) -> bool:
     """A batch that only adds students to classes or opens classes, in one month, with no rule exception asked for."""
     months = {str(op.get("month") or op.get("date") or "")[:7] for op in ops}
-    return len(ops) >= 2 and len(months) == 1 and all(op.get("op") in FAST_KINDS and not op.get("violated_rules") for op in ops)
+    # A new tournament (class kind, 2026-12-23: extra on a day with a regular class) is checked on the slow path's rule book
+    return len(ops) >= 2 and len(months) == 1 and all(op.get("op") in FAST_KINDS and not op.get("violated_rules")
+                                                      and not op.get("tournament") for op in ops)
 
 
 def _fast_check(req: ApplyManyRequest):
@@ -533,8 +627,8 @@ def _fast_check(req: ApplyManyRequest):
     Group H, H7 (speed): the same all-or-nothing check for a pure "add" batch (Action Center fixes, placement repairs, offers)
     against ONE copy of the month kept in memory: each op is checked with the rule book on the month as the earlier ops leave
     it (a seat taken, a class opened, a student's day used) instead of rebuilding the whole month for every op. As on the slow
-    path only a break the change itself adds is refused (a class that already broke a rule can still get a student); the
-    never-overridable rules (two classes a day, a coach in two classes at once, batch types mixed, a break day) always are.
+    path only a break the change itself adds is refused (a class that already broke a rule can still get a student who fits it; one
+    who breaks the same rule again is a new break); the never-overridable rules (a coach in two classes at once, a break day) always are; a batch with a rule exception takes the slow path.
     Returns (records, results) or raises the same kind of HTTPException as the slow path ("Change i of N ...: ... Nothing was saved.").
     """
     from datetime import date as _date
@@ -554,9 +648,18 @@ def _fast_check(req: ApplyManyRequest):
     pending: List[Dict[str, Any]] = []
     results: List[Dict[str, Any]] = []
 
-    def new_breaks(before, after):
-        old = {v.rule_id for v in check(rctx, before) if v.kind == "hard"} if before is not None else set()
-        return [v for v in check(rctx, after) if v.kind == "hard" and v.rule_id not in FAST_SKIP and v.rule_id not in old]
+    def new_breaks(before, after, cls=None):
+        old = {v.rule_id: v.text for v in check(rctx, before) if v.kind == "hard"} if before is not None else {}
+        found = [v for v in check(rctx, after) if v.kind == "hard" and v.rule_id not in FAST_SKIP and old.get(v.rule_id) != v.text]
+        if old and cls is not None:
+            # The rule book names the first student who does not fit. Is each new one fine beside those who do?
+            fits = [x for x in cls["student_ids"] if str((students.get(x) or {}).get("student_level")) == str(cls.get("student_level"))
+                    and normalize_batch_type((students.get(x) or {}).get("batch_type")) == normalize_batch_type(cls.get("batch_type"))]
+            core, again = dict(cls, student_ids=fits), [r for r in old if r not in FAST_SKIP]
+            always = {v.rule_id for v in check(rctx, placement_for_class(core, students, []), only=again)}
+            found += [v for x in after.added for v in check(rctx, placement_for_class(core, students, [x]), only=again)
+                      if v.kind == "hard" and v.rule_id not in always and v.text not in [f.text for f in found]]
+        return found
 
     for i, op in enumerate(req.ops):
         try:
@@ -598,7 +701,7 @@ def _fast_check(req: ApplyManyRequest):
                 if busy:
                     name = (students.get(x) or {}).get("student_name") or x
                     raise HTTPException(status_code=409, detail=f"{name} already has a class on {d}. One class a day.")
-            bad = new_breaks(before_p, after_p)
+            bad = new_breaks(before_p, after_p, cls)
             if bad:
                 never = [v for v in bad if v.override == "never"]
                 raise HTTPException(status_code=400, detail="Not saved. " + "; ".join(v.text for v in bad)
@@ -719,6 +822,8 @@ class RevertManyRequest(BaseModel):
     exception_ids: List[str]
     months: List[str] = []
     user: Optional[str] = "Admin"
+    check: bool = False       # an admin's Undo: refused when it would put somebody in two classes at one time (undo_check.py)
+    dry_run: bool = False     # with check: only the answer, nothing is undone
 
 
 @router.post("/api/exceptions/revert-many")
@@ -726,6 +831,11 @@ def revert_many_api(req: RevertManyRequest):
     m = _m()
     ids = list(dict.fromkeys(req.exception_ids))
     months = sorted(set(req.months))
+    if req.check:             # (not asked: the server's own clean-up after a failed save, which must always go through)
+        from app.engine.undo_check import refuse_a_clash
+        refuse_a_clash(ids, months)
+    if req.dry_run:
+        return {"status": "ok", "dry_run": True, "reverted": [], "already_reverted": []}
     # One transaction: the reverts and their audit row. Idempotent — an id already reverted is reported, not touched.
     reverted = save_exception_records_db([], revert_ids=ids, audit=dict(
         user=req.user or "Admin", action="REVERT_MANY", entity_type="EXCEPTION_RECORD",

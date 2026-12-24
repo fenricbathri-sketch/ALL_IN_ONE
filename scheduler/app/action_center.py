@@ -224,7 +224,10 @@ def _coach_item(r: Dict[str, Any]) -> Dict[str, Any]:
         "title": f"{batch} · {when} — {COACH_NEEDED}", "why": f"{coach_label(coach)} is no longer active, so nobody is set to teach this class.",
         "coach": coach, "date": r.get("date"), "category": "COACH_INACTIVE",
         "best_fix": ({"type": "reassign", "label": f"Give the class to {rec}", "coach": rec, "batch_name": batch,
-                      "old_coach": coach} if rec and rec not in ("Unassigned", "Any qualified coach") else None),
+                      "old_coach": coach,
+                      # A tournament goes alone: the coach was found free for that day only (docs/features/15 §7)
+                      **({"class_ids": [r["class_id"]]} if r.get("is_tournament") and r.get("class_id") else {})}
+                     if rec and rec not in ("Unassigned", "Any qualified coach") else None),
         "alternatives": r.get("eligible_coaches", []), "detail": r.get("recommendation_reason"),
         "status": "ready", "sort": (1, r.get("date") or "", batch),
     }
@@ -701,6 +704,10 @@ def undo_api(req: UndoRequest):
         exc_ids += entry.get("exception_ids", [])
         issue_ids += entry.get("issue_ids", [])
         snoozed_ids += entry.get("snoozed_ids", [])
+    if exc_ids:
+        from app.engine.undo_check import refuse_a_clash
+        refuse_a_clash(exc_ids, [req.month])
+    if req.done_id:
         entry["undone"] = True
         set_metadata_json_db(_done_key(req.month), entries)
     reverted = [e for e in dict.fromkeys(exc_ids) if revert_exception_record_db(e)]
@@ -845,8 +852,8 @@ def accept_batch_idea_api(req: BatchIdeaRequest):
                     "id": f"EXC_{uuid.uuid4().hex[:8].upper()}", "month": req.month, "date": d_str, "start_time": start,
                     "coach_id": coach, "class_key": f"{d_str}||{start}||{coach}", "action_type": "add_student" if there else "add",
                     "affected_student_ids": members, "before": {"class_id": there["class_id"], "student_ids": list(there["student_ids"])} if there else {},
-                    "after": {"student_ids": list(there["student_ids"]) + members} if there else
-                             {"student_level": req.level, "batch_type": bt, "student_ids": members, "day": req.day},
+                    "after": {"student_ids": list(there["student_ids"]) + members, "origin": "engine"} if there else
+                             {"student_level": req.level, "batch_type": bt, "student_ids": members, "day": req.day, "origin": "engine"},
                     **({"class_id": there["class_id"]} if there else {}),
                     "subtype": "normal_assignment", "violated_rules": [], "reason": "New batch idea accepted (Action Center)",
                     "created_by": req.user or "Admin", "created_at": clock.real_now().strftime("%Y-%m-%d %I:%M %p"),

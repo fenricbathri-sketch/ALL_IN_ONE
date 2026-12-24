@@ -259,7 +259,7 @@
    "short_code": "L3",
    "sort_order": 3,
    "tournament_day": "sunday",
-   "tournament_group": null
+   "tournament_group": 3
   },
   {
    "active": true,
@@ -271,7 +271,7 @@
    "short_code": "L4",
    "sort_order": 4,
    "tournament_day": "sunday",
-   "tournament_group": null
+   "tournament_group": 3
   },
   {
    "active": true,
@@ -283,7 +283,7 @@
    "short_code": "L5",
    "sort_order": 5,
    "tournament_day": "sunday",
-   "tournament_group": null
+   "tournament_group": 5
   },
   {
    "active": true,
@@ -295,7 +295,7 @@
    "short_code": "L6",
    "sort_order": 6,
    "tournament_day": "sunday",
-   "tournament_group": null
+   "tournament_group": 5
   },
   {
    "active": true,
@@ -307,7 +307,7 @@
    "short_code": "L7",
    "sort_order": 7,
    "tournament_day": "sunday",
-   "tournament_group": null
+   "tournament_group": 7
   },
   {
    "active": true,
@@ -319,7 +319,7 @@
    "short_code": "L8",
    "sort_order": 8,
    "tournament_day": "sunday",
-   "tournament_group": null
+   "tournament_group": 7
   },
   {
    "active": true,
@@ -331,7 +331,7 @@
    "short_code": "L9",
    "sort_order": 9,
    "tournament_day": "sunday",
-   "tournament_group": null
+   "tournament_group": 9
   },
   {
    "active": true,
@@ -343,7 +343,7 @@
    "short_code": "L10",
    "sort_order": 10,
    "tournament_day": "sunday",
-   "tournament_group": null
+   "tournament_group": 9
   }
  ],
  "morning": {
@@ -412,7 +412,7 @@
    "starts": "19:00"
   },
   "lowest_priority_profile_ids": [],
-  "max_size": 20,
+  "max_size": null,
   "min_size": 2,
   "mode": "automatic",
   "per_student_per_month": null,
@@ -424,7 +424,7 @@
   ]
  },
  "tournaments_auto_from": "2027-01",
- "version": 3,
+ "version": 4,
  "windows": [
   {
    "active": false,

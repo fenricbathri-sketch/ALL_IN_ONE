@@ -109,7 +109,8 @@ export interface AcademyConfig {
     mode: 'automatic' | 'manual';
     sunday_slots: string[];
     min_size: number;
-    max_size: number;
+    /** null = no cap (class kind, owner 2026-12-23: any number of players) */
+    max_size: number | null;
     batch_types: BatchCode[];
     every_sunday: boolean;
     per_student_per_month?: number | null;

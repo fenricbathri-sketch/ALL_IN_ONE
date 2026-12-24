@@ -545,7 +545,8 @@ def _run_engine(
             projected = project_recurring_classes(patterns, recurring_ids, m_dates, student_map, info_map, config)
             if clevermate:
                 from app.engine.closures import coach_closed
-                from app.engine.tournaments import build_sunday_tournaments, replace_regular_on_tournament_days, tournaments_auto_for
+                from app.engine.tournaments import (build_sunday_tournaments, excel_sundays, replace_regular_on_tournament_days,
+                                                    tournaments_auto_for)
                 # A coach's leave day: their repeated classes that day are not generated (the students are topped up). The classes of a
                 # recorded break stay: Break handover gives them to other coaches
                 projected[:] = [c for c in projected if not coach_closed(c.date, c.coach_key, config, breaks=False)]
@@ -554,7 +555,10 @@ def _run_engine(
                     if keep_timetable:                      # a locked Sunday class is not replaced by a tournament
                         own_sunday = {sid for c in projected if c.day == "Sunday" for sid in c.member_ids()}
                         players = [s for s in students if s.student_id not in own_sunday]
-                    t_classes, t_counts, t_notes = build_sunday_tournaments(players, coaches, m_dates, config, projected)
+                    # The Sundays of the academy's own Excel repeat with their time and coach (not for a student who is planned afresh)
+                    afresh = {s.student_id for s in students if str(getattr(s, "replan_from", None) or "") == month}
+                    written = {sid: at for sid, at in excel_sundays(source.get("excel_sundays") or [], student_map).items() if sid not in afresh}
+                    t_classes, t_counts, t_notes = build_sunday_tournaments(players, coaches, m_dates, config, projected, excel=written)
                     if keep_timetable and fixed_quota:      # …and no class makes room for one: only what the monthly count has left
                         _tournaments_beside_locked_classes(t_classes, t_counts, projected, student_map)
                     replace_regular_on_tournament_days(projected, t_classes)
@@ -658,6 +662,9 @@ def _run_engine(
             if m_dates:
                 merges.extend(_merge_placed(state, m_placement, coaches, config, derived, month_key(m_dates[0]), student_map))
         running = state.classes
+        if clevermate and m_dates:                              # the month is complete: who has the fewest classes is known now
+            from app.engine.tournaments import settle_tournament_coaches
+            settle_tournament_coaches(running, coaches, config, month_key(m_dates[0]))
         for sid, res in m_placement.items():
             agg = placement.setdefault(sid, {"placed": 0, "quota": 0, "coach": res.get("coach"), "reason": None, "notes": []})
             agg["placed"] += res.get("placed", 0) or 0
@@ -860,15 +867,25 @@ def collect_engine_issues(
                        "student_id": student_id, "coach": coach, "date": date})
 
     from app.engine.timetable_style import locked as timetable_locked
-    from app.engine.tournaments import eligible_for_sunday, student_sunday_starts, tournaments_auto_for
+    from app.engine.tournaments import _group_levels, eligible_for_sunday, excel_sundays, student_sunday_starts, tournaments_auto_for
     first_month = month_key(target_dates[0]) if target_dates else None
     auto_tournaments = tournaments_auto_for(first_month, config)
     if auto_tournaments:
         # Owner (N8): an eligible student who can't come on Sunday gets regular classes only; the admin may add them to
         # a weekday tournament by hand
         starts = ", ".join(config.tournament_rules.sunday_slots)
+        # (whoever plays in a Sunday tournament of the academy's own Excel, or can join the one of their level, has one)
+        by_id = {s.student_id: s for s in students}
+        written = excel_sundays(source.get("excel_sundays") or [], by_id)
+        size = Counter(written.values())                       # (one left alone plays with the others of their level: build_sunday_tournaments)
+        plays = {sid for sid, at in written.items() if str(getattr(by_id[sid], "replan_from", None) or "") != first_month
+                 and size[at] >= max(2, config.tournament_rules.min_size)}
+        starts_of: Dict[str, set] = defaultdict(set)
+        for sid in plays:
+            for level in _group_levels({by_id[sid].student_level}, config):
+                starts_of[level].add(written[sid][0])
         for s in sorted(students, key=lambda x: x.student_id):
-            if eligible_for_sunday(s, config) and not student_sunday_starts(s, config):
+            if eligible_for_sunday(s, config) and s.student_id not in plays and not student_sunday_starts(s, config, starts_of[s.student_level]):
                 add(f"ENG_TOURNAMENT_NO_SUNDAY_{s.student_id}_{first_month}", "TOURNAMENT_NO_SUNDAY", "info",
                     f"{s.student_name} ({s.student_id}): not free on Sunday at {starts}, so no Sunday tournament in {first_month} "
                     f"— regular classes only. Add them to a weekday tournament on the Tournaments page if you want.", s.student_id)

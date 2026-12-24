@@ -282,11 +282,12 @@ def holiday_plan(dates: List[str], scope: str, coach_keys: List[str], name: str 
     same plan never get the same new slot or more seats than a class has.
     """
     dates = sorted({str(d)[:10] for d in dates})
+    from app.engine.month_count import extra_seat
     closed = [{"date": d, "scope": "coaches" if scope == "coaches" else "academy", "coaches": list(coach_keys or [])} for d in dates]
     classes, effs = affected_classes(dates, scope, coach_keys)
     names = _student_names()
     reserved = {"new": set(), "seats": defaultdict(int)}
-    out_classes, n_students, n_suggested = [], 0, 0
+    out_classes, n_students, n_suggested, n_nothing_owed = [], 0, 0, 0
     for c in classes:
         month = _month_of(c["date"])
         months = [month]
@@ -302,6 +303,11 @@ def holiday_plan(dates: List[str], scope: str, coach_keys: List[str], name: str 
         missed = {"date": c.get("date"), "time_slot": c.get("time_slot"), "coach": c.get("coach_name")}
         for sid in sids:
             n_students += 1
+            if extra_seat(c, sid):              # owner 2026-12-24 (Q133): a cancelled EXTRA tournament owes nothing
+                n_nothing_owed += 1
+                rows.append({"student_id": sid, "student_name": names.get(sid, sid), "suggestion": None, "alternatives": [],
+                             "reasons": [], "nothing_owed": True})
+                continue
             if group:
                 rows.append({"student_id": sid, "student_name": names.get(sid, sid), "suggestion": dict(group), "alternatives": [], "reasons": []})
                 n_suggested += 1
@@ -327,7 +333,8 @@ def holiday_plan(dates: List[str], scope: str, coach_keys: List[str], name: str 
         })
     return {"dates": dates, "scope": scope, "coaches": list(coach_keys or []), "name": name, "classes": out_classes,
             "summary": {"classes": len(out_classes), "students": n_students, "suggested": n_suggested,
-                        "no_slot": n_students - n_suggested}}
+                        "no_slot": n_students - n_suggested - n_nothing_owed,
+                        **({"nothing_owed": n_nothing_owed} if n_nothing_owed else {})}}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -339,9 +346,10 @@ def tournament_plan(d_str: str, levels: List[str], batch_types: List[str], start
                     add_without_class: bool = False, label: Optional[str] = None) -> Dict[str, Any]:
     """
     A tournament on d_str for these levels / batch types (groups = several tournaments at once, e.g. the grand
-    tournament's levels 3–6 and 7–10). Owner rule: a student's regular class that day BECOMES the tournament (one
-    class stays one class; nobody gets a duplicate). Eligible students without a class that day are listed: adding
-    one uses one class of the quota, so their last class of the month is offered to replace it (never over quota).
+    tournament's levels 3–6 and 7–10). Class kind (owner 2026-12-23, docs/features/15): the tournament is EXTRA. A student
+    with a regular class that day keeps it and also plays ("convert" = has a class that day, ticked; `keeps` names it);
+    a student whose class that day is at the same time is left out ("skipped"); students without a class that day are
+    listed to add. Nobody gives up a class, and an extra tournament never uses a class of the month.
     """
     from app.engine import clock
     from app.engine.student_status import is_blocked_on
@@ -367,13 +375,11 @@ def tournament_plan(d_str: str, levels: List[str], batch_types: List[str], start
         if c.get("date") == d_str:
             for sid in c.get("student_ids") or []:
                 by_student_today[sid].append(c)
-    later = defaultdict(list)
-    for c in classes:
-        if c.get("date", "") > d_str and not c.get("tournament"):
-            for sid in c.get("student_ids") or []:
-                if sid not in (c.get("compensation_for") or {}):
-                    later[sid].append(c)
-    req = {r["student_id"]: r for r in eff.get("student_schedules", [])}
+    def overlaps(c: Dict[str, Any]) -> bool:
+        o_min = parse_time_to_minutes(c.get("time_slot") or "") or 0
+        o_dur = int((c.get("tournament") or {}).get("duration_minutes") or cfg.class_duration_minutes)
+        return max(s_min, o_min) < min(s_min + duration, o_min + o_dur)
+
     out_groups = []
     for gi, g in enumerate(groups):
         coach = canonical_coach_name(coaches[gi] if gi < len(coaches) else (coaches[0] if coaches else ""))
@@ -389,39 +395,28 @@ def tournament_plan(d_str: str, levels: List[str], batch_types: List[str], start
                 continue
             row = {"student_id": sid, "student_name": s.get("student_name"), "student_level": s.get("student_level"),
                    "batch_type": normalize_batch_type(s.get("batch_type"))}
+            clash = next((c for c in today_cls if overlaps(c)), None)
+            if clash:
+                skipped.append({"student_id": sid, "student_name": s.get("student_name"),
+                                "why": f"Has a class at the same time ({clash.get('time_slot')})"})
+                continue
             if today_cls:
                 c = today_cls[0]
-                row.update({"replaces": {"class_id": c.get("class_id"), "date": d_str, "time_slot": c.get("time_slot"),
-                                         "coach": resolve_coach_canonical_name(c.get("coach_name", "")), "batch_name": c.get("batch_name"),
-                                         "size": len(c.get("student_ids") or []),
-                                         "compensation": (c.get("compensation_for") or {}).get(sid)}})
+                row["keeps"] = {"class_id": c.get("class_id"), "date": d_str, "time_slot": c.get("time_slot"),
+                                "coach": resolve_coach_canonical_name(c.get("coach_name", "")), "batch_name": c.get("batch_name")}
                 convert.append(row)
             else:
-                rec = req.get(sid) or {}
-                at_quota = int(rec.get("scheduled_classes") or 0) - int(rec.get("compensation_classes") or 0) >= int(rec.get("required_classes") or 0)
-                last = sorted(later.get(sid, []), key=lambda c: (c.get("date"), parse_time_to_minutes(c.get("time_slot") or "") or 0))
-                row["at_quota"] = at_quota
-                if at_quota and last:
-                    c = last[-1]
-                    row["replaces"] = {"class_id": c.get("class_id"), "date": c.get("date"), "time_slot": c.get("time_slot"),
-                                       "coach": resolve_coach_canonical_name(c.get("coach_name", "")), "batch_name": c.get("batch_name"),
-                                       "size": len(c.get("student_ids") or [])}
                 row["default"] = bool(add_without_class)
                 optional.append(row)
         size = len(convert) + sum(1 for r in optional if r.get("default"))
         g_label = label or (f"{' + '.join(g)} Grand Tournament" if kind == "grand" else f"{' + '.join(g)} Tournament")
-        # The coach must be free for the whole tournament (their converted classes that day don't count)
-        convert_ids = {r["replaces"]["class_id"] for r in convert}
+        # The coach must be free for the whole tournament (every class stays, so every class of theirs counts)
         conflict = None
         for c in classes:
-            if c.get("date") != d_str or canonical_coach_name(c.get("coach_name", "")) != coach or c.get("class_id") in convert_ids:
+            if c.get("date") != d_str or canonical_coach_name(c.get("coach_name", "")) != coach:
                 continue
-            o_min = parse_time_to_minutes(c.get("time_slot") or "") or 0
-            o_dur = int((c.get("tournament") or {}).get("duration_minutes") or cfg.class_duration_minutes)
-            if max(s_min, o_min) < min(s_min + duration, o_min + o_dur):
-                left = [x for x in (c.get("student_ids") or []) if not any(r["student_id"] == x for r in convert)]
-                if left:
-                    conflict = f"{coach_label(coach)} teaches another class at {c.get('time_slot')} that day."
+            if overlaps(c) and c.get("student_ids"):
+                conflict = f"{coach_label(coach)} teaches another class at {c.get('time_slot')} that day."
         if coach and coach_closed(d_str, coach, cfg):
             conflict = f"{coach_label(coach)} is on leave or the academy is closed that day."
         out_groups.append({"levels": g, "coach": coach, "label": g_label, "convert": convert, "optional": optional,
@@ -429,4 +424,11 @@ def tournament_plan(d_str: str, levels: List[str], batch_types: List[str], start
                            "too_big": size > cfg.tournament_rules.max_size})
     return {"date": d_str, "month": month, "start_time": start, "duration_minutes": duration, "kind": kind,
             "batch_types": sorted(want_bt), "groups": out_groups, "problems": problems,
-            "max_size": cfg.tournament_rules.max_size, "min_size": cfg.tournament_rules.min_size}
+            # None = no cap (class kind, 2026-12-23): the page then never says "more than the maximum"
+            "max_size": None if cfg.tournament_rules.max_size >= _no_cap() else cfg.tournament_rules.max_size,
+            "min_size": cfg.tournament_rules.min_size}
+
+
+def _no_cap() -> int:
+    from app.clevermate_config import TOURNAMENT_NO_CAP
+    return TOURNAMENT_NO_CAP

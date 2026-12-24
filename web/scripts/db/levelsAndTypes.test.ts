@@ -6,7 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
-import { createTestDb, TestDb } from './harness';
+import { classKindMigration, createTestDb, TestDb } from './harness';
 
 const MIGRATION = '20261231190000_dynamic_levels_and_types.sql';
 const EVENINGS = { 0: [['17:00', '21:00']], 2: [['17:00', '21:00']], 4: [['17:00', '21:00']] };
@@ -65,10 +65,11 @@ test('Clevermate: the engine gets the same rows, and new students the same IDs, 
     const now = await rows(db.db);
     const plain = (x: any) => x.map((r: any) => ({ ...r, config: undefined }));
     for (const v of ['students', 'engine_join_history', 'engine_waiting_list']) assert.deepEqual(plain(now[v]), plain(had[v]), v);
-    const { windows, engine_rules, coach_breaks, ...config } = JSON.parse(now.clevermate_config[0].config);       // (these came later: step 4, and the recorded breaks, 20261231243000)
+    const { windows, engine_rules, coach_breaks, updated_at, ...config } = JSON.parse(now.clevermate_config[0].config);       // (these came later: step 4, and the recorded breaks, 20261231243000)
     delete config.scheduling.move_classes_of_closed_days;
     for (const b of config.batch_types) delete b.cover_max_classes;                                    // (same coach per type, 20261231239000)
-    assert.deepEqual(config, JSON.parse(had.clevermate_config[0].config));
+    const { updated_at: was, ...hadConfig } = classKindMigration(JSON.parse(had.clevermate_config[0].config));   // (class kind, 20261231250000: its time)
+    assert.deepEqual(config, hadConfig);
     assert.deepEqual([(await add(db.db, 'Test Next Squad', 4, 'L')).student_code, (await add(db.db, 'Test Next Group', 3, 'G')).student_code], ['CMS4003', 'CMG3003']);
     // the same words mean the same types
     for (const [word, code] of [['g', 'G'], ['S', 'S'], ['l', 'S'], [' squad ', 'S'], ['Individual', 'I'], ['Pair', null], ['', null], [null, null]])

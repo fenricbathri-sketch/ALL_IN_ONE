@@ -15,7 +15,8 @@ into move_class ops (same date, same time, another coach) in one change set (pre
                                Counted cumulatively in date / time order, so taking every "takeable" class together
                                never breaks the daily limit or double-books the coach.
   suggest(classes, exclude)    for each class, every OTHER coach who is level-eligible AND clash-free (soft warnings
-                               shown), students they already teach first, then the level's priority order
+                               shown), students they already teach first, then the level's priority order. A tournament
+                               (owner 2026-12-24, docs/features/15 §7): any coach, the fewest classes of the month first
 
 A coach's saved hours, preferred timing and recurring routine are never written here.
 """
@@ -26,7 +27,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from app.config import canonical_coach_name, is_non_teaching_staff
 from app.engine.coach_capacity import busy_of_row, clash, parallel_on
 from app.engine.time_utils import format_minutes_to_slot_time, parse_time_to_minutes
-from app.engine_v2.reschedule import DAY_RULES, SKIP, _Grid, _ref, month_parts
+from app.engine_v2.reschedule import DAY_RULES, SKIP, _Grid, _ref, month_parts, why_not_tournament
 
 # hard for the handover, whatever the reason
 BLOCK = {"COACH_NO_OVERLAP": "clash", "COACH_ON_LEAVE": "leave", "COACH_ACTIVE": "inactive", "COACH_QUALIFIED": "level"}
@@ -161,6 +162,12 @@ def _verdict(months: _Months, cls: Dict[str, Any], coach: str) -> Dict[str, Any]
                 blockers.append({"kind": "rule", "rule": v.rule_id, "text": g._words(v)})
             else:
                 warnings.append({"kind": "rule", "rule": v.rule_id, "save_rule": v.rule_id, "text": v.text})
+    no = why_not_tournament(g, start, coach) if coach != own and not blockers else None      # a tournament: hours and most classes too
+    if no and no[0] == "busy":
+        blockers.append({"kind": "clash", "rule": "COACH_NO_OVERLAP", "text": no[1]})
+    elif no:
+        rule = "COACH_WEEKLY_CAP" if no[0] == "week" else "COACH_WORKING_HOURS"
+        warnings.append({"kind": "limit" if no[0] == "week" else "time", "rule": rule, "save_rule": SAVE_RULE_NAMES[rule], "text": no[1]})
     clash = g.clash(start, coach) if any(b["kind"] == "clash" for b in blockers) else None
     if clash:
         clash["batch_name"] = clash.get("batch_name")
@@ -270,14 +277,15 @@ def suggest(refs: List[Dict[str, Any]], exclude: Iterable[str] = (), today: Opti
         own = canonical_coach_name(c.get("coach_name"))
         cands = []
         for coach in g.coaches():
-            if coach == own or coach in skip or is_non_teaching_staff(coach):
+            if coach == own or coach in skip or (g.turns is None and is_non_teaching_staff(coach)):
                 continue
             v = _verdict(months, c, coach)
             if not v["takeable"]:
                 continue
             wave, place = g.board.load.order(coach, g.levels)      # how full they are (coach_load.py), then the list
             cands.append({"coach": coach, "warnings": v["warnings"], "knows_students": v["knows_students"], "wave": wave, "priority": place})
-        cands.sort(key=lambda x: (1 if x["warnings"] else 0, -x["knows_students"], x["wave"], x["priority"], x["coach"]))
+        turn = g.turns or {}                                       # a tournament: the fewest classes of the month first
+        cands.sort(key=lambda x: (1 if x["warnings"] else 0, turn.get(x["coach"], 0), -x["knows_students"], x["wave"], x["priority"], x["coach"]))
         out.append({"class_id": c.get("class_id"), "date": str(c.get("date"))[:10], "time_slot": c.get("time_slot"),
                     "candidates": cands[:limit], "more": max(0, len(cands) - limit), "none": not cands})
     return {"classes": out, "seconds": round(time.perf_counter() - t0, 3)}

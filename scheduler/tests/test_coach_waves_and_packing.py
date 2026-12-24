@@ -779,3 +779,35 @@ def test_16_a_new_student_reaches_the_coach_at_the_end_of_the_line(cm, fresh_db,
     got = _classes_of(res, "S_NEW")
     assert len(got) == 8, f"{len(got)} of 8: {[c.coach_name for c in got]}"
     assert {c.coach_name.upper() for c in got} == {"LAST"}
+
+
+# ─────────────── 17. The cover limit is per month (SCH-06, 2026-12-23) ───────────────
+
+def _run(cfg, people, engine, first, last, staff):
+    return run_scheduler([StudentModel(**p) for p in people], [CoachModel(**c) for c in staff], first, last, cfg, engine=engine, collector={})
+
+
+@pytest.mark.parametrize("engine", ["v1", "v2"])
+def test_17_each_month_of_a_multi_month_build_gets_its_own_cover_allowance(cm, engine):  # noqa: F811
+    """MAIN teaches Mon + Wed, COVER1 / COVER2 Thu + Fri; the type allows 3 cover classes a month. February uses its 3; March, built in
+    the same run, must get its own 3, exactly as when March is built alone. The main coach stays the one from February."""
+    staff, doc = _main_and_two_covers({"POD": {"cover_max_classes": 3}})
+    cfg = cm(build_clevermate_config(doc, staff))
+    s1 = _pod_student("S_17", days=("Monday", "Wednesday", "Thursday", "Friday"), required=14)
+
+    def per_month(res):
+        out = {}
+        for c in _classes_of(res, "S_17"):
+            out.setdefault(c.date[:7], Counter())[c.coach_name.upper()] += 1
+        return out
+
+    both = _run(cfg, [s1], engine, date(2027, 2, 1), date(2027, 3, 31), staff)
+    assert both.accountability_passed
+    together = per_month(both)
+    feb = per_month(_run(cfg, [s1], engine, date(2027, 2, 1), date(2027, 2, 28), staff))["2027-02"]
+    mar = per_month(_run(cfg, [s1], engine, date(2027, 3, 1), date(2027, 3, 31), staff))["2027-03"]
+    for month, alone in (("2027-02", feb), ("2027-03", mar)):
+        got = together[month]
+        assert got["MAIN"] == alone["MAIN"] and sum(got.values()) - got["MAIN"] == 3, (month, got, alone)
+        assert len(got) == 2                                        # one cover coach in the month, never a third
+    assert together["2027-02"]["MAIN"] == 8 and together["2027-03"]["MAIN"] == 10

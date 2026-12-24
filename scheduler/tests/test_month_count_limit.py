@@ -44,11 +44,15 @@ def january(client, monkeypatch):  # noqa: F811
     return client
 
 
-def add(cid, day, cls, sids, subtype="normal_assignment", time="08:00 PM", **after):
+def add(cid, day, cls, sids, subtype="normal_assignment", time="08:00 PM", legacy=False, reason=None, **after):
+    """An added class as the apply-many route saves it (its change set is kept on the record). legacy=True: a record saved
+    some other way, with no change set (SCH-02: older Day planner adds, or records with nothing to tell where they came from)."""
     from app.storage.database import get_exception_records_db, save_exception_record_db
+    if not legacy:
+        after.setdefault("change_set", {"kind": "bulk"})
     _change(cid, "add", day, time, cls["coach_name"], sids, student_level=cls["student_level"], batch_type=cls["batch_type"], **after)
     rec = next(e for e in get_exception_records_db(MONTH, status="active") if e["id"] == cid)
-    save_exception_record_db(dict(rec, subtype=subtype))
+    save_exception_record_db(dict(rec, subtype=subtype, reason=reason or rec["reason"]))
 
 
 def test_build_sets_aside_earlier_suggested_classes_above_the_count(january):
@@ -193,3 +197,158 @@ def test_accepting_a_suggestion_never_goes_above_the_count(january):
     ok = january.post("/api/engine/suggestions/accept", json=ask)
     assert ok.status_code == 200, ok.text
     assert row(january, sid)["scheduled_classes"] == 13
+
+
+def test_a_suggested_class_someone_joined_later_is_left_and_the_joiner_keeps_it(january):
+    """SCH-01 (2026-12-23): A's suggested class puts A above the count, but B was added to that class later (by hand,
+    a separate record). Setting A's record aside would take B's class away too: it is left, B keeps class, coach and time.
+    The inverse (nobody joined) is test_build_sets_aside_earlier_suggested_classes_above_the_count."""
+    sid, cls, free = full_student(january)
+    day = free[0]
+    other = next(s["student_id"] for s in eff(january)["student_schedules"]
+                 if s["student_id"] != sid and day not in {c["date"] for c in s["classes"]})
+    add("EXC_EXTRA", day, cls, [sid])
+    _change("EXC_JOIN", "add_student", day, "08:00 PM", cls["coach_name"], [other], before={"class_id": "CLS_EXC_EXTRA"}, by_hand=True)
+    seat = next(c for c in eff(january)["scheduled_classes"] if c["class_id"] == "CLS_EXC_EXTRA")
+    assert other in seat["student_ids"]
+
+    got = build(january, MONTH)["changes_set_aside"]
+    assert "EXC_EXTRA" not in {i["exception_id"] for i in got["items"]}
+    assert {i["exception_id"]: i["reason"] for i in got["left"]}.get("EXC_EXTRA") == "shared"
+    kept = next(c for c in eff(january)["scheduled_classes"] if c["class_id"] == "CLS_EXC_EXTRA")
+    assert other in kept["student_ids"] and (kept["date"], kept["time_slot"], kept["coach_name"]) == (seat["date"], seat["time_slot"], seat["coach_name"])
+    assert _status("EXC_EXTRA") == _status("EXC_JOIN") == "active"
+
+
+def test_who_added_a_class_is_kept_and_old_records_are_read_from_reliable_evidence_only(january):
+    """SCH-02 (2026-12-23): a class added by hand was saved as "normal_assignment" without the by_hand mark before
+    2026-12-22, so a missing mark does not prove the engine suggested it. New records keep their origin; an old record is
+    read from what the code always saved (the Day planner's own reason, a change set of the Action Center); a record with
+    no evidence either way is never set aside: it is listed for the admin to check."""
+    sid, cls, free = full_student(january)
+    add("EXC_OLD_HAND", free[0], cls, [sid], legacy=True, reason="Created custom scheduled class")     # Day planner, before 12-22
+    add("EXC_OLD_HAND2", free[1], cls, [sid], legacy=True, reason="One class placed from the Action Center")
+    add("EXC_OLD_AC", free[2], cls, [sid])                                                                # apply-many, change set
+    add("EXC_UNKNOWN", free[3], cls, [sid], legacy=True)                                                  # nothing to tell
+    add("EXC_NEW_ENGINE", free[4], cls, [sid], origin="engine")
+    add("EXC_NEW_HAND", free[5], cls, [sid], origin="by_hand")
+    assert row(january, sid)["scheduled_classes"] == 18
+
+    got = build(january, MONTH)["changes_set_aside"]
+    assert {i["exception_id"] for i in got["items"]} == {"EXC_OLD_AC", "EXC_NEW_ENGINE"}
+    assert {i["exception_id"]: i["reason"] for i in got["left"]} == {"EXC_UNKNOWN": "review"}
+    assert [_status(x) for x in ("EXC_OLD_HAND", "EXC_OLD_HAND2", "EXC_UNKNOWN", "EXC_NEW_HAND")] == ["active"] * 4
+    again = build(january, MONTH)["changes_set_aside"]
+    assert again["count"] == 0 and [i["exception_id"] for i in again["left"]] == ["EXC_UNKNOWN"], "a reload reads it the same way"
+
+
+def test_origin_of_reads_explicit_marks_before_old_evidence():
+    from app.engine.month_count import origin_of, suggested_by_engine
+    base = {"action_type": "add", "subtype": "normal_assignment", "reason": "Created custom scheduled class", "after": {}}
+    assert origin_of(base) == "by_hand"
+    assert origin_of(dict(base, after={"origin": "engine"})) == "engine", "an explicit origin wins over an old reason"
+    assert origin_of(dict(base, reason="Accepted suggestion (Tier T1)")) == "engine"
+    assert origin_of(dict(base, reason="x", after={"change_set": {}})) == "engine"
+    assert origin_of(dict(base, reason="x", after={"change_set": {}, "by_hand": True})) == "by_hand"
+    assert origin_of(dict(base, reason="")) == "unknown"
+    assert origin_of(dict(base, subtype="repair", reason="")) == "engine"
+    assert origin_of(dict(base, subtype="manual", reason="")) == "by_hand"
+    assert origin_of(dict(base, after={"compensation_for": {"S": {}}})) == "other"
+    assert origin_of(dict(base, action_type="delete")) == "other"
+    assert origin_of({"action_type": "add", "subtype": "normal_assignment"}) == "unknown", "missing fields"
+    assert suggested_by_engine(dict(base, after={"origin": "engine"})) and not suggested_by_engine(base)
+
+
+# ─── SCH-03 (full fix 2026-12-23): the preview counts seat by seat, on the month as the earlier changes leave it ───
+def _eff(month="2027-01"):
+    """A, B: 12 regular classes each (R1..R12); class X has B and A, A on a make-up seat ("C", not counted); Y is B's alone."""
+    cls = [{"class_id": f"R{n}", "date": f"{month}-{n + 3:02d}", "student_ids": ["A", "B"]} for n in range(1, 13)]
+    cls += [{"class_id": "X", "date": f"{month}-20", "student_ids": ["B", "A"], "compensation_for": {"A": {"case_id": "c1"}}},
+            {"class_id": "Y", "date": f"{month}-21", "student_ids": ["B"]}]
+    return {"month": month, "scheduled_classes": cls,
+            "student_schedules": [{"student_id": "A", "scheduled_classes": 13, "compensation_classes": 1, "required_classes": 12},
+                                  {"student_id": "B", "scheduled_classes": 14, "compensation_classes": 0, "required_classes": 14}]}
+
+
+def test_sch03_removing_a_make_up_seat_frees_nothing_so_a_new_regular_class_is_13_of_12():
+    from app.engine.month_count import above_count, engine_above_count, more_classes
+    e = _eff()
+    ops = [{"op": "remove_student", "class_id": "X", "month": "2027-01", "student_ids": ["A"]},
+           {"op": "add_student", "class_id": "Y", "month": "2027-01", "student_ids": ["A"], "within_count": True}]
+    assert more_classes(ops, e) == {"A": 1}
+    assert above_count(e, more_classes(ops, e)) == [{"student_id": "A", "name": "A", "will_have": 13, "of": 12}]
+    assert "make it 13" in engine_above_count(ops, lambda m: e)
+    # inverse: removing a regular seat does free one
+    ops[0]["class_id"] = "R1"
+    assert more_classes(ops, e) == {"A": 0} and engine_above_count(ops, lambda m: e) is None
+
+
+def test_sch03_whole_class_delete_holiday_tournament_and_sequential_edits():
+    from app.engine.month_count import more_classes
+    e = _eff()
+    assert more_classes([{"op": "delete_class", "class_id": "X", "month": "2027-01"}], e) == {"B": -1}, "A's make-up seat never counted"
+    assert more_classes([{"op": "delete_class", "class_id": "R1", "month": "2027-01", "holiday": {"id": "h"}}], e) == {}, \
+        "a class a holiday cancels still counts"
+    t = {"op": "add_class", "date": "2027-01-24", "student_ids": ["A", "B"], "tournament": {"kind": "manual"}}
+    assert more_classes([t], e) == {"A": 1, "B": 1}, "tournaments count inside the monthly count (owner 2026-12-21)"
+    assert more_classes([dict(t, compensation_for={"A": {}})], e) == {"B": 1}
+    seq = [{"op": "add_student", "class_id": "Y", "month": "2027-01", "student_ids": ["A"]},
+           {"op": "remove_student", "class_id": "Y", "month": "2027-01", "student_ids": ["A"]},
+           {"op": "add_student", "class_id": "R2", "month": "2027-01", "student_ids": ["A"]},        # already there: nothing
+           {"op": "remove_student", "class_id": "Y", "month": "2027-01", "student_ids": ["A"]}]      # not there any more: nothing
+    assert more_classes(seq, e) == {"A": 0}
+    swap = [{"op": "remove_student", "class_id": "R1", "month": "2027-01", "student_ids": ["B"]},
+            {"op": "add_student", "class_id": "Y", "month": "2027-01", "student_ids": ["A"], "compensation_for": {"A": {}}}]
+    assert more_classes(swap, e) == {"B": -1}, "a make-up added counts nothing"
+    assert more_classes([dict(t, date="2027-02-07")], e) == {}, "another month: nothing here"
+
+
+def test_sch03_moves_count_in_the_month_they_leave_and_the_month_they_reach():
+    from app.engine.month_count import more_classes
+    jan, feb = _eff("2027-01"), _eff("2027-02")
+    of = {"2027-01": jan, "2027-02": feb}.__getitem__
+    within = {"op": "move_student", "student_id": "A", "from_class_id": "R1", "to_class_id": "Y", "month": "2027-01"}
+    assert more_classes([within], jan, of) == {"A": 0}, "out of R1, into Y: the same count"
+    out = {"op": "move_student", "student_id": "B", "from_class_id": "R1", "to_class_id": "R5", "month": "2027-01", "to_month": "2027-02"}
+    assert more_classes([out], jan, of) == {"B": -1} and more_classes([out], feb, of) == {}, "B is already in February's R5"
+    out["to_class_id"] = "Y"
+    assert more_classes([out], feb, of) == {}, "already in February's Y"
+    a_out = dict(out, student_id="A", to_class_id="Y")
+    assert more_classes([a_out], jan, of) == {"A": -1} and more_classes([a_out], feb, of) == {"A": 1}
+    cmove = {"op": "move_class", "class_id": "X", "month": "2027-01", "to_date": "2027-02-25"}
+    assert more_classes([cmove], jan, of) == {"B": -1}, "the make-up seat in X never counted in January"
+    assert more_classes([cmove], feb, of) == {"B": 1, "A": 1}, "the moved class is an added class in February (no make-up mark)"
+    assert more_classes([dict(cmove, to_date="2027-01-28")], jan, of) == {}, "a move inside the month changes no count"
+
+
+def test_sch03_apply_many_refuses_an_engine_suggestion_after_a_make_up_seat_is_removed(january):
+    """Real route, normal path: A has 12 of 12 and a make-up seat; removing the make-up seat and adding a suggested class is 13."""
+    sid, cls, free = full_student(january)
+    add("SCH03_C", free[0], cls, [sid], compensation_for={sid: {"case_id": "made-up"}})
+    assert row(january, sid)["scheduled_classes"] - row(january, sid)["compensation_classes"] == 12
+    c_id = next(c["class_id"] for c in eff(january)["scheduled_classes"] if sid in (c.get("compensation_for") or {}))
+    ops = [{"op": "remove_student", "class_id": c_id, "month": MONTH, "student_ids": [sid], "subtype": "manual", "reason": "test"},
+           {"op": "add_class", "date": free[1], "start_time": "08:00 PM", "coach": cls["coach_name"], "student_ids": [sid],
+            "level": cls["student_level"], "batch_type": cls["batch_type"], "subtype": "normal_assignment", "reason": "Action Center: test",
+            "within_count": True}]
+    bad = january.post("/api/exceptions/apply-many", json={"ops": ops, "tag": {}, "dry_run": True})
+    assert bad.status_code == 409 and "make it 13" in bad.json()["detail"], bad.text
+    ok = january.post("/api/exceptions/apply-many", json={"ops": ops[1:] and [dict(ops[1], within_count=False)], "tag": {}, "dry_run": True})
+    assert ok.status_code == 200 and ok.json()["over_count"] == [], "by hand it is allowed; no by_hand mark, no preview line"
+
+
+def test_sch03_a_class_moved_to_another_month_carries_the_roster_the_earlier_changes_left():
+    """Gate review 2026-12-23: the moved class arrives as `_build_move` saves it, from the month as the earlier ops leave it."""
+    from app.engine.month_count import more_classes
+    jan, feb = _eff("2027-01"), _eff("2027-02")
+    calls = []
+    of = lambda m: (calls.append(m), {"2027-01": jan, "2027-02": feb}[m])[1]  # noqa: E731
+    move = {"op": "move_class", "class_id": "Y", "month": "2027-01", "to_date": "2027-02-03"}
+    joined = [{"op": "add_student", "class_id": "Y", "month": "2027-01", "student_ids": ["A"]}, move]
+    assert more_classes(joined, feb, of) == {"B": 1, "A": 1}, "A joined Y before the move: A arrives in February too"
+    left = [{"op": "remove_student", "class_id": "Y", "month": "2027-01", "student_ids": ["B"]}, move]
+    assert more_classes(left, feb, of) == {}, "B left Y before the move: nobody arrives"
+    assert more_classes(joined, jan, of) == {"A": 0, "B": -1}, "January: A in then out, B out"
+    calls.clear()
+    more_classes([{"op": "add_class", "date": "2027-03-02", "student_ids": ["A"]}], feb, of)
+    assert calls == [], "no move into this month: no other month is read"

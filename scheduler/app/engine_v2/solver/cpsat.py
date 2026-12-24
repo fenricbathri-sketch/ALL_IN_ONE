@@ -22,7 +22,7 @@ import os
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from ortools.sat.python import cp_model
 
@@ -445,12 +445,24 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         solver.parameters.linearization_level = 0
     for k, v in (params or {}).items():
         setattr(solver.parameters, k, v)
-    have = False
+    # SCH-08: the answer of the latest pass that found one, kept on its own. Each pass keeps the earlier passes' results as
+    # constraints, so the latest answer is the best one known under the lexicographic objectives; a later pass that finds
+    # nothing in time (or its retry) never loses it, and the final answer is never read from a solve that found none.
+    best: Dict[str, Any] = {}
+    last = {"ok": False}
+
+    def take(name: str) -> None:
+        sol = solver.response_proto.solution
+        chosen: Dict[int, List[int]] = {}
+        for o in options:
+            if sol[u[o.idx].index]:
+                chosen.setdefault(o.s, []).append(o.idx)
+        best.update(name=name, chosen=chosen, opened={si for si, ob in opens.items() if sol[ob.index]},
+                    delivered={i: sum(sol[y.index] for y in ys) for i, ys in delivered.items()})
 
     n_workers = solver_workers()
 
     def run(name: str, share: float, maximize: bool, expr, parallel: bool):
-        nonlocal have
         if expr is None:
             return None
         m.clear_objective()
@@ -468,12 +480,13 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
             info["safety_stop"] = True  # the clock, not the deterministic limit, ended this pass
             res.deterministic = False
         res.passes.append(info)
+        last["ok"] = st != "none"
         if st == "none":
             return None
-        have = True
         info.update(value=int(round(solver.objective_value)), bound=int(round(solver.best_objective_bound)))
         sol = solver.response_proto.solution
         set_hints([sol[v.index] for v in h_vars])
+        take(name)
         return info["value"]
 
     v1 = run("classes delivered, worst-served first", SPLIT["fair"], True, fair, True)
@@ -488,24 +501,21 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
             if v3 is not None:
                 m.add(apart_total <= v3)
         if run("lowest cost", SPLIT["cost"], False, cost_expr, not large) is None and cost_expr is not None:
-            have = False
             m.clear_objective()
             solver.parameters.num_workers, solver.parameters.interleave_search = 1, False
             solver.parameters.max_deterministic_time = 1.0
             if _status(solver.solve(m)) != "none":
-                have = True
-    if not have:
+                last["ok"] = True
+                take("lowest cost (any answer within the earlier results)")
+    if not best:
         res.chosen, res.opened, res.status = g_chosen, g_opened, "greedy"
         res.delivered = {s.idx: min(s.quota, sum(len(options[i].dates) for i in g_chosen.get(s.idx, []))) for s in students}
         res.passes.append({"pass": "greedy start used", "status": "greedy"})
         res.seconds = time.perf_counter() - t0
         return res
-    sol = solver.response_proto.solution
+    if not last["ok"]:   # the last pass found nothing in time: the answer is an earlier pass's (said, never silent)
+        res.passes.append({"pass": f"kept the answer of: {best['name']}", "status": "kept", "answer_of": best["name"]})
     res.status = "optimal" if all(p["status"] == "optimal" for p in res.passes) else "feasible"
-    for o in options:
-        if sol[u[o.idx].index]:
-            res.chosen.setdefault(o.s, []).append(o.idx)
-    res.opened = {si for si, ob in opens.items() if sol[ob.index]}
-    res.delivered = {i: sum(sol[y.index] for y in ys) for i, ys in delivered.items()}
+    res.chosen, res.opened, res.delivered = best["chosen"], best["opened"], best["delivered"]
     res.seconds = time.perf_counter() - t0
     return res

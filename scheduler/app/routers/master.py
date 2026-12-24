@@ -8,7 +8,8 @@ from app.engine import clock
 from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
-from app.config import active_config, batch_type_rank, is_reference_academy, main_batch_type
+from app.config import (active_config, batch_type_config, batch_type_rank, canonical_coach_name, is_reference_academy,
+                        main_batch_type, official_levels)
 from app.engine.reason_text import join_words
 from app.models.student import student_rating
 
@@ -181,20 +182,48 @@ def save_master_batch(req: MasterBatchRequest):
         raise HTTPException(status_code=400, detail=f"Batch name {b_dict.get('batch_name')} is already used by {clash.get('batch_id')}. Choose another name.")
     b_dict["batch_type"] = b_type
     type_max = batch_max_capacity(b_type, _m.CURRENT_CONFIG)
-    if not b_dict.get("capacity_min"):
-        b_dict["capacity_min"] = 1
-    if not b_dict.get("capacity_max"):
+    # CUST-04: an omitted size is the type's own (a custom 2-3 or 6-12 type no longer gets 1 and 8); a given one is checked,
+    # never replaced (0 is not "left out"). A batch with fewer students than its minimum is allowed (the page warns).
+    t_conf = batch_type_config(b_type, _m.CURRENT_CONFIG)
+    type_min = max(1, int(getattr(t_conf, "min_capacity", 1) or 1))
+    if b_dict.get("capacity_min") is None:
+        b_dict["capacity_min"] = min(type_min, type_max) if type_max else type_min
+    if b_dict.get("capacity_max") is None:
         b_dict["capacity_max"] = type_max
+    if b_dict["capacity_min"] < 1:
+        raise HTTPException(status_code=400, detail="Minimum must be at least 1 student.")
+    if b_dict["capacity_max"] < 1:
+        raise HTTPException(status_code=400, detail="Maximum must be at least 1 student.")
     if b_dict["capacity_max"] > type_max:
         raise HTTPException(status_code=400, detail=f"A {b_type} batch holds at most {type_max} student(s); capacity {b_dict['capacity_max']} is not allowed.")
+    if b_dict["capacity_min"] > b_dict["capacity_max"]:
+        raise HTTPException(status_code=400, detail=f"Minimum {b_dict['capacity_min']} is more than the maximum {b_dict['capacity_max']}.")
     ids = list(dict.fromkeys(b_dict.get("student_ids") or []))
     b_dict["student_ids"] = ids
     if len(ids) > b_dict["capacity_max"]:
         raise HTTPException(status_code=400, detail=f"{len(ids)} students do not fit: this batch holds at most {b_dict['capacity_max']}.")
     previous = next((b for b in _m.ACTIVE_DATA.get("batches", []) if b.get("batch_id") == req.batch_id), {})
+    # CUST-05: a level or fixed trainer chosen now must be valid now; an edit that keeps both keeps them (history)
+    trainer = str(b_dict.get("fixed_trainer") or "").strip() or "Unassigned"
+    b_dict["fixed_trainer"] = trainer
+    level_changed = not previous or str(previous.get("level") or "") != str(b_dict.get("level") or "")
+    trainer_changed = not previous or canonical_coach_name(previous.get("fixed_trainer") or "Unassigned") != canonical_coach_name(trainer)
+    if level_changed and b_dict.get("level") not in official_levels(_m.CURRENT_CONFIG):
+        raise HTTPException(status_code=400, detail=f"{b_dict.get('level')} is not one of the academy's levels now. Choose a level from the list.")
+    if trainer.upper() != "UNASSIGNED" and (level_changed or trainer_changed):
+        coach = next((c for c in _m.ACTIVE_DATA.get("coaches", []) if canonical_coach_name(c.get("coach_name")) == canonical_coach_name(trainer)), None)
+        if coach is None:
+            raise HTTPException(status_code=400, detail=f"{trainer} is not a coach here. Choose a fixed trainer from the list, or Not fixed.")
+        if coach.get("is_active") is False:
+            raise HTTPException(status_code=400, detail=f"{trainer} is not an active coach. Choose another fixed trainer, or Not fixed.")
+        from app.models.coach import CoachModel
+        if not CoachModel(**coach).can_handle_level(b_dict["level"], _m.CURRENT_CONFIG):
+            raise HTTPException(status_code=400, detail=f"{trainer} does not teach {b_dict['level']}. Choose a fixed trainer for this level, or Not fixed.")
     students_by_id = {s["student_id"]: s for s in _m.ACTIVE_DATA["students"]}
+    # CUST-02: an old mismatch is reported, not blocked, only while the batch keeps its type; a type change checks everybody who stays
+    same_type = bool(previous) and normalize_batch_type(previous.get("batch_type")) == b_type
     for sid in ids:
-        if sid in (previous.get("student_ids") or []):
+        if same_type and sid in (previous.get("student_ids") or []):
             continue  # already in the batch; an old mismatch is reported, not blocked
         s = students_by_id.get(sid)
         if s is None:
@@ -223,9 +252,31 @@ def save_master_batch(req: MasterBatchRequest):
     newly_added = [x for x in ids if x not in (previous.get("student_ids") or [])]
     remove_others = bool(b_dict.pop("remove_from_other_batches", False))
     move_students_into_batch(b_dict, newly_added, remove_from_others=remove_others)
+    _follow_roster(b_dict, previous.get("student_ids") or [], ids, previous.get("batch_name"))
     sync_active_schedule_master_data()
     ScheduleEventBus.emit_change(current_month())
     return {"status": "success", "batch": b_dict}
+
+
+def _follow_roster(batch: Dict[str, Any], before: List[str], after: List[str], old_name: Optional[str] = None) -> None:
+    """
+    CUST-03: the student records follow the saved roster. A student who left the batch no longer points at it, and a student who
+    stays carries the batch's (new) name. Only records that point at THIS batch change: a student who is in another batch is untouched.
+    """
+    from app.storage.database import save_single_student_db
+    bid, gone, stay = batch.get("batch_id"), set(before) - set(after), set(after)
+    for st in _m.ACTIVE_DATA.get("students", []):
+        sid = st.get("student_id")
+        if st.get("assigned_batch_id") != bid:
+            continue
+        if sid in gone:
+            st["assigned_batch_id"] = None
+            if st.get("batch") in {old_name, batch.get("batch_name")}:     # the batch's name, not an old "type + level" label
+                st["batch"] = None
+            save_single_student_db(st)
+        elif sid in stay and st.get("batch") != batch.get("batch_name"):
+            st["batch"] = batch.get("batch_name")
+            save_single_student_db(st)
 
 
 @router.delete("/api/master/batches/{batch_id:path}")

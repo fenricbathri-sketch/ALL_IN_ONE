@@ -7,6 +7,7 @@ import time
 import asyncio
 from datetime import datetime, date
 from app.engine import clock
+from app.engine.month_count import extra_seat
 from app.engine.reason_text import COACH_NEEDED, type_words
 from typing import Dict, Any, List, Optional, Set
 from collections import Counter, defaultdict
@@ -194,13 +195,15 @@ def effective_schedule_json(month: str) -> bytes:
     return body
 
 
-def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: Optional[List[Dict[str, Any]]] = None,
+                              without: Optional[set] = None) -> Dict[str, Any]:
     """
     Computes the Effective Schedule (Part A2):
     Effective Schedule = Baseline (Layer 1) + Assignments (Layer 2) + ⓒ Overlay (Layer 3).
     Every page, output, counter, and export reads from this computed state.
     A month without a baseline is empty: nothing is ever generated or loaded from a file here.
     pending_exceptions: unsaved exception records applied after the stored ones (a dry run of a change).
+    without: ids of stored records to leave out (a dry run of an Undo, undo_check.py).
     """
     month = month or current_month()
     cfg = get_active_config()
@@ -271,7 +274,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         base_classes = [dict(c) for c in active_base.get("classes_data", [])]
 
     # Load Active Exception Records (Layer 3 - ⓒ Overlay)
-    active_exceptions = get_exception_records_db(month, status="active") + list(pending_exceptions or [])
+    active_exceptions = [e for e in get_exception_records_db(month, status="active") if e["id"] not in (without or ())] + list(pending_exceptions or [])
 
     # Apply ⓒ Overlay onto baseline classes
     # Index baseline classes by class_id and by class_key: (date, time_slot, coach_name)
@@ -314,6 +317,18 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             merged.update({str(k): dict(v or {}) for k, v in comp.items()})
             cls["compensation_for"] = merged
 
+    def _allow_rules(cls: Dict[str, Any], exc: Dict[str, Any], sids) -> None:
+        """What an admin saved on a tournament against a rule, with their reason (class kind, rule 7): the schedule check calls it
+        information (validator.py). Kept for each change, so a later one does not hide it. Staff only: never in class_sessions."""
+        names = [str(v.get("rule_name") if isinstance(v, dict) else v or "") for v in exc.get("violated_rules") or []]
+        reason = str(exc.get("reason") or "").strip()
+        if cls.get("tournament") and reason and any(names):
+            # A reason about a coach's hours or most classes is for that coach, day and start only (validator._said_for)
+            at = {"coach": resolve_coach_canonical_name(cls.get("coach_name", "")), "date": cls.get("date"), "time_slot": cls.get("time_slot")}
+            cls["allowed_rules"] = list(cls.get("allowed_rules") or []) + [
+                {"rule_name": n, "reason": reason, "student_ids": [str(s) for s in sids or []], **(at if n.startswith("Coach ") else {})}
+                for n in names if n]
+
     # Apply Exceptions
     for exc in active_exceptions:
         action = exc.get("action_type")
@@ -341,9 +356,34 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 return True
             return False
 
+        # The engine's Sunday tournament ("TRN_<day>_..."): found by its own rule below, never by day, time and coach. The coach can
+        # change with every build, so that would be another tournament
+        engine_tournament = str(before_cls_id or "").startswith("TRN_")
+
+        def _that_tournament():
+            """
+            The tournament this record was made for, in a month that was built again: until 2026-12-24 its id named its coach, and its
+            start can change. The one of that day for the same levels, else the one with more than half of the players it had. None: it is
+            not built any more (too few players), and another tournament must never be changed instead of it.
+            """
+            was = exc.get("before") or {}
+            day, levels = str(before_cls_id)[4:14], set((was.get("tournament") or {}).get("levels") or [])
+            about = set(was.get("student_ids") or []) or (affected_sids if action != "add_student" else set())
+            fits = {}
+            for k, c in effective_classes_map.items():
+                if not str(c.get("class_id")).startswith(f"TRN_{day}"):
+                    continue
+                same = bool(levels & set((c.get("tournament") or {}).get("levels") or []))
+                shared = len(about & set(c.get("student_ids") or []))
+                if same or shared * 2 > len(about):
+                    fits[k] = (same, shared)
+            return [max(fits, key=fits.get)] if fits else []
+
         def _loose_keys():
             """The classes _matches finds. Of several at the same time (parallel classes of one coach) only the one that has most
             of the record's students: the record is about one class."""
+            if engine_tournament:
+                return []
             found = [k for k, c in effective_classes_map.items() if _matches(k, c)]
             if len(found) < 2:
                 return found
@@ -365,6 +405,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 ks = [k for k, c in effective_classes_map.items() if c.get("class_id") == before_cls_id]
                 if ks:
                     return ks[:1]
+                if engine_tournament:
+                    return _that_tournament()
             # a move's own keys name its DESTINATION: never look the source up by them
             for want in (extra_key,) + ((full_key, key) if own_keys else ()):
                 if want and want in effective_classes_map:
@@ -395,7 +437,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 gone = effective_classes_map.pop(dk)
                 if holiday:
                     for sid in gone.get("student_ids", []):
-                        if sid not in (gone.get("compensation_for") or {}):
+                        if sid not in (gone.get("compensation_for") or {}) and not extra_seat(gone, sid):
                             holiday_cancelled[sid] += 1
                 if holiday or other_reason:
                     cancelled_classes.append({
@@ -418,6 +460,9 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             match_k = next(iter(exact or _loose_keys()), None)
 
             target_cls = effective_classes_map.pop(match_k) if match_k else None
+            if not target_cls and engine_tournament:
+                unmatched_changes.append(exc["id"])            # (never a class made up from the record: it would be a regular one)
+                continue
 
             if not target_cls:
                 target_cls = {
@@ -450,11 +495,19 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             if "student_level" in after_fields: target_cls["student_level"] = after_fields["student_level"]
             if "batch_type" in after_fields: target_cls["batch_type"] = after_fields["batch_type"]
             if "student_ids" in after_fields:
-                target_cls["student_ids"] = after_fields["student_ids"]
-                target_cls["student_names"] = [student_name_map.get(sid, sid) for sid in after_fields["student_ids"]]
+                saved_ids = after_fields["student_ids"]
+                had = (exc.get("before") or {}).get("student_ids")
+                if target_cls.get("tournament") and match_k and had is not None:
+                    # A tournament's players come from the month as it is built now: the record only takes out and adds who the admin
+                    # did. Another coach or time must not bring back the players of the day it was saved
+                    now = [sid for sid in target_cls.get("student_ids") or [] if sid in saved_ids or sid not in had]
+                    saved_ids = now + [sid for sid in saved_ids if sid not in had and sid not in now]
+                target_cls["student_ids"] = saved_ids
+                target_cls["student_names"] = [student_name_map.get(sid, sid) for sid in saved_ids]
             if after_fields.get("tournament"):
                 target_cls["tournament"] = dict(after_fields["tournament"])
             _merge_compensation(target_cls, after_fields)
+            _allow_rules(target_cls, exc, after_fields.get("student_ids") or target_cls.get("student_ids"))
 
             target_cls["is_compensation"] = True
             target_cls["has_compensation"] = True
@@ -498,6 +551,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             if after_fields.get("batch_name"):
                 new_cls["batch_name"] = after_fields["batch_name"]
             _merge_compensation(new_cls, after_fields)
+            _allow_rules(new_cls, exc, s_ids)
             add_key = full_key if full_key not in effective_classes_map else f"{full_key}||{new_cls['class_id']}"
             effective_classes_map[add_key] = new_cls      # never replace another class at that key (A1)
 
@@ -520,6 +574,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                     emptied_by_remove.add(id(target_cls))
                 if action == "add_student":
                     _merge_compensation(target_cls, exc.get("after") or {})
+                    _allow_rules(target_cls, exc, exc.get("affected_student_ids"))
                 elif target_cls.get("compensation_for"):
                     target_cls["compensation_for"] = {k: v for k, v in target_cls["compensation_for"].items() if k in s_ids}
                 is_comp = (exc.get("subtype") != "normal_assignment")
@@ -802,7 +857,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             coach_occ_count[cn] += 1
             coach_occ_slots.add((cn, c.get("date"), c.get("time_slot")))
 
-    rank_ctx = None  # built once, only when a class needs a replacement coach
+    rank_ctx = who = None  # built once, only when a class (a tournament) needs a replacement coach
     for c in effective_classes:
         c_coach = resolve_coach_canonical_name(c.get("coach_name", ""))
         if c_coach and c_coach.lower() not in active_coach_names and c_coach.lower() != "unassigned":
@@ -838,28 +893,37 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             # Rule 4: the replacement coach comes from the one coach ranking (kind VACANT_TAKEOVER): active, listed for
             # every level in the class, inside their hours, under their daily cap, free, not on leave — then continuity,
             # tier, place in the class's highest level, monthly target, load. The class is not changed here.
+            # A tournament (owner 2026-12-24, docs/features/15 §7): any coach who is free, the fewest classes of the month first.
             from app.engine.coach_ranking import RankRequest, VACANT_TAKEOVER, context_from_engine, rank_coaches
+            staff = [co for co in master_coaches if isinstance(co, dict) and co.get("coach_name")]
+            names, rec_reason = [], f"No coach free for {lvl}"
             try:
-                if rank_ctx is None:
-                    rank_ctx = context_from_engine(cfg, effective_classes, list(student_map.values()),
-                                                   [co for co in master_coaches if isinstance(co, dict) and co.get("coach_name")])
-                res = rank_coaches(RankRequest(levels=tuple(class_levels), date=date.fromisoformat(str(c_date)[:10]),
-                                               start_min=start_min, kind=VACANT_TAKEOVER,
-                                               batch_type=normalize_batch_type(b_type), students=len(c.get("student_ids") or []),
-                                               exclude_class_ids=(c.get("class_id"),) if c.get("class_id") else ()), rank_ctx)
-                ranked = [r for r in res.ranked if r.coach_id.lower() in active_coach_names or not active_coach_names]
-                why_none = res.why_none
+                d10 = str(c_date)[:10]
+                if c.get("tournament"):
+                    from app.engine.tournaments import coaches_of_the_month
+                    who = who or coaches_of_the_month(effective_classes, staff, cfg)
+                    names = [x for x in who.order(class_levels, d10[:7]) if x.lower() in active_coach_names
+                             and who.free(x, d10, start_min, minutes=c["tournament"].get("duration_minutes"))]
+                    rec_reason = "free then, with the fewest classes this month" if names else "No coach is free at that time"
+                else:
+                    if rank_ctx is None:
+                        rank_ctx = context_from_engine(cfg, effective_classes, list(student_map.values()), staff)
+                    res = rank_coaches(RankRequest(levels=tuple(class_levels), date=date.fromisoformat(d10),
+                                                   start_min=start_min, kind=VACANT_TAKEOVER,
+                                                   batch_type=normalize_batch_type(b_type), students=len(c.get("student_ids") or []),
+                                                   exclude_class_ids=(c.get("class_id"),) if c.get("class_id") else ()), rank_ctx)
+                    ranked = [r for r in res.ranked if r.coach_id.lower() in active_coach_names or not active_coach_names]
+                    names = [r.coach_id for r in ranked]
+                    rec_reason = f"Matches {c_day} {c_slot}, {ranked[0].reason}" if ranked else (res.why_none or rec_reason)
             except Exception as e:  # a suggestion must never break the month's schedule
                 import logging
                 logging.getLogger(__name__).warning("replacement coach ranking failed: %s", e)
-                ranked, why_none = [], None
-            suggs = [r.coach_id for r in ranked][:3] or ["Any qualified coach"]
-            top = ranked[0] if ranked else None
-            top_rec = top.coach_id if top else "Unassigned"
-            rec_reason = f"Matches {c_day} {c_slot}, {top.reason}" if top else (why_none or f"No coach free for {lvl}")
+            suggs = names[:3] or ["Any coach" if c.get("tournament") else "Any qualified coach"]
+            top_rec = names[0] if names else "Unassigned"
 
             attention_records.append({
                 "class_id": c.get("class_id"),
+                "is_tournament": bool(c.get("tournament")),
                 "student_id": c.get("student_ids", ["N/A"])[0] if c.get("student_ids") else "N/A",
                 "student_name": f"Batch: {c.get('batch_name', 'Class')}",
                 "original_batch_name": c.get("batch_name", f"Batch {b_type}-{lvl}"),
@@ -887,7 +951,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                 "pending_coach_reassignment": True,
                 "recommended_coach": top_rec,
                 "recommendation_reason": rec_reason,
-                "eligible_coaches": [r.coach_id for r in ranked]
+                "eligible_coaches": names
             })
 
     # Output 1: Coach WhatsApp Communication Schedule
@@ -1047,6 +1111,9 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             "compensation_classes": compensation_counts.get(sid, 0),
             "holiday_cancelled": holiday_cancelled.get(sid, 0),
             "tournament_classes": sum(1 for c in s_cls if c.get("is_tournament")),
+            # Class kind (owner 2026-12-23): a tournament an admin made is extra, it never uses a class of the month (a seat
+            # that is a make-up already counts as one)
+            "extra_classes": sum(1 for c in s_cls if extra_seat(c, sid)),
             "classes": s_cls,
             # Clevermate (Fix round 1, 4.1): Active / On break (+ the break's start and expected end) for this month
             **timetable_lifecycle(s, month),

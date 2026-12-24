@@ -230,13 +230,24 @@ export const CHECKS: Check[] = [
   {
     id: 'over_quota_attended', area: 'Quota & attendance', severity: 'notice',
     title: 'Students who attended more classes than the quota (accepted and flagged "over quota" — owner rule)',
-    sql: `select coalesce(st.student_code, st.id::text) || ' · ' || a.month || ' · ' || count(*) || ' attended' as row
-          from public.attendance_records a join public.students st on st.id = a.student_id
+    // DB-02 (2026-12-23): the allowance is counted as public.attendance_quota_rows counts it: the month's number + one per attended
+    // class given by a compensation request (owner Q94) + make-ups moved in from another month − moved out. A month with no
+    // quota row still falls back to the student's / batch type's / academy number here (a notice, not Attendance's figure).
+    sql: `select coalesce(st.student_code, st.id::text) || ' · ' || m.month || ' · ' || m.done || ' attended' as row
+          from (select a.student_id, a.month, count(*) as done,
+                       count(*) filter (where exists (select 1 from public.class_sessions cs
+                                          join public.class_session_students css on css.session_id = cs.id and css.student_id = a.student_id
+                                          where cs.session_key = a.session_key and css.compensation ->> 'kind' = 'request')) as extra
+                from public.attendance_records a where a.status = 'active' group by a.student_id, a.month) m
+          join public.students st on st.id = m.student_id
           left join public.academy_batch_types bt on bt.code = st.batch_type
           cross join (select monthly_quota from public.academy_settings where id = 1) cfg
-          left join public.monthly_quotas q on q.student_id = a.student_id and q.month = a.month
-          where a.status = 'active'
-          group by st.id, st.student_code, a.month having count(*) > coalesce(max(q.quota), max(st.monthly_classes), max(bt.monthly_quota), max(cfg.monthly_quota))`,
+          left join public.monthly_quotas q on q.student_id = m.student_id and q.month = m.month
+          where m.done > coalesce(q.quota, st.monthly_classes, bt.monthly_quota, cfg.monthly_quota) + m.extra
+            + (select count(*) from public.absence_cases ac where ac.student_id = m.student_id and ac.status = 'rescheduled'
+                 and ac.compensation ->> 'month' = m.month and ac.month <> m.month)
+            - (select count(*) from public.absence_cases ac where ac.student_id = m.student_id and ac.status = 'rescheduled'
+                 and ac.month = m.month and coalesce(ac.compensation ->> 'month', m.month) <> m.month)`,
   },
 
   // ───────────────────────────── People and one ID ─────────────────────────────

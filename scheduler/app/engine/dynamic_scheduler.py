@@ -394,10 +394,12 @@ class NewStudentPlacer:
                 self.state.remove_member(cls, student_id)
                 self.state.remove_class(cls)
 
-    def _cover(self, student_id: str, primary: Optional[str]) -> Counter:
-        """coach -> the student's counted cover classes: not with the main coach, not on Sunday, not a substitute for the main coach's leave."""
+    def _cover(self, student_id: str, primary: Optional[str], months: Set[str]) -> Counter:
+        """coach -> the student's counted cover classes in `months` (YYYY-MM): the limit is per month, so a month built in the same run
+        after another one gets its own allowance (SCH-06); not with the main coach, not on Sunday, not a substitute for the main coach's
+        leave. The main coach (home_coach) still comes from every month in the run."""
         return Counter(c.coach_key for c in self.state.own_classes(student_id)
-                       if c.coach_key != primary and not coach_may_differ(c.day, self.config) and not coach_closed(c.date, primary, self.config))
+                       if c.date[:7] in months and c.coach_key != primary and not coach_may_differ(c.day, self.config) and not coach_closed(c.date, primary, self.config))
 
     def _plan(self, student: StudentModel, member: ClassMember, quota: int, weeks: List[List[date]],
               primary: str, others: List[str]) -> Tuple[list, Dict[str, Any]]:
@@ -406,9 +408,9 @@ class NewStudentPlacer:
         the main coach is on leave may go to any coach: a one-day substitute, not counted."""
         ops: list = []
         chosen: Set[str] = set()
-        cover = self._cover(student.student_id, primary)
         targets = balanced_weekly_targets(quota, weeks)
         all_dates = [d for w in weeks for d in w]
+        cover = self._cover(student.student_id, primary, {d.strftime("%Y-%m") for d in all_dates})
         self._period_dates = all_dates
         sundays = [d for d in all_dates if coach_may_differ(get_day_name(d), self.config)]
         # The student's weekly routine (weekday, start, coach), built from the first classes placed
@@ -663,7 +665,7 @@ class NewStudentPlacer:
                 best, best_key = None, None
                 qualified = self.rules.qualified_coaches(student.student_level)
                 main = self.state.home_coach(sid)
-                cover = self._cover(sid, main)
+                cover = self._cover(sid, main, {month})
                 allowed = {c for pool in cover_pools(cover, [c for c in qualified if c != main], student.batch_type, self.config) for c in pool}
                 limit = cover_limit(student.batch_type, self.config)
                 need = quota - result["placed"]

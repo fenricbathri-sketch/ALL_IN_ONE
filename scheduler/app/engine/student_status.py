@@ -133,19 +133,33 @@ def mid_month_fit_quota(student: Dict[str, Any], month: str, required: int) -> i
     return min((required or 0) * min(weeks_left, 4) // 4, joiner_dates(student, month))
 
 
+_PREF_OF = {"Monday": "mon_pref", "Tuesday": "tue_pref", "Wednesday": "wed_pref", "Thursday": "thu_pref",
+            "Friday": "fri_pref", "Saturday": "sat_pref", "Sunday": "sun_pref"}
+_NOT_FREE = ("not available", "na", "no", "off", "unavailable", "false", "0")
+
+
+def free_on(student: Dict[str, Any], day: str) -> bool:
+    """
+    Whether a date on this weekday counts as one the student can come, for the month's count. Saved free hours decide; without
+    them, the day preference. SCH-04 (2026-12-23): a student with no free time saved at all (`availability_missing`, sent by the
+    database view, which then marks every day "Not Available") is unknown, not "never free": the dates are not counted down,
+    the same as the database's own count (public.student_month_share). The engine still places nobody without hours.
+    """
+    avail = student.get("availability") or {}
+    if avail:
+        return bool(avail.get(day))
+    if student.get("availability_missing"):
+        return True
+    return str(student.get(_PREF_OF[day]) or "No Preference").strip().lower() not in _NOT_FREE
+
+
 def joiner_dates(student: Dict[str, Any], month: str) -> int:
     """The dates of the month from the start date on which the student is available (no break day)."""
     first, last = month_bounds(month)
     start = max(_parse(student.get("start_date")) or first, first)
-    prefs = {"Monday": "mon_pref", "Tuesday": "tue_pref", "Wednesday": "wed_pref", "Thursday": "thu_pref",
-             "Friday": "fri_pref", "Saturday": "sat_pref", "Sunday": "sun_pref"}
-    avail = student.get("availability") or {}
     dates, d = 0, start
     while d <= last:
-        day = d.strftime("%A")
-        pref = str(student.get(prefs[day]) or "No Preference").strip().lower()
-        available = bool(avail.get(day)) if avail else pref not in ("not available", "na", "no", "off", "unavailable", "false", "0")
-        if available and not is_blocked_on(student, d, respect_history=False):
+        if free_on(student, d.strftime("%A")) and not is_blocked_on(student, d, respect_history=False):
             dates += 1
         d += timedelta(days=1)
     return dates
@@ -160,15 +174,9 @@ def open_dates_in_month(student: Dict[str, Any], month: str) -> int:
     first, last = month_bounds(month)
     start = _parse(student.get("start_date"))
     d = max(first, start) if start else first
-    prefs = {"Monday": "mon_pref", "Tuesday": "tue_pref", "Wednesday": "wed_pref", "Thursday": "thu_pref",
-             "Friday": "fri_pref", "Saturday": "sat_pref", "Sunday": "sun_pref"}
-    avail = student.get("availability") or {}
     dates = 0
     while d <= last:
-        day = d.strftime("%A")
-        pref = str(student.get(prefs[day]) or "No Preference").strip().lower()
-        available = bool(avail.get(day)) if avail else pref not in ("not available", "na", "no", "off", "unavailable", "false", "0")
-        if available and not is_blocked_on(student, d, respect_history=True):
+        if free_on(student, d.strftime("%A")) and not is_blocked_on(student, d, respect_history=True):
             dates += 1
         d += timedelta(days=1)
     return dates

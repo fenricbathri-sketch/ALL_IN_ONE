@@ -33,6 +33,11 @@ from app.config import (
 MORNING_NOTE = "morning"
 
 
+
+# Class kind (owner 2026-12-23, docs/features/15 rule 3): an empty "most players" setting means a tournament has no cap. The
+# engine reads it as this very large number, so every size check and split keeps working unchanged
+TOURNAMENT_NO_CAP = 100_000
+
 def _minutes(hhmm: Optional[str]) -> Optional[int]:
     if not hhmm:
         return None
@@ -218,7 +223,7 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         sunday_slots=[_clock(_minutes(x)) for x in t["sunday_slots"]],
         hard_cutoff=sunday_closes,
         min_size=int(t["min_size"]),
-        max_size=int(t["max_size"]),
+        max_size=int(t["max_size"]) if t.get("max_size") is not None else TOURNAMENT_NO_CAP,
         friday_levels=[f"Level {l['number']}" for l in levels if l.get("tournament_day") == "friday"],
         primary_coordinator=coordinator,
         primary_coordinator_min_per_sunday=int(t["coordinator_min_per_sunday"]),
@@ -344,8 +349,11 @@ def _describe_rules(cfg: SystemConfig, cm: Dict[str, Any], windows: Dict[int, Li
                                    "monthly minimum / maximum.",
         "RULE_TOURNAMENT_SYSTEM": "Each eligible level plays its own Sunday tournament "
                                   f"({', '.join(cfg.tournament_rules.sunday_slots) or 'no times set'}), "
-                                  f"{cfg.tournament_rules.min_size}–{cfg.tournament_rules.max_size} players, run by that level's coach"
-                                  + (f"; coordinator {cfg.tournament_rules.primary_coordinator} first" if cfg.tournament_rules.primary_coordinator else "") + ".",
+                                  + (f"{cfg.tournament_rules.min_size} or more players, run by the coach with the fewest classes of the month."
+                                     if cfg.tournament_rules.max_size >= TOURNAMENT_NO_CAP
+                                     # (with a player limit the old words stay: they are part of the fingerprint, docs/features/15 §7)
+                                     else f"{cfg.tournament_rules.min_size}–{cfg.tournament_rules.max_size} players, run by that level's coach"
+                                     + (f"; coordinator {cfg.tournament_rules.primary_coordinator} first" if cfg.tournament_rules.primary_coordinator else "") + "."),
     }
     for r in cfg.rules_registry:
         if r.rule_id in texts:

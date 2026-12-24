@@ -8,6 +8,15 @@ import pytest
 from app.storage.pg_compat import CompatRow, _replace_placeholders, translate
 
 
+def test_the_connections_carry_the_commit_the_engine_was_built_from(monkeypatch):
+    from app.storage.pg_compat import connection_name
+    for key in ("RAILWAY_GIT_COMMIT_SHA", "RENDER_GIT_COMMIT"):
+        monkeypatch.delenv(key, raising=False)
+    assert connection_name() == "clevermate-scheduler"
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "ABCDEF0123456789")
+    assert connection_name() == "clevermate-scheduler abcdef0"
+
+
 def test_ddl_and_pragmas_are_no_ops():
     assert translate("CREATE TABLE IF NOT EXISTS x (a TEXT)") == (None, False)
     assert translate("  create index if not exists i on x(a)") == (None, False)

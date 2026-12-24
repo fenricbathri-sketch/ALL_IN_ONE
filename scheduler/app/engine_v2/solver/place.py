@@ -670,7 +670,8 @@ def _cover_of(s: StudentIn, main: Optional[str], state: PlacementState, config, 
     coach -> the student's classes with somebody else than the main coach. Not counted: Sundays (coach_may_differ) and, with checks, a
     one-day substitute on a date the main coach is on leave (owner 2026-12-20).
     """
-    return Counter(c.coach_key for c in state.own_classes(s.sid) if c.coach_key != main and not coach_may_differ(c.day, config)
+    months = {d[:7] for ds in s.dates_by_wd.values() for d in ds} | {d[:7] for d in s.extra_dates}   # the limit is per month (SCH-06)
+    return Counter(c.coach_key for c in state.own_classes(s.sid) if c.date[:7] in months and c.coach_key != main and not coach_may_differ(c.day, config)
                    and not (checks is not None and main is not None and checks.closed(c.date, main)))
 
 

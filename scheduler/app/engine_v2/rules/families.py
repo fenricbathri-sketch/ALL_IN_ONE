@@ -140,13 +140,15 @@ def _qualified(ctx, p):
 
 
 def _overlap(ctx, p):
+    length = p.minutes or ctx.duration
     if parallel_on(ctx.config):
-        new = Busy(p.start_min, ctx.duration, p.class_id, tuple(_levels(ctx, p)), _cls_type(p), len(p.members), p.is_tournament)
+        new = Busy(p.start_min, length, p.class_id, tuple(_levels(ctx, p)), _cls_type(p), len(p.members), p.is_tournament)
         found = clash(p.coach, new, ctx.coach_busy(p.coach, p.date_str, exclude=p.class_id), ctx.config)
         return {"coach": p.coach, "other": format_minutes_to_slot_time(found.other.start), "date": p.date_str, "class_id": found.other.class_id,
                 "why": found.text(format_minutes_to_slot_time)} if found else None
-    for s in ctx.coach_classes_on(p.coach, p.date_str, exclude=p.class_id):
-        if abs(s - p.start_min) < ctx.duration:
+    for s, cid in ctx.coach_starts.get((p.coach, p.date_str), []):
+        # a 90-minute tournament keeps its coach for the whole 90 minutes (review 2026-12-24)
+        if not (p.class_id and cid == p.class_id) and s < p.start_min + length and p.start_min < s + ctx.own_minutes.get(cid, ctx.duration):
             return {"coach": p.coach, "other": format_minutes_to_slot_time(s), "date": p.date_str}
     return None
 
@@ -450,9 +452,9 @@ RULES: List[Rule] = [
     Rule("BATCH_TYPE_REQUIRED", "A class has a batch type", "class", "hard", WITH_REASON, _type_required,
          lambda f: "This class has no batch type, so its size can't be checked; set it first.",
          sentence="Every class is {types_or} (the academy's batch types)."),
-    Rule("BATCH_TYPE_MATCH", "Batch types never mix", "class", "hard", NEVER, _type_match,
+    Rule("BATCH_TYPE_MATCH", "Batch types never mix", "class", "hard", WITH_REASON, _type_match,
          lambda f: f"A {f['student_type']} student can't be in a {f['class_type']} class.",
-         applies_to="regular", sentence="{types_and} students never share a class."),
+         applies_to="regular", sentence="{types_and} students don't share a class. The engine never mixes them; an admin may, by hand, with a reason."),
     Rule("CLASS_SIZE", "Class size limit", "class", "hard", WITH_REASON, _size,
          lambda f: f"The {f['what']} would have {f['size']} students; the most allowed is {f['cap']}.",
          sentence="No class goes over its batch type's maximum (tournaments: their size). An admin may go over it by hand, with a reason."),
@@ -501,8 +503,8 @@ RULES: List[Rule] = [
          lambda f: f"{f['coach']} already has {f['count']} classes this month (monthly number {f['max']}).", applies_to="new_class",
          sentence="The monthly number is a rough target; going over it is information."),
     # student
-    Rule("STUDENT_ONE_A_DAY", "One class a day per student", "student", "hard", NEVER, _one_a_day,
-         lambda f: f"{f['student_id']} already has a class on {f['date']}.", sentence="A student has at most one class a day."),
+    Rule("STUDENT_ONE_A_DAY", "One class a day per student", "student", "hard", WITH_REASON, _one_a_day,
+         lambda f: f"{f['student_id']} already has a class on {f['date']}.", sentence="A student has at most one class a day. An admin may give a second one at another time, by hand, with a reason."),
     Rule("STUDENT_MONTHLY_COUNT", "Never above the month's count", "student", "hard", WITH_REASON, _count,
          lambda f: f"{f['student_id']} already has {f['count']} of {f['quota']} classes this month.",
          modes=("engine",), sentence="The engine never plans more classes than the month's count (C classes replace a missed one)."),

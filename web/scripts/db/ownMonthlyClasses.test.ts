@@ -135,3 +135,64 @@ test('a student who left keeps what the leaving set', async () => {
   assert.deepEqual(await quotas(), before);
   assert.deepEqual(await shown('2030-06'), undefined, 'not listed in a month after they left');
 });
+
+test('SCH-04: the database share and the engine share come from one table (scheduler/tests/data/joiner_share_parity.json)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const file = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../../../scheduler/tests/data/joiner_share_parity.json');
+  const { cases } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const r = await save(null, { full_name: 'Made Up Joiner', level: 3, batch_type: 'G', availability: EVENINGS });
+  const sid = r.id || r.student_id;
+  const hours = (days: string) => {
+    const evening = [['17:00', '21:00']];
+    if (days === 'none') return null;
+    if (days === 'explicit_empty') return {};
+    const keys = days === 'all' ? [0, 1, 2, 3, 4, 5, 6] : days === 'mondays' ? [0] : [6];
+    return Object.fromEntries(keys.map((k) => [k, evening]));
+  };
+  for (const c of cases) {
+    const free = hours(c.days);
+    await t.service(`update public.students set start_date = $2, availability = $3::jsonb where id = $1`, [sid, c.start, free === null ? null : JSON.stringify(free)]);
+    assert.equal(await one(`select public.student_month_share($1, $2, $3)`, [sid, c.month, c.count]), c.want, `${c.month} joins ${c.start}, free days ${c.days}, count ${c.count}`);
+  }
+  // what the engine is sent for "no free time saved" (the Python side of the table relies on it)
+  await t.service(`update public.students set availability = null where id = $1`, [sid]);
+  const [row] = await t.service(`select data_json from scheduler.students where student_id = (select student_code from public.students where id = $1)`, [sid]);
+  const sent = JSON.parse(row.data_json);
+  assert.equal(sent.availability_missing, true);
+  assert.deepEqual(sent.availability, {});
+});
+
+// DB-03 (full fix 2026-12-23): a break month is never taken out twice. The engine gets the raw count (the view) and applies its own
+// break rule once (owner Q74/Q75: the count minus the booked classes the break takes out; effective_schedule_service). A change of
+// the own count writes the new number at once (owner 2026-12-21) from the raw count with the calendar share, never from the stored
+// number; it is provisional until the re-sync the same request queues (people.ts) publishes the engine's number. A month that is
+// over keeps its number.
+test('DB-03: a new own count in a break month: computed from the raw count, never from the stored number; past months kept', async () => {
+  const fresh = await save(null, { full_name: 'Made Up Three', level: 3, batch_type: 'G', availability: EVENINGS });
+  const sid = fresh.id;
+  await t.service(`update public.students set start_date = '2029-01-01' where id = $1`, [sid]);
+  await t.service(`insert into scheduler.student_prefs (student_id, data_json) values ($1, $2)
+    on conflict (student_id) do update set data_json = excluded.data_json`,
+    [sid, JSON.stringify({ breaks: [{ break_id: 'B9', start_date: '2030-03-20', status: 'active', applied_on: '2030-03-14' }] })]);
+  const row = (m: string, q: number) => t.service(`insert into public.monthly_quotas (student_id, month, quota, source) values ($1, $2, $3, 'scheduler')
+    on conflict (student_id, month) do update set quota = excluded.quota, source = 'scheduler'`, [sid, m, q]);
+  const quota = (m: string) => one(`select quota from public.monthly_quotas where student_id = $1 and month = $2`, [sid, m]);
+  await row('2030-02', 7); await row('2030-03', 8); await row('2030-04', 12);   // 8 = the engine's number: 12 minus 4 booked classes on break days
+  await save(sid, { monthly_classes: 16 });
+  const march = await quota('2030-03');
+  assert.equal(march, await one(`select public.student_month_share($1, '2030-03', 16)`, [sid]));
+  assert.equal(march, 10, '16 x 19 of 31 days (break from the 20th), not 8 scaled or 8 minus anything');
+  assert.deepEqual([await quota('2030-02'), await quota('2030-04')], [7, 0], 'a month that is over keeps its number; April is all break');
+  const [v] = await t.service(`select required_classes from scheduler.students where student_id = $1`, [fresh.student_code]);
+  assert.equal(v.required_classes, 16, 'the engine gets the raw count and takes the break out once itself');
+  // inverse: another stored number gives the same answer (the stored number is never the starting point)
+  await row('2030-03', 3);
+  await save(sid, { monthly_classes: 15 });
+  await save(sid, { monthly_classes: 16 });
+  assert.equal(await quota('2030-03'), march);
+  // clearing the own count goes back to the batch type's / academy's number, the same way
+  await save(sid, { monthly_classes: null });
+  assert.equal(await quota('2030-03'), await one(`select public.student_month_share($1, '2030-03', $2)`, [sid, 12]));
+  assert.equal(await quota('2030-02'), 7);
+});

@@ -16,6 +16,8 @@ class ScheduledClass(BaseModel):
     is_manual_override: bool = False
     # Clevermate: set on a tournament the engine built (Sunday tournaments): {kind, label, levels, duration_minutes}
     tournament: Optional[Dict[str, Any]] = None
+    # What an admin saved on this tournament against a rule, with a reason (effective schedule). Only read by the Excel export's check
+    allowed_rules: Optional[List[Dict[str, Any]]] = Field(None, exclude=True)
 
 class UnscheduledRecord(BaseModel):
     student_id: str

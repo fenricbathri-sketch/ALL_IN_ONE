@@ -415,7 +415,7 @@ def _add_suggestions(m: Any, month: str, version: int, cards: List[Dict[str, Any
     "suggestions_pending" (the page looks again). Returns how many are pending."""
     from app.engine.effective_schedule_service import get_effective_schedule_shared
     import time as _time
-    from app.engine_v2.class_suggestions import BUDGET_S, cached, suggestions_for, warm, warming
+    from app.engine_v2.class_suggestions import BUDGET_S, cached, failed, note_failure, suggestions_for, warm, warming
     eff = None
     until = _time.monotonic() + (0.0 if warming(month, version) else BUDGET_S)   # the background job is on it: only read
     later: List[Tuple[Dict[str, Any], int, Optional[int]]] = []
@@ -423,9 +423,14 @@ def _add_suggestions(m: Any, month: str, version: int, cards: List[Dict[str, Any
         c["suggestions"], c["day_reasons"] = [], None
         if c.get("level") == "Level not set" or not c.get("batch_type") or int(c.get("needed") or 0) <= 0:
             continue
+        student = None
         try:
             student = m.student_for_planning(c["student_id"])
             if not student:
+                c["suggestions_missing"] = "no_planning_record"   # SCH-07: said, not an empty list that reads as "nothing fits"
+                continue
+            if failed(month, student, int(c["needed"]), version):
+                c["suggestions_failed"] = True
                 continue
             eff = eff if eff is not None else get_effective_schedule_shared(month)
             got = cached(month, student, int(c["needed"]), version)
@@ -436,7 +441,11 @@ def _add_suggestions(m: Any, month: str, version: int, cards: List[Dict[str, Any
             if got is None:
                 got = suggestions_for(month, student, int(c["needed"]), eff, required=c.get("required"), version=version)
         except Exception as e:                       # a suggestion problem never hides the card
-            print(f"[ACTION CENTER] suggestions for {c['student_id']} not computed: {e}", flush=True)
+            if student:
+                note_failure(month, student, int(c["needed"]), version, e)
+            else:
+                print(f"[ACTION CENTER] suggestions for {c['student_id']} not computed: {type(e).__name__}", flush=True)
+            c["suggestions_failed"] = True           # SCH-07: "could not be worked out", never "no class fits"
             continue
         c["suggestions"], c["day_reasons"] = got["items"], got["reasons"]
         if got["reasons"].get("cause") and not c.get("recommended") and c.get("cause") in ("nothing_fits", "computing"):

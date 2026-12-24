@@ -170,7 +170,9 @@ def _schedule_sheet(wb):
     return best
 
 def baseline_classes(classes_map, students_list: List[Dict[str, Any]], coach_reference, cfg) -> Tuple[List[Dict[str, Any]], int, List[Dict[str, Any]]]:
-    """The classes of an uploaded schedule from (date, time, coach) -> who sits there: (classes, seats, broken rules). Nothing is moved."""
+    """The classes of an uploaded schedule from (date, time, coach) -> who sits there: (classes, seats, broken rules). Nothing is moved;
+    a Sunday class is a tournament run by the coach of the file (tournaments.mark_excel_sunday)."""
+    from app.engine.tournaments import mark_excel_sunday
     baseline_exceptions: List[Dict[str, Any]] = []
     # 5. Build parsed classes list & Check Baseline Exceptions (Part E4)
     parsed_classes = []
@@ -203,6 +205,7 @@ def baseline_classes(classes_map, students_list: List[Dict[str, Any]], coach_ref
             "is_baseline": True,
             "is_manual_override": False
         }
+        mark_excel_sunday(cls_obj, student_map_for_rules, cfg)
         parsed_classes.append(cls_obj)
 
     # Validate Baseline Exceptions across all classes (Part E4)
@@ -607,10 +610,13 @@ def compute_recurring_patterns(classes: List[Dict[str, Any]]) -> Dict[str, Dict[
     a class on it at least 2 times; its (time, coach) is the most common pair (ties: earliest time, then coach).
     Returns {student_id: {"recurring": {weekday: {"time", "coach", "count"}}, "one_off": {weekday: {"time", "coach", "date"}}}}.
     A coach with several classes at that time (coach_capacity.py): "track" 2, 3, … says which of them is the student's.
+    A tournament is never a weekly class (as reference_scheduler._baseline_to_source): one made for a day is for that day only.
     """
     by_student = defaultdict(lambda: defaultdict(list))  # sid -> weekday -> [(start_min, time, coach, date)]
     tracks, track_of = class_tracks(classes), defaultdict(lambda: defaultdict(int))
     for i, cls in enumerate(classes):
+        if cls.get("tournament"):
+            continue
         day_name = _class_weekday(cls)
         start_min = parse_time_to_minutes(cls.get("time_slot", ""))
         if not day_name or start_min is None:

@@ -5,14 +5,14 @@
   "levels": [
     {"number": 1, "name": "Chess Explorer", "short_code": "L1", "sort_order": 1, "rating_min": null, "rating_max": null, "isolated": true, "tournament_day": "none", "tournament_group": null, "active": true},
     {"number": 2, "name": "Piece Player", "short_code": "L2", "sort_order": 2, "rating_min": null, "rating_max": null, "isolated": true, "tournament_day": "none", "tournament_group": null, "active": true},
-    {"number": 3, "name": "Tactics Starter", "short_code": "L3", "sort_order": 3, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true},
-    {"number": 4, "name": "Tactics Builder", "short_code": "L4", "sort_order": 4, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true},
-    {"number": 5, "name": "Strategy Player", "short_code": "L5", "sort_order": 5, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true},
-    {"number": 6, "name": "Opening Explorer", "short_code": "L6", "sort_order": 6, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true},
-    {"number": 7, "name": "Opening & Tactics Player", "short_code": "L7", "sort_order": 7, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true},
-    {"number": 8, "name": "Endgame Developer", "short_code": "L8", "sort_order": 8, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true},
-    {"number": 9, "name": "All-Round Player", "short_code": "L9", "sort_order": 9, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true},
-    {"number": 10, "name": "Competitive Player", "short_code": "L10", "sort_order": 10, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": null, "active": true}
+    {"number": 3, "name": "Tactics Starter", "short_code": "L3", "sort_order": 3, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": 3, "active": true},
+    {"number": 4, "name": "Tactics Builder", "short_code": "L4", "sort_order": 4, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": 3, "active": true},
+    {"number": 5, "name": "Strategy Player", "short_code": "L5", "sort_order": 5, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": 5, "active": true},
+    {"number": 6, "name": "Opening Explorer", "short_code": "L6", "sort_order": 6, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": 5, "active": true},
+    {"number": 7, "name": "Opening & Tactics Player", "short_code": "L7", "sort_order": 7, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": 7, "active": true},
+    {"number": 8, "name": "Endgame Developer", "short_code": "L8", "sort_order": 8, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": 7, "active": true},
+    {"number": 9, "name": "All-Round Player", "short_code": "L9", "sort_order": 9, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": 9, "active": true},
+    {"number": 10, "name": "Competitive Player", "short_code": "L10", "sort_order": 10, "rating_min": null, "rating_max": null, "isolated": false, "tournament_day": "sunday", "tournament_group": 9, "active": true}
   ],
   "batch_types": [
     {"code": "I", "name": "Individual", "engine_code": "I", "aliases": [], "sort_order": 1, "min_size": 1, "max_size": 1, "one_on_one": true, "under_size_policy": "flag", "monthly_quota": null, "class_minutes": null, "level_mixing": null, "can_run_parallel": false, "distribution_weight": 1, "fill_order": "fill_existing_first", "cover_max_classes": null, "student_id_prefix": null, "active": true},
@@ -51,7 +51,7 @@
     "mode": "automatic",
     "sunday_slots": ["09:00", "10:00", "11:00"],
     "min_size": 2,
-    "max_size": 20,
+    "max_size": null,
     "batch_types": ["I", "S", "G"],
     "every_sunday": true,
     "per_student_per_month": null,

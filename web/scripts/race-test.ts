@@ -14,6 +14,7 @@
  *   4. two direct entries at once, repeated: one record each time;
  *   5. withdraw vs review: whoever locks first wins, the other is refused, the state stays consistent;
  *   6. two reversals of one record at once: one reversal, the class returns to the quota once.
+ *   8. one fee payment sent 8 times at once (LOG-001: one key per payment window): one payment, one history line.
  * After each scenario the quota (remaining) matches the official records exactly.
  */
 import fs from 'node:fs';
@@ -243,6 +244,28 @@ async function main() {
     ]);
     check('The non-approver is refused; the approver approves', /approvers/.test((x as any)?.refused || '') && (y as any)?.ok === true, JSON.stringify([x, y]));
     round++;
+  }
+
+  console.log('\n── 8. One fee instalment sent 8 times at once (repeated 5 times) ──');
+  {
+    const burst = await Promise.all(Array.from({ length: 8 }, () => client()));
+    const s = students[0];
+    const [y, m] = month.split('-').map(Number);
+    let ok = true;
+    let detail = '';
+    for (let rep = 1; rep <= 5; rep++) {
+      const key = randomUUID();
+      const got = await Promise.all(burst.map((c) => val(c, `select public.fees_record_payment($1, $2, $3, $4, 20, null, null, true, $5) r`, [superA, s, y, m, key]).catch((e) => ({ ok: false, error: e.message }))));
+      const rows = Number((await owner.query(`select count(*) n from public.fee_payments where student_id = $1 and status = 'active'`, [s])).rows[0].n);
+      const lines = Number((await owner.query(`select count(*) n from public.fee_audit where student_id = $1`, [s])).rows[0].n);
+      const same = new Set(got.map((r: any) => r?.id)).size === 1 && got.every((r: any) => r?.ok === true);
+      if (!same || rows !== rep || lines !== rep) {
+        ok = false;
+        detail = `round ${rep}: ${rows} payments, ${lines} history lines, ${JSON.stringify(got[0])}`;
+      }
+    }
+    check('Every time one payment and one history line; all eight answers name the same payment', ok, detail);
+    await Promise.all(burst.map((c) => c.end()));
   }
 
   await A.end();

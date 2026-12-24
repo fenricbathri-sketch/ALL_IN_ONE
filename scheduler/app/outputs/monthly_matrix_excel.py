@@ -36,9 +36,12 @@ def generate_monthly_matrix_excel(
     config = config if config is not None else active_config()
     # 1. Server-side integrity validation
     schedule_dict = result.model_dump()
+    for row, cls in zip(schedule_dict["scheduled_classes"], result.scheduled_classes):
+        row["allowed_rules"] = cls.allowed_rules
     student_dicts = [s.model_dump() for s in students]
     coach_dicts = [c.model_dump() for c in coaches]
-    is_valid, violations = validate_schedule_state(schedule_dict, student_dicts, coach_dicts, config)
+    information: List[str] = []
+    is_valid, violations = validate_schedule_state(schedule_dict, student_dicts, coach_dicts, config, information_out=information)
 
     # 2. Parse dates
     start_date = datetime.strptime(result.start_date, "%Y-%m-%d").date()
@@ -268,6 +271,14 @@ def generate_monthly_matrix_excel(
 
         ws_banner.column_dimensions["A"].width = 14
         ws_banner.column_dimensions["B"].width = 100
+
+    # What an admin allowed on one day with a reason: information, the schedule is not marked for it
+    if information:
+        ws_info = wb.create_sheet(title="INFORMATION")
+        ws_info.cell(row=1, column=1, value="Allowed by an admin, for that day only").font = Font(name=font_family, size=11, bold=True)
+        for i_idx, i_msg in enumerate(information, 3):
+            ws_info.cell(row=i_idx, column=1, value=i_msg).font = font_regular
+        ws_info.column_dimensions["A"].width = 120
 
     # Auto-fit column widths
     ws.column_dimensions["A"].width = 24 # Student Name

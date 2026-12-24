@@ -345,10 +345,13 @@ def reschedule_join_api(req: RescheduleRequest):
 #                                     ("recompute"). The web turns it into a change set (preview -> apply -> Undo).
 
 @router.get("/api/v2/action-center")
-def action_center_board_api(month: Optional[str] = None, compute: bool = False):
+def action_center_board_api(month: Optional[str] = None, compute: bool = False, retry_suggestions: bool = False):
     from app.engine_v2.action_center import board
     if month:
         _month_ok(month)
+    if retry_suggestions:   # SCH-07: Try again on a card whose suggestions could not be worked out
+        from app.engine_v2.class_suggestions import forget_failures
+        forget_failures(month)
     return board(month, compute)
 
 

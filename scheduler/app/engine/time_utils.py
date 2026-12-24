@@ -542,18 +542,19 @@ def check_coach_new_placement(
     classes_that_day: int = 0,
     classes_this_month: int = 0,
     config: Any = None,
-    derived_availability: Optional[dict] = None
+    derived_availability: Optional[dict] = None,
+    tournament: bool = False
 ) -> Tuple[bool, str]:
     """
     Whether a coach may take one more 60-minute class at weekday/start for a new placement. Returns (ok, reason).
     classes_that_day / classes_this_month are the coach's classes already on that date / in that month.
     Table coaches: window, daily cap and monthly max. Coaches without an entry need derived_availability
     (from derive_coach_availability_from_classes); coaches in neither have no configured limits.
-    Overlap with the coach's other classes is checked by the caller.
+    Overlap with the coach's other classes is checked by the caller. tournament: a coordinator or a "Tournaments only" coach may run it.
     """
     from app.config import get_coach_schedule_limits, is_non_teaching_staff, canonical_coach_name
     cfg = _cfg(config)
-    if is_non_teaching_staff(coach_name):
+    if not tournament and is_non_teaching_staff(coach_name):
         return False, f"{coach_name} is a coordinator and never takes regular classes"
     limits = get_coach_schedule_limits(coach_name, cfg)
     if limits is not None:

@@ -19,6 +19,7 @@ from app.engine import clock
 from app.engine.baseline_service import baseline_classes
 from app.engine.rule_engine import get_coach_reference, resolve_coach_canonical_name
 from app.engine.time_utils import parse_time_to_minutes
+from app.engine.tournaments import excel_sunday_rule, mark_excel_sunday
 from app.ingestion.start_excel import read_start_excel
 from app.outputs.start_excel_sample import sample_workbook
 from app.security import read_excel_upload
@@ -39,6 +40,8 @@ async def read_api(file: UploadFile = File(...)):
     out = read_start_excel(content, clock.today(), active_config())
     month = out["month"]
     active = get_active_baseline_db(month) if month else None
+    # which levels play when a Sunday class of the file is a tournament: running one never makes a coach a coach of those levels
+    out["sunday_tournaments"] = excel_sunday_rule(month, active_config())
     out["month_now"] = {"locked": month in list_locked_months_db(), "classes": len((active or {}).get("classes_data") or [])} if month else None
     return out
 
@@ -131,6 +134,7 @@ def save_schedule(req: ScheduleRequest):
                 there.setdefault("student_names", []).append(s.get("student_name"))
                 if there.get("student_level") != s.get("student_level"):
                     there["student_level"] = "MIXED"
+                mark_excel_sunday(there, roster, cfg)
                 added += 1
             continue
         entry = classes_map[(seat.date, slot, coach)]

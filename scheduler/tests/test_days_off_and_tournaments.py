@@ -66,7 +66,9 @@ def test_a_weekday_without_hours_is_a_day_off():
     assert not any(weekly_day_off(d, config()) for d in DAYS)
 
 
-@pytest.mark.parametrize("button, regular", [(None, True), (False, False), (True, True)])
+# Class kind (owner 2026-12-23, docs/features/15 rule 1): every Sunday is a tournament day for both engines, so a
+# button never pressed (None) means no regular Sunday classes; ON keeps its meaning (regular Sunday classes for everyone)
+@pytest.mark.parametrize("button, regular", [(None, False), (False, False), (True, True)])
 def test_the_sunday_button(button, regular):
     cfg = config(regular_classes_on_sunday=button)
     assert regular_class_day("Sunday", cfg) is regular and regular_class_day("Monday", cfg)
@@ -93,7 +95,7 @@ def everyday_pupils(n=8):
     return pupils(n, days=["Saturday", "Sunday"])
 
 
-@pytest.mark.parametrize("engine, button, sundays", [("v1", False, False), ("v1", True, True), ("v2", None, False), ("v2", False, False), ("v2", True, True)])
+@pytest.mark.parametrize("engine, button, sundays", [("v1", None, False), ("v1", False, False), ("v1", True, True), ("v2", None, False), ("v2", False, False), ("v2", True, True)])
 def test_regular_classes_on_sunday(cm, engine, button, sundays):  # noqa: F811
     """Students who are free on Saturday and Sunday only need both days for their count."""
     got = month_of(cm, engine, everyday_pupils(), regular_classes_on_sunday=button, tournaments={"enabled": False})
@@ -191,7 +193,8 @@ def test_a_student_plays_at_most_the_number_of_the_academy(cm):  # noqa: F811
 
 # ─────────────────────────── one main coach, also on Sundays (review of steps 4 to 8) ───────────────────────────
 
-@pytest.mark.parametrize("button, sunday_is_special", [(None, True), (True, False)])
+# (None, True) is gone: since the class-kind rule (owner 2026-12-23) a button never pressed plans no regular Sunday class at all
+@pytest.mark.parametrize("button, sunday_is_special", [(True, False)])
 def test_an_academy_that_teaches_on_sundays_keeps_the_main_coach(cm, button, sunday_is_special):  # noqa: F811
     """
     One coach teaches Saturdays only, the other Sundays only; the pupil is free on both. Sunday is normally the day another coach may take

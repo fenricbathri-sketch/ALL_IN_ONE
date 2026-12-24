@@ -31,7 +31,7 @@ STANDARD: Dict[str, Any] = {
     "coach_rules": {"one_class_at_a_time": True, "max_parallel_classes": 2, "max_students_at_once": None, "parallel_same_level_only": True},
     "tournaments": {
         "enabled": True, "sunday_enabled": True, "mode": "automatic", "sunday_slots": ["09:00", "10:00", "11:00"],
-        "min_size": 2, "max_size": 20, "batch_types": ["I", "S", "G"], "per_student_per_month": None,
+        "min_size": 2, "max_size": None, "batch_types": ["I", "S", "G"], "per_student_per_month": None,
         "coordinator_min_per_sunday": 2, "coordinator_max_per_sunday": 3,
     },
     "scheduling": {

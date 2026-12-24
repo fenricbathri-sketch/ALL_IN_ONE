@@ -112,24 +112,24 @@ def test_plans_are_reused_only_when_nothing_they_read_changed(api):
     assert strip(kept) == strip(fresh), "a kept plan is always what a fresh computation gives"
 
 
-# ─── Q73: never-overridable rules ───
+# ─── Q73 and Q134: what no reason can change ───
 
 def test_the_never_overridable_rules_are_the_owners_list():
     from app.engine.rule_engine import is_overridable
-    never = ["One Class Per Student Per Day", "Coach Schedule Overlap", "Batch Type Incompatibility", "Student On Break"]
+    never = ["Coach Schedule Overlap", "Student On Break"]
     for name in never:
         assert not is_overridable({"severity": "hard", "rule_name": name}), name
     for name in ["Individual Batch Single Student Rule", "Slot Permission Gate", "Adjacent-Level Flexibility", "Coach Working Window",
-                 "Coach Daily Class Limit"]:
+                 "Coach Daily Class Limit", "One Class Per Student Per Day", "Batch Type Incompatibility"]:
         assert is_overridable({"severity": "hard", "rule_name": name}), name
 
 
-def test_a_manual_add_that_puts_a_student_in_two_classes_a_day_is_refused_even_with_a_reason(api):
-    """The 19 Nov case: the Day Planner path saved it once the rules were acknowledged. Now refused (Q73)."""
+def test_a_manual_add_that_puts_a_student_in_two_classes_at_once_is_refused_even_with_a_reason(api):
+    """The 19 Nov case (Q73). Since Q134 (2026-12-24) a second class at another time is saved with a reason; at the same time never."""
     _future_month_setup()
     ack = [{"rule_name": "One Class Per Student Per Day", "severity": "hard", "reason": "ack", "overridable": True}]
-    # BR2 already has the Tuesday 7 PM class on 5 March: a second class that day at 8 PM
-    body = {"month": "2030-03", "date": "2030-03-05", "time_slot": "08:00 PM", "coach_name": "BRYN", "action_type": "add",
+    # BR2 already has the Tuesday 7 PM class on 5 March: a second class that day at 7:30 PM
+    body = {"month": "2030-03", "date": "2030-03-05", "time_slot": "07:30 PM", "coach_name": "BRYN", "action_type": "add",
             "affected_student_ids": ["BR2"], "before": {},
             "after": {"student_level": "Beginner 1", "batch_type": "G", "student_ids": ["BR2"], "day": "Tuesday"},
             "subtype": "manual", "reason": "compensation", "violated_rules": ack}

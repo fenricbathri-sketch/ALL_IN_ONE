@@ -56,11 +56,21 @@ def seeded(config: Dict[str, Any]) -> Dict[str, Any]:
     config_before.json predates settings whose Clevermate value a migration seeds once and that differs from the value a missing
     setting gets: give them as that migration does (only where the document has none), so the "before" check still proves the
     engine accepts the old document. cover_max_classes: 20261231239000 (owner 2026-12-20; Individual none, Squad 2, Group 3).
+
+    Class kind: 20261231250000 (owner 2026-12-23) OVERWRITES values the document already has, so this does too, exactly as the
+    migration does: Levels 3–10 play the Sunday tournaments in pairs (group n - (n + 1) % 2: 3&4 → 3, 5&6 → 5, 7&8 → 7,
+    9&10 → 9), every other level plays none, and the tournaments have no player cap and no most-a-month limit.
     """
     from app.academy_defaults import STANDARD
     cover = {b["code"]: b["cover_max_classes"] for b in STANDARD["batch_types"]}
     for b in config.get("batch_types") or []:
         b.setdefault("cover_max_classes", cover.get(b["code"]))
+    for lv in config.get("levels") or []:
+        n = lv["number"]
+        lv["tournament_day"], lv["tournament_group"] = ("sunday", n - (n + 1) % 2) if 3 <= n <= 10 else ("none", None)
+    config["tournaments"]["max_size"] = None
+    if "per_student_per_month" in config["tournaments"]:
+        config["tournaments"]["per_student_per_month"] = None
     return config
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -269,10 +279,11 @@ def build_case(academy: str, month: Tuple[int, int], change: Optional[Callable[[
         cfg = build_clevermate_config(cm, data["coaches"])
         m.set_current_config(cfg)
         y, mo = month
+        collector: Dict[str, Any] = {}
         res = run_scheduler([StudentModel(**s) for s in data["students"]], [CoachModel(**c) for c in data["coaches"]],
-                            date(y, mo, 1), date(y, mo, calendar.monthrange(y, mo)[1]), cfg, engine=engine, collector={}).model_dump()
+                            date(y, mo, 1), date(y, mo, calendar.monthrange(y, mo)[1]), cfg, engine=engine, collector=collector).model_dump()
         classes = [_class_line(c) for c in res["scheduled_classes"]]
-        return {
+        out = {
             "classes": classes,
             "short": [f"{u['student_id']}|{u['required_classes']}|{u['scheduled_classes']}|{u['remaining_classes']}|{u['failure_reason']}|"
                       f"{u['preferred_days']}|{u['preferred_time']}|{u.get('details')}" for u in res["unscheduled_records"]],
@@ -280,6 +291,13 @@ def build_case(academy: str, month: Tuple[int, int], change: Optional[Callable[[
             "totals": {k: res[k] for k in ("total_students_considered", "successfully_scheduled_students", "unscheduled_students_count",
                                            "accountability_passed")},
         }
+        # The wall-clock safety net (cpsat.py), not the solver's own limit, ended a pass: a busy computer, never a schedule fact.
+        # Said only then, so a normal answer is unchanged; --record refuses it and a check names it (2026-12-24: such an answer,
+        # 401 classes instead of 388 for "mixed", was recorded once because a build answer did not say so)
+        clocked = [i.get("month") for i in collector.get("v2") or [] if i.get("deterministic") is False]
+        if clocked:
+            out["solver"] = {"deterministic": False, "months": clocked}
+        return out
     return run
 
 
@@ -981,6 +999,13 @@ def run_all(cases: List[str], configs: List[str], workers: int) -> Dict[str, Dic
         for case, config, answers, secs in pool.map(lambda j: run_child(*j), jobs):
             out[config][case] = answers
             print(f"  {config:8s} {case:16s} {len(answers):4d} answers  {secs:5.1f} s", flush=True)
+    # A case the clock stopped (the other cases kept the computer busy) runs once more, alone
+    for config, by_case in out.items():
+        for case in [c for c, labels in by_case.items() if clocked_labels(labels)]:
+            print(f"  {config:8s} {case:16s} the clock stopped the solver: running it again alone", flush=True)
+            _, _, by_case[case], secs = run_child(case, config)
+            print(f"  {config:8s} {case:16s} {len(by_case[case]):4d} answers  {secs:5.1f} s"
+                  + ("  (stopped by the clock again)" if clocked_labels(by_case[case]) else ""), flush=True)
     return out
 
 
@@ -1019,11 +1044,22 @@ def load_snapshot() -> Dict[str, Any]:
         return json.load(f)
 
 
+CLOCK_STOP = '"deterministic": false'     # what a solver answer says when the wall clock, not its own limit, ended a pass
+
+
+def clocked_labels(labels: Dict[str, Any]) -> List[str]:
+    """The answers of one case that a busy computer decided (see build_case and cpsat.py)."""
+    return [label for label, v in labels.items() if CLOCK_STOP in json.dumps(v, default=str)]
+
+
 def compare(snapshot: Dict[str, Any], answers: Dict[str, Dict[str, Any]]) -> Dict[str, List[str]]:
     """{"case/label": [what differs]} (empty = identical)."""
     found: Dict[str, List[str]] = {}
     for case, labels in as_recorded(answers).items():
         before = snapshot["index"].get(case) or {}
+        if clocked_labels(labels):
+            found[f"{case}/(solver)"] = ["the solver was stopped by the clock, not by its own limit (a busy computer): this case's "
+                                         "answers cannot be judged; run the check again when the computer is quieter"]
         for label in sorted(set(before) | set(labels)):
             if label not in before:
                 found[f"{case}/{label}"] = ["this answer was not recorded"]
@@ -1086,6 +1122,12 @@ def main() -> None:
             sys.exit('Recording needs --reason "…" (an approved change) and every case.')
         os.environ["GOLDEN_DAY"] = recorded_on = time.strftime("%Y-%m-%d")
         answers = run_all(cases, ["current"], args.workers)["current"]
+        # A solver pass the clock ended (cpsat.py safety stop: a busy computer) gives an answer no quiet run repeats; never record
+        # one (2026-12-23: two recordings made so failed the checks after them; builds say it since 2026-12-24, see build_case)
+        clocked = [f"{c}/{label}" for c, labels in answers.items() for label in clocked_labels(labels)]
+        if clocked:
+            sys.exit("Not recorded: the solver was stopped by the clock, not by its own limit, in " + ", ".join(clocked[:10])
+                     + ". Record again when the computer is not busy.")
         missing = uncalled(answers)
         if missing:
             print("Endpoints no case calls:", ", ".join(missing))

@@ -64,7 +64,7 @@ def placement_for_class(cls: Dict[str, Any], students: Dict[str, Dict[str, Any]]
     return Placement(day=date.fromisoformat(str(cls["date"])[:10]), start_min=parse_time_to_minutes(cls.get("time_slot") or "") or 0,
                      coach=_canon(cls.get("coach_name")), members=members, added=list(added), batch_type=cls.get("batch_type"),
                      is_new_class=is_new_class, is_tournament=bool(cls.get("tournament") or cls.get("is_tournament")),
-                     class_id=cls.get("class_id"))
+                     class_id=cls.get("class_id"), minutes=int((cls.get("tournament") or {}).get("duration_minutes") or 0) or None)
 
 
 def _canon(name: Any) -> str:

@@ -28,11 +28,14 @@ before(async () => {
   coach = await t.createAccount({ role: 'coach' });
   cover = await t.createAccount({ role: 'coach' });
   await rpc('attendance_set_approvers', [owner, '{' + admin + '}']);
-  for (const n of ['stays', 'left', 'gone', 'away', 'stranger']) {
+  for (const n of ['stays', 'left', 'gone', 'away', 'stranger', 'late']) {
     const [r] = await t.service(`insert into public.students (full_name, level, assigned_coach_id, joining_date) values ($1, 3, $2, '2026-01-01') returning id`, ['Made Up ' + n, coach]);
     kids[n] = r.id;
   }
-  const all = ['stays', 'left', 'gone', 'away'].map((n) => kids[n]);
+  const all = ['stays', 'left', 'gone', 'away', 'late'].map((n) => kids[n]);
+  // DB-01: joins on the 13th, but a stale roster already lists them for the 10th
+  // (raw connection: the 'not more than a month ahead' guard reads the real clock, not att_today)
+  await t.db.exec(`set session_replication_role = replica; update public.students set joining_date = '2030-03-13' where id = '${kids.late}'; set session_replication_role = origin;`);
   await rpc('publish_class_sessions', ['2030-03', JSON.stringify([
     { session_key: 'D10', date: '2030-03-10', start_time: '17:00', coach_id: coach, coach_name: 'C', student_ids: all },
     { session_key: 'D12', date: '2030-03-12', start_time: '17:00', coach_id: cover, coach_name: 'V', student_ids: all },
@@ -94,4 +97,66 @@ test('a cover coach submits the class they gave: the student and the cover coach
 test('an admin can record the student who came during a break', async () => {
   await breaks('away', [{ break_id: 'B1', start_date: '2030-03-13', status: 'active', applied_on: '2030-03-13' }]);
   assert.equal((await rpc('attendance_direct', [admin, uuids(['away']), session.D14, null, 'Came anyway'])).added, 1);
+});
+
+// DB-01 (2026-12-23): the joining date counts too, refusals name who and why, and the form can ask before it submits.
+const eligible = (who: string, key: string | null, names: string[], date: string | null = null) =>
+  rpc('attendance_eligibility', [who, key && session[key], date, uuids(names)]);
+
+test('DB-01: a class before the joining date is refused, by name, and nothing is saved', async () => {
+  const before = (await t.service(`select count(*)::int n from public.attendance_requests`))[0].n;
+  const r = await submit(coach, 'D10', ['stays', 'late']);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /Joined after this class: Made Up late \(joined 13 Mar 2030\)\./);
+  assert.deepEqual(r.details.blocked.map((b: any) => [b.student_id, b.reason]), [[kids.late, 'joined_later']]);
+  assert.match((await submit(coach, null, ['late'], { date: '2030-03-12', start_time: '09:00' })).message, /Joined after this class/);
+  assert.equal((await t.service(`select count(*)::int n from public.attendance_requests`))[0].n, before, 'refused = no request');
+  // inverse: on and after the joining date they are marked
+  assert.equal((await submit(coach, null, ['late'], { date: '2030-03-13', start_time: '09:00' })).ok, true);
+});
+
+test('DB-01: every reason is named in one answer; a past student the coach never saw stays unnamed', async () => {
+  await breaks('away', [{ break_id: 'B1', start_date: '2030-03-13', status: 'active', applied_on: '2030-03-13' }]);
+  const r = await submit(coach, 'D14', ['stays', 'left', 'late', 'away', 'stranger']);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /Only current students can be marked as attended\. Not current on that day: Made Up left, 1 other student\./);
+  assert.match(r.message, /On a break on that day: Made Up away\./);
+  assert.doesNotMatch(r.message, /stranger|Made Up late/);
+  assert.match(r.message, /Untick them, or ask an Admin to record the class\.$/);
+  assert.deepEqual(r.details.blocked.map((b: any) => b.reason).sort(), ['not_current', 'not_current', 'on_break']);
+});
+
+test('DB-01: Finish class (class log + request) gives the same refusal with its list, and keeps no class log', async () => {
+  const logs = async () => (await t.service(`select count(*)::int n from public.batches where user_id = $1`, [coach]))[0].n;
+  const n = await logs();
+  const r = await rpc('finish_class', [coach, session.D10, null, uuids(['stays', 'late']), JSON.stringify({ topic: 'Made up', class_type: 'general' })]);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /Joined after this class: Made Up late/);
+  assert.deepEqual(r.details.blocked.map((b: any) => b.reason), ['joined_later']);
+  assert.equal(await logs(), n, 'the class log written with it was rolled back');
+  // other refusals stay errors (nothing kept either)
+  await assert.rejects(rpc('finish_class', [coach, null, JSON.stringify({ date: '2030-03-16', start_time: '09:00' }), uuids(['stays']), '{}']), /class that has happened/);
+  assert.equal(await logs(), n);
+});
+
+test('DB-01: the form can ask first: same rule, own classes only, nothing written', async () => {
+  const e = await eligible(coach, 'D10', ['stays', 'late', 'away', 'left']);
+  assert.equal(e.ok, true);
+  assert.equal(e.date, '2030-03-10');
+  assert.deepEqual(e.blocked.map((b: any) => [b.student_id, b.reason, b.joining_date ?? null]), [[kids.late, 'joined_later', '2030-03-13']]);
+  const m = await eligible(coach, null, ['late', 'left', 'away'], '2030-03-14');
+  assert.deepEqual(m.blocked.map((b: any) => b.reason).sort(), ['not_current', 'on_break'], 'a class entered by hand: current students only');
+  assert.equal((await eligible(coach, 'D12', ['stays'])).error, 'not_found', "another coach's class");
+  assert.equal((await eligible(admin, 'D10', ['stays'])).error, 'not_authorized');
+  assert.equal((await eligible(coach, null, ['stays'], null)).error, 'invalid_input');
+});
+
+test('DB-01: approval after the student left still counts the class once; a direct record first is not counted twice', async () => {
+  const r = await submit(coach, 'D14', ['late']);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  // left on the 15th (raw connection: Student left re-checks the joining date against the real clock)
+  await t.db.exec(`set session_replication_role = replica; update public.students set status = 'past', left_at = '2030-03-15 10:00+05:30', left_on = '2030-03-15' where id = '${kids.late}'; set session_replication_role = origin;`);
+  assert.equal((await rpc('attendance_direct', [admin, uuids(['late']), session.D14, null, 'Recorded first'])).added, 1);
+  assert.equal((await rpc('attendance_review', [admin, r.request_id, uuids(['late']), '[]', null])).ok, true);
+  assert.equal((await t.service(`select count(*)::int n from public.attendance_records where student_id = $1 and session_key = 'D14' and status = 'active'`, [kids.late]))[0].n, 1);
 });

@@ -142,7 +142,9 @@ def test_the_engine_builds_a_sunday_tournament_per_level_every_sunday_from_the_s
     sundays = ["2027-01-03", "2027-01-10", "2027-01-17", "2027-01-24", "2027-01-31"]
     l3_t = [c for c in tours if c.tournament["levels"] == ["Level 3"]]
     assert sorted(c.date for c in l3_t) == sundays
-    assert all(c.coach_name == "MORA" and c.time_slot == "09:00 AM" for c in l3_t)
+    assert all(c.time_slot == "09:00 AM" for c in l3_t)
+    # any coach may run one, also KIRTHI, who teaches Level 1 (owner 2026-12-24); nobody two at one time
+    assert "KIRTHI" in {c.coach_name for c in tours} and len({(c.date, c.time_slot, c.coach_name) for c in tours}) == len(tours)
     assert all(set(c.student_ids) == {"G0", "G1", "G2", "I1"} for c in l3_t), "Group and Individual of the level, not LATE / NOSUN"
     assert sorted(c.date for c in tours if c.tournament["levels"] == ["Level 4"]) == sundays
     assert not any("B0" in c.student_ids for c in tours), "levels 1-2 never play"

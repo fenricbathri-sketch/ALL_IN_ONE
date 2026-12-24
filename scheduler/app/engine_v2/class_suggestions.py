@@ -38,6 +38,11 @@ ANY_TIME = ("05:00", "23:00")               # 'time not picked': the coaches' ow
 _CACHE: Dict[tuple, Dict[str, Any]] = {}
 _CACHE_LOCK = threading.Lock()
 _WARMING: set = set()                       # (month, version) being worked out in the background
+# SCH-07: calculations that failed, per student and schedule version. A failing student is worked out at most MAX_TRIES times
+# for one version (inline or in the background), then the card says "could not be worked out" instead of "pending" forever
+# or "no class fits"; a newer schedule version (any change) or Try again (forget_failures) works it out afresh.
+_FAILED: Dict[tuple, int] = {}
+MAX_TRIES = 2
 BUDGET_S = 1.0                              # inside a board read; the rest in the background (busy academy: ~50 ms a student)
 
 
@@ -208,6 +213,28 @@ def cached(month: str, student: Dict[str, Any], need: int, version: int) -> Opti
         return _CACHE.get(_key(month, version, student, need))
 
 
+def failed(month: str, student: Dict[str, Any], need: int, version: Optional[int]) -> bool:
+    with _CACHE_LOCK:
+        return _FAILED.get(_key(month, version, student, need), 0) >= MAX_TRIES
+
+
+def note_failure(month: str, student: Dict[str, Any], need: int, version: Optional[int], e: BaseException) -> None:
+    """Counts a failed calculation; the error text stays in the engine's log (never in an answer)."""
+    print(f"[ACTION CENTER] suggestions for {student.get('student_id')} not computed: {type(e).__name__}: {str(e)[:200]}", flush=True)
+    key = _key(month, version, student, need)
+    with _CACHE_LOCK:
+        if len(_FAILED) > 2000:
+            _FAILED.clear()
+        _FAILED[key] = _FAILED.get(key, 0) + 1
+
+
+def forget_failures(month: Optional[str] = None) -> None:
+    """Try again: the failed calculations of this month (all months when None) are worked out afresh."""
+    with _CACHE_LOCK:
+        for k in [k for k in _FAILED if month is None or k[0] == month]:
+            _FAILED.pop(k, None)
+
+
 def warming(month: str, version: int) -> bool:
     with _CACHE_LOCK:
         return (month, version) in _WARMING
@@ -225,10 +252,12 @@ def warm(month: str, version: int, jobs: List[Tuple[Dict[str, Any], int, Optiona
     def work():
         try:
             for student, need, required in jobs:
+                if failed(month, student, need, version):
+                    continue
                 try:
                     suggestions_for(month, student, need, eff, required=required, version=version)
                 except Exception as e:
-                    print(f"[ACTION CENTER] suggestions for {student.get('student_id')} not computed: {e}", flush=True)
+                    note_failure(month, student, need, version, e)
         finally:
             with _CACHE_LOCK:
                 _WARMING.discard(tag)

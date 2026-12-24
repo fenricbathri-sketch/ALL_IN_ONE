@@ -294,6 +294,13 @@ def level_number(level: Optional[str], config: Optional["SystemConfig"] = None) 
     groups = (cfg.level_groups if cfg is not None else None) or LEVEL_NUMBERS
     return groups.get(str(level or "").strip())
 
+def level_id(level: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[int]:
+    """The number a level has in Clevermate's tables ("Level 3" -> 3), for what is saved or sent to the web app. level_number() is
+    its place in the academy's own order, which is another number once the academy changed that order."""
+    place = level_number(level, config)
+    own = re.fullmatch(r"Level (\d+)", str(level or "").strip())
+    return int(own.group(1)) if own and place is not None else place
+
 def official_levels(config: Optional["SystemConfig"] = None) -> List[str]:
     """The academy's levels in order (the reference academy's 8 named levels, or Clevermate's "Level 1".."Level 10")."""
     cfg = config if config is not None else globals().get("CURRENT_CONFIG")

@@ -275,7 +275,7 @@ def student_context(student: Dict[str, Any], month: str, eff: Dict[str, Any]) ->
         "batch_type": ctx.btype, "batch_type_name": batch_type_label(ctx.btype, cfg) if ctx.btype else "",
         "capacity": batch_max_capacity(ctx.btype, cfg) if ctx.btype else None,
         "required_classes": rec.get("required_classes"),
-        "scheduled_classes": max(0, int(rec.get("scheduled_classes") or 0) - comp),
+        "scheduled_classes": max(0, int(rec.get("scheduled_classes") or 0) - comp - int(rec.get("extra_classes") or 0)),
         "compensation_classes": comp,
         "existing_coach": ctx.existing_coach, "qualified_coaches": ctx.eligible_coaches(),
         "availability": stored_windows(student),

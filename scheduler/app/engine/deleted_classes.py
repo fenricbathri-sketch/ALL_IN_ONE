@@ -13,7 +13,9 @@ date, start, coach, students, level, batch type and name. This module is the one
     book checks the snapshot against the month as it is now:
         - the coach busy then / on leave / gone, the academy closed, the day passed → refused (nothing saved)
         - a student who now has another class that day, is on a break or has not started → listed; the Admin restores
-          without them (`drop_student_ids`) or not at all — a student is never dropped silently
+          without them (`drop_student_ids`) or not at all — a student is never dropped silently. Another class at another
+          time does not count when an admin approved the two with a reason (owner 2026-12-24, Q134), nor a regular class
+          beside a tournament (docs/features/15)
     Idempotent: a second restore of the same record is refused ("already restored"). The revert, the removals and the
     audit row are one transaction (storage.save_exception_records_db). Quotas, completion and the Action Center follow
     on the next read (they are worked out from the live month).
@@ -73,9 +75,27 @@ def _snapshot(rec: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _conflicts(snap: Dict[str, Any], month: str) -> Dict[str, Any]:
+def _another_class(sid: str, cls: Dict[str, Any], classes: List[Dict[str, Any]], approved: Dict[str, set], config: Any) -> Optional[str]:
+    """Why the student's other class that day stops this one from coming back (None = it does not)."""
+    from app.engine.rule_engine import _extra_pair, class_at_the_same_time, parse_time_to_minutes
+    at_once = class_at_the_same_time(cls, sid, classes, config)
+    if at_once:
+        return f"{sid} is in another class at the same time on {cls['date']} ({at_once.get('time_slot')})."
+    t = cls.get("tournament") or {}
+    start, minutes = parse_time_to_minutes(cls.get("time_slot") or ""), int(t.get("duration_minutes") or config.class_duration_minutes)
+    for o in classes:
+        if str(o.get("date"))[:10] == cls["date"] and sid in (o.get("student_ids") or []) and o.get("class_id") != cls["class_id"] \
+                and not _extra_pair(bool(t) or cls["is_tournament"], start, minutes, o, config) \
+                and not any(sid in approved.get(str(x), ()) for x in (cls["class_id"], o.get("class_id"))):
+            return f"{sid} already has a class on {cls['date']} ({o.get('time_slot')})."
+    return None
+
+
+def _conflicts(snap: Dict[str, Any], month: str, rec: Dict[str, Any]) -> Dict[str, Any]:
     """What the month as it is now says about the snapshot coming back (read-only)."""
     from app.engine import clock
+    from app.engine.clashing_changes import approved_second_classes
+    from app.storage.database import get_exception_records_db
     from app.engine.closures import only_on_break
     from app.engine_v2.rules import check, context_for_month, placement_for_class
     m = _m()
@@ -89,7 +109,8 @@ def _conflicts(snap: Dict[str, Any], month: str) -> Dict[str, Any]:
                             protected_months=(), mode="manual")
     known = [x for x in snap["student_ids"] if x in students]
     gone = [x for x in snap["student_ids"] if x not in students]
-    cls = dict(snap, student_ids=[], class_id=snap["class_id"])
+    cls = dict(snap, student_ids=[], class_id=snap["class_id"], tournament=(rec.get("before") or {}).get("tournament"))
+    approved = approved_second_classes(get_exception_records_db(month, status="active"))
     found = [v for v in check(ctx, placement_for_class(cls, students, known)) if v.kind == "hard" and v.rule_id not in SKIP]
     if only_on_break(snap["date"], snap["coach_name"], m.CURRENT_CONFIG):     # their own class comes back, to be handed over
         found = [v for v in found if v.rule_id != "COACH_ON_LEAVE"]
@@ -97,8 +118,10 @@ def _conflicts(snap: Dict[str, Any], month: str) -> Dict[str, Any]:
     # The student rules stop at the first student they find: each student is checked on their own
     per_student: Dict[str, List[str]] = {}
     for sid in known:
-        texts = [v.text for v in check(ctx, placement_for_class(cls, students, [sid]), only=list(STUDENT_BLOCKERS))
-                 if v.kind == "hard"]
+        other = _another_class(sid, cls, classes, approved, m.CURRENT_CONFIG)
+        texts = ([other] if other else []) + [
+            v.text for v in check(ctx, placement_for_class(cls, students, [sid]), only=[r for r in STUDENT_BLOCKERS if r != "STUDENT_ONE_A_DAY"])
+            if v.kind == "hard"]
         if texts:
             per_student[sid] = list(dict.fromkeys(texts))
     notes = list(dict.fromkeys(v.text for v in found if v.rule_id not in CLASS_BLOCKERS and v.rule_id not in STUDENT_BLOCKERS))
@@ -116,7 +139,7 @@ def _row(rec: Dict[str, Any], students: Dict[str, Dict[str, Any]], with_check: b
     }
     if with_check:
         try:
-            c = _conflicts(snap, rec["month"])
+            c = _conflicts(snap, rec["month"], rec)
             row.update(conflicts=c, restorable=not c["class"])
         except Exception as e:  # a row is still listed when the check cannot run
             row.update(conflicts={"class": [], "students": {}, "notes": [f"Could not check: {e}"]}, restorable=True)
@@ -146,7 +169,7 @@ def restore_deleted_class(exception_id: str, month: str, drop_student_ids: Optio
     if not is_listed_delete(rec):
         raise RestoreError(409, "This class was removed by a holiday, a tournament or another change: undo that change instead.")
     snap = _snapshot(rec)
-    c = _conflicts(snap, month)
+    c = _conflicts(snap, month, rec)
     if c["class"]:
         raise RestoreError(409, "Not restored: " + " ".join(c["class"]) + " Nothing was changed.", c)
     drop = [str(x) for x in (drop_student_ids or []) if str(x) in snap["student_ids"]]

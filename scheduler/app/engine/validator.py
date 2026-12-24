@@ -15,6 +15,7 @@ from app.engine.time_utils import (
     parse_slot_range, parse_time_to_minutes, check_student_start_slot, ends_within_operating_hours,
     is_approved_slot_exception, generate_date_range
 )
+from app.engine.month_count import extra_seat
 from app.engine.reason_text import join_words
 from app.engine.timetable_style import locked as timetable_locked
 from app.utils.time_utils import parse_time_slot_sort_key
@@ -73,6 +74,64 @@ def _is_protected_range(start_date_str: str, end_date_str: str) -> bool:
     except Exception:
         return False
 
+def _stand_together(a: Dict[str, Any], b: Dict[str, Any], config: SystemConfig) -> bool:
+    """
+    A regular class and a tournament of one student on one day, not at the same time (class kind, owner 2026-12-23): the rule
+    book's own test. Only a class that carries "tournament" counts as one here; the reference academy's Sundays never do.
+    """
+    if not (a.get("tournament") or b.get("tournament")):
+        return False
+    from app.engine.rule_engine import _extra_pair
+    minutes = int((a.get("tournament") or {}).get("duration_minutes") or config.class_duration_minutes or 60)
+    return _extra_pair(bool(a.get("tournament") or a.get("is_tournament")), _class_identity(a)[1], minutes, b, config)
+
+def _made_by_admin(cls: Dict[str, Any]) -> bool:
+    """A tournament the academy made itself (by hand, manual, grand), not the engine's Sunday one: the rule book's own split."""
+    t = cls.get("tournament") or {}
+    return bool(t) and t.get("kind") != "sunday"
+
+def _tournament_outsiders(tournament: Dict[str, Any], levels: List[str], config: SystemConfig) -> List[str]:
+    """The levels of a tournament's players that are not its own (without levels of its own: not in one group of the academy)."""
+    own = {str(l) for l in tournament.get("levels") or []}
+    if own:
+        return [l for l in levels if l not in own]
+    return [] if len(levels) < 2 or any(set(levels) <= set(g.levels) for g in config.tournament_rules.groups) else list(levels)
+
+# A finding of a tournament -> the rules of the rule book an admin may save against with a reason (by the start of their names)
+_SAVED_AGAINST = {"level_mix": ("Tournament Across Levels", "Tournament Ineligibility", "Strict Tournament Grouping"),
+                  "capacity": ("Tournament Maximum Capacity",), "hours": ("Academy Operating Hours",),
+                  # (Break handover: a coach who is not at work then, or at their most classes of the day, was chosen with a reason)
+                  "coach_window": ("Coach Working Window",), "coach_daily_cap": ("Coach Working Window", "Coach Daily Class Limit")}
+
+def _by_the_excel(cls: Dict[str, Any]) -> bool:
+    """A Sunday tournament with the coach and time the academy's own Excel names: the academy decided this (owner 2026-12-24: it is followed)."""
+    mark = (cls.get("tournament") or {}).get("excel") or {}
+    return (bool(mark.get("coach")) and canonical_coach_name(mark["coach"]) == canonical_coach_name(cls.get("coach_name"))
+            and _start_of(mark) == _start_of(cls) and cls.get("day") == "Sunday")
+
+def _start_of(cls: Dict[str, Any]) -> Optional[int]:
+    return parse_time_to_minutes(str(cls.get("time_slot") or "").split("-")[0].strip())
+
+def _said_for(rule: str, allowed: Dict[str, Any], cls: Dict[str, Any]) -> bool:
+    """A reason about a coach's hours or most classes was given for that coach, day and start: not for who or when it became later."""
+    if rule not in ("coach_window", "coach_daily_cap") or "coach" not in allowed:
+        return True
+    return (canonical_coach_name(allowed["coach"]) == canonical_coach_name(cls.get("coach_name")) and allowed.get("date") == cls.get("date")
+            and (rule == "coach_daily_cap" or _start_of(allowed) == _start_of(cls)))
+
+def _saved_reason(rule: str, cls: Dict[str, Any], about: Optional[List[str]] = None) -> Optional[str]:
+    """
+    Why an admin allowed this on a tournament, or None (owner 2026-12-24: such an exception is for that day only, so it is information
+    and not a violation). about: the students it is about; every one of them needs a saved reason.
+    """
+    if not cls.get("tournament"):
+        return None
+    saved = [a for a in cls.get("allowed_rules") or [] if str(a.get("reason") or "").strip()
+             and str(a.get("rule_name") or "").startswith(_SAVED_AGAINST.get(rule, ("\0",))) and _said_for(rule, a, cls)]
+    if about is not None and not set(about) <= {sid for a in saved for sid in a.get("student_ids") or []}:
+        return None
+    return "; ".join(dict.fromkeys(str(a["reason"]).strip() for a in saved)) or None
+
 def collect_schedule_findings(
     schedule_dict: Dict[str, Any],
     students: List[Dict[str, Any]],
@@ -81,9 +140,10 @@ def collect_schedule_findings(
 ) -> List[Dict[str, Any]]:
     """
     Every hard-rule finding of the schedule state, in check order. Each finding is
-    {rule, key, value, message, class_indexes, historical}: key identifies the problem across edits, value
+    {rule, key, value, message, class_indexes, historical, information}: key identifies the problem across edits, value
     measures it (an edit that raises the value makes it worse), historical is True when every class involved
-    comes unchanged from the protected (absolute / finalized) schedule.
+    comes unchanged from the protected (absolute / finalized) schedule, information when an admin allowed it on this
+    tournament with a reason (_saved_reason).
     """
     findings: List[Dict[str, Any]] = []
     classes = schedule_dict.get("scheduled_classes", [])
@@ -115,37 +175,53 @@ def collect_schedule_findings(
     historical = _historical_flags(classes)
     duration = config.class_duration_minutes or 60
 
-    def add(rule, key, message, class_indexes, value=1):
+    def add(rule, key, message, class_indexes, value=1, about=None, most=None):
+        """most (coach_daily_cap): a finding about the whole day of a coach. One allowed tournament excuses itself, not the rest of the day."""
+        why = {i: _saved_reason(rule, classes[i], about) for i in class_indexes}
+        allowed = next((w for w in why.values() if w), None)
+        if allowed and most is not None and sum(1 for w in why.values() if not w) > most:
+            allowed = None
+        if allowed:
+            message = f"{message} An admin allowed it, for this day only: {allowed}"
+        elif rule in ("coach_window", "coach_daily_cap") and class_indexes and all(why[i] or _by_the_excel(classes[i]) for i in class_indexes):
+            allowed, message = "Excel", f"{message} The academy's own Excel says so."
         findings.append({
             "rule": rule,
             "key": (rule,) + tuple(key),
             "value": value,
             "message": message,
             "class_indexes": list(class_indexes),
-            "historical": bool(class_indexes) and all(historical[i] for i in class_indexes)
+            "historical": bool(class_indexes) and all(historical[i] for i in class_indexes),
+            "information": bool(allowed)
         })
 
     def student_name(sid: str) -> str:
         return student_model_map[sid].student_name if sid in student_model_map else sid
 
-    # 1. Student daily uniqueness: count(student_id, date) <= 1
+    # 1. Student daily uniqueness: one class a day; a regular class and a tournament stand together (_stand_together)
     student_date_classes: Dict[Tuple[str, str], List[int]] = {}
     for idx, cls in enumerate(classes):
         for sid in cls.get("student_ids", []):
             student_date_classes.setdefault((sid, cls.get("date", "")), []).append(idx)
     for (sid, cls_date), idxs in student_date_classes.items():
         if len(idxs) > 1:
+            in_conflict = {i for n, a in enumerate(idxs) for b in idxs[n + 1:]
+                           if not _stand_together(classes[a], classes[b], config) for i in (a, b)}
+            idxs = [i for i in idxs if i in in_conflict]
+        if len(idxs) > 1:
             add("daily", (sid, cls_date),
                 f"Student Daily Conflict: {student_name(sid)} ({sid}) is already scheduled for another class on {cls_date}.",
                 idxs, len(idxs))
 
     # 2. Student quota cap: scheduled <= monthly count. Protected months are kept as uploaded; an existing
-    # student's month count is the larger of required_classes and their recurring pattern's dates.
+    # student's month count is the larger of required_classes and their recurring pattern's dates. An extra tournament
+    # never uses a class of the month (month_count.extra_seat).
     if not _is_protected_range(start_date_str, end_date_str):
         student_classes: Dict[str, List[int]] = {}
         for idx, cls in enumerate(classes):
             for sid in cls.get("student_ids", []):
-                student_classes.setdefault(sid, []).append(idx)
+                if not extra_seat(cls, sid):
+                    student_classes.setdefault(sid, []).append(idx)
         # Follow my timetable: the timetable is the count, and the Sunday tournaments come on top of it
         tournaments_extra = timetable_locked(config) and getattr(config, "quota_mode", "dynamic") != "fixed"
         allowance = _recurring_allowance(list(student_classes.keys()), start_date_str, end_date_str)
@@ -168,8 +244,8 @@ def collect_schedule_findings(
         member_ids = list(cls.get("student_ids", []))
         size = len(member_ids)
 
-        # 3. Student availability compliance
-        for sid in member_ids:
+        # 3. Student availability compliance (not of a tournament an admin made: they chose the day and who plays)
+        for sid in [] if _made_by_admin(cls) else member_ids:
             s_obj = student_model_map.get(sid)
             if s_obj and not s_obj.is_available_on_day(day_name):
                 add("availability", (sid,) + identity,
@@ -180,13 +256,14 @@ def collect_schedule_findings(
         c_key = canonical_coach_name(c_name)
         c_obj = coach_model_map.get(c_key)
         if is_non_teaching_staff(c_key):
-            add("coordinator", identity,
-                f"Coordinator Assignment Violation: '{c_name}' is a coordinator and is never assigned regular classes ({label}).",
-                [idx], size)
+            if not cls.get("tournament"):            # tournaments are what a coordinator runs
+                add("coordinator", identity,
+                    f"Coordinator Assignment Violation: '{c_name}' is a coordinator and is never assigned regular classes ({label}).",
+                    [idx], size)
         elif not c_obj and c_name and c_name != "Unassigned":
             add("unknown_coach", identity,
                 f"Unknown Trainer: '{c_name}' is not in the master coach list ({label}).", [idx], size)
-        elif c_obj:
+        elif c_obj and not cls.get("tournament"):    # any coach may run a tournament, whatever level they teach (owner 2026-12-24)
             # A MIXED class has no single level, so check the level of every student in it
             level_counts: Dict[str, int] = {}
             for sid in member_ids:
@@ -202,14 +279,15 @@ def collect_schedule_findings(
                         [idx], level_counts[check_lvl])
 
         # 6. Strict batch type: only students of the class's own type. A tournament the engine built (Clevermate: the class
-        #    carries "tournament") may hold every batch type the academy lets play, up to the tournament size (R2c)
+        #    carries "tournament") may hold every batch type the academy lets play, up to the tournament size (R2c); of one an
+        #    admin made, the admin chose the batch types (as the rule book)
         member_types = {normalize_batch_type(student_model_map[sid].batch_type) for sid in member_ids if sid in student_model_map}
         member_types.discard("")
         built_tournament = bool(cls.get("tournament"))
         if built_tournament:
             t_rules = config.tournament_rules
             allowed_types = {normalize_batch_type(b) for b in (t_rules.eligible_batch_types or [])}
-            if allowed_types and not member_types <= allowed_types:
+            if allowed_types and not member_types <= allowed_types and not _made_by_admin(cls):
                 add("batch_type", identity,
                     f"Batch Type Violation: tournament on {label} has {', '.join(batch_type_label(t, config) for t in sorted(member_types - allowed_types))} "
                     f"students, who don't play tournaments.", [idx], size)
@@ -231,10 +309,19 @@ def collect_schedule_findings(
                     class_words(f"Batch Capacity Violation: class on {label} has {size} students; a {batch_type_label(class_type, config)} class holds at most {max_cap}."),
                     [idx], size)
 
-        # 8. Level compatibility: the batch type's rule (normally at most one level apart), an isolated level never mixes
+        # 8. Level compatibility: the batch type's rule (normally at most one level apart), an isolated level never mixes.
+        #    A tournament holds its own levels instead (class kind: the Sunday pairs, a grand or hand-made tournament)
         member_levels = sorted({student_model_map[sid].student_level for sid in member_ids
                                 if sid in student_model_map and level_number(student_model_map[sid].student_level, config) is not None})
-        if len(member_levels) > 1 and not are_levels_compatible(member_levels, allow_adjacent=True, config=config, batch_type=class_type):
+        if built_tournament:
+            outside = _tournament_outsiders(cls["tournament"], member_levels, config)
+            if outside:
+                own = cls["tournament"].get("levels")
+                add("level_mix", identity,
+                    f"Level Mix Violation: tournament on {label} " + (f"is for {', '.join(own)} and also has {', '.join(outside)} students."
+                    if own else f"has {', '.join(member_levels)} students, who are not in one tournament group."),
+                    [idx], size, about=[sid for sid in member_ids if sid in student_model_map and student_model_map[sid].student_level in outside])
+        elif len(member_levels) > 1 and not are_levels_compatible(member_levels, allow_adjacent=True, config=config, batch_type=class_type):
             add("level_mix", identity,
                 f"Level Mix Violation: class on {label} mixes {', '.join(member_levels)}. Levels may be at most one step apart, and a kept-apart level never mixes.",
                 [idx], size)
@@ -247,7 +334,7 @@ def collect_schedule_findings(
                 add("hours", identity,
                     f"Operating Hours Violation: class on {label} ends after the academy's closing time for that day.",
                     [idx], size)
-            for sid in member_ids:
+            for sid in [] if _made_by_admin(cls) else member_ids:      # the admin chose the time of their tournament
                 s_data = student_data_map.get(sid)
                 if s_data is None:
                     continue
@@ -284,11 +371,14 @@ def collect_schedule_findings(
                 add("overlap", (c_key, c_date, a, b), msg, [i, j])
 
     # 11. Coach working windows and daily caps from the coach table (spec §5). Coaches without a table
-    # entry (GRIER, MABEL, SAGE: hours taken from the uploaded schedule) are not checked here.
+    # entry (GRIER, MABEL, SAGE: hours taken from the uploaded schedule) are not checked here, nor are the tournaments
+    # an admin made: they chose the day, time and coach (as the rule book).
     from app.engine.time_utils import coach_window_allows, coach_daily_cap
     for idx, cls in enumerate(classes):
         c_key = canonical_coach_name(cls.get("coach_name"))
         if not c_key or c_key == "UNASSIGNED" or is_non_teaching_staff(c_key) or _class_identity(cls)[1] is None:
+            continue
+        if _made_by_admin(cls):
             continue
         day_name, time_slot = cls.get("day", ""), cls.get("time_slot", "")
         if coach_window_allows(c_key, day_name, time_slot, config) is False:
@@ -298,11 +388,12 @@ def collect_schedule_findings(
     for (c_key, c_date), idxs in coach_day.items():
         if is_non_teaching_staff(c_key):
             continue
-        cap = coach_daily_cap(c_key, classes[idxs[0]].get("day", ""), config)
+        idxs = [i for i in idxs if not _made_by_admin(classes[i])]
+        cap = coach_daily_cap(c_key, classes[idxs[0]].get("day", ""), config) if idxs else None
         if cap is not None and len(idxs) > cap:
             add("coach_daily_cap", (c_key, c_date),
                 f"Coach Daily Cap Violation: {c_key} has {len(idxs)} classes on {c_date} (max {cap} that day).",
-                idxs, len(idxs))
+                idxs, len(idxs), most=cap)
     # A coach's monthly number is a target, not a limit: it is shown as "Above Target" (information) on the
     # workload page and is never a violation here.
 
@@ -324,14 +415,15 @@ def validate_schedule_state_detailed(
 ) -> Dict[str, Any]:
     """
     {"is_valid", "violations" (blocking messages), "historical" (messages for classes kept unchanged from the
-    protected schedule: reported, never rejected), "findings"}.
+    protected schedule: reported, never rejected), "information" (what an admin allowed on one day with a reason), "findings"}.
     """
     findings = collect_schedule_findings(schedule_dict, students, coaches, config)
-    blocking = [f["message"] for f in findings if not f["historical"]]
+    blocking = [f["message"] for f in findings if not f["historical"] and not f["information"]]
     return {
         "is_valid": not blocking,
         "violations": blocking,
-        "historical": [f["message"] for f in findings if f["historical"]],
+        "historical": [f["message"] for f in findings if f["historical"] and not f["information"]],
+        "information": [f["message"] for f in findings if f["information"]],
         "findings": findings
     }
 
@@ -340,29 +432,34 @@ def validate_schedule_state(
     students: List[Dict[str, Any]],
     coaches: List[Dict[str, Any]],
     config: SystemConfig,
-    historical_out: Optional[List[str]] = None
+    historical_out: Optional[List[str]] = None,
+    information_out: Optional[List[str]] = None
 ) -> Tuple[bool, List[str]]:
     """
     Authoritative server-side validator for the entire schedule state.
     Enforces all hard constraints specified in scheduling BRD and the admin's engine spec:
-    1. Student daily uniqueness: at most 1 class per calendar day per student.
-    2. Student quota cap: scheduled classes <= monthly count (required_classes, or the recurring pattern's dates).
+    1. Student daily uniqueness: at most 1 class per calendar day per student (plus a tournament at another time).
+    2. Student quota cap: scheduled classes <= monthly count (required_classes, or the recurring pattern's dates);
+       extra tournaments are not counted.
     3. Student availability: no student scheduled on an unavailable day.
     4. Coach existence & qualification: coach must exist in master coaches and be qualified (config.coach_priority)
-       for every level taught; the coordinator (HOPE) is never assigned regular classes.
+       for every level taught; the coordinator (HOPE) is never assigned regular classes. Any coach may run a tournament.
     5. Coach overlap: one coach never has two overlapping classes (60-minute classes).
     6. Batch type: G with G, L with L, I with I only.
     7. Batch capacity: Group max 8 (min 4 is a soft recommendation), Limited max 3, Individual exactly 1.
-    8. Level compatibility: at most one level apart; Basic 1 never mixes.
+    8. Level compatibility: at most one level apart; Basic 1 never mixes. A tournament holds its own levels.
     9. Slot rules: classes end by 9:00 PM (Sunday 3:00 PM); discontinued slots never; permission-only slots only
        for students who explicitly requested them (the approved Saturday 9 PM record excepted).
     10. Date range: class date must be inside the schedule date range.
     Classes kept unchanged from the protected (absolute / finalized) schedule are reported through
-    historical_out, never rejected. Returns (is_valid, blocking violations).
+    historical_out, never rejected; what an admin allowed on one tournament with a reason, through information_out.
+    Returns (is_valid, blocking violations).
     """
     detail = validate_schedule_state_detailed(schedule_dict, students, coaches, config)
     if historical_out is not None:
         historical_out.extend(detail["historical"])
+    if information_out is not None:
+        information_out.extend(detail["information"])
     return (detail["is_valid"], detail["violations"])
 
 def recompute_schedule_outputs(
@@ -499,7 +596,7 @@ def execute_transactional_mutation(
     after = collect_schedule_findings(temp_schedule, students, coaches, config)
     blocking = [
         f for f in after
-        if not f["historical"] and (f["key"] not in before or f["value"] > before[f["key"]])
+        if not f["historical"] and not f["information"] and (f["key"] not in before or f["value"] > before[f["key"]])
     ]
     if blocking:
         raise HTTPException(

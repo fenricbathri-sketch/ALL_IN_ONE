@@ -182,3 +182,76 @@ def test_a_free_seat_on_the_coachs_leave_or_a_holiday_is_not_offered(monkeypatch
     monkeypatch.setattr(option_builder, "gather_units", lambda *a, **k: list(units))
     monkeypatch.setattr(closures, "coach_closed", lambda d, coach, cfg=None, extra=None: d == "2030-03-05")
     assert [u["date"] for u in _open_units(SimpleNamespace(cfg=None), {})] == ["2030-03-06"]
+
+
+# ── SCH-07 (full fix 2026-12-23): a calculation that fails is said as such, never "no class fits" ───────────────────
+
+def _wait(cs, month, version):
+    import time
+    deadline = time.monotonic() + 30
+    while cs.warming(month, version) and time.monotonic() < deadline:
+        time.sleep(0.05)
+
+
+def test_a_suggestion_calculation_that_fails_is_marked_failed_not_no_slot(h5, monkeypatch):
+    import app.engine_v2.class_suggestions as cs
+    monkeypatch.setattr(cs, "_CACHE", {})
+    monkeypatch.setattr(cs, "_FAILED", {})
+    d10 = stu("D10", days=["Monday", "Wednesday", "Friday"], quota=8)
+    install([d10], weekly("Monday", "06:00 PM", "COACH ALPHA", [d10]))
+    real = cs._compute
+    calls = {"n": 0}
+
+    def broken(*a, **k):
+        calls["n"] += 1
+        raise RuntimeError("database at 10.0.0.5 said: secret-marker-77")
+    monkeypatch.setattr(cs, "_compute", broken)
+    card, board = _card(h5, "D10")
+    assert card["suggestions"] == [] and card.get("suggestions_failed") is True, card
+    assert not card.get("suggestions_pending")
+    assert "secret-marker-77" not in repr(board)
+    # repeated refresh: bounded (at most MAX_TRIES calculations for this schedule version), still said as failed
+    for _ in range(4):
+        again, _ = _card(h5, "D10")
+        assert again.get("suggestions_failed") is True
+    assert calls["n"] <= cs.MAX_TRIES, calls
+    # it works again: a new schedule version (any change) is worked out afresh
+    monkeypatch.setattr(cs, "_compute", real)
+    cs.forget_failures()
+    fixed, _ = _card(h5, "D10")
+    assert not fixed.get("suggestions_failed") and fixed["suggestions"], "after a retry that works, the suggestions come"
+
+
+def test_a_background_calculation_that_fails_stops_being_pending(h5, monkeypatch):
+    import app.engine_v2.class_suggestions as cs
+    monkeypatch.setattr(cs, "BUDGET_S", 0.0)
+    monkeypatch.setattr(cs, "_CACHE", {})
+    monkeypatch.setattr(cs, "_FAILED", {})
+    d11 = stu("D11", days=["Monday", "Wednesday", "Friday"], quota=8)
+    install([d11], weekly("Monday", "06:00 PM", "COACH ALPHA", [d11]))
+    monkeypatch.setattr(cs, "_compute", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    card, board = _card(h5, "D11")
+    assert card.get("suggestions_pending") is True
+    for _ in range(cs.MAX_TRIES + 1):
+        _wait(cs, MONTH, board["version"])
+        card, board = _card(h5, "D11")
+    assert card.get("suggestions_failed") is True and not card.get("suggestions_pending"), card
+    assert board["suggestions_pending"] == 0, "the page stops looking again"
+
+
+def test_a_card_whose_student_has_no_planning_record_says_so(h5, monkeypatch):
+    import app.engine_v2.action_center as ac
+    import app.main as m
+    d12 = stu("D12", days=["Monday", "Wednesday", "Friday"], quota=8)
+    install([d12], weekly("Monday", "06:00 PM", "COACH ALPHA", [d12]))
+    monkeypatch.setattr(m, "student_for_planning", lambda sid: None)
+    card, _ = _card(h5, "D12")
+    assert card["suggestions"] == [] and card.get("suggestions_missing") == "no_planning_record", card
+    assert ac  # the board module itself is unchanged for every other card
+
+
+def test_a_normal_card_carries_no_new_field(h5):
+    d13 = stu("D13", days=["Monday", "Wednesday", "Friday"], quota=8)
+    install([d13], weekly("Monday", "06:00 PM", "COACH ALPHA", [d13]))
+    card, _ = _card(h5, "D13")
+    assert card["suggestions"] and "suggestions_failed" not in card and "suggestions_missing" not in card

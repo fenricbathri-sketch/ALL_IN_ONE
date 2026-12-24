@@ -454,3 +454,65 @@ def test_shadow_mode_compares_again_after_a_change_to_a_built_draft_month(api, m
     finally:
         with shadow._LOCK:
             shadow._PENDING.clear()
+
+
+# ── SCH-08 (full fix 2026-12-23): the best answer already found is kept when a later pass finds none ─────────────────
+
+def _solve_failing(monkeypatch, fail: set, students, coaches, cfg):
+    """One solve (no second answer) where the CP-SAT calls numbered in `fail` (1 = the first pass) find nothing, as a pass
+    stopped by its time limit before any answer does. Returns the solve's result and info."""
+    from ortools.sat.python import cp_model
+    from app.engine.time_utils import generate_date_range
+    from app.engine_v2.prefs.models import EnginePolicy
+    from app.engine_v2.solver.place import solve_new_students
+    real = cp_model.CpSolver.solve
+    calls = {"n": 0}
+
+    def solve(self, model, *a, **k):
+        calls["n"] += 1
+        code = real(self, model, *a, **k)              # really solved (the solver's clock and response stay consistent) ...
+        return cp_model.UNKNOWN if calls["n"] in fail else code   # ... but reported as "no answer in time"
+    monkeypatch.setattr(cp_model.CpSolver, "solve", solve)
+    S, C = _models(students, coaches)
+    out = solve_new_students(S, C, generate_date_range(*MONTH), cfg, [], {}, time_limit=2.0, policy=EnginePolicy(),
+                             today=TODAY, second_answer=False)
+    monkeypatch.setattr(cp_model.CpSolver, "solve", real)
+    return out, calls["n"]
+
+
+def _placed(results):
+    return sum(r["placed"] for r in results.values())
+
+
+def test_a_later_pass_that_finds_nothing_keeps_the_earlier_answer(monkeypatch):
+    students, coaches, cfg = _academy(40, 6, seed=11, sunday=False)
+    (state0, res0, info0), n = _solve_failing(monkeypatch, set(), students, coaches, cfg)
+    names = [p["pass"] for p in info0["passes"]]
+    assert n == len(names) >= 2 and info0["status"] in ("optimal", "feasible"), names
+    (_, greedy, ginfo), _ = _solve_failing(monkeypatch, {1}, students, coaches, cfg)
+    assert ginfo["status"] == "greedy", "no answer from the first pass: the greedy start (as before)"
+    for k in range(2, n + 1):
+        # pass k finds nothing; when it is the last pass ("lowest cost") its one-second retry finds nothing either
+        fail = {k, k + 1} if k == n else {k}
+        (state, res, info), _ = _solve_failing(monkeypatch, fail, students, coaches, cfg)
+        assert info["status"] == "feasible", (k, info["status"], [p["pass"] for p in info["passes"]])
+        if k == n:   # nothing found after pass k-1: its answer is kept, and said so (a later pass that works replaces it)
+            assert any(p.get("status") == "kept" for p in info["passes"]), info["passes"]
+        _checked(state, res, info, students, coaches, cfg)
+        assert _placed(res) >= _placed(greedy), (k, _placed(res), _placed(greedy))
+    # every pass after the first finding nothing: the first pass's answer, never the greedy start
+    (state, res, info), _ = _solve_failing(monkeypatch, set(range(2, n + 2)), students, coaches, cfg)
+    assert info["status"] == "feasible"
+    kept = [p for p in info["passes"] if p.get("status") == "kept"]
+    assert kept and kept[-1]["answer_of"] == names[0], kept
+    _checked(state, res, info, students, coaches, cfg)
+
+
+def test_no_answer_at_all_is_the_greedy_start_and_the_same_failure_gives_the_same_answer(monkeypatch):
+    students, coaches, cfg = _academy(30, 5, seed=5, sunday=False)
+    (state, res, info), n = _solve_failing(monkeypatch, set(range(1, 20)), students, coaches, cfg)
+    assert info["status"] == "greedy"
+    _checked(state, res, info, students, coaches, cfg)
+    (s1, _, i1), _ = _solve_failing(monkeypatch, {2}, students, coaches, cfg)
+    (s2, _, i2), _ = _solve_failing(monkeypatch, {2}, students, coaches, cfg)
+    assert _signature(s1) == _signature(s2) and i1["status"] == i2["status"], "deterministic repeat"

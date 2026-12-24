@@ -245,3 +245,68 @@ def test_years_birthdays_and_free_times_that_cannot_be_right(cfg):
     assert s["dob"] is None and s["free_unread"] == ["1"] and "1" not in s["free"] and "0" in s["free"] and len(r["problems"]) == 2
     over = read_start_excel(book(year=2026, month=11, cfg=cfg), TODAY, cfg)
     assert any("is over" in p["text"] for p in over["problems"]) and not stops(over)
+
+
+# APP-09 / SEC-10 (full fix 2026-12-23): data past the rows or columns the import reads stops the file (named), never cut off
+# silently; a formatting-only tail costs nothing and stops nothing; preview and save read the same way (one parser).
+from app.ingestion.start_excel import MAX_COLS, MAX_ROWS  # noqa: E402
+
+
+def _past(r, what):
+    return [t for t in stops(r) if what in t]
+
+
+@pytest.mark.parametrize("sheet, row, col, what", [
+    ("1 Students", MAX_ROWS + 1, 1, "past row"),
+    ("1 Students", 2, MAX_COLS + 1, "past column"),
+    ("3 Schedule", MAX_ROWS + 1, 3, "past row"),
+    ("3 Schedule", 3, MAX_COLS + 1, "past column"),
+])
+def test_data_past_the_limits_stops_the_file_and_says_where(cfg, sheet, row, col, what):
+    def far(wb):
+        wb[sheet].cell(row=row, column=col, value="Extra")
+    r = read_start_excel(book(far, cfg=cfg), TODAY, cfg)
+    said = _past(r, what)
+    assert len(said) == 1 and sheet in said[0] and "Nothing was saved" in said[0]
+    assert f"{row:,}" in said[0] if what == "past row" else openpyxl.utils.get_column_letter(col) in said[0]
+
+
+def test_the_last_row_and_column_read_are_not_past_the_limits(cfg):
+    def edge(wb):
+        wb["1 Students"].cell(row=MAX_ROWS, column=40, value="note")
+        wb["1 Students"].cell(row=3, column=MAX_COLS, value="note")
+    r = read_start_excel(book(edge, cfg=cfg), TODAY, cfg)
+    assert not _past(r, "past row") and not _past(r, "past column")
+
+
+def test_a_formatting_only_tail_stops_nothing(cfg):
+    def styled(wb):
+        ws = wb["1 Students"]
+        ws.cell(row=MAX_ROWS * 4, column=1).fill = openpyxl.styles.PatternFill("solid", fgColor="FFFF00")
+        ws.cell(row=5, column=MAX_COLS * 2).number_format = "0.00"
+        ws.cell(row=MAX_ROWS + 3, column=2, value="   ")      # only spaces: empty
+    r = read_start_excel(book(styled, cfg=cfg), TODAY, cfg)
+    assert not stops(r) and len(r["students"]) == 10
+
+
+def test_a_sheet_the_import_does_not_read_is_not_checked(cfg):
+    def other(wb):
+        wb.create_sheet("Notes").cell(row=MAX_ROWS + 50, column=1, value="kept for us")
+    r = read_start_excel(book(other, cfg=cfg), TODAY, cfg)
+    assert not stops(r) and len(r["students"]) == 10
+
+
+def test_levels_keep_their_own_number_in_an_academy_with_its_own_order():
+    """The made-up academy teaches Level 3 fourth: the file says Level 3, so the student is saved as Level 3, not 4."""
+    from app.clevermate_config import build_clevermate_config
+    from app.config import level_number
+    from tests import made_up_academy as academy
+    cfg = build_clevermate_config(academy.document(), academy.coaches())
+    assert level_number("Level 3", cfg) == 4, "the place in the academy's order (which levels are neighbours)"
+
+    def change(wb):
+        for n, row in enumerate(wb["1 Students"].iter_rows(min_row=2), 3):
+            row[3].value = f"Level {min(n, 12)}"
+        wb["2 Coaches"]["D2"].value = "3, 5"
+    r = read_start_excel(book(change, cfg=cfg), TODAY, cfg)
+    assert [s["level"] for s in r["students"]][:4] == [3, 4, 5, 6] and r["coaches"][0]["levels"] == [3, 5]

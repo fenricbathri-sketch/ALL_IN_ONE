@@ -8,9 +8,9 @@ Each Rule is written once: id, plain name, scope, kind, override policy, check()
 kind      'hard'      never done by the engine
           'needs_ok'  allowed only with the admin's OK (one level apart, mixed mode)
           'soft'      a target; going over it is information (a coach's monthly number)
-override  'never'        refused whatever the reason (owner, Q73: two classes a day, a coach double-booked, batch types
-                         mixed, a break day; also past classes)
-          'with_reason'  an admin may save it with a reason; the reason is logged (e.g. more students than the maximum)
+override  'never'        refused whatever the reason (a coach double-booked, a break day, past classes; owner Q73)
+          'with_reason'  an admin may save it with a reason; the reason is logged (e.g. more students than the maximum; since
+                         2026-12-24, Q134, also a second class that day at another time and batch types mixed)
 mode      'engine' (what the solver may do) or 'manual' (an admin's edit). A rule may be milder for manual edits
           (manual_kind); a rule may apply to one mode only (modes).
 Clevermate's rule wins over the reference academy's everywhere: batch types and sizes, levels, isolated levels and the engine mode come
@@ -43,6 +43,7 @@ class Placement:
     is_new_class: bool = False
     is_tournament: bool = False
     class_id: Optional[str] = None
+    minutes: Optional[int] = None               # its own length (a 90-minute tournament); None = the academy's class length
 
     @property
     def weekday(self) -> str:
@@ -126,6 +127,7 @@ class RuleContext:
         # H9 upgrade 7: answers that depend only on the coach, the level / weekday / start and this context's configuration and
         # coaches (fixed for the context's life) — worked out once instead of for every class and every candidate coach
         self.memo: Dict[Tuple, Any] = {}
+        self.own_minutes: Dict[Optional[str], int] = {}                     # class id -> length, only where it is not the usual one
         self._rows: Optional[Dict[Optional[str], Dict[str, Any]]] = None     # class id -> class (coach_busy)
         self._added: Dict[Optional[str], Dict[str, Any]] = {}                # ... and the ones add_class brought
         for c in self.classes:
@@ -137,6 +139,7 @@ class RuleContext:
             if coach:
                 self.coach_starts[(coach, d)].append((s, c.get("class_id")))
                 self.coach_month[(coach, d[:7])] += 1
+                self._keep_length(c)
             comp = c.get("compensation_for") or {}
             for sid in c.get("student_ids") or []:
                 self.student_dates[sid][d].append(c.get("class_id"))
@@ -158,8 +161,14 @@ class RuleContext:
                 out.append(busy_of_row({**row, "start_min": s}, self.duration, self._levels) if row else Busy(s, self.duration, cid))
         return out
 
+    def _keep_length(self, c: Dict[str, Any]) -> None:
+        own = int((c.get("tournament") or {}).get("duration_minutes") or 0) if isinstance(c.get("tournament"), dict) else 0
+        if own and own != self.duration:
+            self.own_minutes[c.get("class_id")] = own
+
     def add_class(self, row: Dict[str, Any], coach: str, d: str, start: int) -> None:
         """A class that is about to be saved, so the next ones are checked against it too."""
+        self._keep_length(row)
         self.coach_starts[(coach, d)].append((start, row.get("class_id")))
         self.coach_month[(coach, d[:7])] += 1
         self._added[row.get("class_id")] = row

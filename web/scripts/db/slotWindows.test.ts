@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createTestDb, MIGRATIONS_DIR, TestDb } from './harness';
+import { classKindMigration, createTestDb, MIGRATIONS_DIR, TestDb } from './harness';
 
 const MIGRATION = '20261231210000_slot_windows.sql';
 const PLAIN = { class_minutes: null, slot_step_minutes: null, batch_types: [], levels: [], active: true, kind: 'standard' };
@@ -71,7 +71,10 @@ test('an academy with its own hours keeps them: a closed day with a morning, mor
     const { engine_rules, ...known } = withoutWindows(now);              // (the engine rules came one migration later)
     const { move_classes_of_closed_days, ...scheduling } = known.scheduling;
     known.batch_types = known.batch_types.map(({ cover_max_classes, ...b }: any) => b);   // (same coach per type, 20261231239000)
-    assert.deepEqual({ ...known, scheduling }, had, 'nothing else in the document changed, not even the version');
+    // (class kind, 20261231250000, came later: the Sunday pairs, no limits, one version)
+    const { updated_at: was, ...expected } = classKindMigration(structuredClone(had));
+    const { updated_at: is, ...rest } = known;
+    assert.deepEqual({ ...rest, scheduling }, expected, 'nothing else in the document changed');
     assert.deepEqual(short(now).filter((s: string) => /^[1256]/.test(s)),
       ['1 Morning 07:00-09:00 ask', '1 Evening 17:00-21:00', '2 Morning 07:00-09:00 ask', '5 Afternoon 13:30-18:00']);
     await copiesAgree(own);

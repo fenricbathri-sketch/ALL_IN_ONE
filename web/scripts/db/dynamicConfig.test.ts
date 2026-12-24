@@ -6,7 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createTestDb, MIGRATIONS_DIR, TestDb } from './harness';
+import { classKindMigration, createTestDb, MIGRATIONS_DIR, TestDb } from './harness';
 import { ENGINE_CONFIG_FILE } from './engineConfig';
 import { configFromVersion } from '../../shared/academyConfig';
 
@@ -70,7 +70,8 @@ after(async () => t.close());
 test('the engine still gets the configuration of before this work; the new settings are only added', async () => {
   const added = new Set<string>();
   const now = knownPart(without(await engine(), 'updated_at'), BEFORE, added);
-  assert.deepEqual(without(now, 'version'), without(BEFORE, 'version'));
+  // the only values that differ: what class kind (20261231250000, owner 2026-12-23) writes, the Sunday pairs and no limits
+  assert.deepEqual(without(now, 'version'), without(classKindMigration(structuredClone(BEFORE)), 'version'));
   assert.deepEqual([...added].sort(), [...NEW_KEYS].sort());
 });
 
@@ -256,15 +257,19 @@ test('an academy with its own settings keeps every one of them; only the Friday 
     assert.equal(level(had, 8).tournament_day, 'friday');
     const expected = structuredClone(had);
     level(expected, 8).tournament_day = 'none';
+    // then class kind (20261231250000, owner 2026-12-23): the owner's Sunday pairs and no limits replace the academy's own
+    // tournament groups and cap (level 8, no Friday tournament any more, plays Sundays with level 7)
+    classKindMigration(expected);
     assert.deepEqual(without(now, 'version', 'updated_at'), without(expected, 'version', 'updated_at'));
-    assert.equal(now.version, had.version + 2);
+    assert.equal(now.version, had.version + 3);
 
-    const v = await own.service(`select version, reason, config from public.academy_config_versions order by version desc limit 2`);
-    assert.match(v[0].reason, /^Clevermate standard/);
-    assert.match(v[1].reason, /no Friday tournament/);
+    const v = await own.service(`select version, reason, config from public.academy_config_versions order by version desc limit 3`);
+    assert.match(v[0].reason, /class kind/);
+    assert.match(v[1].reason, /^Clevermate standard/);
+    assert.match(v[2].reason, /no Friday tournament/);
     assert.deepEqual(v[0].config, knownPart(await cfg(own), v[0].config), 'the last version is the whole configuration (the windows say the same again)');
-    const a = await own.service(`select metadata from public.audit_logs where action = 'academy_config.updated' order by id desc limit 2`);
-    const friday = a.map((x: any) => x.metadata).find((m: any) => m.changes.levels);
+    const a = await own.service(`select metadata from public.audit_logs where action = 'academy_config.updated' order by id desc limit 3`);
+    const friday = a.map((x: any) => x.metadata).find((m: any) => m.changes.levels && !/class kind/.test(String(m.reason)));
     assert.equal(level({ levels: friday.changes.levels.from }, 8).tournament_day, 'friday');
     assert.equal(level({ levels: friday.changes.levels.to }, 8).tournament_day, 'none');
 

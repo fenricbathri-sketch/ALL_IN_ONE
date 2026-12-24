@@ -448,6 +448,15 @@ def idle_close_seconds() -> float:
     return value if value > 0 else 0.0
 
 
+def connection_name() -> str:
+    """
+    The name the database shows for the engine's connections, with the commit it was built from (Railway and Render set it). A release reads
+    it to see that the new engine is live before its migrations go in: `npm run engine:live` (docs/DEPLOYMENT.md).
+    """
+    commit = (os.environ.get("RAILWAY_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT") or "").strip()[:7].lower()
+    return f"clevermate-scheduler {commit}".strip()
+
+
 def _close_quietly(raw) -> None:
     try:
         raw.close()
@@ -487,7 +496,7 @@ class _Pool:
                 # Least privilege when the URL's user is broader (e.g. a pooler user): act as scheduler_engine.
                 sets.append(_sql.SQL("set role {}").format(_sql.Identifier(role)))
             sets.append(_sql.SQL("set search_path = scheduler, public"))
-            sets.append(_sql.SQL("set application_name = 'clevermate-scheduler'"))
+            sets.append(_sql.SQL("set application_name = {}").format(_sql.Literal(connection_name())))
             c.execute(_sql.SQL("; ").join(sets))  # one round trip for the session settings
             _count()
         return raw

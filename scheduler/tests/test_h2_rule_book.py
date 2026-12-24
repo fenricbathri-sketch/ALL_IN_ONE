@@ -65,10 +65,10 @@ def test_every_rule_is_written_once_with_a_plain_sentence():
         assert row["sentence"] and row["name"] and row["kind"] in ("hard", "needs_ok", "soft") and row["override"] in ("never", "with_reason")
 
 
-def test_the_never_rules_are_the_owners_q73_list():
+def test_the_never_rules_are_the_owners_list():      # Q73, and Q134 (2026-12-24)
     from app.engine_v2.rules import BY_ID
     never = {r for r, x in BY_ID.items() if x.override == "never"}
-    assert never == {"BATCH_TYPE_MATCH", "COACH_NO_OVERLAP", "STUDENT_ONE_A_DAY", "STUDENT_ON_BREAK", "PAST_CLASS"}
+    assert never == {"COACH_NO_OVERLAP", "STUDENT_ON_BREAK", "PAST_CLASS"}
     assert BY_ID["CLASS_SIZE"].override == "with_reason", "over the maximum: only a manual edit with a reason"
 
 
@@ -79,7 +79,7 @@ def test_sizes_and_types_come_from_academy_configuration():
     assert v["CLASS_SIZE"].facts["cap"] == 4, "Squad holds 4 here (Academy Configuration), not the reference academy's 3"
     mixed = [_student("G1"), _student("I1", bt="I")]
     v = _check(cfg, coaches, mixed, _cls(ids=["G1"]), ["I1"])
-    assert v["BATCH_TYPE_MATCH"].kind == "hard" and v["BATCH_TYPE_MATCH"].override == "never"
+    assert v["BATCH_TYPE_MATCH"].kind == "hard" and v["BATCH_TYPE_MATCH"].override == "with_reason"
 
 
 def test_levels_straight_mode_isolated_levels_and_mixed_mode():
@@ -109,7 +109,7 @@ def test_student_rules_one_a_day_breaks_joining_and_the_month_count():
     cfg, coaches = _academy()
     s = _student("A", breaks=[{"start_date": "2030-03-10", "status": "active"}], start_date="2030-03-03")
     other = _cls(t="05:00 PM", ids=["A"], class_id="mine")
-    assert _check(cfg, coaches, [s], _cls(), ["A"], classes=[other])["STUDENT_ONE_A_DAY"].override == "never"
+    assert _check(cfg, coaches, [s], _cls(), ["A"], classes=[other])["STUDENT_ONE_A_DAY"].override == "with_reason"
     assert "STUDENT_ON_BREAK" in _check(cfg, coaches, [s], _cls(day="2030-03-11"), ["A"])
     assert "STUDENT_ACTIVE_DATES" in _check(cfg, coaches, [s], _cls(day="2030-03-02"), ["A"], today=date(2030, 3, 1))
     many = [_cls(day=f"2030-03-0{d}", ids=["A"], class_id=f"m{d}") for d in (3, 5, 6, 7)]

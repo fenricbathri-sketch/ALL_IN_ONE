@@ -871,8 +871,9 @@ class MasterBatchRequest(BaseModel):
     batch_name: str
     batch_type: str = Field(default_factory=main_batch_type)
     level: str = Field(default_factory=lambda: fallback_level("Beginner 1"))
-    capacity_min: Optional[int] = 1
-    capacity_max: Optional[int] = 8
+    # CUST-04: left out (or null) = the batch type's own sizes; given = checked (1 <= min <= max <= the type's maximum)
+    capacity_min: Optional[int] = None
+    capacity_max: Optional[int] = None
     fixed_trainer: Optional[str] = "Unassigned"
     schedule_timings: Optional[str] = ""
     weekly_slots: Optional[List[str]] = []
@@ -1310,7 +1311,7 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
                 "action_type": "add_student",
                 "affected_student_ids": [req.student_id],
                 "before": {"student_ids": list(target.get("student_ids", []))},
-                "after": {"student_ids": list(target.get("student_ids", [])) + [req.student_id]},
+                "after": {"student_ids": list(target.get("student_ids", [])) + [req.student_id], "origin": "engine"},
                 "subtype": "normal_assignment",
                 "violated_rules": [],
                 "reason": f"Accepted suggestion (Tier {itm.get('tier', 'T1')})",
@@ -1334,7 +1335,8 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
                     "student_level": s_obj.get("student_level", fallback_level("Beginner 1")),
                     "batch_type": s_obj.get("batch_type", main_batch_type()),
                     "student_ids": [req.student_id],
-                    "day": datetime.strptime(dt, "%Y-%m-%d").strftime("%A") if dt else "Monday"
+                    "day": datetime.strptime(dt, "%Y-%m-%d").strftime("%A") if dt else "Monday",
+                    "origin": "engine",
                 },
                 "subtype": "normal_assignment",
                 "violated_rules": [],
@@ -1560,7 +1562,7 @@ def assign_student_via_exception(req: AssignStudentRequest, month: str) -> Dict[
         month=month, date=cls["date"], time_slot=cls["time_slot"], coach_name=cls["coach_name"],
         class_id=req.class_id, class_key=f"{cls['date']}||{cls['time_slot']}||{cls['coach_name']}",
         action_type="add_student", affected_student_ids=[req.student_id],
-        before=cls, after=dict(cls, student_ids=new_ids), subtype="normal_assignment",
+        before=cls, after=dict(cls, student_ids=new_ids, by_hand=True, origin="by_hand"), subtype="normal_assignment",
         violated_rules=check["violations"], reason=f"Assigned student {req.student_id} to class"
     ))
 
@@ -1580,7 +1582,8 @@ def create_class_via_exception(date_str: str, time_slot: str, coach_name: str, s
         reasons = "; ".join(f"{v.get('rule_name')}: {v.get('reason')}" for v in hard)
         raise HTTPException(status_code=400, detail=f"Class not created. {reasons}")
     after = {"coach_name": coach_name, "date": date_str, "time_slot": time_slot, "student_level": student_level,
-             "batch_type": batch_type, "batch_name": batch_name, "student_ids": student_ids}
+             "batch_type": batch_type, "batch_name": batch_name, "student_ids": student_ids,
+             "by_hand": True, "origin": "by_hand"}     # SCH-02: the Day planner's class in a protected month is the admin's own
     res = apply_exception_api(ApplyExceptionRequest(
         month=month, date=date_str, time_slot=time_slot, coach_name=coach_name,
         class_key=f"{date_str}||{time_slot}||{resolve_coach_canonical_name(coach_name)}",
@@ -1763,6 +1766,9 @@ class ValidateExceptionRequest(BaseModel):
     action_type: Optional[str] = "edit"
     # A tournament only when the caller says so; a regular Sunday class is checked as a regular class
     is_tournament: Optional[bool] = False
+    # Class kind (owner 2026-12-23): a new class made by hand AS a tournament carries its details (kind, label, levels,
+    # duration_minutes, extra), the same dict the record keeps in after.tournament; an existing class uses its own
+    tournament: Optional[Dict[str, Any]] = None
 
 
 class ApplyExceptionRequest(BaseModel):
@@ -1791,8 +1797,9 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
     The change is dry-run on the effective schedule and the resulting class is validated against every other
     class. Only hard breaks the change introduces count, so a class that already broke a rule in the Absolute
     schedule can still be edited. A hard break is refused with 400 unless the admin acknowledged it
-    (violated_rules) and gave a reason; the never-overridable rules (rule_engine.NON_OVERRIDABLE_RULE_PREFIXES: two
-    classes a day, a coach double-booked, batch types mixed, a break day) are always refused.
+    (violated_rules) and gave a reason; the never-overridable rules (rule_engine.NON_OVERRIDABLE_RULE_PREFIXES: a coach
+    or a student in two classes at one time, a break day) are always refused. A second class of a student that day and mixed
+    batch types must be named in violated_rules (owner 2026-12-24, Q134, rule_engine.ASK_BY_NAME).
     prior: changes checked earlier in the same request (not saved yet), applied before this one.
     """
     if rec["action_type"] not in ("add", "edit", "move", "reschedule", "add_student"):
@@ -1878,11 +1885,13 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
     if not new_breaks:
         return
     summary = "; ".join(f"{v['rule_name']}: {v['reason']}" for v in new_breaks)
+    from app.engine.rule_engine import needs_named_reason
     blocked = [v for v in new_breaks if not v.get("overridable", True)]
     if blocked:
         raise HTTPException(status_code=400, detail="Not saved. " + "; ".join(f"{v['rule_name']}: {v['reason']}" for v in blocked)
                             + ". This rule can never be overridden.")
-    if not (req.violated_rules and (req.reason or "").strip() and req.subtype != "normal_assignment"):
+    if not (req.violated_rules and (req.reason or "").strip() and req.subtype != "normal_assignment") \
+            or any(needs_named_reason(v, req.violated_rules) for v in new_breaks):
         raise HTTPException(
             status_code=400,
             detail=f"Not saved. {summary}. To save it anyway, confirm it as a rule exception with a reason."
@@ -1947,7 +1956,10 @@ def build_summary(res: Dict[str, Any]) -> Dict[str, Any]:
     # Owner 2026-12-20: earlier changes the new plan made clash (a second class that day / no class left to change)
     aside = int((res.get("changes_set_aside") or {}).get("count") or 0)
     left = len((res.get("changes_set_aside") or {}).get("left") or [])
+    # SCH-09: the check did not run (the plan is saved): said apart from "0 set aside"; Month plans offers to check again
+    unchecked = (res.get("changes_set_aside") or {}).get("status") == "failed"
     return {
+        **({"clash_check": "failed"} if unchecked else {}),
         **({"changes_set_aside": aside} if aside else {}),
         **({"changes_left": left} if left else {}),
         **epoch,

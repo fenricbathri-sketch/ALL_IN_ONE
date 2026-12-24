@@ -17,7 +17,7 @@ The one-student make-up (Absences → Reschedule) stays as it is.
 """
 import time
 from datetime import date, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.config import canonical_coach_name, is_non_teaching_staff
 from app.engine.coach_capacity import parallel_on
@@ -70,6 +70,35 @@ def month_parts(month: str, today: date):
     return board, ctx, NewPlacementCoachRules(models, board.config, {})
 
 
+def tournament_turns(board, levels: List[str], month: str) -> Dict[str, int]:
+    """{coach: place} for a tournament (owner 2026-12-24, docs/features/15 §7): any coach, the fewest classes of the month first; not
+    the ones the academy never gives a tournament."""
+    who = getattr(board, "tournament_who", None)
+    if who is None:
+        from app.engine.tournaments import coaches_of_the_month
+        who = board.tournament_who = coaches_of_the_month(board.eff.get("scheduled_classes", []), board.coaches, board.config)
+    return {c: n for n, c in enumerate(who.order(levels, month)) if c not in who.never}
+
+
+def why_not_tournament(grid: "_Grid", start: int, coach: str) -> Optional[Tuple[str, str]]:
+    """Why this coach cannot run the grid's tournament at that start (TournamentCoaches.why_not, the class itself left out), else None. The
+    rule book lets an admin give a tournament to anybody, so it says nothing about hours and most classes; the lists have to."""
+    if grid.turns is None:
+        return None
+    who, cls = grid.board.tournament_who, grid.cls
+    minutes = (cls.get("tournament") or {}).get("duration_minutes")
+    there = who.starts.get((canonical_coach_name(cls.get("coach_name")), str(cls.get("date"))[:10]), [])
+    itself = (parse_time_to_minutes(cls.get("time_slot") or ""), int(minutes or who.minutes))
+    own = coach == canonical_coach_name(cls.get("coach_name")) and grid.same_month and itself in there
+    if own:
+        there.remove(itself)
+    try:
+        return who.why_not(coach, grid.to_date, start, minutes=minutes)
+    finally:
+        if own:
+            there.append(itself)
+
+
 class _Grid:
     """The rule book for one target date: the class as it would be at (start, coach)."""
 
@@ -81,6 +110,7 @@ class _Grid:
         self.sids = list(cls.get("student_ids") or [])
         self.same_month = str(cls.get("date"))[:7] == to_date[:7]
         self.levels = sorted({str((self.board.students.get(s) or {}).get("student_level") or cls.get("student_level") or "") for s in self.sids} - {""})
+        self.turns = tournament_turns(self.board, self.levels, to_date[:7]) if cls.get("tournament") else None
         mine = set(self.sids)
         self.known = {}
         for c in self.board.eff.get("scheduled_classes", []):
@@ -153,15 +183,20 @@ class _Grid:
         if not qualified:
             reasons.append(next(v.text for v in hard if v.rule_id == "COACH_QUALIFIED"))
         clash = self.clash(start, coach) if any(v.rule_id == "COACH_NO_OVERLAP" for v in hard) else None
+        no = None if hard or current else why_not_tournament(self, start, coach)
+        if no and no[0] == "busy":                             # (a tournament that lasts longer than a class)
+            reasons.append(no[1])
         wave, rank = self.board.load.order(coach, self.levels)  # how full they are (coach_load.py), then the place in the class's highest level
-        return {"coach": coach, "qualified": qualified, "current": current, "free": not hard and not current,
+        return {"coach": coach, "qualified": qualified, "current": current, "free": not hard and not current and not (no and no[0] == "busy"),
                 "needs_reason": not blocking and not qualified and not current, "reasons": reasons,
-                "notes": [v.text for v in found if v.kind != "hard"], "clash": clash,
-                "knows_students": self.known.get(coach, 0), "wave": wave, "priority": rank}
+                "notes": [v.text for v in found if v.kind != "hard"] + ([no[1]] if no and no[0] != "busy" else []), "clash": clash,
+                "knows_students": self.known.get(coach, 0), "wave": wave, "priority": rank,
+                **({"turn": self.turns.get(coach, len(self.turns)) + (1000 if no else 0)} if self.turns is not None else {})}      # (not free: last)
 
     def coaches(self) -> List[str]:
         own = canonical_coach_name(self.cls.get("coach_name"))
-        names = {c for c in self.board.active_coaches if c and not is_non_teaching_staff(c)} | ({own} if own else set())
+        ok = (lambda c: not is_non_teaching_staff(c)) if self.turns is None else (lambda c: c in self.turns)
+        names = {c for c in self.board.active_coaches if c and ok(c)} | ({own} if own else set())
         return sorted(names)
 
     def starts(self) -> List[int]:
@@ -170,8 +205,9 @@ class _Grid:
 
 
 def _order(cells: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """The current coach first, then qualified coaches (students they know, how full they are, priority, name), then the others."""
-    return sorted(cells, key=lambda c: (0 if c["current"] else 1, 0 if c["qualified"] else 1, -c["knows_students"],
+    """The current coach first, then qualified coaches (students they know, how full they are, priority, name), then the others.
+    A tournament: the coach with the fewest classes of the month first ("turn")."""
+    return sorted(cells, key=lambda c: (0 if c["current"] else 1, 0 if c["qualified"] else 1, c.get("turn", 0), -c["knows_students"],
                                         c["wave"], c["priority"], c["coach"]))
 
 
@@ -376,7 +412,7 @@ def clash_options(month: str, class_id: str, to_date: str, to_start: str, to_coa
     free = [] if blocked else [c for c in _order([g.cell(t, x) for x in g.coaches() if x != coach]) if c["free"] and c["qualified"]]
     if free:
         ways.append({"keep": "other", "coach": free[0]["coach"], "ops": [move(free[0]["coach"])],
-                     "text": f"{coach} keeps the {other['time_slot']} class; the moved class goes to {free[0]['coach']}."})
+                     "text": " ".join([f"{coach} keeps the {other['time_slot']} class; the moved class goes to {free[0]['coach']}.", *free[0]["notes"]])})
     else:
         ways.append({"keep": "other", "coach": None, "ops": [],
                      "text": f"{coach} keeps the {other['time_slot']} class, but no other qualified coach is free at {slot} on {to_date}.",
