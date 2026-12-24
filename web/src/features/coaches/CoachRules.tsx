@@ -244,7 +244,7 @@ export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSave
           <Field label="Most classes in a row" htmlFor="cr-row" error={errors.max_in_a_row} hint="Empty = no limit (1–12). The new engine never plans more back to back">
             <Input id="cr-row" inputMode="numeric" className="max-w-[8rem]" value={f.in_a_row} onChange={(e) => set('in_a_row', e.target.value.replace(/\D/g, '').slice(0, 2))} />
           </Field>
-          <Field label="Most classes a week" htmlFor="cr-week" error={errors.max_per_week} hint={`${weekWords()}. Empty = no limit (1–60). The new engine never plans more`}>
+          <Field label="Most classes a week" htmlFor="cr-week" error={errors.max_per_week} hint={`${weekWords()}. Empty = no limit (1–60). The engine never plans more`}>
             <Input id="cr-week" inputMode="numeric" className="max-w-[8rem]" value={f.per_week} onChange={(e) => set('per_week', e.target.value.replace(/\D/g, '').slice(0, 2))} />
           </Field>
         </div>

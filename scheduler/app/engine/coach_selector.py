@@ -1,4 +1,4 @@
-from typing import List, Optional, Tuple, Dict, Any
+from typing import Callable, List, Optional, Tuple, Dict, Any
 from app.models.coach import CoachModel
 from app.config import (
     SystemConfig, canonical_coach_name, is_non_teaching_staff, get_coach_schedule_limits, tournament_eligibility
@@ -100,6 +100,16 @@ class NewPlacementCoachRules:
             return False
         mx = getattr(coach, "monthly_capacity_max", None)
         return mx is not None and classes_this_month >= mx
+
+    def week_full(self, coach_key: str, classes_that_week: Callable[[], int]) -> Optional[str]:
+        """
+        Why the coach can't open one more class in a week of the academy (Coaches → most classes a week); None = they can. The
+        classes are only counted for a coach who has a limit.
+        """
+        key = canonical_coach_name(coach_key)
+        most = getattr(self.coach_map.get(key), "max_per_week", None)
+        n = classes_that_week() if most else 0
+        return f"{key} already has {n} classes that week (max {most})" if most and n >= most else None
 
     def below_monthly_min(self, coach_key: str, classes_this_month: int) -> bool:
         key = canonical_coach_name(coach_key)

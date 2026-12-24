@@ -88,6 +88,61 @@ def test_the_month_build_keeps_every_coachs_limits(h5):
     assert any(c["coach_name"] == "COACH ALPHA" for c in res["scheduled_classes"]), "the coach still teaches"
 
 
+def test_engine_version_1_keeps_the_weekly_limit_too(h5):
+    """Owner 2026-12-24 (Q136): "at most 3 classes a week" also counts while Settings → Engine version is Version 1."""
+    from app.engine.scheduler import run_scheduler
+    from app.engine_v2.shadow import _bounds
+    from app.models.coach import CoachModel
+    from app.routers.schedule import engine_students
+    import app.main as m
+    from app.storage.database import save_single_coach_db
+    install([stu(f"K{i}", window="17:00-21:00", days=["Monday", "Tuesday"], quota=4) for i in range(30)], [])
+    s, e = _bounds(MONTH)
+    weeks = {}
+    for limit in (None, 3):
+        for c in m.ACTIVE_DATA.get("coaches", []):
+            if c["coach_name"] != "COACH ALPHA":
+                save_single_coach_db(dict(c, levels_handled=[lv for lv in c.get("levels_handled", []) if lv != "Level 3"],
+                                          qualified_levels_priority={k: v for k, v in (c.get("qualified_levels_priority") or {}).items() if k != "Level 3"}))
+        save_single_coach_db(dict(coach("COACH ALPHA", {"Level 3": 1}), max_per_week=limit))
+        m.ensure_active_data(max_age_s=0)
+        res = run_scheduler(engine_students(s, e), [CoachModel(**c) for c in m.ACTIVE_DATA["coaches"]], s, e, m.CURRENT_CONFIG, engine="v1").model_dump()
+        weeks[limit] = _runs_and_weeks(res["scheduled_classes"], "COACH ALPHA")[1]
+        said = " ".join(str(u) for u in res["unscheduled_records"])
+    assert weeks[None] > 3, "without a limit the coach teaches more, so the test proves something"
+    assert 0 < weeks[3] <= 3, weeks
+    assert "classes that week (max 3)" in said, "who is left short sees why"
+
+
+def test_an_overfull_repeating_class_never_sends_students_to_a_coach_at_the_weekly_limit(h5):
+    """The overflow of a class that repeats goes to another coach: not to one whose week is full (both engine versions)."""
+    from app.engine.batch_builder import ClassMember, EngineClass
+    from app.engine.scheduler import _split_oversized_regular
+    from app.models.coach import CoachModel
+    import app.main as m
+    from app.config import batch_max_capacity
+    from app.storage.database import save_single_coach_db
+
+    def cls(who, d, day, start, n, name):
+        c = EngineClass(class_id=f"{who}_{d}_{start}", date=d, day=day, start_min=start * 60, time_slot=f"{start - 12:02d}:00 PM",
+                        coach_name=who, protected=True, origin="recurring")
+        for i in range(n):
+            c.add_member(ClassMember(f"{name}{i}", f"{name}{i}", "Level 3", "G"), placed=False)
+        return c
+
+    install([], [])
+    for limit, takes_it in ((None, True), (1, False)):
+        two = [coach("COACH ALPHA", {"Level 3": 1}), dict(coach("COACH BETA", {"Level 3": 2}), max_per_week=limit)]
+        for c in two:
+            save_single_coach_db(c)
+        m.ensure_active_data(max_age_s=0)
+        staff = [CoachModel(**c) for c in two]
+        cap = batch_max_capacity("G", m.CURRENT_CONFIG)
+        month = [cls("COACH ALPHA", "2030-03-05", "Tuesday", 18, cap + 1, "A"), cls("COACH BETA", "2030-03-04", "Monday", 18, 2, "B")]
+        moved = _split_oversized_regular(month, staff, m.CURRENT_CONFIG, {})
+        assert [r["moved_to"] for r in moved] == ["COACH BETA" if takes_it else None], (limit, moved)
+
+
 def test_fair_share_counts_and_compact_day_costs():
     """The fair-share inputs (golden / weekend classes each coach already has) and the idle-hour cost; both off by default."""
     from app.engine_v2.solver.model import DEFAULT_COSTS, MonthModel, Session, coach_load_terms

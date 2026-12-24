@@ -384,6 +384,8 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
     from app.config import is_non_teaching_staff
     from app.engine.rule_engine import is_coach_qualified
     from app.engine.time_utils import check_coach_new_placement, normalize_start_time
+    from app.engine.coach_selector import NewPlacementCoachRules
+    from app.engine.weeks import week_dates
     active = [c.canonical_name() for c in coaches if not is_non_teaching_staff(c.canonical_name())]
     busy = defaultdict(set)
     per_day = Counter()
@@ -391,6 +393,7 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
         busy[(cls.date, cls.time_slot)].add(cls.coach_key)
         per_day[(cls.coach_key, cls.date)] += 1
     loads, counted = Loads(config, coaches), PlacementState(classes, config).coach_counted
+    limits = NewPlacementCoachRules(coaches, config, derived)
     takes: Dict[str, str] = {}      # student -> the coach who took their last overflow class: the next ones go there too (one coach)
     extra, records = [], []
     for cls in list(classes):
@@ -425,7 +428,8 @@ def _split_oversized_regular(classes: list, coaches: List[CoachModel], config: S
             month = cls.date[:7]
             for coach in sorted(active, key=lambda k: (k != takes.get(m.student_id), new_class_order(config, k, [m.level], loads(month), counted[(k, month)]), k)):
                 if coach == cls.coach_key or coach in busy[(cls.date, cls.time_slot)] or not is_coach_qualified(coach, m.level, config) \
-                        or coach_closed(cls.date, coach, config):
+                        or coach_closed(cls.date, coach, config) \
+                        or limits.week_full(coach, lambda: sum(per_day[(coach, d)] for d in week_dates(cls.date))):
                     continue
                 ok, _ = check_coach_new_placement(coach, cls.day, cls.time_slot, per_day[(coach, cls.date)], 0, config,
                                                   (derived or {}).get(coach))

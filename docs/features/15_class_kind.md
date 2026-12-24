@@ -1,7 +1,7 @@
 # 15 · Class kind: Regular class or Tournament (owner master rule, 2026-12-23)
 
 The owner gave this rule on 2026-12-23 as the final one ("this is the master final, just follow this"). It replaces Q127 and
-widens Q78 (Sundays are tournaments). Answers to the follow-up questions are in §2 and Q128. Status: **built 2026-12-23** (local diff, not committed; migration `20261231250000_class_kind.sql` not applied). What was built: §6.
+widens Q78 (Sundays are tournaments). Answers to the follow-up questions are in §2 and Q128. Status: **live since 2026-12-24** (migrations `20261231246000` to `20261231253000` applied). What was built: §6.
 
 ## 1. The owner's rule (as given)
 
@@ -96,7 +96,7 @@ How the choice reaches `class_sessions.kind`: an engine exception record keeps `
 - `max_size` null = no cap (column made nullable). The Settings field empty = "No limit".
 - v1 follows the Sunday rule in the Clevermate profile only (the reference profile and its tests keep their old Sundays).
 
-## 4. Build plan (each step: failing test first, then the code, then docs; migrations start at `20261231250000`, not applied)
+## 4. Build plan (each step: failing test first, then the code, then docs; migrations start at `20261231250000`; live since 2026-12-24)
 
 1. **Map before building.** Trace every hand-made class path, from each web screen through the server and the engine routes to
    `class_sessions.kind` at publish (how `is_tournament` / `tournament` becomes `kind = 'tournament'`). List each place that has to

@@ -20,6 +20,12 @@ def first_day(day: date, config=None) -> date:
     return day - timedelta(days=days_into_week(day, config))
 
 
+def week_dates(day, config=None) -> list:
+    """The seven ISO dates of the week this date (a date or its ISO text) is in."""
+    first = first_day(date.fromisoformat(day) if isinstance(day, str) else day, config)
+    return [(first + timedelta(days=n)).isoformat() for n in range(7)]
+
+
 def last_weekday(config=None) -> str:
     """The name of the weekday a week ends on ("Sunday")."""
     return WEEKDAY_NAMES[(starts_on(config) + 6) % 7]

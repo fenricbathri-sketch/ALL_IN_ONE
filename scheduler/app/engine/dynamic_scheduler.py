@@ -23,6 +23,7 @@ from app.engine.coach_capacity import Busy, busy_of_class, clash, parallel_on, t
 from app.engine.coach_load import counted_day, cover_limit, cover_pools, seat_order
 from app.engine.accountability import AccountabilityTracker
 from app.engine.timetable_style import seats_first
+from app.engine.weeks import week_dates
 from app.utils.time_utils import parse_time_slot_sort_key
 
 def resolve_coach_name(name: str) -> str:
@@ -164,6 +165,10 @@ class PlacementState:
     def coach_classes_on(self, coach_key: str, date_str: str) -> int:
         return len(self.coach_day[(coach_key, date_str)])
 
+    def coach_classes_in_week(self, coach_key: str, date_str: str) -> int:
+        """The coach's classes in the academy's week of this date, tournaments too (as engine v2 and the change checks count them)."""
+        return sum(len(self.coach_day.get((coach_key, d), ())) for d in week_dates(date_str, self.config))
+
     def coach_classes_in_month(self, coach_key: str, month: str) -> int:
         return self.coach_month[(coach_key, month)]
 
@@ -291,8 +296,9 @@ class NewStudentPlacer:
                     classes_this_month=self.state.coach_classes_in_month(coach_key, d_str[:7]),
                     sunday_tournament=is_sunday_tournament_slot(day, format_minutes_to_slot_time(start_min), level, b_type, self.config)
                 )
-                if not ok:
-                    self.reject_reasons[sid][reason] += 1
+                full = self._week_full(coach_key, d_str) if ok else None
+                if not ok or full:
+                    self.reject_reasons[sid][full or reason] += 1
                     continue
                 opt = PlacementOption("new", d_str, day, start_min, coach_key, 0, pref_miss(start_min))
                 opt.over_max = 1 if self.rules.over_monthly_max(coach_key, self.state.coach_classes_in_month(coach_key, d_str[:7])) else 0
@@ -315,6 +321,9 @@ class NewStudentPlacer:
         dist = min(abs(opt.start_min - s) + (0 if c == opt.coach_key else 90) for _, s, c in pattern)
         return (miss, dist)
 
+    def _week_full(self, coach_key: str, date_str: str) -> Optional[str]:
+        return self.rules.week_full(coach_key, lambda: self.state.coach_classes_in_week(coach_key, date_str))
+
     def _weeks_free(self, student: StudentModel, opt: "PlacementOption") -> Tuple[int, int]:
         """
         How many dates of the period on the option's weekday could repeat it, and how many there are: the coach already
@@ -335,7 +344,7 @@ class NewStudentPlacer:
             elif opt.kind == "join":
                 n += 1 if busy is not None and busy.start_min == opt.start_min else 0
             else:
-                n += 1 if busy is None else 0
+                n += 1 if busy is None and not self._week_full(opt.coach_key, d_str) else 0
         return n, dates
 
     def _best(self, student: StudentModel, dates: List[date], coach_filter: List[str], chosen: Set[str],
