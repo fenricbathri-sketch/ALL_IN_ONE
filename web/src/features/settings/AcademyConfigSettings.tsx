@@ -9,7 +9,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { History, RotateCcw, Save } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, Input, Spinner, StrictConfirm, Tabs } from '../../components/ui';
-import { ApiError } from '../../lib/api';
+import { ApiError, isUnanswered } from '../../lib/api';
+import { deleteMarked, outcomeText, type MarkedItem } from './deleteMarked';
 import { useAuth } from '../../app/AuthContext';
 import { AcademyConfig, configFromVersion, WEEKDAYS } from '../../../shared/academyConfig';
 import { ConfigPreview, ConfigVersion, deleteBatchType, deleteLevel, getConfigVersion, getIdStart, getSetupState, listConfigVersions, loadAcademyConfig, previewAcademyConfig, saveAcademyConfig } from '../academy/api';
@@ -113,26 +114,13 @@ export const AcademyConfigSettings: React.FC = () => {
       const erase = toDelete.filter((n) => draft.levels.some((l) => l.number === n && !l.active) && config.levels.some((l) => l.number === n && l.active));
       const eraseTypes = typesToDelete.filter((c) => draft.batch_types.some((b) => b.code === c && b.active === false) && config.batch_types.some((b) => b.code === c && b.active !== false));
       const r = await saveAcademyConfig(settingsOf(draft), config.version, p.needs_confirm ? p.impact_hash : null, reason);
-      // then the levels and types marked Delete, one by one; one that something used stays removed, with the reason
-      let now = r.config;
-      const gone: string[] = [];
-      const kept: string[] = [];
-      for (const n of erase) {
-        try {
-          now = await deleteLevel(n, now.version);
-          gone.push(`Level ${n}`);
-        } catch (e: any) {
-          kept.push(e.message);
-        }
-      }
-      for (const c of eraseTypes) {
-        try {
-          now = await deleteBatchType(c, now.version);
-          gone.push(`batch type ${c}`);
-        } catch (e: any) {
-          kept.push(e.message);
-        }
-      }
+      // then the levels and types marked Delete, one by one (CUST-10: one that something used stays removed, with the reason; a
+      // stale version or an answer that never came stops the rest and the settings are read again, so each says what happened)
+      const marked: MarkedItem[] = [...erase.map((level) => ({ kind: 'level' as const, level })), ...eraseTypes.map((code) => ({ kind: 'type' as const, code }))];
+      const res = await deleteMarked(marked, r.config.version,
+        (item, v) => (item.kind === 'level' ? deleteLevel(item.level, v) : deleteBatchType(item.code, v)), () => loadAcademyConfig(true));
+      const now = res.config ?? r.config;
+      const { deleted: gone, notes: kept } = outcomeText(res.outcomes);
       show(now);
       setPreview(null);
       setReason('');
@@ -144,6 +132,9 @@ export const AcademyConfigSettings: React.FC = () => {
       setConfirmOpen(false);
       if (e instanceof ApiError && e.code === 'stale') {
         setMsg({ tone: 'warning', text: e.message, stale: true });
+      } else if (isUnanswered(e)) {
+        // CUST-10: the save may have gone through; the draft stays, and a second Save is refused safely if it did (version check)
+        setMsg({ tone: 'warning', text: 'No answer from the server, so it is not sure the save went through. Your changes are still here. Load the settings again to check, or Save again: if the first save went through, the second is refused and nothing is saved twice.', stale: true });
       } else if (e instanceof ApiError && e.code === 'needs_confirm') {
         await check();
         setMsg({ tone: 'warning', text: 'What this change affects has changed since you checked. Look at the list again, then save.' });
@@ -176,7 +167,7 @@ export const AcademyConfigSettings: React.FC = () => {
         <LevelsCard {...card} saved={config.levels} version={config.version} dirty={dirty} toDelete={toDelete} onToDelete={setToDelete}
           onDeleted={(c, n) => { show(c); setMsg({ tone: 'success', text: `Level ${n} deleted (version ${c.version}).` }); }} />
       )}
-      {part === 'types' && idStart !== null && <IdStartCard value={idStart} onSaved={setIdStart} example={config.batch_types.find((b) => b.active !== false)?.code} />}
+      {part === 'types' && idStart !== null && <IdStartCard value={idStart} onSaved={setIdStart} types={config.batch_types} levels={config.levels} />}
       {part === 'types' && <BatchTypesCard {...card} saved={config.batch_types.map((b) => b.code)} savedActive={config.batch_types.filter((b) => b.active !== false).map((b) => b.code)} idStart={idStart ?? 'CM'}
         version={config.version} dirty={dirty} toDelete={typesToDelete} onToDelete={setTypesToDelete}
         onDeleted={(c, code) => { show(c); setMsg({ tone: 'success', text: `Batch type ${code} deleted (version ${c.version}).` }); }} />}

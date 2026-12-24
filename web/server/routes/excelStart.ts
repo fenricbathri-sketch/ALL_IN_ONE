@@ -39,7 +39,8 @@ export const startDeps = {
     } catch (e: any) {
       // these two are thrown after the login was made: it is not left behind
       if (e instanceof HttpError && ['partial_save', 'audit_failed'].includes(String(e.code))) {
-        const { data } = await getAdmin().from('profiles').select('id').eq('username', username).maybeSingle();
+        const { data, error } = await getAdmin().from('profiles').select('id').eq('username', username).maybeSingle();
+        if (error) console.error('[excel-start] the account to remove could not be read:', error.message);   // Phase 6: said, not silent
         if (data?.id) await startDeps.removeAccount(String(data.id)).catch((err: any) => console.error('[excel-start] account not removed:', err?.message));
       }
       throw e;
@@ -66,9 +67,14 @@ async function readFile(ctx: RouteContext): Promise<StartFile> {
   return r.json as StartFile;
 }
 
+/** APP-09: the most answers one check or save takes (a file reads at most 5,000 rows on each of its people sheets); more is refused, never cut. */
+export const MAX_ANSWERS = 10_000;
+
 function readAnswers(v: unknown): Answers {
   const out: Answers = {};
-  for (const [k, a] of Object.entries(v && typeof v === 'object' ? (v as Record<string, any>) : {}).slice(0, 5000))
+  const all = Object.entries(v && typeof v === 'object' ? (v as Record<string, any>) : {});
+  if (all.length > MAX_ANSWERS) throw new HttpError(400, `Too many answers (${all.length.toLocaleString('en-GB')}; at most ${MAX_ANSWERS.toLocaleString('en-GB')}). Nothing was saved: check the file again.`, 'too_many_answers');
+  for (const [k, a] of all)
     if (['same', 'new', 'left_out'].includes(a?.answer)) out[k] = { answer: a.answer, ...(UUID.test(String(a.id || '')) ? { id: String(a.id) } : {}) };
   return out;
 }
@@ -82,8 +88,8 @@ const planOf = (ctx: RouteContext, file: StartFile, m: MatchResult, studentsN: n
 });
 
 async function compare(ctx: RouteContext) {
+  const answers = readAnswers(ctx.body?.answers);   // refused before the file is read or anything is tried
   const [file, known] = await Promise.all([readFile(ctx), startDeps.rpc<Known>('excel_people', { p_actor: ctx.actor.id })]);
-  const answers = readAnswers(ctx.body?.answers);
   const base = matchFile(file, known);
   return { file, n: known.students.length, m: Object.keys(answers).length ? matchFile(file, known, answers) : base, print: fingerprint(file, base) };
 }

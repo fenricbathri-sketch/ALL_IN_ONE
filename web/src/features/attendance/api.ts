@@ -78,12 +78,28 @@ export interface StatusSummary {
   by_coach: Record<string, { classes_held: number; students_attended: number; absences: number; not_submitted: number; classes: number }>;
 }
 
+/** Why a student cannot be marked in a class (public.attendance_not_markable). */
+export interface NotMarkable {
+  student_id: string;
+  reason: 'not_current' | 'joined_later' | 'on_break';
+  joining_date?: string | null;
+}
+
 export const attendanceApi = {
   /** Official attendance per day and per coach (I1.4, M9.09). */
   statusSummary: (from: string, to: string) => apiFetch<StatusSummary>(`/api/attendance/status-summary?from=${from}&to=${to}`),
+  /** DB-01: who in this class may not be marked on its date, and why (the database decides; Finish class asks first). */
+  eligibility: async (input: { session_id?: string | null; date?: string; student_ids: string[] }) => {
+    // The list travels in the address: a big tournament is asked in parts of 40
+    const parts: string[][] = [];
+    for (let i = 0; i < input.student_ids.length; i += 40) parts.push(input.student_ids.slice(i, i + 40));
+    const found = await Promise.all(parts.map((ids) => apiFetch<{ date: string; blocked: NotMarkable[] }>(
+      `/api/attendance/eligibility?${qs({ session_id: input.session_id || undefined, date: input.date, students: ids.join(',') })}`)));
+    return { blocked: found.flatMap((r) => r.blocked) };
+  },
   finish: (input: FinishClassInput) => apiFetch<{ request_id: string; replaced: boolean; class_log_id: string }>('/api/attendance/finish', { method: 'POST', body: input }),
   withdraw: (id: string) => apiFetch(`/api/attendance/requests/${id}/withdraw`, { method: 'POST' }),
-  requests: (q: { status?: string; from?: string; to?: string; coach?: string }) => apiFetch<{ requests: AttendanceRequest[] }>(`/api/attendance/requests?${qs(q)}`),
+  requests: (q: { status?: string; from?: string; to?: string; coach?: string }) => apiFetch<{ requests: AttendanceRequest[]; more?: boolean }>(`/api/attendance/requests?${qs(q)}`),
   review: (id: string, approve: string[], reject: { student_id: string; reason: string }[], note?: string) =>
     apiFetch<{ status: string; already_counted: string[] }>(`/api/attendance/requests/${id}/review`, { method: 'POST', body: { approve, reject, note } }),
   approveMatching: (ids: string[]) => apiFetch<{ approved: string[]; skipped: { id: string; reason: string }[] }>('/api/attendance/requests/approve-matching', { method: 'POST', body: { ids } }),

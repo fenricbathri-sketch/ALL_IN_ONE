@@ -149,17 +149,28 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
     }
   };
 
+  // APP-01: one id per class being duplicated until the copy is complete, so a retry after a lost connection finishes the
+  // same copy instead of making a second one; a topic or student copy that fails is said, never hidden.
+  const duplicateIds = useRef(new Map<string, string>());
   const handleDuplicateBatch = async (batch: Batch) => {
+    const copyId = duplicateIds.current.get(batch.id) || crypto.randomUUID();
+    duplicateIds.current.set(batch.id, copyId);
     try {
       const saved = await upsertBatch(
-        { ...batch, id: crypto.randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+        { ...batch, id: copyId, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
         userId,
         userId
       );
       replaceOrAdd(saved);
       // Copy its "Syllabus Covered" topics too (keeps their original names), and its students (IDs).
-      await copyClassTopics(batch.id, saved.id).catch(() => undefined);
-      await apiFetch(`/api/class-logs/${saved.id}/students`, { method: 'PUT', body: { from_class_log: batch.id } }).catch(() => undefined);
+      const missing: string[] = [];
+      await copyClassTopics(batch.id, saved.id).catch(() => missing.push('topics'));
+      await apiFetch(`/api/class-logs/${saved.id}/students`, { method: 'PUT', body: { from_class_log: batch.id } }).catch(() => missing.push('students'));
+      if (missing.length) {
+        flash(`Duplicated ${batch.class_name}, but its ${missing.join(' and ')} could not be copied. Press Duplicate again to finish the copy.`, 8000);
+        return;
+      }
+      duplicateIds.current.delete(batch.id);
       flash(`Duplicated batch for ${batch.class_name}.`);
     } catch (err: any) {
       flash(err.message, 5000);

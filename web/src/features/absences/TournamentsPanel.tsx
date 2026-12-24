@@ -1,12 +1,15 @@
 /**
  * Tournaments (prompt.md requirement 11, owner answers 2026-11-16 / 17).
- *   Automatic: the engine builds each eligible level's Sunday tournament (9, 10 or 11 AM, the level's coach) from the
- *     month in Academy Configuration (January 2027 here) — listed below from the published schedule.
- *   Manual / grand / weekday: pick a date, levels, batch types, time and coach → the engine shows whose class that day
- *     BECOMES the tournament and who could be added (each added student gives up their last class of the month, so
- *     nobody goes over 12) → preview → typed confirmation → Undo.
+ *   Automatic: the engine builds each eligible level's Sunday tournament (9, 10 or 11 AM) from the month in Academy
+ *     Configuration (January 2027 here) — listed below from the published schedule. Any coach may run it; the one with the
+ *     fewest classes of the month takes it (owner 2026-12-24, docs/features/15 §7).
+ *   Manual / grand / weekday: pick a date, levels, batch types, time and coach → the engine shows who has a class that
+ *     day and who could be added → preview → typed confirmation → Undo. Class kind (owner 2026-12-23): the tournament is
+ *     EXTRA: everyone keeps their regular class and also plays, it never uses one of the month's classes, and a student
+ *     whose class is at the same time is not offered.
  */
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLatest } from '../../lib/useLatest';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { Plus, RotateCcw, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Spinner, StrictConfirm, cx } from '../../components/ui';
@@ -15,6 +18,8 @@ import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { monthLabel } from '../schedule/shared';
 import { useAcademyConfig } from '../academy/api';
 import { useBatchTypes } from '../academy/batchTypes';
+import { useCoaches } from '../schedule/lookups';
+import { SuggestedCoach, useFreeCoaches } from '../schedule/SuggestedCoach';
 import { levelLabel, levelSpan, levelText } from '../../../shared/levels';
 import { TournamentInput, TournamentPlan, changeSets, clock12, shortDate, tournaments } from './api';
 import { StudentNames, StudentProfileButton } from '../students/StudentPanel';
@@ -29,10 +34,12 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
   const [msg, setMsg] = useState<string | null>(null);
   const [undo, setUndo] = useState<any | null>(null);
   const [busy, setBusy] = useState(false);
+  const latest = useLatest();
   const load = useCallback(() => {
+    const mine = latest();                                      // (a late answer for the month before never replaces this one)
     setErr(null);
-    tournaments.month(month).then(setData).catch((e) => setErr(e.message));
-  }, [month]);
+    tournaments.month(month).then((r) => mine() && setData(r)).catch((e) => mine() && setErr(e.message));
+  }, [month, latest]);
   useEffect(load, [load]);
   useLiveVersion(load);
 
@@ -54,16 +61,16 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
           <div><b>Mode:</b> {data.sunday_enabled === false ? 'No regular Sunday tournaments — add a tournament by hand when you want one' : data.mode === 'manual' ? 'Manual — the academy creates every tournament' : 'Automatic — the engine builds the Sunday tournaments'}</div>
           {data.sunday_enabled !== false && data.mode !== 'manual' && (
             <div className="text-fg-muted">
-              Each eligible level plays its own Sunday tournament, 1 hour at {data.sunday_slots.map((s) => clock12(s)).join(', ')}, run by the level's coach, inside the 12 classes.
+              Each eligible level or group of levels plays its own Sunday tournament, 1 hour at {data.sunday_slots.map((s) => clock12(s)).join(', ')}, inside the monthly classes. Any coach may run it: the one with the fewest classes of the month takes it.
               {autoFrom ? (month < autoFrom ? <> The engine builds them from <b>{monthLabel(autoFrom)}</b>; {monthLabel(month)} keeps its published classes (add tournaments by hand here).</> : <> Built by the engine since {monthLabel(autoFrom)}.</>) : null}
             </div>
           )}
         </Card>
       )}
-      {form && <TournamentForm kind={form} month={month} grand={data?.grand} onClose={() => setForm(null)}
+      {form && <TournamentForm key={form} kind={form} month={month} grand={data?.grand} onClose={() => setForm(null)}
         onDone={(text) => (setForm(null), setMsg(text), load())} />}
 
-      {!data ? <Spinner label="Loading…" /> : (
+      {!data ? (err ? <Button variant="secondary" onClick={load}>Try again</Button> : <Spinner label="Loading…" />) : (
         <>
           {(data.academy || []).length > 0 && (
             <Card className="space-y-2">
@@ -75,7 +82,7 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
                     <span className="font-medium">{t.title}</span>
                     <span className="text-fg-muted">{shortDate(t.tournament_date)} {clock12(t.start_time)}–{clock12(t.end_time)}</span>
                     <Badge>{t.players} players</Badge>
-                    <Badge tone="neutral">{t.converted} converted · {t.added} added</Badge>
+                    <Badge tone="neutral">{t.converted ? `${t.converted} with a class that day · ` : ''}{t.added} {t.converted ? 'added' : 'players'}</Badge>
                     {t.kind === 'grand' && <Badge tone="warning">Grand</Badge>}
                     {t.status === 'undone' ? <Badge>Undone</Badge> : (
                       <Button size="sm" variant="ghost" className="ml-auto" icon={<RotateCcw className="w-3.5 h-3.5" />} onClick={() => setUndo(t)}>Undo</Button>
@@ -112,7 +119,7 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
       )}
       <StrictConfirm open={Boolean(undo)} word="UNDO" confirmLabel="Undo tournament" busy={busy} onClose={() => setUndo(null)}
         title={`Undo ${undo?.title || 'tournament'}?`}
-        message={<>The students' regular classes come back exactly as they were. Refused once a student has played (attendance recorded).</>}
+        message={<>The schedule goes back to what it was before this tournament. Refused once a student has played (attendance recorded).</>}
         onConfirm={async () => {
           setBusy(true);
           try {
@@ -149,10 +156,20 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
   const [plan, setPlan] = useState<TournamentPlan | null>(null);
   const [add, setAdd] = useState<Set<string>>(new Set());
   const [skip, setSkip] = useState<Set<string>>(new Set());
-  const [preview, setPreview] = useState<any | null>(null);
+  const [previewed, setPreviewed] = useState<{ asked: string; answer: any } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  // The coaches who are free then, fewest classes of the month first; each group of a grand tournament gets another one
+  const accounts = useCoaches();
+  const keyOf = (id: string | null) => accounts.find((c) => c.profile_id === id)?.engine_key;
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const minutes = toMin(end) - toMin(start);
+  const playing = kind === 'grand' ? groups.flat() : levels;
+  const free = useFreeCoaches(minutes >= 30 && minutes <= 240 ? { date, start_time: start, duration_minutes: minutes, levels: playing.map((n) => `Level ${n}`).join(',') } : null)
+    .filter((f) => accounts.some((c) => c.engine_key === f.coach) && !coaches.some((id) => keyOf(id) === f.coach));
+  const suggestionFor = (i: number) => (coaches[i] ? undefined : free[coaches.slice(0, i).filter((x) => !x).length]);
 
   const input = (): TournamentInput => ({
     kind, title: title.trim() || undefined, date, start_time: start, end_time: end, batch_types: types,
@@ -175,7 +192,13 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
     setAdd(new Set(r.plan.groups.flatMap((g) => g.optional.filter((o) => o.default && o.student_id).map((o) => o.student_id!))));
     setSkip(new Set());
   });
-  const doPreview = () => run(async () => setPreview(await tournaments.preview({ ...input(), add_student_ids: [...add], skip_student_ids: [...skip] })));
+  const asked = () => ({ ...input(), add_student_ids: [...add], skip_student_ids: [...skip] });
+  const doPreview = () => run(async () => {
+    const ask = asked();
+    setPreviewed({ asked: JSON.stringify(ask), answer: await tournaments.preview(ask) });
+  });
+  // What was checked is what is saved: after any change in the form (a player, the date, a coach, the name) it has to be checked again
+  const preview = previewed?.asked === JSON.stringify(asked()) ? previewed.answer : null;
   const apply = () => run(async () => {
     await changeSets.apply(preview.change_set_id);
     setConfirm(false);
@@ -206,7 +229,7 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
             <Button key={n} size="sm" variant={levels.includes(n) ? 'primary' : 'secondary'} onClick={() => (setLevels(levels.includes(n) ? levels.filter((x) => x !== n) : [...levels, n].sort((a, b) => a - b)), setPlan(null))}>{levelLabel(n)}</Button>
           ))}</div>
         </fieldset>
-      ) : <p className="text-sm text-fg-muted">Levels {groups.map(levelSpan).join(' and ')} play together (Academy Configuration).{others.length > 0 && ` Level${others.length > 1 ? 's' : ''} ${levelSpan(others)} keep${others.length > 1 ? '' : 's'} their classes.`}</p>}
+      ) : <p className="text-sm text-fg-muted">Levels {groups.map((g) => levelSpan(g)).join(' and ')} play together (Academy Configuration).{others.length > 0 && ` Level${others.length > 1 ? 's' : ''} ${levelSpan(others)} keep${others.length > 1 ? '' : 's'} their classes.`}</p>}
       <fieldset>
         <legend className="text-xs font-medium mb-1">Batch types</legend>
         <div className="flex gap-1.5">{batchTypes.list.map(({ code: b, name }) => (
@@ -217,6 +240,7 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
         {coaches.map((c, i) => (
           <Field key={i} label={kind === 'grand' ? `Coach — levels ${levelSpan(groups[i])}` : 'Coach'} htmlFor={`t-coach-${i}`}>
             <PersonPicker id={`t-coach-${i}`} kind="coach" value={c} onChange={(id) => (setCoaches(coaches.map((x, j) => (j === i ? id : x))), setPlan(null))} placeholder="Pick a coach" />
+            <SuggestedCoach suggestion={suggestionFor(i)} onPick={(k) => (setCoaches(coaches.map((x, j) => (j === i ? accounts.find((a) => a.engine_key === k)?.profile_id || null : x))), setPlan(null))} />
           </Field>
         ))}
       </div>
@@ -237,20 +261,20 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
               </div>
               <div className="grid md:grid-cols-2 gap-3 text-sm">
                 <div>
-                  <div className="text-xs font-semibold text-fg-muted mb-1">Their class that day becomes the tournament ({g.convert.length})</div>
+                  <div className="text-xs font-semibold text-fg-muted mb-1">Have a class that day: they keep it and also play ({g.convert.length})</div>
                   <ul className="space-y-1">{g.convert.map((r) => r.student_id && (
                     <li key={r.student_id}><label className="flex items-start gap-2 cursor-pointer">
                       <input type="checkbox" checked={!skip.has(r.student_id)} onChange={() => flip(skip, setSkip, r.student_id!)} />
-                      <span>{displayStudentName(r.student_name)} <StudentProfileButton code={r.student_code || r.student_id} name={displayStudentName(r.student_name)} /> <span className="text-xs text-fg-muted">{levelText(r.student_level)} · {r.batch_type}{r.replaces ? ` · was ${clock12(r.replaces.time_slot)} ${displayCoachName(r.replaces.coach)}` : ''}</span></span>
+                      <span>{displayStudentName(r.student_name)} <StudentProfileButton code={r.student_code || r.student_id} name={displayStudentName(r.student_name)} /> <span className="text-xs text-fg-muted">{levelText(r.student_level)} · {r.batch_type}{r.keeps ? ` · keeps ${clock12(r.keeps.time_slot)} ${displayCoachName(r.keeps.coach)}` : ''}</span></span>
                     </label></li>
                   ))}</ul>
                 </div>
                 <div>
-                  <div className="text-xs font-semibold text-fg-muted mb-1">No class that day — add? (uses one class of the 12)</div>
+                  <div className="text-xs font-semibold text-fg-muted mb-1">No class that day: add? (extra, never uses one of the month's classes)</div>
                   <ul className="space-y-1">{g.optional.map((r) => r.student_id && (
                     <li key={r.student_id}><label className="flex items-start gap-2 cursor-pointer">
                       <input type="checkbox" checked={add.has(r.student_id)} onChange={() => flip(add, setAdd, r.student_id!)} />
-                      <span>{displayStudentName(r.student_name)} <StudentProfileButton code={r.student_code || r.student_id} name={displayStudentName(r.student_name)} /> <span className="text-xs text-fg-muted">{levelText(r.student_level)} · {r.replaces ? `instead of ${shortDate(r.replaces.date)} ${clock12(r.replaces.time_slot)}` : r.at_quota ? 'already has 12 — would be over quota' : 'fills a missing class'}</span></span>
+                      <span>{displayStudentName(r.student_name)} <StudentProfileButton code={r.student_code || r.student_id} name={displayStudentName(r.student_name)} /> <span className="text-xs text-fg-muted">{levelText(r.student_level)} · extra</span></span>
                     </label></li>
                   ))}</ul>
                   {g.skipped.length > 0 && <p className="text-xs text-fg-muted mt-1">Not offered: <StudentNames people={g.skipped.map((s) => ({ code: s.student_code || s.student_id, label: s.student_name, after: ` (${s.why})` }))} /></p>}
@@ -263,14 +287,14 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
           </div>
           {preview && (
             <Alert tone="success" className="space-y-2">
-              <div>Checked by the engine: {preview.groups.map((g: any) => `${g.label} — ${g.players} players (${g.converted} converted, ${g.added} added)`).join('; ')}. {preview.classes_changed} regular classes change. Nothing is saved yet.</div>
+              <div>Checked by the engine: {preview.groups.map((g: any) => `${g.label} — ${g.players} players`).join('; ')}. Every regular class stays. Nothing is saved yet.</div>
               <Button variant="success" onClick={() => setConfirm(true)}>Save tournament…</Button>
             </Alert>
           )}
         </div>
       )}
       <StrictConfirm open={confirm} word="CONFIRM" confirmLabel="Save tournament" busy={busy} danger={false} onClose={() => setConfirm(false)} onConfirm={apply}
-        title="Save this tournament?" message={<>Students' classes that day become the tournament; added students give up the class shown. Every player uses one class of the 12 when attended — never twice. Undo is available until someone plays.</>} />
+        title="Save this tournament?" message={<>The tournament is extra: every regular class stays, and nobody uses a class of the month for it. Undo is available until someone plays.</>} />
     </Card>
   );
 };

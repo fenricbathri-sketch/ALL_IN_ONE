@@ -518,3 +518,27 @@ For each: benchmark before / after on the data copy; ship only if KPIs improve a
 | Q71 Hiring advice / what-if | **Admins and Super Admins** only; coaches never (server-enforced). |
 | Q72 Regions | Keep the engine in Singapore and the database in Tokyo; H1 cuts round trips first; if it is still slow, show the numbers before anything moves. |
 
+## Full fix 2026-12-23 (ledger `docs/fixes/FULL_FIX_LEDGER_2026-12-23.md`)
+
+- **Best answer kept (SCH-08).** The solver keeps the best answer it found in any pass. A later pass that finds nothing never
+  throws it away (pass entry "kept the answer of: …"). The greedy fallback runs only when no pass found an answer.
+- **Suggestions (SCH-07).** An Action Center card says when its class suggestions could not be worked out (`suggestions_failed`,
+  with Try again: `GET /api/v2/action-center?retry_suggestions=true`) or when the student has no planning record
+  (`suggestions_missing: "no_planning_record"`). A failure is never shown as "no class fits". Each student is tried at most twice
+  until a retry.
+- **Clash check after Build (SCH-09/10).** After a build, the engine looks for earlier changes that clash with the new plan
+  (2 tries). If it cannot run, the build summary says `clash_check: "failed"` and the plan stays saved. Month plans shows "Check
+  again" (`POST /api/schedule/months/:month/clash-check`, staff, refused for a locked month). The result is recorded by
+  `schedule_month_clash_checked` (migration `20261231249000`, audited as `schedule.clash_checked`).
+- **Long lists (APP-08).** Coach free time and Issues show 200 rows at a time with "Show more"; nothing is cut off silently.
+- **Build wait (PERF-02).** Build waits inside its request 0.25 → 2 s, 8 s in all, then the page polls `GET /api/schedule/build/:taskId`.
+- **Coach use (SCH-05).** `python -m bench.coach_use_sch05` builds six made-up scenarios with both engines (numbers in the ledger
+  row and `scheduler/bench/coach_use_sch05.json`). The hard-rule check finds 0 problems for both engines (base scenario). Open: Sunday-morning hours (owner Q127).
+- **Class kind (2026-12-23, `docs/features/15_class_kind.md`).** Every Sunday is a tournament day for both engines: v1 now plans no
+  regular Sunday class either (Clevermate profile) unless "Regular classes on Sunday" is ON (`closures.regular_class_day`). The KPI v1
+  baseline was recorded again with that reason (owner Q128; the KPI month has automatic tournaments off). "One Class Per Student Per
+  Day" lets a regular class and a tournament share a day when not at the same time (`rule_engine._extra_pair`, also apply-many and
+  the Action Center). Seats in an `extra` tournament leave the month count (`month_count.counted`, `extra_classes`).
+- **Tournament coaches (2026-12-24, `docs/features/15_class_kind.md` §7).** Both engines: any coach may run a Sunday tournament; the one with
+  the fewest classes of the month takes it (`tournaments.TournamentCoaches`, chosen again by `settle_tournament_coaches` when the month's
+  other classes are placed). The Sundays of the academy's own Excel keep their coach and time (`excel_sundays`).

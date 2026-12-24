@@ -3,7 +3,8 @@
  * opportunities · Merge small batches · New trainer assignment. Read-mostly screens over the engine's own data; Restore,
  * Revert and the trainer assignment (the engine's own plans, one Undo) are the only writes.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { firstRows, LIST_PAGE } from './showMore';
 import { PersonPicker } from '../../../components/people/PersonPicker';
 import { AlertTriangle, Info } from 'lucide-react';
 import { RecentChangesFeed } from '../RecentChanges';
@@ -50,6 +51,9 @@ const CoachFree: React.FC<{ month: string }> = ({ month }) => {
   const [date, setDate] = useState('');
   const { state, reload } = useEngine(() => engine.coachAvailability({ month, coach_name: coach || undefined, status: status || undefined, date: date || undefined }), [month, coach, status, date]);
   useLiveVersion(reload);
+  // APP-08: a page of rows at a time with "Show more"; new filters start at the first page again
+  const [upTo, setUpTo] = useState(LIST_PAGE);
+  useEffect(() => setUpTo(LIST_PAGE), [month, coach, status, date]);
   return (
     <>
       <div className="flex flex-wrap gap-2 mb-3">
@@ -67,6 +71,7 @@ const CoachFree: React.FC<{ month: string }> = ({ month }) => {
           const rows: any[] = d.records || [];
           const open = rows.reduce((n, r) => n + (r.available_slots_count || 0), 0);
           const coaches = new Set(rows.map((r) => r.coach_name)).size;
+          const page = firstRows(rows, upTo);
           return rows.length === 0 ? (
             <EmptyState title="No days match" />
           ) : (
@@ -78,7 +83,7 @@ const CoachFree: React.FC<{ month: string }> = ({ month }) => {
                     <tr><th className="py-1 pr-2">Date</th><th className="pr-2">Coach</th><th className="pr-2">Booked</th><th className="pr-2">Open slots</th><th>Status</th></tr>
                   </thead>
                   <tbody>
-                    {rows.slice(0, 300).map((r, i) => (
+                    {page.rows.map((r, i) => (
                       <tr key={i} className="border-t border-border align-top">
                         <td className="py-1 pr-2 whitespace-nowrap">{r.day?.slice(0, 3)} {r.date}</td>
                         <td className="pr-2 font-medium"><CoachName name={r.coach_name} /></td>
@@ -90,6 +95,12 @@ const CoachFree: React.FC<{ month: string }> = ({ month }) => {
                   </tbody>
                 </table>
               </div>
+              {page.rest > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+                  <span>Showing {page.rows.length} of {rows.length} coach-days.</span>
+                  <Button size="sm" variant="ghost" onClick={() => setUpTo(upTo + LIST_PAGE)}>Show more ({page.rest})</Button>
+                </div>
+              )}
             </>
           );
         }}
@@ -485,6 +496,9 @@ const catLabel = (c: string) => String(c || 'general').replace(/_/g, ' ').toLowe
 const IssueRows: React.FC<{ issues: any[]; q: string; setQ: (v: string) => void; cat: string; setCat: (v: string) => void; busy: string;
   msg: { tone: 'success' | 'danger'; text: string } | null; onResolve: (id: string) => void }> = ({ issues, q, setQ, cat, setCat, busy, msg, onResolve }) => {
   const cats = useMemo(() => [...new Set(issues.map((i) => i.category || 'general'))].sort(), [issues]);
+  // APP-08: each group shows a page at a time with "Show more"; a new search or category starts at the first page again
+  const [upTo, setUpTo] = useState<Record<string, number>>({});
+  useEffect(() => setUpTo({}), [q, cat]);
   const needle = q.trim().toLowerCase();
   const visible = issues.filter((i) => (!cat || (i.category || 'general') === cat)
     && (!needle || [i.message, i.student_id, i.student_name, i.coach, i.date, i.category].some((v) => String(v || '').toLowerCase().includes(needle))));
@@ -507,7 +521,7 @@ const IssueRows: React.FC<{ issues: any[]; q: string; setQ: (v: string) => void;
         <section key={g.key} aria-label={g.title}>
           <h5 className="text-xs font-semibold text-fg-muted mb-1.5 flex items-center gap-1.5">{g.icon} {g.title} ({g.list.length})</h5>
           <ul className="space-y-1.5">
-            {g.list.slice(0, 200).map((i) => (
+            {firstRows(g.list, upTo[g.key] ?? LIST_PAGE).rows.map((i) => (
               <li key={i.id} className="rounded-md border border-border px-3 py-2 text-sm flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5"><Badge>{catLabel(i.category)}</Badge>{i.date && <span className="text-xs text-fg-muted">{i.date}</span>}{i.coach && <span className="text-xs text-fg-muted">· <CoachName name={i.coach} /></span>}{i.student_name && <span className="text-xs text-fg-muted">· <StudentName code={i.student_id}>{i.student_name}</StudentName> {i.student_id ? `(${i.student_id})` : ''}</span>}</div>
@@ -517,6 +531,12 @@ const IssueRows: React.FC<{ issues: any[]; q: string; setQ: (v: string) => void;
               </li>
             ))}
           </ul>
+          {firstRows(g.list, upTo[g.key] ?? LIST_PAGE).rest > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+              <span>Showing {Math.min(g.list.length, upTo[g.key] ?? LIST_PAGE)} of {g.list.length}.</span>
+              <Button size="sm" variant="ghost" onClick={() => setUpTo({ ...upTo, [g.key]: (upTo[g.key] ?? LIST_PAGE) + LIST_PAGE })}>Show more ({firstRows(g.list, upTo[g.key] ?? LIST_PAGE).rest})</Button>
+            </div>
+          )}
         </section>
       ))}
     </div>

@@ -39,20 +39,43 @@ export async function wakeResyncWorker(): Promise<void> {
   }
 }
 
-/** Marks the published months among `months` and wakes the worker. Returns the months that will be re-synced. */
-export async function queueResync(months: string[], reason: string, actorId: string | null = null): Promise<string[]> {
+/** The calls of the queue, replaceable in tests (server/lib/resyncQueue.test.ts). */
+export const resyncDeps = {
+  rpc: rpc as typeof rpc,
+  sleep: (ms: number) => new Promise<void>((res) => setTimeout(res, ms)),
+};
+const MARK_RETRIES_MS = [300, 1200];   // DB-05: a short hiccup must not leave published months behind
+
+/**
+ * Marks the published months among `months` and wakes the worker. `months` = the months that will be re-synced
+ * (empty when none of them is published); `failed` = they could not be marked even after two quick retries (logged;
+ * Month plans → Retry re-sync and `npm run check:integrity` find such months). DB-05 (2026-12-23).
+ */
+export async function queueResyncResult(months: string[], reason: string, actorId: string | null = null): Promise<{ months: string[]; failed: boolean }> {
   const list = [...new Set((months || []).map((m) => String(m || '').slice(0, 7)).filter((m) => MONTH.test(m)))].sort();
-  if (!list.length) return [];
+  if (!list.length) return { months: [], failed: false };
   let marked: string[] = [];
-  try {
-    marked = (await rpc<string[]>('schedule_resync_request', { p_months: list, p_reason: String(reason || '').slice(0, 200), p_actor: actorId })) || [];
-  } catch (e: any) {
-    if (actorId) throw e; // a manual Retry re-sync must say when it did not work
-    console.error('[resync] could not mark months', list.join(', '), e?.message || e);
-    return [];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      marked = (await resyncDeps.rpc<string[]>('schedule_resync_request', { p_months: list, p_reason: String(reason || '').slice(0, 200), p_actor: actorId })) || [];
+      break;
+    } catch (e: any) {
+      if (actorId) throw e; // a manual Retry re-sync must say when it did not work
+      if (attempt < MARK_RETRIES_MS.length) {
+        await resyncDeps.sleep(MARK_RETRIES_MS[attempt]);
+        continue;
+      }
+      console.error('[resync] could not mark months', list.join(', '), e?.code || e?.message || e);
+      return { months: [], failed: true };
+    }
   }
   if (marked.length) await wakeResyncWorker();
-  return marked;
+  return { months: marked, failed: false };
+}
+
+/** Marks the published months among `months` and wakes the worker. Returns the months that will be re-synced. */
+export async function queueResync(months: string[], reason: string, actorId: string | null = null): Promise<string[]> {
+  return (await queueResyncResult(months, reason, actorId)).months;
 }
 
 export interface ResyncRun {

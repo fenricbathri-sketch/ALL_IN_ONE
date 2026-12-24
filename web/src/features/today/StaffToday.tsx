@@ -26,12 +26,19 @@ import { CoachNeeded } from '../schedule/ClassMarkers';
 interface TodayData {
   today: string;
   classes: { id: string; start_time: string; coach_name: string | null; coach_needed?: boolean; batch_label: string | null; students: number; status: string }[];
-  approvals: { count: number; top: { id: string; class_date: string; start_time: string; batch_label: string | null; coach: { full_name: string } | null }[] };
-  not_submitted: { id: string; class_date: string; start_time: string; coach_name: string | null; batch_label: string | null; students: number }[];
-  quota: { low: { student_id: string; full_name: string; remaining: number }[]; low_count: number; zero: { student_id: string; full_name: string; remaining: number }[]; zero_count: number };
+  /** APP-04: a part the server could not read is null and named in `unavailable` (never 0 / "all clear"). */
+  approvals: { count: number | null; top: { id: string; class_date: string; start_time: string; batch_label: string | null; coach: { full_name: string } | null }[] };
+  not_submitted: { id: string; class_date: string; start_time: string; coach_name: string | null; batch_label: string | null; students: number }[] | null;
+  quota: { low: { student_id: string; full_name: string; remaining: number }[]; low_count: number; zero: { student_id: string; full_name: string; remaining: number }[]; zero_count: number } | null;
   /** Open Action Center → Student changes tickets (features/06 E). */
-  student_changes?: number;
+  student_changes?: number | null;
+  unavailable?: string[];
 }
+/** APP-04: what the "could not be read" notice names, per part of /api/today/staff. */
+const PART_NAMES: Record<string, string> = {
+  approvals: 'requests waiting', attendance: 'which classes are submitted', quota: 'quota alerts',
+  student_changes: 'student changes', coach_needed: 'whether every coach is still active',
+};
 type Locked<T> = { state: 'loading' } | { state: 'locked' } | { state: 'off' } | { state: 'error' } | { state: 'ok'; data: T };
 type FeeSummary = { summary: { paid_students: number; pending_students: number; collected: number; pending_amount: number } };
 
@@ -43,6 +50,7 @@ const STATUS: Record<string, { tone: BadgeTone; label: string; color: string }> 
   partially_approved: { tone: 'primary', label: 'Partly approved', color: 'var(--cm-chart-3)' },
   rejected: { tone: 'danger', label: 'Rejected', color: C.serious },
   not_submitted: { tone: 'danger', label: 'Not submitted', color: C.critical },
+  unknown: { tone: 'neutral', label: 'Not known yet', color: C.muted },
 };
 
 /**
@@ -61,6 +69,14 @@ const monthEndOf = (iso: string) => {
   const [y, m] = iso.split('-').map(Number);
   return `${iso.slice(0, 7)}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
 };
+
+/** APP-04: a chart whose data could not be read (nothing shown before) — says so, with a retry; never an empty chart. */
+const Unavailable: React.FC<{ onRetry: () => void }> = ({ onRetry }) => (
+  <div className="flex flex-col items-start gap-2 py-6 text-sm text-fg-muted">
+    <span>Could not be read just now.</span>
+    <Button size="sm" onClick={onRetry}>Try again</Button>
+  </div>
+);
 
 /** Locked cards ask the locked endpoints; a 423 shows "Locked" and nothing else. `bump` re-reads (live charts). */
 function useLocked<T>(url: string | null, bump = 0): Locked<T> {
@@ -87,6 +103,8 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
   const [busy, setBusy] = useState(false);
   const [days, setDays] = useState<StatusSummary | null>(null);
   const [quota, setQuota] = useState<QuotaRow[] | null>(null);
+  // APP-04: a chart read that failed with nothing shown yet says "unavailable", never an empty (all-zero) chart
+  const [chartFail, setChartFail] = useState({ days: false, quota: false });
   const [feeBump, setFeeBump] = useState(0);
   const [recBump, setRecBump] = useState(0);
   // The academy's date, not the device's: a laptop abroad or a wrong time zone must not shift "today"
@@ -101,8 +119,12 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
   }, []);
   const loadCharts = useCallback(() => {
     // the whole month: past days carry their official status, the rest come back as "scheduled" (the plan line; coach load "to come")
-    attendanceApi.statusSummary(`${month}-01`, monthEnd).then(setDays).catch(() => setDays((x) => x || { from: '', to: '', by_date: {}, by_coach: {} }));
-    attendanceApi.quota(month).then((r) => setQuota(r.rows)).catch(() => setQuota((x) => x || []));
+    attendanceApi.statusSummary(`${month}-01`, monthEnd)
+      .then((r) => { setDays(r); setChartFail((f) => ({ ...f, days: false })); })
+      .catch(() => setChartFail((f) => ({ ...f, days: true })));
+    attendanceApi.quota(month)
+      .then((r) => { setQuota(r.rows); setChartFail((f) => ({ ...f, quota: false })); })
+      .catch(() => setChartFail((f) => ({ ...f, quota: true })));
   }, [month, monthEnd]);
   useEffect(() => {
     load();
@@ -213,6 +235,12 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
       </div>
       {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
       {notice && <Alert tone="success" className="mb-3">{notice}</Alert>}
+      {d && (d.unavailable?.length ?? 0) > 0 && (
+        <Alert tone="warning" className="mb-3">
+          <span className="mr-2">Could not read {d.unavailable!.map((k) => PART_NAMES[k] || k).join(', ')} just now; those parts show “—”.</span>
+          <Button size="sm" onClick={() => load()}>Try again</Button>
+        </Alert>
+      )}
       {!d ? (
         <Card><Skeleton lines={8} /></Card>
       ) : (
@@ -220,9 +248,9 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
           {/* ── KPI row ── */}
           <KpiRow>
             <StatTile label="Classes today" value={d.classes.length} icon={<CalendarClock className="w-3.5 h-3.5" />} hint={`${doneToday} done · ${d.classes.length - doneToday} to go`} to="/schedule/day" />
-            <StatTile label={canApprove ? 'Approvals waiting' : 'My requests waiting'} value={d.approvals.count} icon={<CheckSquare className="w-3.5 h-3.5" />} tone={d.approvals.count ? 'warning' : 'neutral'} hint={d.approvals.count ? 'Matching ones approve in one click' : 'All clear'} to={canApprove ? '/approvals' : '/more/requests'} />
-            <StatTile label="Not submitted" value={d.not_submitted.length} icon={<AlertTriangle className="w-3.5 h-3.5" />} tone={d.not_submitted.length ? 'critical' : 'neutral'} hint="Ended over 2 hours ago" to={canApprove ? '/approvals?tab=direct' : undefined} />
-            <StatTile label="Quota alerts" value={d.quota.low_count + d.quota.zero_count} icon={<GaugeIcon className="w-3.5 h-3.5" />} tone={d.quota.zero_count ? 'critical' : d.quota.low_count ? 'warning' : 'neutral'} hint={`${d.quota.zero_count} at 0 · ${d.quota.low_count} with 2 or fewer`} to="/attendance" />
+            <StatTile label={canApprove ? 'Approvals waiting' : 'My requests waiting'} value={d.approvals.count} icon={<CheckSquare className="w-3.5 h-3.5" />} tone={d.approvals.count ? 'warning' : 'neutral'} hint={d.approvals.count === null ? 'Could not be read' : d.approvals.count ? 'Matching ones approve in one click' : 'All clear'} to={canApprove ? '/approvals' : '/more/requests'} />
+            <StatTile label="Not submitted" value={d.not_submitted ? d.not_submitted.length : null} icon={<AlertTriangle className="w-3.5 h-3.5" />} tone={d.not_submitted?.length ? 'critical' : 'neutral'} hint={d.not_submitted ? 'Ended over 2 hours ago' : 'Could not be read'} to={canApprove ? '/approvals?tab=direct' : undefined} />
+            <StatTile label="Quota alerts" value={d.quota ? d.quota.low_count + d.quota.zero_count : null} icon={<GaugeIcon className="w-3.5 h-3.5" />} tone={d.quota?.zero_count ? 'critical' : d.quota?.low_count ? 'warning' : 'neutral'} hint={d.quota ? `${d.quota.zero_count} at 0 · ${d.quota.low_count} with 2 or fewer` : 'Could not be read'} to="/attendance" />
             {fees.state !== 'off' ? (
               <StatTile
                 label={`Fees collected in ${monthName}`}
@@ -252,7 +280,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
                 rows: daily.rows.map((r) => [dayLabel(r.dt), r.scheduled, r.attended, r.waiting, r.absent, r.notSubmitted]),
               }}
             >
-              {!days ? <Skeleton lines={6} /> : (
+              {!days ? (chartFail.days ? <Unavailable onRetry={loadCharts} /> : <Skeleton lines={6} />) : (
                 <>
                   <LineChart
                     labels={daily.labels}
@@ -322,7 +350,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
               table={{ columns: ['Coach', 'Held', 'To come'], rows: coachLoad.map((c) => [c.label, c.values[0], c.values[1]]) }}
               action={<Link className="text-xs text-primary-700 hover:underline" to="/coaches/work">Coach work</Link>}
             >
-              {!days ? <Skeleton lines={5} /> : (
+              {!days ? (chartFail.days ? <Unavailable onRetry={loadCharts} /> : <Skeleton lines={5} />) : (
                 <BarChart
                   horizontal
                   stacked
@@ -342,7 +370,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
               table={{ columns: ['Group', 'Students'], rows: [['Renewal due (0 left)', quotaSplit.zero], ['2 or fewer left', quotaSplit.low], ['On track', quotaSplit.ok]] }}
               footer={<Link to="/attendance"><Button size="sm">Attendance & quota</Button></Link>}
             >
-              {!quota ? <Skeleton lines={3} /> : (
+              {!quota ? (chartFail.quota ? <Unavailable onRetry={loadCharts} /> : <Skeleton lines={3} />) : (
                 <>
                   <SegmentedBar
                     tall
@@ -354,9 +382,10 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
                     ]}
                   />
                   <div className="mt-3 space-y-2 text-sm">
-                    {d.quota.zero_count > 0 && <div><Badge tone="danger">{d.quota.zero_count} at 0</Badge><div className="text-fg-muted mt-1 truncate"><StudentNames people={d.quota.zero.map((q) => ({ id: q.student_id, label: displayStudentName(q.full_name) }))} /></div></div>}
-                    {d.quota.low_count > 0 && <div><Badge tone="warning">{d.quota.low_count} with ≤ 2 left</Badge><div className="text-fg-muted mt-1 truncate"><StudentNames people={d.quota.low.map((q) => ({ id: q.student_id, label: displayStudentName(q.full_name), after: ` (${q.remaining})` }))} /></div></div>}
-                    {d.quota.low_count + d.quota.zero_count === 0 && <Done text="No quota alerts" />}
+                    {!d.quota && <div className="text-fg-muted">The names could not be read just now.</div>}
+                    {d.quota && d.quota.zero_count > 0 && <div><Badge tone="danger">{d.quota.zero_count} at 0</Badge><div className="text-fg-muted mt-1 truncate"><StudentNames people={d.quota.zero.map((q) => ({ id: q.student_id, label: displayStudentName(q.full_name) }))} /></div></div>}
+                    {d.quota && d.quota.low_count > 0 && <div><Badge tone="warning">{d.quota.low_count} with ≤ 2 left</Badge><div className="text-fg-muted mt-1 truncate"><StudentNames people={d.quota.low.map((q) => ({ id: q.student_id, label: displayStudentName(q.full_name), after: ` (${q.remaining})` }))} /></div></div>}
+                    {d.quota && d.quota.low_count + d.quota.zero_count === 0 && <Done text="No quota alerts" />}
                   </div>
                 </>
               )}
@@ -389,8 +418,8 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
             {fees.state !== 'off' && <ScheduleCard />}
 
             <Card>
-              <CardHeader icon={<CheckSquare className="w-4 h-4" />} title={canApprove ? 'Approvals waiting' : 'My requests waiting'} subtitle={canApprove ? undefined : 'An approver reviews them'} action={<Badge tone={d.approvals.count ? 'warning' : 'success'}>{d.approvals.count}</Badge>} />
-              {d.approvals.count === 0 ? <Done text={canApprove ? 'Nothing to approve' : 'Nothing waiting'} /> : !canApprove ? (
+              <CardHeader icon={<CheckSquare className="w-4 h-4" />} title={canApprove ? 'Approvals waiting' : 'My requests waiting'} subtitle={canApprove ? undefined : 'An approver reviews them'} action={<Badge tone={d.approvals.count === null ? 'neutral' : d.approvals.count ? 'warning' : 'success'}>{d.approvals.count ?? '—'}</Badge>} />
+              {d.approvals.count === null ? <p className="text-sm text-fg-muted">Could not be read just now.</p> : d.approvals.count === 0 ? <Done text={canApprove ? 'Nothing to approve' : 'Nothing waiting'} /> : !canApprove ? (
                 <>
                   <ul className="text-sm space-y-1 mb-3">
                     {d.approvals.top.map((r) => <li key={r.id} className="truncate text-fg">{new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(r.start_time)} · {r.batch_label}</li>)}
@@ -411,8 +440,8 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
             </Card>
 
             <Card>
-              <CardHeader icon={<AlertTriangle className="w-4 h-4" />} title="Not submitted" subtitle="Ended over 2 hours ago, no request" action={<Badge tone={d.not_submitted.length ? 'danger' : 'success'}>{d.not_submitted.length}</Badge>} />
-              {d.not_submitted.length === 0 ? <Done text="Every class is submitted" /> : (
+              <CardHeader icon={<AlertTriangle className="w-4 h-4" />} title="Not submitted" subtitle="Ended over 2 hours ago, no request" action={<Badge tone={!d.not_submitted ? 'neutral' : d.not_submitted.length ? 'danger' : 'success'}>{d.not_submitted ? d.not_submitted.length : '—'}</Badge>} />
+              {!d.not_submitted ? <p className="text-sm text-fg-muted">Could not be read just now.</p> : d.not_submitted.length === 0 ? <Done text="Every class is submitted" /> : (
                 <>
                   <ul className="text-sm space-y-1 mb-3">
                     {d.not_submitted.slice(0, 6).map((s) => <li key={s.id} className="truncate text-fg">{displayCoachName(s.coach_name)} · {new Date(`${s.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(s.start_time)} · {s.batch_label}</li>)}
@@ -427,6 +456,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
               {attention === 0 ? <Done text="No schedule issues" /> : (
                 <Link to="/schedule/attention"><Button size="sm">Open Action Center</Button></Link>
               )}
+              {d.student_changes === null && <p className="mt-2 text-sm text-fg-muted">Student changes could not be counted just now.</p>}
               {(d.student_changes ?? 0) > 0 && (
                 <div className="mt-2 flex items-center justify-between gap-2 text-sm">
                   <span><Badge tone="warning">{d.student_changes}</Badge> student change{d.student_changes === 1 ? '' : 's'} to decide (breaks ending, preferences, returns)</span>

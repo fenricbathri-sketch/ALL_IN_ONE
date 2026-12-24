@@ -13,6 +13,8 @@ export interface FileRow { row: number; name: string; id: string; classes: { dat
 export interface StartFile {
   month: string | null; month_now: { locked: boolean; classes: number } | null; students: FileStudent[]; coaches: FileCoach[]; schedule: FileRow[];
   problems: { sheet: string; row: number | null; text: string; stops: boolean }[];
+  /** Who plays when a Sunday class of the file is a tournament (the engine's own rule); null or missing: every class is a regular class. */
+  sunday_tournaments?: { levels: number[]; batch_types: string[] } | null;
 }
 export interface KnownStudent {
   id: string; name: string; code: string | null; old_codes: string[]; level: number; level_unresolved: boolean; batch_type: string | null;
@@ -171,7 +173,7 @@ export function matchFile(file: StartFile, known: Known, answers: Answers = {}):
   const coachPeople = new Map<string, FileCoach>([...rows.values()].map((c) => [cKey(c), { ...c, levels: [...c.levels] }]));
   const seats: PlanSeat[] = [];
   const at = new Map<string, { coach: string; row: number }>();
-  const taught = new Map<string, Set<number>>();
+  const inClass = new Map<string, { date: string; coach: string; students: FileStudent[] }>();
   for (const r of file.schedule) {
     const named = byNorm.get(normName(r.name)) || [];
     const s = r.id ? byId.get(normId(r.id)) || (named.length === 1 && !named[0].id ? named[0] : undefined) : named.length === 1 ? named[0] : undefined;
@@ -214,8 +216,19 @@ export function matchFile(file: StartFile, known: Known, answers: Answers = {}):
       }
       at.set(slot, { coach: key, row: r.row });
       seats.push({ date: c.date, start: c.start, student: sKey(s), coach: key, coach_name: c.coach });
-      if (s.level != null) taught.set(key, (taught.get(key) || new Set()).add(s.level));
+      const cls = `${key}|${c.date}|${c.start}`;
+      inClass.set(cls, { date: c.date, coach: key, students: [...(inClass.get(cls)?.students || []), s] });
     }
+  }
+  // The levels a coach teaches are added from the schedule. A Sunday tournament is not teaching (docs/features/15 §7): any coach may run one,
+  // so it never makes a coach the regular coach of those levels. The engine's rule (mark_excel_sunday): 2 or more students, one of them may play.
+  const sundays = file.sunday_tournaments;
+  const levelOf = (s: FileStudent) => s.level ?? students.get(verdicts.get(sKey(s))?.id || '')?.level ?? null;
+  const plays = (s: FileStudent) => sundays!.levels.includes(levelOf(s)!) && (!s.batch_type || sundays!.batch_types.includes(s.batch_type));
+  const taught = new Map<string, Set<number>>();
+  for (const c of inClass.values()) {
+    if (sundays && weekdayOf(c.date) === 6 && c.students.length > 1 && c.students.some(plays)) continue;
+    for (const s of c.students) if (s.level != null) taught.set(c.coach, (taught.get(c.coach) || new Set()).add(s.level));
   }
   for (const [key, levels] of taught) {
     const c = coachPeople.get(key);

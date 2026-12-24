@@ -69,6 +69,22 @@ test('schedule: seats, levels from the schedule, coaches by their short name', (
   assert.deepEqual(r.shown.find((p) => p.name === 'Arun Demo')!.changes, ['Level 1 → 4']);
 });
 
+test('running a Sunday tournament does not make a coach a coach of its levels', () => {
+  const sunday = '2026-03-01', monday = '2026-03-02';
+  const levels = (people: [number, Partial<FileStudent>][], date: string, sunday_tournaments?: StartFile['sunday_tournaments']) => matchFile(file({
+    sunday_tournaments, students: people.map(([level, x], i) => student(i + 2, `Zoya ${'ABCDEF'[i].repeat(4)}`, { level, ...x })), coaches: [coach(2, 'COACH BEENA')],
+    schedule: people.map((_, i) => ({ row: i + 3, name: `Zoya ${'ABCDEF'[i].repeat(4)}`, id: '', classes: [cls(date, 'Coach Beena', '10:00')] })),
+  }), known).people.find((p) => p.kind === 'coach')!.person.levels;
+  const rule = { levels: [3, 4, 5, 6], batch_types: ['G'] };
+  assert.deepEqual(levels([[3, {}], [4, {}]], sunday, rule), [2], 'a tournament: no level is added');
+  assert.deepEqual(levels([[3, {}], [1, {}]], sunday, rule), [2], 'one of them may play: the engine makes the whole class a tournament');
+  assert.deepEqual(levels([[3, {}]], sunday, rule), [2, 3], 'nobody plays alone: a regular class');
+  assert.deepEqual(levels([[1, {}], [1, {}]], sunday, rule), [1, 2], 'nobody of them may play');
+  assert.deepEqual(levels([[3, { batch_type: 'I' }], [3, { batch_type: 'I' }]], sunday, rule), [2, 3], 'nor this batch type');
+  assert.deepEqual(levels([[3, {}], [4, {}]], monday, rule), [2, 3, 4], 'a Monday is teaching');
+  for (const none of [null, undefined]) assert.deepEqual(levels([[3, {}], [4, {}]], sunday, none), [2, 3, 4], 'regular Sundays, or an engine from before');
+});
+
 test('a coach written two ways is one coach; the same name without a birthday is asked, a typing error too', () => {
   const run = (coaches: any[], names: string[]) => {
     const r = matchFile(file({ students: [student(2, 'Zoya')], coaches, schedule: [{ row: 3, name: 'Zoya', id: '', classes: names.map((n, i) => cls(`2026-03-0${i + 2}`, n)) }] }), known);

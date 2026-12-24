@@ -45,6 +45,8 @@ beforeEach(() => {
   live = [{ slot_id: SLOT, class_id: 'CLS_OLD', date: '2030-03-04', start_time: '06:00 PM', coach: 'COACH ALPHA', student_count: 1 }];
   Object.assign(compensationDeps, {
     today: () => '2030-03-01',
+    minutes: () => 9 * 60,
+    attendanceIn: async () => 0,
     getAcademyConfig: async () => ({ batch_types: STANDARD_BATCH_TYPES }),
     loadRequestRow: async (id: string) => (id === REQ ? request : null),
     coachNames: async () => new Map([[COACH, 'Coach Alpha']]),
@@ -196,4 +198,41 @@ test('create / edit / cancel go to the database functions with checked input', a
   await call('POST', '/api/compensation-requests/:id/cancel', { id: REQ }, { reason: 'Parent asked to stop' });
   assert.deepEqual([calls.rpc[2].fn, calls.rpc[2].args.p_reason], ['compensation_request_cancel', 'Parent asked to stop']);
   assert.equal(calls.rpc.length, 3, 'a refused input never reaches the database');
+});
+
+test('DB-04: a compensation class of today that has started, or has attendance in, stays as it was (remove and replace)', async () => {
+  const remove = () => call('POST', '/api/compensation-requests/:id/classes/remove', { id: REQ }, { confirm: true, slot_id: SLOT });
+  const replace = () => call('POST', '/api/compensation-requests/:id/classes/replace', { id: REQ }, { confirm: true, slot_id: SLOT, class: scan.suggestions[1].key });
+  request.assigned_slots[0].date = '2030-03-01';
+  live[0].date = '2030-03-01';
+  // 17:59 academy time, the class is at 18:00: still free to change
+  compensationDeps.minutes = () => 17 * 60 + 59;
+  await remove();
+  await replace();
+  assert.equal(calls.previews.length, 2);
+  // at the start and after it: refused, nothing previewed
+  for (const m of [18 * 60, 18 * 60 + 30, 23 * 60]) {
+    compensationDeps.minutes = () => m;
+    await refused(remove(), 409, /has started/);
+    await refused(replace(), 409, /has started/);
+  }
+  assert.equal(calls.previews.length, 2);
+  // before the start, but attendance is in for this student and this class (pending or approved): refused
+  const asked: unknown[] = [];
+  compensationDeps.minutes = () => 9 * 60;
+  compensationDeps.attendanceIn = async (student: string, sessionKey: string) => { asked.push([student, sessionKey]); return 1; };
+  await refused(remove(), 409, /Attendance is already in/);
+  await refused(replace(), 409, /Attendance is already in/);
+  assert.deepEqual(asked[0], [STUDENT, 'CLS_OLD']);
+  assert.equal(calls.previews.length, 2);
+  // the attendance look-up failing never reads as "none": refused, nothing changed
+  compensationDeps.attendanceIn = async () => { throw new HttpError(503, 'Attendance could not be checked'); };
+  await refused(remove(), 503);
+  // a later day: neither the clock nor attendance of other classes stops it
+  compensationDeps.attendanceIn = async () => 0;
+  compensationDeps.minutes = () => 23 * 60;
+  request.assigned_slots[0].date = '2030-03-02';
+  live[0].date = '2030-03-02';
+  await remove();
+  assert.equal(calls.previews.length, 3);
 });

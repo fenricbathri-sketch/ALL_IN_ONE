@@ -51,6 +51,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/attendance/approvers` | — | — | ✓ approver | ✓ | "Choose approvers": Admin and Super Admin accounts with their approver switch (Super Admins always approve) |
 | `PUT` | `/api/attendance/approvers` | — | — | — | ✓ | Super Admin: choose the Admin approvers (Admin / Admin + Coach accounts, at most 3; audited) |
 | `POST` | `/api/attendance/direct` | — | — | ✓ approver | ✓ | Approver: record attendance directly |
+| `GET` | `/api/attendance/eligibility` | — | ✓ | ✓ | ✓ | Coach: who in this class may be marked on its date (same rule as Finish class; reads only) |
 | `POST` | `/api/attendance/finish` | — | ✓ | ✓ | ✓ | Coach: Finish class (class log + attendance request, one transaction) |
 | `GET` | `/api/attendance/history` | — | — | ✓ | ✓ | Staff: a student's official attendance records (and reversals) |
 | `GET` | `/api/attendance/quota` | — | ✓ | ✓ | ✓ | Quota dashboard for a month (coach: own students only) |
@@ -201,6 +202,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (POST) |
 | `PUT` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (PUT) |
 | `GET` | `/api/schedule/months` | — | — | ✓ | ✓ | Month lifecycle: built / published (locked) per month |
+| `POST` | `/api/schedule/months/:month/clash-check` | — | — | ✓ | ✓ | SCH-09: check again, after a build whose check for clashing earlier changes could not run (draft months only; audited) |
 | `POST` | `/api/schedule/publish` | — | — | ✓ | ✓ | Publish a month: lock it (no rebuild; changes through exceptions) + class sessions + quotas |
 | `POST` | `/api/schedule/reschedule/join-options` | — | — | ✓ | ✓ | Reschedule into an existing class: the classes on a date the students (all, or the ones picked) can join, with the rule book's reasons (read-only) |
 | `POST` | `/api/schedule/reschedule/join-preview` | — | — | ✓ | ✓ | Reschedule into an existing class → a change set preview: the students join that class (kept exactly as it is); a class left empty is cancelled |

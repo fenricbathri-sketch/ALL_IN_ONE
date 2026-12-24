@@ -92,7 +92,7 @@ export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
                   }
                 />
                 {life?.build_summary && !life.build_summary.protected && (
-                  <div className="mb-3"><BuildSummaryCard month={month} summary={withLiveFigures(life.build_summary, eff)} mode={life.level_mixing} live={Boolean(eff)} /></div>
+                  <div className="mb-3"><BuildSummaryCard month={month} summary={withLiveFigures(life.build_summary, eff)} mode={life.level_mixing} live={Boolean(eff)} onRechecked={() => { loadLife(); }} /></div>
                 )}
                 {locked && (
                   <p className="text-sm text-fg-muted mb-3">
@@ -466,17 +466,20 @@ const SoFarThisMonth: React.FC<{ month: string }> = ({ month }) => {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<any | null>(null);
   const [att, setAtt] = useState<Record<string, Record<string, number>>>({});
+  // APP-04: the official attendance could not be read → say so on each day, never "not published"
+  const [attFailed, setAttFailed] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
     if (!open) return;
     setData(null);
     setErr('');
+    setAttFailed(false);
     engine.actualCompleted(month).then((r: any) => {
       setData(r);
       if (r?.total_completed_classes) {
         const [y, m] = month.split('-').map(Number);
         const last = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
-        attendanceApi.statusSummary(`${month}-01`, r.cutoff_date < last ? r.cutoff_date : last).then((x) => setAtt(x.by_date)).catch(() => setAtt({}));
+        attendanceApi.statusSummary(`${month}-01`, r.cutoff_date < last ? r.cutoff_date : last).then((x) => setAtt(x.by_date)).catch(() => { setAtt({}); setAttFailed(true); });
       } else setAtt({});
     }).catch((e) => setErr(e.message));
   }, [open, month]);
@@ -512,7 +515,7 @@ const SoFarThisMonth: React.FC<{ month: string }> = ({ month }) => {
                         {(a.absent_pending || 0) + (a.pending || 0) ? <Badge tone="warning">{(a.absent_pending || 0) + (a.pending || 0)} waiting for approval</Badge> : null}
                         {a.not_submitted ? <Badge>{a.not_submitted} not submitted</Badge> : null}
                         {a.holiday ? <Badge tone="warning">{a.holiday} holiday</Badge> : null}
-                        {!Object.keys(a).length && <span className="text-fg-muted">not published</span>}
+                        {!Object.keys(a).length && <span className="text-fg-muted">{attFailed ? 'could not be read just now' : 'not published'}</span>}
                       </td>
                     </tr>
                   );

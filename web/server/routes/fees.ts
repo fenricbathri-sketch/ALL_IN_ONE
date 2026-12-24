@@ -3,11 +3,12 @@
  * the Fees module is switched off (fees_require), and does all money math.
  */
 import { HttpError, ok } from '../core/http';
+import { REAL_DATE } from '../core/dates';
 import type { RouteDef } from '../core/router';
 import { rpc } from '../core/supabase';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE = REAL_DATE;   // APP-10
 
 const uuid = (v: unknown, what = 'id') => {
   if (typeof v !== 'string' || !UUID.test(v)) throw new HttpError(400, `Invalid ${what}.`);
@@ -23,10 +24,24 @@ const month = (v: unknown) => {
   if (!Number.isInteger(m) || m < 1 || m > 12) throw new HttpError(400, 'Invalid month.');
   return m;
 };
-const money = (v: unknown, allowNull = true): number | null => {
-  if ((v === undefined || v === null || v === '') && allowNull) return null;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < 0 || n > 10_000_000) throw new HttpError(400, 'Enter an amount of 0 or more.');
+/**
+ * APP-05 (2026-12-23): an amount is a plain number or a decimal string with at most 2 decimals, 0 to 10,000,000. Nothing else
+ * becomes a number: before, Number() turned null (where an amount is required), false, '  ', [] into a fee of 0 and true into 1,
+ * read '0x10' / '1e3', and rounded 12.345 silently. Blank (undefined, null, '' or spaces) is "no amount" only where allowed:
+ * a payment without an amount takes the month's fee in the database. An explicit 0 stays 0.
+ */
+export const money = (v: unknown, allowNull = true): number | null => {
+  const blank = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+  if (blank) {
+    if (allowNull) return null;
+    throw new HttpError(400, 'Enter the amount.');
+  }
+  let n: number;
+  if (typeof v === 'number') n = v;
+  else if (typeof v === 'string' && /^\d{1,8}(\.\d{1,2})?$/.test(v.trim())) n = Number(v.trim());
+  else throw new HttpError(400, 'Enter the amount as a number, e.g. 1500 or 1500.50.');
+  if (!Number.isFinite(n) || n < 0 || n > 10_000_000) throw new HttpError(400, 'Enter an amount from 0 to 10,000,000.');
+  if (Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) throw new HttpError(400, 'Enter the amount with at most 2 decimals.');
   return Math.round(n * 100) / 100;
 };
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) || null : null);
@@ -63,6 +78,7 @@ export const feeRoutes: RouteDef[] = [
       const r = await rpc('fees_record_payment', {
         p_actor: ctx.actor.id, p_student: uuid(b.student_id, 'student'), p_year: year(b.year), p_month: month(b.month),
         p_amount: money(b.amount), p_paid_on: b.paid_on || null, p_remarks: text(b.remarks, 500), p_new_instalment: b.new_instalment === true,
+        p_request_key: b.request_key == null ? null : uuid(b.request_key, 'request key'),   // LOG-001: one payment per opened window, however often it is sent
       });
       return ok({ success: true, ...r }, 201);
     },

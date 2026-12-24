@@ -87,7 +87,7 @@ export const holidayRoutes: RouteDef[] = [
         op: 'delete_class', month: monthOf(c.date), class_id: c.class_id, holiday: { id: holidayId, name },
         reason: `Holiday: ${name}`, label: `${c.date} ${c.time_slot} ${c.coach}`,
       }));
-      const cases = (plan.classes || []).flatMap((c: any) => (c.students || []).map((s: any) => ({
+      const cases = (plan.classes || []).flatMap((c: any) => (c.students || []).filter((s: any) => !s.nothing_owed).map((s: any) => ({
         student_id: who.idByCode(s.student_id), session_key: c.class_id, class_date: c.date, start_time: hhmm(c.time_slot),
         coach_id: who.coachId(c.coach), coach_name: c.coach, batch_label: c.batch_name,
         suggestion: s.suggestion ? { ...s.suggestion, alternatives: (s.alternatives || []).slice(0, 3) } : null,

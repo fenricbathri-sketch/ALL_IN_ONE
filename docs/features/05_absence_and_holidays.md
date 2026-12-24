@@ -29,7 +29,7 @@ Each case shows student, date/time, coach, batch, remaining quota, and three but
 
 | Option | What happens |
 |---|---|
-| **Reschedule** | The engine proposes compensation slots (same coach first, same level/batch type, free seat, all hard rules — `option_builder` with missing = 1). Admin picks one or enters a slot manually (server-validated). Creates the compensation class. |
+| **Reschedule** | The engine proposes compensation slots (same coach first, same level/batch type, free seat, all hard rules — `option_builder` with missing = 1). Admin picks one, or chooses it themselves: a new class, or a seat in any class of a day, of any level (server-validated; a broken rule needs a reason, owner 2026-12-24, `15_class_kind.md` §7a). Creates the compensation class. |
 | **Hold** | Case moves to **On hold** — the student is owed a class but no date yet (e.g. ill, travelling). Optional note and "remind me on" date. Can later be rescheduled or cancelled. |
 | **Cancel** | No compensation. Reason required (e.g. "absent without notice", "parent declined"). Class is simply lost. |
 

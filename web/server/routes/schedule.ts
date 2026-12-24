@@ -55,6 +55,9 @@ const settingsEngine = {
 //   events/stream a never-ending live stream: through this proxy it only held a request open until the 55 s timeout
 const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./, /^deleted-records\/[^/]+\/permanent$/, /^master\/all$/, /^master\/clear-all$/, /^master\/forget$/,
   /^audit-logs$/, /^master\/data$/, /^events\/stream$/,
+  // Review 2026-12-24: the engine's older direct edits. No screen uses them, and they skip the check every other change goes
+  // through (breaks, classes made by hand, a day that has passed, the reason for an exception): schedule/exception/apply does it all
+  /^schedule\/[^/]+\/(manual-edit|assign-student|create-class-for-student|classes)$/, /^schedule\/[^/]+\/class\/[^/]+$/,
   // the one Excel (2026-12-21): only through /api/excel-start, which decides who is who, saves the people and audits; the sample stays open
   /^excel-start\/(read|schedule)$/];
 /**
@@ -120,11 +123,20 @@ function touchedMonths(ctx: RouteContext): string[] {
  * Group H, H5: the class a Day Planner edit touched (date, time, coach, what was done) — it goes into the audit row, from
  * which the database logs a "manual edit" event (Schedule → Changes checks it with the rule book). No names, no ids.
  */
-function editedClass(rest: string, body: any): Record<string, string> | null {
+export function editedClass(rest: string, body: any): Record<string, string> | null {
   if (!/^schedule\/exception\/apply$/.test(rest) || !body || typeof body !== 'object') return null;
   const pick = (v: unknown) => String(v ?? '').slice(0, 40);
-  return { date: pick(body.date).slice(0, 10), time_slot: pick(body.time_slot), coach_name: pick(body.coach_name).toUpperCase(),
+  const out: Record<string, string> = { date: pick(body.date).slice(0, 10), time_slot: pick(body.time_slot), coach_name: pick(body.coach_name).toUpperCase(),
            action_type: pick(body.action_type), class_id: pick(body.class_id || body.before?.class_id).slice(0, 80) };
+  // Class kind (owner 2026-12-23): the admin's answer to "Regular class or Tournament?", and a rule exception (e.g. a student
+  // put into another level's tournament) with its rules and the admin's short reason, so the history shows them
+  if (body.action_type === 'add') out.class_kind = body.after?.tournament ? 'tournament' : 'regular';
+  const broken = Array.isArray(body.violated_rules) ? body.violated_rules.map((v: any) => String(v?.rule_name || '')).filter(Boolean) : [];
+  if (broken.length) {
+    out.rule_exception = [...new Set(broken)].join(', ').slice(0, 200);
+    out.reason = String(body.reason ?? '').slice(0, 300);
+  }
+  return out;
 }
 
 /** Engine POSTs that only check or preview (nothing is saved). */
@@ -240,9 +252,18 @@ async function upload(ctx: RouteContext): Promise<ApiResponse> {
 const MODES = ['straight', 'mixed'];
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
-async function monthRow(month: string) {
-  const { data } = await getAdmin().from('schedule_months').select('*').eq('month', month).maybeSingle();
-  return data as any;
+/**
+ * PERF-02 (full fix 2026-12-23): how long Build waits inside its own request before the page takes over the polling. Short
+ * first (a small month is back in about a quarter of a second, not 1.5 s), then longer; 8 s of sleeps in all (it was 12 × 1.5 s =
+ * 18 s, over a Netlify function's 10-second default by itself). The task, its id and the page's own polling are unchanged.
+ */
+export const BUILD_WAITS_MS = [250, 500, 750, 1000, 1500, 2000, 2000];
+
+/** The month's row, or null when it was never built. Phase 6: a failed read is refused (503), never "not locked". */
+export async function monthRow(month: string) {
+  const { data, error } = await clashCheckDeps.admin().from('schedule_months').select('*').eq('month', month).maybeSingle();
+  if (error) throw new HttpError(503, `Could not read ${month} just now. Nothing was changed; try again in a moment.`, 'read_failed');
+  return (data as any) ?? null;
 }
 
 /** A queued build: when the engine has finished, record it once and return the summary. */
@@ -273,6 +294,34 @@ export async function publishNow(actor: Actor, month: string) {
   return res;
 }
 
+/** SCH-09: the route test swaps these for stand-ins. */
+export const clashCheckDeps = {
+  admin: (): any => getAdmin(),
+  engine: (path: string, init: any) => schedulerFetch(path, init),
+  rpc: <T = any>(fn: string, args: Record<string, unknown>) => rpc<T>(fn, args),
+};
+
+/** SCH-09: "Check again" after a build whose clash check could not run (its summary says `clash_check: "failed"`). Runs the
+ *  same audited set-aside as the build for that month only, then records the counts (the mark goes, one audit row). A published
+ *  month is never changed here (the repair script re-publishes it); a month already checked records nothing. */
+export async function recheckClashes(actor: Actor, month: string) {
+  const { data: row, error } = await clashCheckDeps.admin().from('schedule_months').select('month, state, build_summary').eq('month', month).maybeSingle();
+  if (error) throw new HttpError(503, 'Could not read the month. Try again.', 'unavailable');
+  if (!row) throw new HttpError(404, `${month} has not been built.`, 'not_built');
+  if (row.state === 'locked') {
+    throw new HttpError(409, `${month} is published, so it is locked. Nothing was changed. Use the repair script, which re-publishes the month.`, 'locked');
+  }
+  if (row.build_summary?.clash_check !== 'failed') return { checked: false, already: true };
+  const r = await clashCheckDeps.engine('/api/schedule/clashing-changes', {
+    method: 'POST', actor, body: { month, apply: true, user: actor.fullName || actor.username || 'Admin' },
+  });
+  if (r.status >= 400) throw new HttpError(502, 'The check could not run just now. The plan is saved; try again in a moment.', 'scheduler_error');
+  const setAside = Math.max(0, Number(r.json?.count) || 0);
+  const left = Array.isArray(r.json?.left) ? r.json.left.length : 0;
+  await clashCheckDeps.rpc('schedule_month_clash_checked', { p_actor: actor.id, p_month: month, p_set_aside: setAside, p_left: left });
+  return { checked: true, changes_set_aside: setAside, changes_left: left };
+}
+
 export const scheduleRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -288,6 +337,17 @@ export const scheduleRoutes: RouteDef[] = [
       const { data, error } = await q;
       if (error) throw new HttpError(500, 'Could not load the months.');
       return ok({ success: true, months: data || [] });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/schedule/months/:month/clash-check',
+    auth: 'staff',
+    summary: 'SCH-09: check again, after a build whose check for clashing earlier changes could not run (draft months only; audited)',
+    handler: async (ctx) => {
+      const month = String(ctx.params.month || '');
+      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      return ok({ success: true, ...(await recheckClashes(ctx.actor, month)) });
     },
   },
   {
@@ -319,8 +379,8 @@ export const scheduleRoutes: RouteDef[] = [
       if (q.status >= 400) throw new HttpError(502, 'The engine did not accept the build.', 'scheduler_error');
       const taskId = String(q.json?.task?.task_id || '');
       // Short builds come back in one request; long ones are polled by the page (web functions have a time limit).
-      for (let i = 0; i < 12; i++) {
-        await sleep(1500);
+      for (const wait of BUILD_WAITS_MS) {
+        await sleep(wait);
         const res = await buildResult(ctx.actor.id, taskId, month, mode);
         if (res.done) return ok({ success: true, task_id: taskId, ...res });
       }

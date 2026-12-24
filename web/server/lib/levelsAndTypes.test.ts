@@ -83,5 +83,5 @@ test('class types are listed in the academy’s order', () => {
 
 test('levels: any number up to 50', () => {
   assert.deepEqual(['Level 12', '50', 51, 0, 'L3'].map((l) => levelNumber(l as any)), [12, MAX_LEVEL, null, null, 3]);
-  assert.deepEqual([[1, 2], [6, 3, 5, 4], [3], [3, 12, 5], []].map(levelSpan), ['1–2', '3–6', '3', '3, 5 and 12', '']);
+  assert.deepEqual([[1, 2], [6, 3, 5, 4], [3], [3, 12, 5], []].map((g) => levelSpan(g)), ['1–2', '3–6', '3', '3, 5 and 12', '']);
 });

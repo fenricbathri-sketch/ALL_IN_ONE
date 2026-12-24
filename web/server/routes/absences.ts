@@ -10,9 +10,10 @@
  */
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
-import { getAdmin, rpc } from '../core/supabase';
-import { applyChangeSet, discardChangeSet, engineApplyMany, enginePost, engineClock, identity, monthOf, optionOp, previewChangeSet, undoChangeSet } from '../core/changeSets';
-import { queueResync } from '../core/resync';
+import { getAdmin, rpc, rpcAll } from '../core/supabase';
+import type { Actor } from '../core/actor';
+import { EngineOp, applyChangeSet, discardChangeSet, engineApplyMany, enginePost, engineClock, identity, monthOf, optionOp, previewChangeSet, undoChangeSet } from '../core/changeSets';
+import { queueResyncResult } from '../core/resync';
 import { academyToday } from '../core/dates';
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -86,9 +87,29 @@ export async function rescheduleOps(items: { case: any; option: any }[]) {
   return { ops, cases, months: [...months] };
 }
 
+export interface BrokenRule { rule_name?: string; reason?: string; severity?: string; overridable?: boolean }
+
+/**
+ * Owner 2026-12-24 (Q133): the admin may give a make-up against a rule, with a reason. The engine names the rules (never the
+ * browser); a rule no reason can break, or one without a reason yet, is answered with the list and nothing is prepared.
+ */
+export async function makeupAgainstRules(actor: Actor, op: EngineOp, reason: string): Promise<{ stop: boolean; blocked: boolean; violations: BrokenRule[] }> {
+  const said = await enginePost<{ violations: BrokenRule[]; blocked: boolean; needs_reason: boolean }>('/api/plans/makeup-check', { op }, actor, 'check the make-up class');
+  const violations = said.violations || [];
+  const why = reason.trim().slice(0, 300);
+  if (said.blocked || (said.needs_reason && why.length < 5)) return { stop: true, blocked: said.blocked, violations };
+  if (said.needs_reason) {
+    op.violated_rules = violations.filter((v) => v.severity === 'hard').map((v) => ({ rule_name: String(v.rule_name || 'Rule'), reason: why }));
+    op.reason = `${op.reason || 'Make-up'}. Allowed by the admin: ${why}`;
+  }
+  return { stop: false, blocked: false, violations };
+}
+
 /** Published months follow through the re-sync queue (Fix round 1, 1.1), never inside this request. */
 const resync = async (months: string[]) => {
-  await queueResync(months, 'Change set (absences, holidays, tournaments)');
+  // DB-05: a lasting failure to mark the months is passed on, so the answer carries resync_failed (changeSets.runResync)
+  const r = await queueResyncResult(months, 'Change set (absences, holidays, tournaments)');
+  if (r.failed) throw new Error('resync_not_queued');
 };
 
 export const absenceRoutes: RouteDef[] = [
@@ -181,13 +202,19 @@ export const absenceRoutes: RouteDef[] = [
       const paired = items.map((i: any) => ({ case: byId.get(i.case_id), option: i.option }));
       if (paired.some((p: any) => !p.option)) throw new HttpError(400, 'Every case needs a make-up class (or leave it out).');
       const plan = await rescheduleOps(paired);
+      let against: BrokenRule[] = [];
+      if (items.length === 1) {
+        const r = await makeupAgainstRules(ctx.actor, plan.ops[0], String(items[0].reason || ''));
+        if (r.stop) return ok({ success: true, change_set_id: null, needs_reason: !r.blocked, blocked: r.blocked, violations: r.violations });
+        against = r.violations;
+      }
       const kind = cases.every((c) => c.kind === 'holiday') ? 'holiday_compensation' : 'absence_reschedule';
       const who = await identity();
       const title = cases.length === 1
         ? `Make-up for ${who.student(cases[0].student_id)?.full_name || 'a student'} (${cases[0].class_date})`
         : `Make-up classes for ${cases.length} students`;
       const id = await previewChangeSet(ctx.actor, kind, title, plan.months, { items }, plan);
-      return ok({ success: true, change_set_id: id, title, classes: plan.ops.length, students: cases.length,
+      return ok({ success: true, change_set_id: id, title, classes: plan.ops.length, students: cases.length, violations: against,
                   changes: plan.ops.map((o: any) => ({ label: o.label, op: o.op, date: o.date, start_time: o.start_time, coach: o.coach, class_id: o.class_id, students: (o.student_ids || []).length })) });
     },
   },
@@ -289,7 +316,7 @@ export const absenceRoutes: RouteDef[] = [
       const student = ctx.query.get('student');
       const coach = ctx.query.get('coach');
       if ((student && !UUID.test(student)) || (coach && !UUID.test(coach))) throw new HttpError(400, 'Invalid id.');
-      const rows = await rpc<any[]>('student_class_statuses', { p_actor: ctx.actor.id, p_from: from, p_to: to, p_student: student || null, p_coach: coach || null });
+      const rows = await rpcAll<any>('student_class_statuses', { p_actor: ctx.actor.id, p_from: from, p_to: to, p_student: student || null, p_coach: coach || null }, { key: (r: any) => `${r.session_id}|${r.student_id}` });   // APP-06
       return ok({ success: true, statuses: rows });
     },
   },

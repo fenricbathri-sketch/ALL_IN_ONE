@@ -166,7 +166,11 @@ weeks that share the most students belong together (`weekly_tracks`). So next mo
 | `coordinator_*`, `excluded_profile_ids`, `lowest_priority_profile_ids` | Who runs them | none |
 | `grand` | `enabled`, `groups`, `starts`, `ends`, `date_rule` (the date the form suggests: `by_hand` = none, or e.g. `last_saturday`) | on, 3–6 and 7–10, 19:00–20:30, by hand |
 
-A class on any day can be marked "Tournament class" by hand while the master switch is on.
+A class on any day can be marked "Tournament class" by hand while the master switch is on. **Class kind (2026-12-23, `docs/features/15_class_kind.md`):** a new class
+made by hand asks "Regular class or Tournament?" on every day; the standard academy plays the Sunday tournaments in pairs (Levels 3 & 4,
+5 & 6, 7 & 8, 9 & 10 share a `tournament_group`; Levels 1–2 none); "Most players" empty = no cap (`tournament_max_size` null; the
+engine reads it as `TOURNAMENT_NO_CAP`); a tournament an admin makes is extra (`tournament.extra`, never uses a class of the month).
+Any coach may run a tournament, the one with the fewest classes of the month first (2026-12-24, §7 there).
 
 **Since step 4:** `enabled` off = the engine builds none, nobody is asked for a tournament place, and none can be added by hand (the planned
 ones stay listed). `sunday_enabled` off = no regular Sunday tournaments, but one can be added by hand. `per_student_per_month`: a level then
@@ -273,3 +277,18 @@ levels can be changed. Nothing is saved before "Finish".
   and an audit line each), then `academy_config_save()`. **It refuses an academy that has current students**, so it can never write over a working one.
 - Tests: `web/scripts/db/academySetup.test.ts`, `web/server/lib/academyTemplates.test.ts`, `scheduler/tests/test_templates.py` (a month per template,
   both engines).
+
+## Full fix 2026-12-23 (ledger `docs/fixes/FULL_FIX_LEDGER_2026-12-23.md`)
+
+- **Batch size (CUST-04).** An empty minimum or maximum on the batch form means the batch type's rule (shown as such). The
+  engine refuses a minimum below 1, a maximum above the type's maximum, and a minimum above the maximum, each with a plain reason.
+- **Level and trainer (CUST-05).** A batch is saved only with a level the academy has, and a trainer who is active and may
+  teach that level. The form marks a kept trainer "(not for this level now)" and warns before Save.
+- **Level names and order (CUST-06/07).** Search finds a level by its number, its name or "Level N". Lists and ranges of levels
+  follow the order in Settings ("Level 2–4" only when they are next to each other there).
+- **Sample student ID (CUST-08).** The hint under "ID start" is a sample made the database's way (the type's own start wins,
+  then the level, then 001), labelled as a sample. It never reserves a number.
+- **Deleting levels and types after Save (CUST-10).** Each marked item is deleted on the newest version. "In use" is refused and
+  the rest goes on. A stale version or a lost answer stops the rest, and the settings are read again. Each item then says what
+  happened (deleted, in use, not deleted, not tried). A Save whose answer was lost keeps the draft; a second Save is refused safely
+  if the first went through.

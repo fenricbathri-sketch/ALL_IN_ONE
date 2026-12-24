@@ -3,14 +3,16 @@
  * Rosters carry only name / level / student code — never contact, fee or record data.
  */
 import { HttpError, ok } from '../core/http';
+import { REAL_DATE, REAL_MONTH } from '../core/dates';
 import type { RouteContext, RouteDef } from '../core/router';
 import { isStaff } from '../core/actor';
-import { getAdmin, rpc } from '../core/supabase';
+import { getAdmin, rpc, rpcAll } from '../core/supabase';
 import { buildIcs } from '../lib/ics';
 import { levelLabel, levelText } from '../../shared/levels';
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const MONTH = /^\d{4}-\d{2}$/;
+// APP-10: real calendar days and months (server/core/dates.ts), not only the shape
+const DATE = REAL_DATE;
+const MONTH = REAL_MONTH;
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export interface SessionRow {
@@ -50,30 +52,68 @@ function range(ctx: RouteContext): { from: string; to: string } {
   return { from, to };
 }
 
-export async function loadSessions(opts: { from: string; to: string; coachId?: string | null; studentId?: string | null; includeCancelled?: boolean }): Promise<SessionRow[]> {
-  const admin = getAdmin();
-  let q = admin
-    .from('class_sessions')
-    .select('id, session_key, class_date, start_time, end_time, coach_id, coach_name, batch_label, batch_type, level, level_name, kind, status, cancel_reason, is_compensation, tournament, class_session_students(compensation, students(id, full_name, level, student_code))')
-    .gte('class_date', opts.from)
-    .lte('class_date', opts.to)
-    .order('class_date')
-    .order('start_time');
-  if (opts.coachId) q = q.eq('coach_id', opts.coachId);
-  if (!opts.includeCancelled) q = q.eq('status', 'scheduled');
+const PAGE = 1000;           // the API returns at most this many rows per request (Supabase's default)
+const ID_CHUNK = 150;        // session ids per "in" filter (keeps the request URL short)
+const SESSION_COLUMNS = 'id, session_key, class_date, start_time, end_time, coach_id, coach_name, batch_label, batch_type, level, level_name, kind, status, cancel_reason, is_compensation, tournament, class_session_students(compensation, students(id, full_name, level, student_code))';
+
+/** Every page of a query, in a stable order (the caller orders by a unique last column), until a short page. */
+async function allPages(page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: any }>): Promise<any[]> {
+  const out: any[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) {
+      console.error('[sessions]', error.message);
+      throw new HttpError(500, 'Could not load sessions.');
+    }
+    out.push(...(data || []));
+    if ((data || []).length < PAGE) return out;
+  }
+}
+
+/**
+ * Published sessions in [from, to], optionally one coach's or one student's, each with its whole roster.
+ * APP-02 (2026-12-23): a student's sessions are looked up by membership AND date together (before: all their sessions
+ * ever, cut to 500, then the dates, so a long history hid the current month), and every list is read in pages ordered by
+ * date, time and id, so nothing is cut at the API's row limit and no session comes twice. `admin` is for tests.
+ */
+export async function loadSessions(opts: { from: string; to: string; coachId?: string | null; studentId?: string | null; includeCancelled?: boolean },
+                                   admin: any = getAdmin()): Promise<SessionRow[]> {
+  let ids: string[] | null = null;
   if (opts.studentId) {
-    const { data: ids, error: e1 } = await admin.from('class_session_students').select('session_id').eq('student_id', opts.studentId);
-    if (e1) throw new HttpError(500, 'Could not load sessions.');
-    const list = (ids || []).map((r: any) => r.session_id);
-    if (!list.length) return [];
-    q = q.in('id', list.slice(0, 500));
+    const mine = await allPages((a, z) => admin.from('class_session_students')
+      .select('session_id, class_sessions!inner(class_date)')
+      .eq('student_id', opts.studentId)
+      .gte('class_sessions.class_date', opts.from)
+      .lte('class_sessions.class_date', opts.to)
+      .order('session_id')
+      .range(a, z));
+    ids = [...new Set(mine.map((r: any) => String(r.session_id)))];
+    if (!ids.length) return [];
   }
-  const { data, error } = await q;
-  if (error) {
-    console.error('[sessions]', error.message);
-    throw new HttpError(500, 'Could not load sessions.');
+  const query = (part: string[] | null) => (a: number, z: number) => {
+    let q = admin
+      .from('class_sessions')
+      .select(SESSION_COLUMNS)
+      .gte('class_date', opts.from)
+      .lte('class_date', opts.to);
+    if (opts.coachId) q = q.eq('coach_id', opts.coachId);
+    if (!opts.includeCancelled) q = q.eq('status', 'scheduled');
+    if (part) q = q.in('id', part);
+    return q.order('class_date').order('start_time').order('id').range(a, z);
+  };
+  const parts = ids ? Array.from({ length: Math.ceil(ids.length / ID_CHUNK) }, (_, n) => ids!.slice(n * ID_CHUNK, (n + 1) * ID_CHUNK)) : [null];
+  const seen = new Set<string>();
+  const rows: any[] = [];
+  for (const part of parts) {
+    for (const r of await allPages(query(part))) {
+      if (!seen.has(r.id)) { seen.add(r.id); rows.push(r); }
+    }
   }
-  return (data || []).map((s: any) => ({
+  if (parts.length > 1) {
+    rows.sort((a, z) => (a.class_date < z.class_date ? -1 : a.class_date > z.class_date ? 1
+      : a.start_time < z.start_time ? -1 : a.start_time > z.start_time ? 1 : a.id < z.id ? -1 : a.id > z.id ? 1 : 0));
+  }
+  return rows.map((s: any) => ({
     ...s,
     class_session_students: undefined,
     students: (s.class_session_students || []).filter((x: any) => x.students).map((x: any) => ({ ...x.students, compensation: x.compensation || null })),
@@ -172,7 +212,7 @@ export const sessionRoutes: RouteDef[] = [
       const [sessions, statuses] = await Promise.all([
         loadSessions({ from, to, includeCancelled: true }),
         // Absences: the database's own rule (Q38) — a coach only ever gets their own classes and students
-        rpc<any[]>('student_class_statuses', { p_actor: ctx.actor.id, p_from: from, p_to: to, p_student: null, p_coach: null }),
+        rpcAll<any>('student_class_statuses', { p_actor: ctx.actor.id, p_from: from, p_to: to, p_student: null, p_coach: null }, { key: (r: any) => `${r.session_id}|${r.student_id}` }),   // APP-06
       ]);
       const sessionByKey = new Map(sessions.filter((x) => keys.has(x.session_key)).map((x) => [x.session_key, x]));
       const absentByKey = new Map<string, any[]>();

@@ -8,6 +8,7 @@ import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { loadSessions } from './sessions';
 import { academyMinutes, academyToday } from '../../shared/zone';
+import { pageAll } from '../../shared/pageAll';
 
 const ACADEMIC_PARTS = ['header', 'syllabus', 'month', 'months', 'tournaments'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,6 +27,51 @@ const mins = (t: string | null) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.sl
 export const coachNeededToday = (coachName: string | null | undefined, status: string, active: Set<string> | null) =>
   Boolean(active && coachName && status === 'upcoming' && !active.has(coachName.trim().toUpperCase()));
 
+/** APP-04: the route tests swap these for stand-ins (database client, clock). */
+export const overviewDeps = {
+  admin: (): any => getAdmin(),
+  rpc: <T = any>(fn: string, args: Record<string, unknown>): Promise<T> => rpc<T>(fn, args),
+  loadSessions: (opts: { from: string; to: string }) => loadSessions(opts),
+  now: () => new Date(),
+};
+/** APP-04: one part of a read model. A read that fails is null and its key goes to `unavailable` (never 0, "none" or
+ *  "not submitted"); the other parts stay usable. */
+async function part<T>(key: string, unavailable: string[], read: () => PromiseLike<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (e: any) {
+    console.error(`[overview] ${key}:`, e?.message || e);
+    unavailable.push(key);
+    return null;
+  }
+}
+/** A database answer with an error → throw, so `part` marks it unavailable. */
+const must = <T extends { error: any }>(r: T): T => {
+  if (r.error) throw new Error(r.error.message || 'read failed');
+  return r;
+};
+/** Attendance of these classes: the requests (not withdrawn; a pending one wins) and the classes with an active record.
+ *  One record per student, so 300 classes can hold over 1,000 rows: every list is paged, and any failed chunk or page fails
+ *  the whole answer (never a partial "covered" set = classes wrongly "not submitted"). */
+async function attendanceOf(admin: any, keys: string[]) {
+  const requests = new Map<string, string>();
+  const approved = new Set<string>();
+  for (let i = 0; i < keys.length; i += 300) {
+    const chunk = keys.slice(i, i + 300);
+    const [r1, r2] = await Promise.all([
+      pageAll<any>((a, z, first) => admin.from('attendance_requests').select('id, session_key, status', first ? { count: 'exact' } : undefined)
+        .in('session_key', chunk).neq('status', 'withdrawn').order('id').range(a, z)),
+      pageAll<any>((a, z, first) => admin.from('attendance_records').select('id, session_key', first ? { count: 'exact' } : undefined)
+        .in('session_key', chunk).eq('status', 'active').order('id').range(a, z)),
+    ]);
+    must(r1);
+    must(r2);
+    for (const r of r1.data) if (requests.get(r.session_key) !== 'pending') requests.set(r.session_key, r.status);
+    for (const r of r2.data) approved.add(r.session_key);
+  }
+  return { requests, approved };
+}
+
 export const overviewRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -33,57 +79,55 @@ export const overviewRoutes: RouteDef[] = [
     auth: 'staff',
     summary: 'Command Center: classes now & next, approvals, not submitted, quota alerts',
     handler: async (ctx) => {
-      const admin = getAdmin();
-      const { date: today, minutes: nowMin } = local();
+      const admin = overviewDeps.admin();
+      const { date: today, minutes: nowMin } = local(overviewDeps.now());
       const month = today.slice(0, 7);
+      const unavailable: string[] = [];
       // Action Center → Student changes: the date tickets are opened first (idempotent), then counted (features/06 E)
-      await rpc('student_ticket_sync', { p_today: today }).catch(() => undefined);
-      const studentChanges = await admin.from('student_action_tickets').select('id', { count: 'exact', head: true }).eq('status', 'open');
-      const [sessions, recent, pending, quota] = await Promise.all([
-        loadSessions({ from: today, to: today }),
-        loadSessions({ from: addDays(today, -2), to: today }),
+      await overviewDeps.rpc('student_ticket_sync', { p_today: today }).catch(() => undefined);
+      const [studentChanges, recent, pending, quota] = await Promise.all([
+        part('student_changes', unavailable, async () => must(await admin.from('student_action_tickets').select('id', { count: 'exact', head: true }).eq('status', 'open')).count || 0),
+        // the last three days; today's classes are its last day (the classes themselves: a page error if they cannot be read)
+        overviewDeps.loadSessions({ from: addDays(today, -2), to: today }),
         // Group G: the approvals card is for attendance approvers; everyone else sees only their own pending requests
-        (() => {
+        part('approvals', unavailable, async () => {
           let q = admin.from('attendance_requests').select('id, session_key, coach_id, class_date, start_time, batch_label, submitted_at, coach:profiles!attendance_requests_coach_id_fkey(full_name)', { count: 'exact' }).eq('status', 'pending');
           if (!ctx.actor.canApprove) q = q.eq('coach_id', ctx.actor.id);
-          return q.order('submitted_at').limit(6);
-        })(),
-        rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null }),
+          return must(await q.order('submitted_at').limit(6));
+        }),
+        part('quota', unavailable, () => overviewDeps.rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null })),
       ]);
-      const keys = [...new Set(recent.map((s) => s.session_key))];
-      const [{ data: reqs }, { data: recs }] = await Promise.all([
-        keys.length ? admin.from('attendance_requests').select('session_key, status').in('session_key', keys).neq('status', 'withdrawn') : Promise.resolve({ data: [] as any[] }),
-        keys.length ? admin.from('attendance_records').select('session_key').in('session_key', keys).eq('status', 'active') : Promise.resolve({ data: [] as any[] }),
-      ]);
-      const reqBy = new Map((reqs || []).map((r: any) => [r.session_key, r.status]));
-      const approved = new Set((recs || []).map((r: any) => r.session_key));
+      const sessions = recent.filter((s) => s.class_date === today);
+      const att = await part('attendance', unavailable, () => attendanceOf(admin, [...new Set(recent.map((s) => s.session_key))]));
+      /** Unknown attendance (failed read): a class that has started is 'unknown', never 'not_submitted' or 'approved'. */
       const statusOf = (s: { session_key: string; class_date: string; start_time: string; end_time: string | null }) => {
-        if (approved.has(s.session_key)) return 'approved';
-        if (reqBy.get(s.session_key) === 'pending') return 'submitted';
-        if (reqBy.has(s.session_key)) return String(reqBy.get(s.session_key));
+        if (att?.approved.has(s.session_key)) return 'approved';
+        if (att?.requests.get(s.session_key) === 'pending') return 'submitted';
+        if (att?.requests.has(s.session_key)) return String(att.requests.get(s.session_key));
         if (s.class_date === today && mins(s.start_time) > nowMin) return 'upcoming';
         if (s.class_date === today && mins(s.end_time || s.start_time) > nowMin) return 'in_progress';
-        return 'not_submitted';
+        return att ? 'not_submitted' : 'unknown';
       };
-      const notSubmitted = recent.filter((s) => {
-        if (approved.has(s.session_key) || reqBy.has(s.session_key)) return false;
+      const notSubmitted = att ? recent.filter((s) => {
+        if (att.approved.has(s.session_key) || att.requests.has(s.session_key)) return false;
         const endedMin = s.class_date === today ? nowMin - mins(s.end_time || s.start_time) : 24 * 60;
         return endedMin > 120; // ended more than 2 hours ago
-      });
-      const low = quota.filter((q) => q.quota !== null && q.remaining !== null && q.remaining > 0 && q.remaining <= 2);
+      }) : null;
       // "Coach needed" (owner 2026-12-21): a class still to come whose coach was deleted or made inactive
       const working = sessions.some((s) => statusOf(s) === 'upcoming')
-        ? new Set((await rpc<{ coach_name: string; active: boolean }[]>('scheduler_coach_map', {})).filter((c) => c.active).map((c) => c.coach_name.trim().toUpperCase()))
+        ? await part('coach_needed', unavailable, async () => new Set((await overviewDeps.rpc<{ coach_name: string; active: boolean }[]>('scheduler_coach_map', {})).filter((c) => c.active).map((c) => c.coach_name.trim().toUpperCase())))
         : null;
       const coachNeeded = (s: (typeof sessions)[number]) => coachNeededToday(s.coach_name, statusOf(s), working);
-      const zero = quota.filter((q) => q.quota !== null && q.remaining !== null && q.remaining <= 0);
+      const low = quota ? quota.filter((q) => q.quota !== null && q.remaining !== null && q.remaining > 0 && q.remaining <= 2) : [];
+      const zero = quota ? quota.filter((q) => q.quota !== null && q.remaining !== null && q.remaining <= 0) : [];
       return ok({
         today,
         classes: sessions.map((s) => ({ id: s.id, start_time: s.start_time, end_time: s.end_time, coach_name: s.coach_name, coach_id: s.coach_id, coach_needed: coachNeeded(s), batch_label: s.batch_label || s.level_name, students: s.students.length, status: statusOf(s) })),
-        approvals: { count: pending.count || 0, top: pending.data || [], can_approve: ctx.actor.canApprove },
-        student_changes: studentChanges.count || 0,
-        not_submitted: notSubmitted.map((s) => ({ id: s.id, class_date: s.class_date, start_time: s.start_time, coach_name: s.coach_name, batch_label: s.batch_label || s.level_name, students: s.students.length })),
-        quota: { low: low.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), low_count: low.length, zero: zero.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), zero_count: zero.length },
+        approvals: { count: pending ? pending.count || 0 : null, top: pending?.data || [], can_approve: ctx.actor.canApprove },
+        student_changes: studentChanges,
+        not_submitted: notSubmitted && notSubmitted.map((s) => ({ id: s.id, class_date: s.class_date, start_time: s.start_time, coach_name: s.coach_name, batch_label: s.batch_label || s.level_name, students: s.students.length })),
+        quota: quota && { low: low.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), low_count: low.length, zero: zero.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), zero_count: zero.length },
+        unavailable: unavailable.sort(),
       });
     },
   },
@@ -198,35 +242,42 @@ export const overviewRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const month = ctx.query.get('month') || '';
       if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
-      const admin = getAdmin();
+      const admin = overviewDeps.admin();
       const [y, m] = month.split('-').map(Number);
       const last = `${month}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
-      const [{ count: pendingCount }, sessions, { data: prog }, quota] = await Promise.all([
-        admin.from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').eq('month', month),
-        loadSessions({ from: `${month}-01`, to: last }),
-        admin.from('month_end_progress').select('steps, updated_at').eq('month', month).maybeSingle(),
-        rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null }),
+      const unavailable: string[] = [];
+      const count = async (q: PromiseLike<{ count: number | null; error: any }>) => must(await q).count || 0;
+      const [pending, sessions, steps, quota, owed] = await Promise.all([
+        part('pending', unavailable, () => count(admin.from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').eq('month', month))),
+        part('sessions', unavailable, () => overviewDeps.loadSessions({ from: `${month}-01`, to: last })),
+        part('steps', unavailable, async () => must(await admin.from('month_end_progress').select('steps, updated_at').eq('month', month).maybeSingle()).data?.steps || {}),
+        part('quota', unavailable, () => overviewDeps.rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null })),
+        // features/05: the month's absences still waiting for a decision (open / on hold) — hold into next month, reschedule or cancel
+        part('absences', unavailable, async () => {
+          const [open, onHold] = await Promise.all([
+            count(admin.from('absence_cases').select('id', { count: 'exact', head: true }).eq('month', month).eq('status', 'open')),
+            count(admin.from('absence_cases').select('id', { count: 'exact', head: true }).eq('month', month).eq('status', 'on_hold')),
+          ]);
+          return { open, onHold };
+        }),
       ]);
-      const keys = sessions.map((s) => s.session_key);
-      const covered = new Set<string>();
-      for (let i = 0; i < keys.length; i += 300) {
-        const chunk = keys.slice(i, i + 300);
-        const [{ data: r1 }, { data: r2 }] = await Promise.all([
-          admin.from('attendance_requests').select('session_key').in('session_key', chunk).neq('status', 'withdrawn'),
-          admin.from('attendance_records').select('session_key').in('session_key', chunk).eq('status', 'active'),
-        ]);
-        (r1 || []).forEach((r: any) => covered.add(r.session_key));
-        (r2 || []).forEach((r: any) => covered.add(r.session_key));
-      }
-      const notSubmitted = sessions.filter((s) => !covered.has(s.session_key)).length;
-      const under = quota.filter((q) => q.quota !== null && q.completed < q.quota).length;
-      const over = quota.filter((q) => q.over_quota).length;
-      const noQuota = quota.filter((q) => q.quota === null && q.status === 'current').length;
-      // features/05: the month's absences still waiting for a decision (open / on hold) — hold into next month, reschedule or cancel
-      const { data: owed } = await admin.from('absence_cases').select('status').eq('month', month).in('status', ['open', 'on_hold']);
-      const onHold = (owed || []).filter((x: any) => x.status === 'on_hold').length;
-      const openCases = (owed || []).length - onHold;
-      return ok({ month, steps: prog?.steps || {}, counts: { pending: pendingCount || 0, not_submitted: notSubmitted, sessions: sessions.length, under_quota: under, over_quota: over, no_quota: noQuota, on_hold: onHold, open_absences: openCases } });
+      const att = sessions ? await part('not_submitted', unavailable, () => attendanceOf(admin, sessions.map((s) => s.session_key))) : null;
+      const notSubmitted = sessions && att ? sessions.filter((s) => !att.requests.has(s.session_key) && !att.approved.has(s.session_key)).length : null;
+      return ok({
+        month,
+        steps,
+        counts: {
+          pending,
+          not_submitted: notSubmitted,
+          sessions: sessions ? sessions.length : null,
+          under_quota: quota ? quota.filter((q) => q.quota !== null && q.completed < q.quota).length : null,
+          over_quota: quota ? quota.filter((q) => q.over_quota).length : null,
+          no_quota: quota ? quota.filter((q) => q.quota === null && q.status === 'current').length : null,
+          on_hold: owed ? owed.onHold : null,
+          open_absences: owed ? owed.open : null,
+        },
+        unavailable: unavailable.sort(),
+      });
     },
   },
   {

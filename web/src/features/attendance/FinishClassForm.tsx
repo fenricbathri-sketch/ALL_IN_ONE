@@ -7,7 +7,8 @@ import { TopicPicker } from '../../components/classForm/TopicPicker';
 import { StudentName } from '../students/StudentPanel';
 import { ClassTopic, Curriculum, fetchCurriculum, topicPayload } from '../../lib/curriculum';
 import { getSupabase } from '../../lib/supabase';
-import { attendanceApi } from './api';
+import { attendanceApi, NotMarkable } from './api';
+import { useLatest } from '../../lib/useLatest';
 import type { ClassSession } from '../sessions/api';
 import { clock } from '../sessions/api';
 import { todayISO } from '../schedule/shared';
@@ -43,6 +44,9 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
   const [curriculumError, setCurriculumError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** DB-01: students the database says cannot be marked on this class's date (not current, not joined yet, on a break). */
+  const [blocked, setBlocked] = useState<Map<string, NotMarkable>>(new Map());
+  const latest = useLatest();
 
   const loadCurriculum = () => {
     setCurriculumError('');
@@ -60,8 +64,32 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
   }, []);
 
   const everyone = [...roster, ...extra];
+  const everyoneKey = everyone.map((s) => s.id).join(',');
+  const markBlocked = (list: NotMarkable[]) => {
+    setBlocked(new Map(list.map((b) => [b.student_id, b])));
+    if (list.length) setPresent((p) => new Set([...p].filter((id) => !list.some((b) => b.student_id === id))));
+  };
+  // Ask before submitting, so a stale list never leaves a ticked student the database will refuse. The submit still decides:
+  // if this check fails the form stays usable and the submit's answer names anyone refused.
+  useEffect(() => {
+    const ids = everyoneKey ? everyoneKey.split(',') : [];
+    const day = session ? null : date;
+    if (!ids.length || (!session && !/^\d{4}-\d{2}-\d{2}$/.test(day || ''))) return setBlocked(new Map());
+    const mine = latest();
+    attendanceApi
+      .eligibility({ session_id: session?.id || null, date: day || undefined, student_ids: ids })
+      .then((r) => mine() && markBlocked(r.blocked))
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id, date, everyoneKey]);
+  const whyNot = (b: NotMarkable) =>
+    b.reason === 'joined_later'
+      ? `Joined after this class${b.joining_date ? ` (${new Date(`${b.joining_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })})` : ''}`
+      : b.reason === 'on_break'
+        ? 'On a break that day'
+        : 'Not a current student on this day';
   const toggle = (id: string) =>
-    setPresent((p) => {
+    !blocked.has(id) && setPresent((p) => {
       const n = new Set(p);
       if (n.has(id)) n.delete(id);
       else n.add(id);
@@ -95,6 +123,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
       onDone(r.replaced ? 'Updated — your request is still waiting for approval.' : `Submitted for approval (${present.size} student${present.size > 1 ? 's' : ''}).`);
     } catch (e: any) {
       setError(e.message);
+      if (Array.isArray(e?.details?.blocked)) markBlocked(e.details.blocked);
     } finally {
       setBusy(false);
     }
@@ -136,11 +165,17 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
           <h3 className="text-sm font-semibold text-fg mb-2">Who attended?</h3>
           {everyone.length === 0 && <p className="text-sm text-fg-muted mb-2">No students in this class yet — add them below.</p>}
           <ul className="space-y-1">
-            {everyone.map((s) => (
+            {everyone.map((s) => {
+              const no = blocked.get(s.id);
+              return (
               <li key={s.id}>
-                <label className="flex items-center gap-3 rounded-md border border-border px-3 py-2 cursor-pointer hover:bg-surface-muted">
-                  <input type="checkbox" className="w-4 h-4 accent-[var(--cm-primary)]" checked={present.has(s.id)} onChange={() => toggle(s.id)} />
-                  <span className="flex-1 text-sm text-fg"><StudentName id={s.id}>{displayStudentName(s.full_name)}</StudentName></span>
+                <label className={`flex items-center gap-3 rounded-md border border-border px-3 py-2 ${no ? 'opacity-70' : 'cursor-pointer hover:bg-surface-muted'}`}>
+                  <input type="checkbox" className="w-4 h-4 accent-[var(--cm-primary)]" checked={present.has(s.id)} disabled={!!no}
+                    aria-describedby={no ? `fc-no-${s.id}` : undefined} onChange={() => toggle(s.id)} />
+                  <span className="flex-1 text-sm text-fg">
+                    <StudentName id={s.id}>{displayStudentName(s.full_name)}</StudentName>
+                    {no && <span id={`fc-no-${s.id}`} className="block text-xs text-fg-muted">{whyNot(no)} — cannot be marked here; an Admin can record it.</span>}
+                  </span>
                   {s.compensation && (
                     <span title={`Compensation for ${s.compensation.missed_label || 'a missed class'}`} className="text-xs font-semibold rounded-full bg-success-100 text-success-800 px-1.5">C</span>
                   )}
@@ -148,7 +183,8 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
                   {extra.some((x) => x.id === s.id) && <span className="text-xs text-primary-700">added</span>}
                 </label>
               </li>
-            ))}
+              );
+            })}
           </ul>
           <div className="flex gap-2 mt-2">
             <div className="flex-1">

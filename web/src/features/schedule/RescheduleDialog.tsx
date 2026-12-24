@@ -225,7 +225,8 @@ export const RescheduleDialog: React.FC<{ cls: EngineClass; onClose: () => void;
                 )}
               </>
             ) : !opts ? <Spinner label="Looking at every coach's time…" /> : opts.blocked.length > 0 ? (
-              <Alert tone="warning"><p className="font-medium">{short(opts.to_date)} is not possible</p><ul className="text-sm list-disc pl-5">{opts.blocked.map((b, i) => <li key={i}>{b}</li>)}</ul></Alert>
+              <Alert tone="warning"><p className="font-medium">{short(opts.to_date)} is not possible</p><ul className="text-sm list-disc pl-5">{opts.blocked.map((b, i) => <li key={i}>{b}</li>)}</ul>
+                {opts.blocked.every((b) => b.includes('one class a day')) && <p className="text-xs mt-1">To give a second class that day anyway, use Edit on the class: it shows the warning and asks for a reason.</p>}</Alert>
             ) : (
               <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
                 {opts.starts.map((s) => (
@@ -247,6 +248,7 @@ export const RescheduleDialog: React.FC<{ cls: EngineClass; onClose: () => void;
                                 {c.knows_students > 0 && <span className="text-xs text-fg-muted">knows the students</span>}
                               </span>
                               {!c.free && c.reasons.length > 0 && <span className="block text-xs mt-0.5">{c.reasons.join(' ')}</span>}
+                              {(cls.tournament || cls.is_tournament) && usable && c.notes.length > 0 && <span className="block text-xs mt-0.5 text-warning-800">{c.notes.join(' ')}</span>}
                               {c.clash && <span className="block text-xs mt-0.5">Busy with the {c.clash.time_slot} class{c.clash.batch_name ? ` (${levelsInText(c.clash.batch_name)})` : ''}, {c.clash.students} student{c.clash.students === 1 ? '' : 's'}. To add the students to that class, use “Join an existing class”.</span>}
                             </button>
                           </li>

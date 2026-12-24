@@ -77,6 +77,11 @@ test('unused engine paths that gave an Admin too much are refused before the eng
   for (const [method, splat] of [['GET', 'audit-logs'], ['GET', 'master/data'], ['GET', 'events/stream']] as const) {
     await assert.rejects(call(method, splat), refusedWith(404), splat);
   }
+  // the engine's older direct edits skip the rule check of the Day planner's own save (review 2026-12-24)
+  for (const splat of ['manual-edit', 'assign-student', 'create-class-for-student', 'classes'].map((p) => `schedule/SCHED_ACTIVE/${p}`)) {
+    await assert.rejects(call('POST', splat), refusedWith(404), splat);
+  }
+  await assert.rejects(call('DELETE', 'schedule/SCHED_ACTIVE/class/CLS_1'), refusedWith(404));
   // the engine's own "delete student" skipped Student left (moved them to Past behind Clevermate's back)
   await assert.rejects(call('DELETE', 'master/students/CMTEST01'), refusedWith(409));
   // the deleted-records ledger is written by the engine's own deletes, never by hand

@@ -74,6 +74,13 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     if (validationError) bottomErrorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [validationError]);
 
+  // APP-01: a new class gets its id once per opening of the form, so pressing Save again after a lost connection (or a
+  // reply lost after the save) updates the same class and never makes a second one.
+  const newClassId = useRef<string>('');
+  useEffect(() => {
+    if (isOpen && !editingBatch) newClassId.current = crypto.randomUUID();
+  }, [isOpen, editingBatch]);
+
   useEffect(() => {
     if (editingBatch) {
       setClassType(editingBatch.class_type);
@@ -250,7 +257,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
 
     try {
       await onSave({
-        id: editingBatch?.id,
+        id: editingBatch?.id || newClassId.current || undefined,
         work_date: allowDateChange ? classDate : editingBatch ? editingBatch.work_date : workDate,
         start_time: to12Hour(startTime24),
         end_time: to12Hour(endTime24),

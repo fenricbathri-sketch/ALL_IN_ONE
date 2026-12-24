@@ -16,8 +16,10 @@ export const ScheduleCard: React.FC = () => {
   const now = monthOf(todayISO());
   const next = addMonths(now, 1);
   const [rows, setRows] = useState<MonthState[] | null>(null);
+  // APP-04: a failed read keeps what was shown; with nothing shown yet it says so (never "Not built" for both months)
+  const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
-    return scheduling.months(now, next).then(setRows).catch(() => setRows((x) => x || []));
+    return scheduling.months(now, next).then((r) => { setRows(r); setFailed(false); }).catch(() => setFailed(true));
   }, [now, next]);
   useEffect(() => {
     load();
@@ -65,7 +67,9 @@ export const ScheduleCard: React.FC = () => {
   return (
     <Card>
       <CardHeader icon={<CalendarCheck className="w-4 h-4" />} title="Schedule" action={<Link className="text-xs text-primary-700 hover:underline" to="/schedule/attention">Action Center</Link>} />
-      {!rows ? <p className="text-sm text-fg-muted">Loading…</p> : <ul className="divide-y divide-border mb-3">{[now, next].map(line)}</ul>}
+      {!rows ? (failed
+        ? <div className="flex items-center gap-2 text-sm text-fg-muted mb-3"><span>The month plans could not be read just now.</span><Button size="sm" onClick={() => load()}>Try again</Button></div>
+        : <p className="text-sm text-fg-muted">Loading…</p>) : <ul className="divide-y divide-border mb-3">{[now, next].map(line)}</ul>}
       <div className="flex flex-wrap gap-2">
         <Link to={`/schedule/months?month=${next}`}><Button size="sm" icon={<CalendarDays className="w-4 h-4" />}>Month plans</Button></Link>
         <Link to="/messages"><Button size="sm" icon={<MessageSquare className="w-4 h-4" />}>Coach messages</Button></Link>

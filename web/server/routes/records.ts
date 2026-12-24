@@ -35,6 +35,9 @@ async function linkSession(actorId: string, recordId: string | undefined, body: 
   await rpc('records_link_session', { p_actor: actorId, p_record: recordId, p_session: sid });
 }
 
+/** Injectable for server/lib/requiredSetting.test.ts (APP-11). */
+export const requiredSettingDeps = { admin: () => getAdmin() };
+
 export const recordRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -102,8 +105,10 @@ export const recordRoutes: RouteDef[] = [
     page: 'records',
     summary: '"Enable Required Details" state',
     handler: async () => {
-      const { data } = await getAdmin().from('app_settings').select('records_required_enabled').eq('id', 1).maybeSingle();
-      return ok({ required: Boolean(data?.records_required_enabled) });
+      // APP-11: a failed read is "unavailable" (the page shows the error), never "switched off"; no row = off
+      const { data, error } = await requiredSettingDeps.admin().from('app_settings').select('records_required_enabled').eq('id', 1).maybeSingle();
+      if (error) throw new HttpError(503, 'Could not read this setting. Try again.', 'unavailable');
+      return ok({ required: Boolean((data as any)?.records_required_enabled) });
     },
   },
   {

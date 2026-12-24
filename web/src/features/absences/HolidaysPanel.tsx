@@ -176,7 +176,7 @@ const PlanView: React.FC<{ preview: Preview; onApply: () => void; onDiscard: () 
     <div className="space-y-3 border-t border-border pt-3">
       <Alert tone={s.classes ? 'warning' : 'info'}>
         {s.classes
-          ? <>Would cancel <b>{s.classes}</b> classes ({s.students} students). Suggested make-ups for {s.suggested}; {s.no_slot} need a slot by hand or a hold.</>
+          ? <>Would cancel <b>{s.classes}</b> classes ({s.students} students). Suggested make-ups for {s.suggested}; {s.no_slot} need a slot by hand or a hold.{s.nothing_owed ? ` ${s.nothing_owed} only miss an extra tournament, so no make-up is owed.` : ''}</>
           : <>No published or planned class falls on these dates. The holiday is still recorded so the engine never plans a class on them.</>}
       </Alert>
       {classes.length > 0 && (
@@ -191,7 +191,7 @@ const PlanView: React.FC<{ preview: Preview; onApply: () => void; onDiscard: () 
               </div>
               <div className="text-xs text-fg-muted mt-0.5">
                 {c.group_makeup ? <>Make-up: {c.group_makeup.text}</> : c.students.map((st) => (
-                  <span key={st.student_id} className="mr-3"><StudentName code={st.student_id}>{st.student_name}</StudentName>: {st.suggestion ? `${shortDate(st.suggestion.date)} ${clock12(st.suggestion.start_time)} ${displayCoachName(st.suggestion.coach)}` : 'no slot'}</span>
+                  <span key={st.student_id} className="mr-3"><StudentName code={st.student_id}>{st.student_name}</StudentName>: {st.suggestion ? `${shortDate(st.suggestion.date)} ${clock12(st.suggestion.start_time)} ${displayCoachName(st.suggestion.coach)}` : st.nothing_owed ? 'extra tournament, no make-up' : 'no slot'}</span>
                 ))}
               </div>
             </li>

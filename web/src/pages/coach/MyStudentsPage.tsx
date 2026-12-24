@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { displayStudentName } from '../../../shared/names';
 import { Alert, Badge, Card, EmptyState, FilterBar, PageHeader, ProgressBar, SearchInput, Skeleton, Table } from '../../components/ui';
@@ -18,18 +18,25 @@ export const MyStudentsPage: React.FC = () => {
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
+  // APP-03: a new month never shows the month before while it loads, and an answer that comes after a newer request is dropped
+  const shownMonth = useRef('');
   useEffect(() => {
-    if (tick === 0) setRows(null);
+    let live = true;
+    if (tick === 0 || shownMonth.current !== month) setRows(null);
     attendanceApi
       .quota(month)
       .then((r) => {
+        if (!live) return;
+        shownMonth.current = month;
         setRows(r.rows);
         setError('');
       })
       .catch((e) => {
+        if (!live) return;
         setError(e.message);
-        setRows((x) => (didNotArrive(e) && x) || []);
+        setRows((x) => (didNotArrive(e) && shownMonth.current === month && x) || []);
       });
+    return () => { live = false; };
   }, [month, tick]);
   useEffect(() => setTick(0), [month]);
   // Approvals and schedule changes move the quota: follow them without a skeleton flash
@@ -50,9 +57,9 @@ export const MyStudentsPage: React.FC = () => {
           <div className="min-w-40">
             <div className="flex justify-between text-xs mb-1">
               <span>{r.completed}/{r.quota} done</span>
-              <span className={r.over_quota ? 'text-danger-700 font-semibold' : 'text-fg-muted'}>{r.over_quota ? 'over quota' : `${r.remaining} left`}</span>
+              <span className={r.over_quota ? 'text-warning-700 font-semibold' : 'text-fg-muted'}>{r.over_quota ? 'extra classes' : `${r.remaining} left`}</span>
             </div>
-            <ProgressBar value={r.completed} max={r.quota} tone={r.over_quota ? 'danger' : (r.remaining ?? 0) <= 2 ? 'warning' : 'primary'} />
+            <ProgressBar value={r.completed} max={r.quota} tone={r.over_quota || (r.remaining ?? 0) <= 2 ? 'warning' : 'primary'} />
           </div>
         ),
     },
@@ -95,11 +102,11 @@ const MyStudentCharts: React.FC<{ rows: QuotaRow[] }> = ({ rows }) => {
           series={[{ key: 'n', label: 'Students', color: C.accent }]} />
       </ChartCard>
       <ChartCard className="md:col-span-2" title="Quota this month" subtitle={`${withQuota.length} with a quota`} live={['attendance']}
-        table={{ columns: ['Group', 'Students'], rows: [['Classes left', withQuota.length - low - over], ['2 or fewer left', low], ['Over quota', over]] }}>
+        table={{ columns: ['Group', 'Students'], rows: [['Classes left', withQuota.length - low - over], ['2 or fewer left', low], ['Extra classes', over]] }}>
         <SegmentedBar tall ariaLabel="Quota status of my students" parts={[
           { key: 'ok', label: 'Classes left', value: withQuota.length - low - over, color: slot(0) },
           { key: 'low', label: '2 or fewer left', value: low, color: C.warning },
-          { key: 'over', label: 'Over quota', value: over, color: C.critical },
+          { key: 'over', label: 'Extra classes', value: over, color: C.muted },
         ]} />
       </ChartCard>
     </div>

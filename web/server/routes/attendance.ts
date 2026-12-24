@@ -9,22 +9,35 @@
  * public.require_approver() in the database. Approvers may approve their own requests (Q59).
  */
 import { HttpError, ok } from '../core/http';
+import { REAL_DATE, REAL_MONTH } from '../core/dates';
 import type { RouteContext, RouteDef } from '../core/router';
 import { isStaff } from '../core/actor';
-import { getAdmin, rpc } from '../core/supabase';
+import { getAdmin, rpc, rpcAll } from '../core/supabase';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// APP-10: real calendar days and months (server/core/dates.ts), not only the shape
+const MONTH = REAL_MONTH;
+const DATE = REAL_DATE;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
 const uuid = (v: unknown, what = 'id'): string => {
   if (typeof v !== 'string' || !UUID.test(v)) throw new HttpError(400, `Invalid ${what}.`);
   return v;
 };
-const uuidList = (v: unknown, what = 'students'): string[] => {
-  if (!Array.isArray(v) || v.length > 40) throw new HttpError(400, `Give a list of ${what} (max 40).`);
+/** The students of one class. A tournament may have any number of players (class kind, rule 3): 500 only stops a broken request. */
+export const uuidList = (v: unknown, what = 'students', max = 500): string[] => {
+  if (!Array.isArray(v) || v.length > max) throw new HttpError(400, `Give a list of ${what} (max ${max}).`);
   return [...new Set(v.map((x) => uuid(x, 'student id')))];
+};
+/** Who is rejected and why; everyone sent is read (a long list was cut without a word before). */
+export const rejections = (v: unknown): { student_id: string; reason: string }[] => {
+  const list: any[] = Array.isArray(v) ? v : [];
+  if (list.length > 500) throw new HttpError(400, 'Give a list of students (max 500).');
+  return list.map((x) => {
+    const reason = text(x?.reason, 500);
+    if (!reason) throw new HttpError(400, 'Every rejection needs a reason.');
+    return { student_id: uuid(x?.student_id, 'student id'), reason };
+  });
 };
 const text = (v: unknown, max: number): string | null => {
   if (v === undefined || v === null || v === '') return null;
@@ -33,6 +46,14 @@ const text = (v: unknown, max: number): string | null => {
   if (s.length > max) throw new HttpError(400, `Text too long (max ${max} characters).`);
   return s || null;
 };
+/** APP-07: the requests one "approve all that match" may decide: at most 200, said so, never cut silently. */
+export function requestIds(v: unknown): string[] {
+  if (!Array.isArray(v) || v.length === 0) throw new HttpError(400, 'Choose the requests to approve.');
+  const ids = [...new Set(v.map((x) => uuid(x, 'request')))];
+  if (ids.length > 200) throw new HttpError(400, `At most 200 requests at a time (${ids.length} were sent). Nothing was approved.`);
+  return ids;
+}
+
 function manual(v: any): Record<string, string> | null {
   if (!v) return null;
   if (typeof v !== 'object' || !DATE.test(String(v.date || '')) || !TIME.test(String(v.start_time || ''))) {
@@ -56,9 +77,13 @@ const classTarget = (body: any) => {
 };
 
 /** Requests with names, the scheduled roster and the differences the approval inbox highlights. */
-async function listRequests(ctx: RouteContext) {
-  const admin = getAdmin();
+/** Exported with injectable clients for server/lib/attendanceRequests.test.ts (DB-02). */
+export async function listRequests(ctx: RouteContext, deps: { admin?: any; rpc?: typeof rpc } = {}) {
+  const admin = deps.admin || getAdmin();
+  const call = deps.rpc || rpc;
   const status = ctx.query.get('status') || 'pending';
+  const asked = Number(ctx.query.get('limit') || 200);
+  const limit = Number.isInteger(asked) && asked >= 1 && asked <= 500 ? asked : 200;
   if (!['pending', 'approved', 'partially_approved', 'rejected', 'withdrawn', 'all'].includes(status)) throw new HttpError(400, 'Invalid status.');
   const from = ctx.query.get('from');
   const to = ctx.query.get('to');
@@ -66,9 +91,12 @@ async function listRequests(ctx: RouteContext) {
   let q = admin
     .from('attendance_requests')
     .select('id, session_id, session_key, coach_id, class_date, start_time, batch_label, status, submitted_at, reviewed_by, reviewed_at, review_note, class_log_id, coach:profiles!attendance_requests_coach_id_fkey(full_name), attendance_request_students(student_id, decision, reject_reason, students(full_name, level, student_code))')
-    .order('class_date', { ascending: false })
+    // APP-07: the pending inbox is read OLDEST first, so a request is never left out of sight behind newer ones; other lists
+    // newest first. One row more than the limit tells the page that more are waiting (`more`).
+    .order('class_date', { ascending: status === 'pending' })
     .order('start_time')
-    .limit(Math.min(Number(ctx.query.get('limit') || 200), 500));
+    .order('id')
+    .limit(limit + 1);
   if (status !== 'all') q = q.eq('status', status);
   if (from) q = q.gte('class_date', from);
   if (to) q = q.lte('class_date', to);
@@ -80,12 +108,13 @@ async function listRequests(ctx: RouteContext) {
     console.error('[attendance] list', error.message);
     throw new HttpError(500, 'Could not load attendance requests.');
   }
-  const rows = data || [];
+  const more = (data || []).length > limit;
+  const rows = (data || []).slice(0, limit);
   // Owner N2: approving a class beyond the student's monthly quota is accepted, and flagged "over quota" before you approve
   const remainingBy = new Map<string, number | null>();
   for (const month of [...new Set(rows.filter((r: any) => r.status === 'pending').map((r: any) => String(r.class_date).slice(0, 7)))]) {
     try {
-      const q = await rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null });
+      const q = await call<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null });
       (q || []).forEach((x: any) => remainingBy.set(`${month}|${x.student_id}`, x.remaining));
     } catch {
       /* the flag is a hint only */
@@ -93,10 +122,13 @@ async function listRequests(ctx: RouteContext) {
   }
   const sessionIds = [...new Set(rows.map((r: any) => r.session_id).filter(Boolean))];
   const rosters = new Map<string, { coach_id: string | null; class_date: string; students: { id: string; full_name: string }[] }>();
+  // DB-02: a seat given by a compensation request is an explicit extra (owner Q94): approving it brings its own class of
+  // allowance (attendance_quota_rows counts it the same way), so it is never "over quota" before approval either.
+  const extraSeat = new Set<string>();
   if (sessionIds.length) {
     const { data: ss } = await admin
       .from('class_sessions')
-      .select('id, coach_id, class_date, class_session_students(student_id, students(full_name))')
+      .select('id, coach_id, class_date, kind, tournament, class_session_students(student_id, compensation, students(full_name))')
       .in('id', sessionIds);
     for (const s of ss || []) {
       rosters.set((s as any).id, {
@@ -104,6 +136,12 @@ async function listRequests(ctx: RouteContext) {
         class_date: (s as any).class_date,
         students: ((s as any).class_session_students || []).map((x: any) => ({ id: x.student_id, full_name: x.students?.full_name || '' })),
       });
+      // Class kind (Q128): a seat in an extra tournament (no make-up on it) never uses a class of the month either
+      const extraTournament = (s as any).kind === 'tournament' && (s as any).tournament?.extra === true;
+      for (const x of (s as any).class_session_students || []) {
+        const comp = x?.compensation && Object.keys(x.compensation).length ? x.compensation : null;
+        if (comp?.kind === 'request' || (extraTournament && !comp)) extraSeat.add(`${(s as any).id}|${x.student_id}`);
+      }
     }
   }
   // The coach's "note for the admin" is written in the class log of the request (Finish class): approvers read it on
@@ -114,7 +152,7 @@ async function listRequests(ctx: RouteContext) {
     const { data: logs } = await admin.from('batches').select('id, notes').in('id', logIds);
     for (const l of logs || []) if ((l as any).notes?.trim()) notes.set((l as any).id, String((l as any).notes).trim());
   }
-  return rows.map((r: any) => {
+  const requests = rows.map((r: any) => {
     const students = (r.attendance_request_students || []).map((x: any) => ({
       id: x.student_id,
       full_name: x.students?.full_name || '',
@@ -123,7 +161,8 @@ async function listRequests(ctx: RouteContext) {
       reject_reason: x.reject_reason,
       over_quota: (() => {
         const rem = remainingBy.get(`${String(r.class_date).slice(0, 7)}|${x.student_id}`);
-        return r.status === 'pending' && x.decision === 'pending' && rem !== undefined && rem !== null && rem <= 0;
+        return r.status === 'pending' && x.decision === 'pending' && rem !== undefined && rem !== null && rem <= 0
+          && !(r.session_id && extraSeat.has(`${r.session_id}|${x.student_id}`));
       })(),
     }));
     const roster = r.session_id ? rosters.get(r.session_id) : undefined;
@@ -147,6 +186,7 @@ async function listRequests(ctx: RouteContext) {
       roster: roster?.students || null, flags, matches_schedule: matches,
     };
   });
+  return { requests, more };
 }
 
 /** ISO date + n days. */
@@ -188,7 +228,8 @@ export const attendanceRoutes: RouteDef[] = [
       const coaches: Record<string, { held: Set<string>; attended: number; absent: number; not_submitted: Set<string>; scheduled: Set<string> }> = {};
       for (let d = from; d <= to; d = plusDays(d, 4)) {
         const end = plusDays(d, 3) < to ? plusDays(d, 3) : to;
-        const rows = await rpc<any[]>('student_class_statuses', { p_actor: ctx.actor.id, p_from: d, p_to: end, p_student: null, p_coach: null });
+        // APP-06: every row (one call was cut at the API's ~1,000 rows: a busy academy's counts came out short)
+        const rows = await rpcAll<any>('student_class_statuses', { p_actor: ctx.actor.id, p_from: d, p_to: end, p_student: null, p_coach: null }, { key: (r: any) => `${r.session_id}|${r.student_id}` });
         for (const r of rows || []) {
           const day = (byDate[r.class_date] ||= {});
           day[r.status] = (day[r.status] || 0) + 1;
@@ -236,6 +277,25 @@ export const attendanceRoutes: RouteDef[] = [
     },
   },
   {
+    method: 'GET',
+    path: '/api/attendance/eligibility',
+    auth: 'user',
+    summary: 'Coach: who in this class may be marked on its date (same rule as Finish class; reads only)',
+    handler: async (ctx) => {
+      const sid = ctx.query.get('session_id');
+      const session = sid ? uuid(sid, 'class') : null;
+      const date = session ? null : String(ctx.query.get('date') || '');
+      if (!session && !DATE.test(date as string)) throw new HttpError(400, 'Choose a scheduled class or enter the class date (YYYY-MM-DD).');
+      const res = await rpc('attendance_eligibility', {
+        p_actor: ctx.actor.id,
+        p_session_id: session,
+        p_date: date,
+        p_student_ids: uuidList((ctx.query.get('students') || '').split(',').filter(Boolean), 'students', 40),   // (in the address: the app asks in parts)
+      });
+      return ok({ success: true, date: res.date, blocked: Array.isArray(res.blocked) ? res.blocked : [] });
+    },
+  },
+  {
     method: 'POST',
     path: '/api/attendance/requests/:id/withdraw',
     auth: 'user',
@@ -247,7 +307,10 @@ export const attendanceRoutes: RouteDef[] = [
     path: '/api/attendance/requests',
     auth: 'user',
     summary: 'Requests (approvers: all; everyone else: their own) with roster differences',
-    handler: async (ctx) => ok({ requests: await listRequests(ctx) }),
+    handler: async (ctx) => {
+      const { requests, more } = await listRequests(ctx);
+      return ok({ requests, more });
+    },
   },
   {
     method: 'POST',
@@ -256,11 +319,7 @@ export const attendanceRoutes: RouteDef[] = [
     summary: 'Approver: approve / reject (per student) one request (own requests too, Q59)',
     handler: async (ctx) => {
       const approve = Array.isArray(ctx.body?.approve) ? uuidList(ctx.body.approve) : [];
-      const reject = (Array.isArray(ctx.body?.reject) ? ctx.body.reject : []).slice(0, 40).map((x: any) => {
-        const reason = text(x?.reason, 500);
-        if (!reason) throw new HttpError(400, 'Every rejection needs a reason.');
-        return { student_id: uuid(x?.student_id, 'student id'), reason };
-      });
+      const reject = rejections(ctx.body?.reject);
       const res = await rpc('attendance_review', {
         p_actor: ctx.actor.id,
         p_request_id: uuid(ctx.params.id, 'request'),
@@ -277,7 +336,7 @@ export const attendanceRoutes: RouteDef[] = [
     auth: 'approver',
     summary: 'Approver: approve all requests that match the schedule exactly',
     handler: async (ctx) => {
-      const ids = Array.isArray(ctx.body?.ids) ? ctx.body.ids.slice(0, 200).map((x: unknown) => uuid(x, 'request')) : [];
+      const ids = requestIds(ctx.body?.ids);
       return ok({ success: true, ...(await rpc('attendance_approve_matching', { p_actor: ctx.actor.id, p_request_ids: ids })) });
     },
   },

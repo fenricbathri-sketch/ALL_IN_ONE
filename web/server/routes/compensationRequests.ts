@@ -32,6 +32,7 @@ import type { EngineOp } from '../core/changeSets';
 import { queueResync } from '../core/resync';
 import { getAcademyConfig } from '../core/config';
 import { teachesOnSunday } from '../../shared/academyConfig';
+import { academyMinutes } from '../../shared/zone';
 import { academyBatchCode } from '../../shared/academyConfig';
 import {
   CompensationInputError, checkCount, checkMonth, checkPicks, checkTimings, academyToday, liveState, monthLabel,
@@ -75,13 +76,33 @@ async function coachNamesDb(ids: (string | null | undefined)[]) {
   return new Map<string, string>((data || []).map((p: any) => [p.id, p.full_name]));
 }
 async function studentCoachDb(student: string): Promise<{ assigned_coach_id: string | null } | null> {
-  const { data } = await getAdmin().from('students').select('assigned_coach_id').eq('id', student).maybeSingle();
+  const { data, error } = await getAdmin().from('students').select('assigned_coach_id').eq('id', student).maybeSingle();
+  if (error) throw new HttpError(503, 'Could not read this student just now. Try again in a moment.', 'read_failed');   // Phase 6: never "not found"
   return (data as any) || null;
+}
+
+/** Attendance already in for this student in this class (DB-04): an approved record not reversed, or a pending decision of a
+    pending request. A failed read is never "none". */
+async function attendanceInDb(student: string, sessionKey: string): Promise<number> {
+  const admin = getAdmin();
+  const failed = () => new HttpError(503, 'Attendance for that class could not be checked, so nothing was changed. Try again.', 'unavailable');
+  const rec = await admin.from('attendance_records').select('id').eq('student_id', student).eq('session_key', sessionKey).is('reversed_at', null).limit(1);
+  if (rec.error) throw failed();
+  if (rec.data?.length) return rec.data.length;
+  const reqs = await admin.from('attendance_requests').select('id').eq('session_key', sessionKey).eq('status', 'pending').limit(50);
+  if (reqs.error) throw failed();
+  const ids = (reqs.data || []).map((x: any) => x.id);
+  if (!ids.length) return 0;
+  const mine = await admin.from('attendance_request_students').select('request_id').in('request_id', ids).eq('student_id', student).eq('decision', 'pending').limit(1);
+  if (mine.error) throw failed();
+  return mine.data?.length || 0;
 }
 
 /** Everything the handlers reach outside themselves — replaced by fakes in server/lib/compensationRoutes.test.ts. */
 export const compensationDeps = {
   today: () => academyToday(),
+  minutes: () => academyMinutes(),
+  attendanceIn: attendanceInDb,
   loadRequestRow, coachNames: coachNamesDb, studentCoach: studentCoachDb,
   identity, enginePost, rpc, previewChangeSet, applyChangeSet, discardChangeSet, queueResync, getAcademyConfig,
 };
@@ -141,8 +162,21 @@ function activeSlot(r: any, slotId: unknown) {
   const slot = (r.assigned_slots || []).find((s: any) => s.slot_id === id);
   if (!slot) throw new HttpError(404, 'That class is not part of this request.', 'not_found');
   if (slot.status !== 'active') throw new HttpError(409, `That class was already ${slot.status}.`, 'conflict');
-  if (String(slot.date) < deps.today()) throw new HttpError(409, 'That class has already happened; it stays as it was.', 'conflict');
+  const today = deps.today();
+  if (String(slot.date) < today) throw new HttpError(409, 'That class has already happened; it stays as it was.', 'conflict');
+  // DB-04: the engine and the database check the date only, so a class of today is held here from its start (academy time)
+  const start = hhmm(slot.start_time);
+  if (String(slot.date) === today && start && Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5)) <= deps.minutes()) {
+    throw new HttpError(409, 'That class has started; it stays as it was. Attendance corrections go through Approvals.', 'conflict');
+  }
   return slot;
+}
+
+/** DB-04: a class with this student's attendance in (pending or approved) is not taken away or moved. */
+async function noAttendance(r: any, live: any) {
+  if (live?.class_id && (await deps.attendanceIn(r.student_id, String(live.class_id))) > 0) {
+    throw new HttpError(409, 'Attendance is already in for that class (pending or approved); it stays as it was. Use Approvals to correct it.', 'conflict');
+  }
 }
 
 /** Taking the student out of a class: a class they are alone in closes (the coach's hour is free), else they leave it. */
@@ -340,6 +374,7 @@ export const compensationRequestRoutes: RouteDef[] = [
           const slot = activeSlot(r, b.replace_slot_id);
           const live = (await liveClasses(ctx.actor, r, who)).find((c) => c.slot_id === slot.slot_id);
           if (!live) throw new HttpError(409, 'That class is no longer in the schedule (it was changed elsewhere): remove it instead.', 'conflict');
+          await noAttendance(r, live);
           release = [live.class_id];
           replacing = { slot_id: slot.slot_id, date: live.date, start_time: live.start_time, coach: live.coach, class_id: live.class_id };
           p = paramsOf(r, who, 1);
@@ -401,6 +436,7 @@ export const compensationRequestRoutes: RouteDef[] = [
       const who = await deps.identity();
       const code = studentCode(who, r.student_id);
       const live = (await liveClasses(ctx.actor, r, who)).find((c) => c.slot_id === slot.slot_id);
+      await noAttendance(r, live);
       // Gone from the schedule already (changed elsewhere): only the record follows, so the request says what is true
       const ops = live ? [removeOp(live, code, r.scheduling_month, `Compensation class removed (${r.student_name})`)] : [];
       const title = `Compensation: remove ${slot.date} for ${r.student_name}`;
@@ -423,6 +459,7 @@ export const compensationRequestRoutes: RouteDef[] = [
       const code = studentCode(who, r.student_id);
       const live = (await liveClasses(ctx.actor, r, who)).find((c) => c.slot_id === slot.slot_id);
       if (!live) throw new HttpError(409, 'That class is no longer in the schedule (it was changed elsewhere): remove it instead.', 'conflict');
+      await noAttendance(r, live);
       const scan = await engineScan(ctx.actor, paramsOf(r, who, 1), who, { release_class_ids: [live.class_id], include_keys: [key] });
       const s = pick(scan, key, ctx.body?.allow_level_apart === true);
       const slotId = randomUUID();

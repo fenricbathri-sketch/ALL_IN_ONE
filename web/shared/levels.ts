@@ -8,10 +8,20 @@
  * data and in the sentences the engine and the database write, because a name can change.
  * Always built from the level's own number (1–50, docs/features/14 §2.2), never from its place in a list.
  */
-/** "3–6", or "3, 5 and 12" when numbers are missing in between. */
-export function levelSpan(levels: number[]): string {
-  const l = [...levels].sort((a, b) => a - b);
-  if (l.length > 1 && l[l.length - 1] - l[0] === l.length - 1) return `${l[0]}–${l[l.length - 1]}`;
+/**
+ * "3–6", or "3, 5 and 12" when numbers are missing in between. CUST-07: in the Settings order (`order`: the level numbers in the
+ * order to show, e.g. a Settings draft's own order; default the saved order). "a–b" only when the levels are numbers in a row AND
+ * side by side in that order (no other level, in use or removed, between them), so a range never hides a level or runs backwards;
+ * otherwise they are listed in that order. With no order known: by number, as before.
+ */
+export function levelSpan(levels: number[], order?: number[] | null): string {
+  const seq = order && order.length ? order : known.size ? [...known.keys()].sort(compareLevels) : null;
+  const pos = new Map((seq || []).map((n, i) => [n, i] as const));
+  const at = (n: number) => pos.get(n) ?? 1e6 + n;
+  const l = [...new Set(levels)].sort(seq ? (a, b) => at(a) - at(b) : (a, b) => a - b);
+  const inRow = l.length > 1 && l.every((n, i) => i === 0 || n === l[i - 1] + 1);
+  const together = !seq || l.every((n, i) => i === 0 || (pos.has(n) && pos.has(l[i - 1]) && at(n) === at(l[i - 1]) + 1));
+  if (inRow && together) return `${l[0]}–${l[l.length - 1]}`;
   return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l.join('');
 }
 
@@ -102,6 +112,27 @@ export const levelLabel = (n: number | string | null | undefined, name?: string 
 export const levelText = (text: string | null | undefined): string => {
   const m = byName ? /^Level (\d{1,2})$/.exec(text ?? '') : null;
   return m ? levelLabel(m[1]) : text ?? '';
+};
+
+/** CUST-07: rows keyed by a level text, in the Settings order: "Level N" rows by compareLevels, any other text after them as given
+ *  (a name such as "Intermediate 2" keeps the engine's order). Presentation only: the rows themselves are not changed. */
+export function bySettingsOrder<T>(rows: T[], levelOf: (r: T) => string | null | undefined): T[] {
+  const n = (r: T) => {
+    const m = /^Level (\d{1,2})$/.exec(String(levelOf(r) ?? ''));
+    return m ? Number(m[1]) : null;
+  };
+  return [...rows.filter((r) => n(r) !== null).sort((a, b) => compareLevels(n(a)!, n(b)!)), ...rows.filter((r) => n(r) === null)];
+}
+
+/** CUST-06: every way a level is written or shown ("Level 3", "L3", its short code, its name, "(removed)"), for search boxes and
+ *  exported rows, so a search for what the page shows finds it. Only for the exact form "Level N"; any other text is returned as it
+ *  is (a name such as "Intermediate 2" is never read as level 2). The key in the data stays "Level 3". */
+export const levelSearchTerms = (text: string | null | undefined): string => {
+  const t = String(text ?? '');
+  const m = /^Level (\d{1,2})$/.exec(t);
+  if (!m) return t;
+  const l = known.get(Number(m[1]));
+  return [t, `L${m[1]}`, l?.short_code, l?.name, l?.active === false ? 'removed' : null].filter(Boolean).join(' ');
 };
 
 /** A text with levels in it ("POD Level 3 Batch 1", a batch's name): each "Level 3" as levelLabel shows it. Only while names are shown. */

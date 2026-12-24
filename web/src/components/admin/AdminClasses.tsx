@@ -290,7 +290,7 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
           if (!instructorId) throw new Error('Please choose the coach (instructor) for this class.');
           const now = new Date().toISOString();
           await upsertBatch(
-            { ...data, id: generateUuid(), user_id: instructorId, created_at: now, updated_at: now } as Batch,
+            { ...data, id: data.id || generateUuid(), user_id: instructorId, created_at: now, updated_at: now } as Batch,
             instructorId,
             undefined,
             data.topics

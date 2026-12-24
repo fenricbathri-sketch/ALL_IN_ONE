@@ -22,7 +22,7 @@ import { CoachRulesCard, QuotaCard, TimetableCard } from '../features/settings/a
 import { TournamentsCard } from '../features/settings/academySetup/TournamentsCard';
 import { setUpLater } from '../features/setup/SetupFirst';
 import { useAuth } from '../app/AuthContext';
-import { cleanIdStart, suggestIdStart } from '../../shared/studentIds';
+import { cleanIdStart, sampleIdText, suggestIdStart } from '../../shared/studentIds';
 
 type Step = 'template' | 'levels' | 'types' | 'hours' | 'coaches' | 'classes' | 'tournaments' | 'finish';
 const STEPS: [Step, string][] = [['template', 'Template'], ['levels', 'Levels'], ['types', 'Batch types'], ['hours', 'Opening hours'], ['coaches', 'Coach rules'],
@@ -161,7 +161,7 @@ const Wizard: React.FC = () => {
         <Card>
           <CardHeader title="Student IDs" subtitle="The letters every new student ID starts with, before the batch type. Taken from the academy's name; you can change it later in Settings." />
           <Field label="ID start" htmlFor="setup-id-start" className="w-48" error={errors.student_id_start || (idStartNow && !cleanIdStart(idStartNow) ? 'Use 1 to 8 letters (A–Z) or digits.' : null)}
-            hint={cleanIdStart(idStartNow) ? `For example ${cleanIdStart(idStartNow)}${draft!.batch_types.find((b) => b.active !== false)?.code ?? ''}3001` : 'Empty keeps the start the academy has now.'}>
+            hint={cleanIdStart(idStartNow) ? sampleIdText(idStartNow, draft!.batch_types, draft!.levels) : 'Empty keeps the start the academy has now.'}>
             <Input id="setup-id-start" value={idStartNow} maxLength={8} placeholder="Enter letters, e.g. AB" onChange={(e) => setIdStart(e.target.value.toUpperCase())} />
           </Field>
         </Card>

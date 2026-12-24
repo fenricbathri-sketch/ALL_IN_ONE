@@ -56,6 +56,9 @@ async function checkPhoto(fields: Record<string, unknown>) {
   if (typeof p === 'string' && p && !(await photoExists(p))) throw new HttpError(400, 'The photo upload did not finish. Try again.');
 }
 
+/** Injectable for server/lib/requiredSetting.test.ts (APP-11). */
+export const requiredSettingDeps = { admin: () => getAdmin() };
+
 export const contactRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -154,8 +157,10 @@ export const contactRoutes: RouteDef[] = [
     page: 'contacts',
     summary: '"Enable Required Details" toggle state',
     handler: async () => {
-      const { data } = await getAdmin().from('app_settings').select('contacts_required_enabled').eq('id', 1).maybeSingle();
-      return ok({ required: Boolean(data?.contacts_required_enabled) });
+      // APP-11: a failed read is "unavailable" (the page shows the error), never "switched off"; no row = off
+      const { data, error } = await requiredSettingDeps.admin().from('app_settings').select('contacts_required_enabled').eq('id', 1).maybeSingle();
+      if (error) throw new HttpError(503, 'Could not read this setting. Try again.', 'unavailable');
+      return ok({ required: Boolean((data as any)?.contacts_required_enabled) });
     },
   },
   {

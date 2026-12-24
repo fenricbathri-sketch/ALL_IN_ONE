@@ -28,20 +28,31 @@ export const DirectEntry: React.FC = () => {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
+  // Phase 6: a list that could not be read says so (with Try again), never an empty "no classes" / "no students"
+  const [listsError, setListsError] = useState(false);
+  const [sessionsError, setSessionsError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const sb = getSupabase()!;
-    sb.from('students').select('id, full_name, level').eq('status', 'current').order('full_name').then(({ data }) => setStudents((data || []) as any));
-    sb.rpc('student_coach_directory').then(({ data }) => setCoaches(((data || []) as CoachDirectoryEntry[]).filter((c) => c.active)));
-  }, []);
+    setListsError(false);
+    sb.from('students').select('id, full_name, level').eq('status', 'current').order('full_name')
+      .then(({ data, error }) => (error ? setListsError(true) : setStudents((data || []) as any)), () => setListsError(true));
+    sb.rpc('student_coach_directory')
+      .then(({ data, error }) => (error ? setListsError(true) : setCoaches(((data || []) as CoachDirectoryEntry[]).filter((c) => c.active))), () => setListsError(true));
+  }, [retry]);
   useEffect(() => {
+    let live = true;   // a late answer for another date never fills this one
     setSessionId('');
     setSelected(new Set());
+    setSessions([]);
+    setSessionsError('');
     sessionsApi
       .all({ date })
-      .then((r) => setSessions(r.sessions))
-      .catch(() => setSessions([]));
-  }, [date]);
+      .then((r) => { if (live) setSessions(r.sessions); })
+      .catch((e) => { if (live) setSessionsError(`The classes of ${date} could not be read (${(e as Error).message}).`); });
+    return () => { live = false; };
+  }, [date, retry]);
 
   const session = sessions.find((s) => s.id === sessionId) || null;
   useEffect(() => {
@@ -143,6 +154,12 @@ export const DirectEntry: React.FC = () => {
         <Field label="Note" htmlFor="de-note">
           <Textarea id="de-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this is recorded directly (optional)" />
         </Field>
+        {(sessionsError || listsError) && (
+          <Alert tone="warning">
+            {sessionsError || 'The students or coaches could not be read just now, so the lists may be incomplete.'}
+            <Button size="sm" variant="ghost" className="ml-2" onClick={() => setRetry((n) => n + 1)}>Try again</Button>
+          </Alert>
+        )}
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <Button variant="primary" icon={<CheckCircle2 className="w-4 h-4" />} loading={busy} onClick={submit}>
           Record attendance ({selected.size})

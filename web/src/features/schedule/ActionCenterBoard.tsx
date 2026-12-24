@@ -20,6 +20,7 @@ import { CardFulfillment } from '../../components/charts';
 import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
 import { ActionBoard, BoardCard, BoardLever, ClassSuggestion, DayReasons, awayNote, engine, FixView } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
+import { giveToCoach } from './changes';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
@@ -252,7 +253,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
       const res: any = await engine.acceptBatchIdea({ month, day: f.day, time_slot: f.time_slot, coach: f.coach, level: f.level, batch_type: f.batch_type, student_ids: f.student_ids, item_id: c.id, title: c.title });
       toast.show(batchCreatedText(res), { tone: 'success', onUndo: undoDone(res.done_id) });
     } else {
-      const res: any = await engine.reassignBatchCoach({ batch_name: f.batch_name, old_coach_name: f.old_coach, new_coach_name: f.coach, month, day: undefined });
+      const res: any = await engine.reassignBatchCoach(giveToCoach(f, month));
       toast.show(`Class given to ${f.coach}.${awayNote(res)}`, { tone: 'success' });
     }
     setConfirm(null);
@@ -291,9 +292,18 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                 </div>
                 {c.kind === 'missing' && c.day_reasons?.headline && <DayReasonsBox reasons={c.day_reasons} />}
                 {c.kind === 'missing' && c.suggestions_pending && <Spinner label="Working out suggestions…" />}
+                {c.kind === 'missing' && c.suggestions_failed && (
+                  <Alert tone="warning">
+                    <span className="mr-2 text-sm">Suggestions for this student could not be worked out just now. This is not “no class fits”; the plan is unchanged.</span>
+                    <Button size="sm" onClick={() => { void engine.board(month, true).then(() => reload()).catch(() => reload()); }}>Try again</Button>
+                  </Alert>
+                )}
+                {c.kind === 'missing' && c.suggestions_missing === 'no_planning_record' && (
+                  <p className="text-sm text-fg-muted">No suggestions yet: the engine has no planning record for this student. Save the student again in Students, then refresh.</p>
+                )}
                 {c.kind === 'missing' && c.recommended && <FixBox fix={c.recommended} recommended busy={busy} onOpen={() => setTarget({ card: c, fix: c.recommended! })} />}
                 {c.kind === 'missing' && !c.recommended && c.computing && <Spinner label="Working out the best fix…" />}
-                {c.kind === 'missing' && !c.recommended && !c.computing && !c.day_reasons?.headline && (
+                {c.kind === 'missing' && !c.recommended && !c.computing && !c.day_reasons?.headline && !c.suggestions_failed && !c.suggestions_missing && (
                   <Alert tone="warning">
                     <p className="text-sm font-medium">No class fits the rules as things are.</p>
                     {(c.reasons || []).length > 0 && <ul className="list-disc pl-5 text-sm mt-1">{c.reasons!.map((r, i) => <li key={i}>{r}</li>)}</ul>}

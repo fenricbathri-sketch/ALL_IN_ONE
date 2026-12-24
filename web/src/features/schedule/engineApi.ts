@@ -128,6 +128,9 @@ export interface EffectiveSchedule {
   [k: string]: any;
 }
 
+/** A coach who is free for a tournament, with their classes of the month (docs/features/15 §7). */
+export interface FreeCoach { coach: string; classes: number }
+
 // ── Schedule / outputs ──
 export const engine = {
   health: () => get('/health'),
@@ -139,13 +142,9 @@ export const engine = {
   output: (scheduleId: string, n: 1 | 2 | 3 | 5, month: string) => get(`/schedule/${encodeURIComponent(scheduleId)}/output${n}${q({ month })}`),
   setStatus: (scheduleId: string, status: string) => post(`/schedule/${encodeURIComponent(scheduleId)}/status`, { status }),
   validateOverride: (scheduleId: string, data: unknown) => check(`/schedule/${encodeURIComponent(scheduleId)}/validate-override`, data),
-  manualEdit: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/manual-edit`, data),
-  assignStudent: (scheduleId: string, student_id: string, class_id: string) => post(`/schedule/${encodeURIComponent(scheduleId)}/assign-student`, { student_id, class_id }),
-  createClassForStudent: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/create-class-for-student`, data),
-  deleteClass: (scheduleId: string, classId: string) => del(`/schedule/${encodeURIComponent(scheduleId)}/class/${encodeURIComponent(classId)}`),
-  createClass: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/classes`, data),
   validate: (scheduleId: string, month: string) => get(`/schedule/${encodeURIComponent(scheduleId)}/validate${q({ month })}`),
   coachWhatsApp: (scheduleId: string, coach: string, month: string) => get<{ message?: string; text?: string; whatsapp?: string }>(`/schedule/${encodeURIComponent(scheduleId)}/coach/${encodeURIComponent(coach)}/whatsapp${q({ month })}`),
+  tournamentCoaches: (ask: { date: string; start_time: string; duration_minutes?: number; levels?: string; class_id?: string }) => get<{ coaches: FreeCoach[] }>(`/tournaments/coaches${q(ask)}`),
   reassignBatchCoach: (data: unknown) => post('/schedule/reassign-batch-coach', data),
 
   // ── Exceptions (ⓒ overlay) ──
@@ -219,7 +218,7 @@ export const engine = {
   engineAudit: (month?: string | null, limit = 100) => get(`/audit-logs${q({ month, limit })}`),
 
   // ── Action Center v2 (Group H, H6): the board; read-only, never from the shared cache (it follows the background solve) ──
-  board: (month: string) => get<ActionBoard>(`/v2/action-center${q({ month })}`),
+  board: (month: string, retrySuggestions = false) => get<ActionBoard>(`/v2/action-center${q({ month, ...(retrySuggestions ? { retry_suggestions: 'true' } : {}) })}`),
 
   // ── Action Center ──
   actionCenter: (month: string, compute = false) => (compute ? get : getShared)(`/action-center${q({ month, compute: compute ? 1 : 0 })}`),
@@ -261,7 +260,9 @@ export interface BuildSummary {
   classes_merged?: number;
   /** Earlier changes set aside because they clashed with the new plan (a second class that day, or no class left to change). Only there when more than 0. */
   changes_set_aside?: number;
-  /** Earlier changes that clash with the new plan but were left for the admin (tournament, make-up, shared class). Only there when more than 0. */
+  /** SCH-09: "failed" = the check for earlier changes that clash with the new plan could not run (the plan is saved): never 0. */
+  clash_check?: 'failed';
+  /** Earlier changes that clash with the new plan but were left for the admin (tournament, make-up, shared class, class moved or edited later). Only there when more than 0. */
   changes_left?: number;
   /** Active coaches without levels or working hours (the engine's names): no build can give them a new class. Only there when there are some. */
   coaches_not_set_up?: string[];
@@ -291,6 +292,9 @@ export const scheduling = {
   build: (month: string, mode?: 'straight' | 'mixed') => apiFetch<BuildResponse>('/api/schedule/build', { method: 'POST', body: { month, ...(mode ? { mode } : {}) } }),
   buildStatus: (taskId: string, month: string, mode?: string | null) =>
     apiFetch<BuildResponse>(`/api/schedule/build/${encodeURIComponent(taskId)}?month=${month}${mode ? `&mode=${mode}` : ''}`),
+  /** SCH-09: run the clash check again for a draft month whose build could not run it. */
+  recheckClashes: (month: string) =>
+    apiFetch<{ checked: boolean; already?: boolean; changes_set_aside?: number; changes_left?: number }>(`/api/schedule/months/${encodeURIComponent(month)}/clash-check`, { method: 'POST', body: {} }),
   unlock: (month: string) => apiFetch<{ month: string; state: string }>('/api/schedule/unlock', { method: 'POST', body: { month } }),
   coachLinks: () => apiFetch<{ links: { coach_name: string; profile_id: string | null; profile_name: string | null; active: boolean }[] }>('/api/schedule/coach-links'),
   linkCoach: (coach_name: string, profile_id: string | null) => apiFetch('/api/schedule/coach-links', { method: 'PUT', body: { coach_name, profile_id } }),
@@ -366,6 +370,10 @@ export interface BoardCard {
   recommended: FixView | null; alternatives: FixView[]; levers: BoardLever[]; can_resolve?: boolean; issue_ids?: string[];
   fix?: any; messages?: string[]; group?: string;
   suggestions?: ClassSuggestion[]; day_reasons?: DayReasons | null; suggestions_pending?: boolean;
+  /** SCH-07: the suggestions could not be worked out (a calculation problem, tried at most twice): never "no class fits". */
+  suggestions_failed?: boolean;
+  /** SCH-07: no suggestions because the student has no planning record in the engine yet. */
+  suggestions_missing?: 'no_planning_record';
   /** What the card says, for its tick box (Ticks.tsx); absent on an engine from before it. */
   tick?: { key: string; facts: string; parts: string[] };
 }
@@ -385,8 +393,8 @@ export interface ActionBoard {
   ticked?: { key: string; title: string; note: string; at: string | null }[];
 }
 
-/** After "Give the class to …": the classes that stay on their card because the new coach is away on those days. */
-export const awayNote = (res: { away_classes_count?: number } | null | undefined): string => {
-  const n = res?.away_classes_count || 0;
-  return n ? ` ${n} ${n === 1 ? 'class stays' : 'classes stay'} on the list: this coach is away then.` : '';
+/** After "Give the class to …": the classes that stay on their card because the new coach is away, or already teaches at that time. */
+export const awayNote = (res: { away_classes_count?: number; busy_classes_count?: number } | null | undefined): string => {
+  const stay = (n: number, why: string) => (n ? ` ${n} ${n === 1 ? 'class stays' : 'classes stay'} on the list: ${why}.` : '');
+  return stay(res?.away_classes_count || 0, 'this coach is away then') + stay(res?.busy_classes_count || 0, 'this coach already has a class then');
 };

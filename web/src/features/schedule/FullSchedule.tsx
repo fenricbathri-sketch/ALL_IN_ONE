@@ -34,7 +34,8 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
   const [view, setView] = useUrlState('view', 'matrix');
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [pending, setPending] = useState<{ steps: Proposal[]; message: React.ReactNode } | null>(null);
-  const [validation, setValidation] = useState<{ ok: boolean; text: string; items?: string[]; historical?: string[] } | null>(null);
+  const [checked, setValidation] = useState<{ month: string; ok: boolean; text: string; items?: string[]; historical?: string[]; information?: string[] } | null>(null);
+  const validation = checked?.month === month ? checked : null;       // (never last month's answer above this month's classes)
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [dragged, setDragged] = useState<EngineClass | null>(null);
   useLiveVersion(reload);
@@ -44,14 +45,17 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
       const r: any = await engine.validate(scheduleId, month);
       // M4.04: "Valid (0 violations)" / "N violations", plus "· K historical" (problems in classes kept unchanged from the
       // protected schedule: reported, never blocking)
-      const items: string[] = (r?.violations || []).map((v: any) => (typeof v === 'string' ? v : v?.message || JSON.stringify(v)));
-      const historical: string[] = (r?.historical || []).map((v: any) => (typeof v === 'string' ? v : v?.message || JSON.stringify(v)));
+      const words = (list: any): string[] => (list || []).map((v: any) => (typeof v === 'string' ? v : v?.message || JSON.stringify(v)));
+      const items = words(r?.violations);
+      const historical = words(r?.historical);
+      // A tournament's exception an admin saved with a reason: only for that day, nothing to repair (owner 2026-12-24, docs/features/15 §7)
+      const information = words(r?.information);
       const n = r?.violations_count ?? items.length;
       const hist = r?.historical_count ?? historical.length;
       const ok = r?.is_valid ?? n === 0;
-      setValidation({ ok, text: `${ok ? 'Valid (0 violations)' : `${n} violation${n === 1 ? '' : 's'}`}${hist ? ` · ${hist} historical` : ''}`, items, historical });
+      setValidation({ month, ok, text: `${ok ? 'Valid (0 violations)' : `${n} violation${n === 1 ? '' : 's'}`}${hist ? ` · ${hist} historical` : ''}${information.length ? ` · ${information.length} for information` : ''}`, items, historical, information });
     } catch (e: any) {
-      setValidation({ ok: false, text: e.message });
+      setValidation({ month, ok: false, text: e.message });
     }
   };
 
@@ -108,6 +112,11 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
               <Alert tone={validation.ok ? 'success' : 'warning'} className="mb-2">
                 <div className="font-medium">{validation.text}</div>
                 {!!validation.items?.length && <ul className="list-disc ml-5 mt-1 text-sm max-h-48 overflow-y-auto">{validation.items.slice(0, 100).map((v, i) => <li key={i}>{v}</li>)}</ul>}
+                {!!validation.information?.length && (
+                  <details className="mt-1 text-sm"><summary className="cursor-pointer">{validation.information.length} for information: a tournament's exception for one day, saved with a reason. Nothing to repair</summary>
+                    <ul className="list-disc ml-5 mt-1 max-h-40 overflow-y-auto">{validation.information.slice(0, 100).map((v, i) => <li key={i}>{v}</li>)}</ul>
+                  </details>
+                )}
                 {!!validation.historical?.length && (
                   <details className="mt-1 text-sm"><summary className="cursor-pointer">{validation.historical.length} in classes kept from the protected schedule — reported, they do not block</summary>
                     <ul className="list-disc ml-5 mt-1 max-h-40 overflow-y-auto">{validation.historical.slice(0, 100).map((v, i) => <li key={i}>{v}</li>)}</ul>
@@ -145,8 +154,8 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
                 {rows.length > 600 && <p className="p-2 text-xs text-fg-muted">Showing the first 600 — narrow the filters to see the rest.</p>}
               </div>
             )}
-            {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={(t) => (setEditing(null), setMsg({ tone: 'success', text: t }), reload())} />}
-            {pending && <ChangeDialog title="Move class" message={pending.message} steps={pending.steps} reason="Class moved on the board" onClose={() => setPending(null)} onDone={(t) => (setPending(null), setMsg({ tone: 'success', text: t }), reload())} />}
+            {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={(t) => (setEditing(null), setValidation(null), setMsg({ tone: 'success', text: t }), reload())} />}
+            {pending && <ChangeDialog title="Move class" message={pending.message} steps={pending.steps} reason="Class moved on the board" onClose={() => setPending(null)} onDone={(t) => (setPending(null), setValidation(null), setMsg({ tone: 'success', text: t }), reload())} />}
           </>
         );
       }}

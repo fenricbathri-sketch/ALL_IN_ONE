@@ -58,12 +58,15 @@ const Inbox: React.FC = () => {
   const [rejectSel, setRejectSel] = useState<Record<string, Record<string, string>>>({});
   // per request: the approver's note to the coach (optional; the coach reads it on My requests)
   const [replyNote, setReplyNote] = useState<Record<string, string>>({});
+  /** APP-07: more pending requests than one page: the oldest are shown; the rest appear as these are reviewed. */
+  const [more, setMore] = useState(false);
 
   const load = useCallback(() => {
     return attendanceApi
       .requests({ status: 'pending' })
       .then((r) => {
         setLoadError('');
+        setMore(Boolean(r.more));
         setRows(r.requests.sort((a, b) => (a.class_date === b.class_date ? a.start_time.localeCompare(b.start_time) : a.class_date.localeCompare(b.class_date))));
       })
       .catch((e) => {
@@ -162,8 +165,13 @@ const Inbox: React.FC = () => {
             }
           }}
         >
-          Approve all that match the schedule ({matching.length})
+          Approve all that match the schedule ({matching.length}{more ? ' shown' : ''})
         </Button>
+        {more && (
+          <span className="text-xs text-fg-muted" role="status">
+            More requests are waiting: the oldest {rows?.length ?? 0} are shown; newer ones appear as these are reviewed.
+          </span>
+        )}
         <span className="text-xs text-fg-muted inline-flex items-center gap-1">
           <Keyboard className="w-3.5 h-3.5" /> J / K move · A approve · R reject
         </span>
@@ -234,7 +242,7 @@ const Inbox: React.FC = () => {
                                   <span className={cx('text-fg', rejected && 'line-through text-fg-muted')}><StudentName id={s.id}>{displayStudentName(s.full_name)}</StudentName></span>
                                 </label>
                                 {isExtra && <Badge tone="warning">not on the schedule</Badge>}
-                                {s.over_quota && <Badge tone="danger" title="This student has already used the month's quota. Approving is allowed; the class is counted as over quota.">over quota</Badge>}
+                                {s.over_quota && <Badge tone="warning" title="This student already has all the month's classes. Approving is allowed: it counts as an extra class (make-up or extra given by an admin).">extra class</Badge>}
                                 {rejected && (
                                   <Input
                                     className="max-w-xs h-8 py-1"

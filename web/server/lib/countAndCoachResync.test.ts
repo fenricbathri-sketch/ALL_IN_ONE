@@ -48,3 +48,19 @@ test('a coach who stops or starts teaching queues the months; another change of 
   await assert.rejects(followCoach(ID, async () => { throw new Error('refused'); }));
   assert.deepEqual(queued, []);
 });
+
+test('Phase 6 (APP-11 list): a failed read of "teaches" never passes for "does not teach"', async () => {
+  const { HttpError } = await import('../core/http');
+  let changed = 0;
+  // before the change: the read fails → the change is not made (nothing to follow)
+  accountDeps.teaches = async () => { throw new HttpError(503, 'Could not read', 'read_failed'); };
+  await assert.rejects(followCoach(ID, async () => { changed++; return ok({ success: true }); }), (e: any) => e.status === 503);
+  assert.equal(changed, 0);
+  assert.deepEqual(queued, []);
+  // after the change: the change is made, the read fails → the months are re-synced to be safe (the worker reads the truth)
+  const answers: (boolean | Error)[] = [true, new Error('down')];
+  accountDeps.teaches = async () => { const a = answers.shift()!; if (a instanceof Error) throw a; return a; };
+  const r = await followCoach(ID, async () => ok({ success: true }));
+  assert.equal((r as any).body?.success ?? true, true);
+  assert.equal(queued.length, 1);
+});

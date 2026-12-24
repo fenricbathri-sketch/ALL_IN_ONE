@@ -3,6 +3,7 @@
  * Everything goes through web/server; the engine is never called from the browser.
  */
 import { apiFetch } from '../../lib/api';
+import type { Violation } from '../schedule/shared';
 
 export type CaseStatus = 'open' | 'on_hold' | 'rescheduled' | 'cancelled' | 'auto_closed' | 'undone';
 
@@ -103,7 +104,7 @@ export interface HolidayPlanClass {
   student_level: string | null;
   batch_type: string | null;
   is_tournament: boolean;
-  students: { student_id: string; student_name: string; suggestion: MakeupOption | null; alternatives: MakeupOption[]; reasons: string[] }[];
+  students: { student_id: string; student_name: string; suggestion: MakeupOption | null; alternatives: MakeupOption[]; reasons: string[]; nothing_owed?: boolean }[];
   group_makeup: MakeupOption | null;
 }
 
@@ -136,8 +137,8 @@ export interface TournamentPlanRow {
   student_name: string;
   student_level?: string;
   batch_type?: string;
-  replaces?: { class_id: string; date: string; time_slot: string; coach: string; batch_name: string | null; size?: number; compensation?: any } | null;
-  at_quota?: boolean;
+  /** Class kind (2026-12-23): the regular class the student keeps that day (the tournament is extra) */
+  keeps?: { class_id: string; date: string; time_slot: string; coach: string; batch_name: string | null } | null;
   default?: boolean;
   why?: string;
 }
@@ -177,8 +178,9 @@ export const absences = {
   reopen: (ids: string[]) => post<{ reopened: number }>('/api/absences/reopen', { ids }),
   options: (id: string, allow_next_month: boolean) =>
     post<{ options: MakeupOption[]; tournaments: MakeupOption[]; reasons: string[]; months: string[]; case: AbsenceCase }>(`/api/absences/${id}/options`, { allow_next_month }),
-  previewReschedule: (items: { case_id: string; option: MakeupOption }[]) =>
-    post<{ change_set_id: string; title: string; classes: number; students: number; changes: any[] }>('/api/absences/reschedule/preview', { items }),
+  /** One case may go against a rule with the admin's reason; without one (or when no reason helps) `change_set_id` is null and the rules come back. */
+  previewReschedule: (items: { case_id: string; option: MakeupOption; reason?: string }[]) =>
+    post<{ change_set_id: string | null; needs_reason?: boolean; blocked?: boolean; violations?: Violation[]; title: string; classes: number; students: number; changes: any[] }>('/api/absences/reschedule/preview', { items }),
   statuses: (from: string, to: string, opts: { student?: string; coach?: string } = {}) =>
     apiFetch<{ statuses: ClassStatus[] }>(`/api/class-statuses?${new URLSearchParams({ from, to, ...(opts.student ? { student: opts.student } : {}), ...(opts.coach ? { coach: opts.coach } : {}) })}`),
 };
@@ -193,7 +195,7 @@ export const changeSets = {
 export const holidays = {
   list: () => apiFetch<{ holidays: Holiday[] }>('/api/holidays'),
   preview: (b: { name: string; dates?: string[]; from?: string; to?: string; scope: 'academy' | 'coaches'; coach_ids: string[] }) =>
-    post<{ change_set_id: string; holiday_id: string; name: string; dates: string[]; plan: { classes: HolidayPlanClass[]; summary: { classes: number; students: number; suggested: number; no_slot: number } } }>('/api/holidays/preview', b),
+    post<{ change_set_id: string; holiday_id: string; name: string; dates: string[]; plan: { classes: HolidayPlanClass[]; summary: { classes: number; students: number; suggested: number; no_slot: number; nothing_owed?: number } } }>('/api/holidays/preview', b),
   compensatePreview: (holidayId: string, case_ids?: string[]) =>
     post<{ change_set_id: string; title: string; students: number; classes: number; without_suggestion: number }>(`/api/holidays/${holidayId}/compensate/preview`, { case_ids }),
 };

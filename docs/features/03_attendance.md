@@ -34,7 +34,8 @@ attendance_audit(id bigint identity, at timestamptz, actor_id, actor_role, actio
 - Over-quota: approving beyond quota is **allowed but flagged** (remaining shows −1, "over quota" badge) — never silently block a class that really happened. (See OPEN_QUESTIONS.)
 
 ### Functions (SECURITY DEFINER, one transaction each, each writes `attendance_audit`)
-- `attendance_submit(session_id | manual class fields, student_ids[], class_log fields)` — coach must own the session (or be the logged-in coach for manual); students must be current; one open request per coach+session (resubmitting replaces a still-pending one; refused once reviewed).
+- `attendance_submit(session_id | manual class fields, student_ids[], class_log fields)` — coach must own the session (or be the logged-in coach for manual); students must be current; one open request per coach+session
+  - **Who may be marked goes by the class date** (owner 2026-12-21; DB-01 2026-12-23, migration `20261231248000`): `attendance_not_markable` is the one rule: a current student, or one on this class's own list who left or was deleted after it; joined by the class date (owner R1, also a table trigger); not on a break that day. The refusal names everyone and why (a past student the coach never saw stays a count) and returns `details.blocked`. `attendance_eligibility` / `POST /api/attendance/eligibility` gives the same answer without writing: Finish class asks when it opens and when the date or students change, greys out who cannot be marked and says why. Admin direct entry and corrections are not limited by it. `absence_detect` never opens an absence for a listed student who had not joined by the class date. (resubmitting replaces a still-pending one; refused once reviewed).
 - `attendance_review(request_id, approvals[], rejections[{student_id, reason}])` — staff only; `SELECT … FOR UPDATE` on the request; refuses if not pending (second click / second admin gets "already reviewed by X"); inserts `attendance_records` with `ON CONFLICT DO NOTHING` on the partial unique index and reports students already counted.
 - `attendance_direct(student_ids[], class_date, session_id | manual fields, note)` — staff only; same insert path.
 - `attendance_reverse(record_id, reason)` / `attendance_correct(...)` — staff only; marks reversed (never deletes), restoring quota automatically; reason required.
@@ -52,3 +53,6 @@ attendance_audit(id bigint identity, at timestamptz, actor_id, actor_role, actio
 - [ ] Reverse → remaining +1; record kept with status reversed; audit row has prev/new status + reason.
 - [ ] Coach calling review/direct/reverse → 403; coach can't see other coaches' requests.
 - [ ] Every action above produces exactly one audit row per affected student; audit rows can't be updated or deleted by any app role.
+
+- **Direct entry (Phase 6, NEW-03).** If the students, the coaches or the date's classes cannot be read, the form says so with
+  Try again, instead of showing empty lists. An answer for a date that is no longer picked is dropped.

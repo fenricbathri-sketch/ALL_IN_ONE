@@ -5,6 +5,7 @@ import { getSupabase } from '../lib/supabase';
 import { ApiError, fetchMyProfile, apiFetch } from '../lib/api';
 import { fetchMyCoachProfile } from '../lib/coaches';
 import { clearLocalCachedBatches } from '../lib/storage';
+import { switchCacheOwner } from '../lib/cacheOwner';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { invalidateShared } from '../lib/sharedCache';
 import { resetNavCounts } from './useNavCounts';
@@ -60,11 +61,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCheckingSession(false);
       return;
     }
+    // SEC-01 / SEC-03: the account signed in now owns the offline copy; another account or none removes the copy of the one before
+    const own = (id: string | null) => switchCacheOwner(id, clearLocalCachedBatches);
     supabase.auth.getSession().then(({ data }) => {
+      own(data.session?.user.id ?? null);
       setAuthUserId(data.session?.user.id ?? null);
       setCheckingSession(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      own(session?.user.id ?? null);
       setAuthUserId(session?.user.id ?? null);
     });
     return () => listener.subscription.unsubscribe();

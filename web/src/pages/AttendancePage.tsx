@@ -99,7 +99,7 @@ export const AttendancePage: React.FC = () => {
       header: 'Remaining',
       align: 'right',
       sortValue: (r) => r.remaining ?? 999,
-      render: (r) => (r.remaining === null ? '—' : <span className={`tabular-nums font-semibold ${r.over_quota || r.remaining <= 0 ? 'text-danger-700' : r.remaining <= 2 ? 'text-warning-700' : ''}`}>{r.remaining}{r.over_quota && ' · over quota'}</span>),
+      render: (r) => (r.remaining === null ? '—' : <span className={`tabular-nums font-semibold ${r.over_quota ? 'text-warning-700' : r.remaining <= 0 ? 'text-danger-700' : r.remaining <= 2 ? 'text-warning-700' : ''}`}>{r.remaining}{r.over_quota && ' · extra classes'}</span>),
     },
     { key: 'pending', header: 'Pending', align: 'right', sortValue: (r) => r.pending, render: (r) => (r.pending ? <Badge tone="warning">{r.pending}</Badge> : <span className="text-fg-subtle">0</span>) },
     {
@@ -109,7 +109,7 @@ export const AttendancePage: React.FC = () => {
       render: (r) =>
         r.percent === null ? '—' : (
           <div className="flex items-center gap-2 min-w-28">
-            <ProgressBar value={r.completed} max={r.quota || 1} tone={r.over_quota ? 'danger' : 'primary'} />
+            <ProgressBar value={r.completed} max={r.quota || 1} tone={r.over_quota ? 'warning' : 'primary'} />
             <span className="text-xs tabular-nums w-9 text-right">{r.percent}%</span>
           </div>
         ),
@@ -155,7 +155,7 @@ export const AttendancePage: React.FC = () => {
           <option value="">All students</option>
           <option value="low">≤ 2 classes left</option>
           <option value="zero">At 0 / renewal due</option>
-          <option value="over">Over quota</option>
+          <option value="over">Extra classes (over the month)</option>
           <option value="pending">Pending approvals</option>
           <option value="noquota">No quota set</option>
         </Select>

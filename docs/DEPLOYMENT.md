@@ -33,6 +33,31 @@ The two old sites keep running untouched until go-live. Never point anything at 
 - New Web Service from this repo, **root directory `scheduler`**, Docker (`scheduler/Dockerfile`), or use `scheduler/render.yaml`.
 - Env: `SCHEDULER_DB_URL`, `SCHEDULER_DB_ROLE=scheduler_engine`, `SCHEDULER_TOKEN` (≥ 20 chars, same value as the web app),
   optional `ACADEMY_NAME`. No disk is needed.
+- **One process (full fix 2026-12-23, PERF-01).** The engine keeps its build queue in memory with one worker thread, so it
+  must run as one process: keep `WEB_CONCURRENCY` unset (uvicorn reads it as the number of workers). After a restart a
+  build that was running is unknown, and the page says "Build again".
+- **Class kind (owner 2026-12-23, docs/features/15_class_kind.md).** Migration `20261231250000_class_kind.sql` (Sunday pairs
+  3&4 / 5&6 / 7&8 / 9&10 and tournaments without limits, as a configuration change with history; `tournament_max_size`
+  nullable; `attendance_quota_rows` replaced, same signature). Order: **deploy the engine first**, then apply the migration,
+  then deploy the web app. The engine from before reads the player cap as a number and fails on the empty cap the migration
+  writes; the new engine takes both. The engine's configuration changes, so months built before the migration are
+  reported out of date afterwards, as after the cover limit of 2026-12-20: a published month only shows the note (its
+  classes stay), a draft says "Re-run the engine". No new variable. The tournament coach rule of 2026-12-24 (§7) goes out with the
+  same release and the same order: the new web app asks the engine for `GET /api/tournaments/coaches` and shows no suggestion without it.
+  Make-ups against a rule (§7a) add migrations `20261231251000_makeup_rule_reason_audit.sql` and
+  `20261231252000_missed_extra_tournament_absent.sql`; the new web app asks the engine for
+  `POST /api/plans/makeup-check` before it previews one make-up class, so the engine goes first here too.
+- **Fee payments (2026-12-24).** Migration `20261231253000_fee_payment_once.sql` goes in with the ones above, before the web app: the new
+  web app sends a key with every payment, so a double click or a repeated request is written once. The old web app keeps working
+  after the migration.
+- **Which engine is live (2026-12-24).** The engine names its database connections with the commit it was built from
+  (`clevermate-scheduler abc1234`). `cd web && npm run engine:live -- <commit>` waits until that version is connected: run it between the
+  push of the engine and `npm run db:migrate`.
+- **Undo (2026-12-24).** The new web app asks the engine before it undoes several changes (`revert-many` with `check`), one more reason
+  for engine first.
+- **CI minutes.** `Bathri-X/ALL_IN_ONE` is private: GitHub Free includes 12 US dollars of runner time a month (Linux 0.006 a minute, Windows
+  0.010; every job rounded up to a whole minute), and without a payment card every run is blocked when that is used up: each commit is red
+  within seconds although nothing is wrong with it. A public repository runs free. Settings → Billing and licensing shows what is used.
 - Optional `SCHEDULER_DB_IDLE_CLOSE_SECONDS` (default `120`): database connections unused this long are closed, so a
   host that sleeps idle services (Railway Serverless) can put the engine to sleep. `0` keeps them open forever (the
   behaviour before 2026-12-14). The first query after a quiet spell reconnects (~0.1 s).

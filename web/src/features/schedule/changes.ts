@@ -23,6 +23,14 @@ export interface Proposal {
   class_id?: string;
 }
 
+/**
+ * What "Give the class to X" sends (a coach who left). A regular batch moves for the whole month. A tournament: only the one on the card,
+ * because X was found free on that day alone and takes it for that day (owner 2026-12-24, docs/features/15_class_kind.md §7).
+ */
+export const giveToCoach = (fix: { coach: string; batch_name?: string; old_coach?: string; class_ids?: string[] }, month: string) =>
+  fix.class_ids?.length ? { class_ids: fix.class_ids, new_coach_name: fix.coach, month }
+    : { batch_name: fix.batch_name, old_coach_name: fix.old_coach, new_coach_name: fix.coach, month };
+
 export const moveProposal = (cls: EngineClass, to: { date: string; time_slot: string; coach_name: string }): Proposal => ({
   ...base(monthOf(to.date)),
   date: to.date,
@@ -36,7 +44,9 @@ export const moveProposal = (cls: EngineClass, to: { date: string; time_slot: st
   batch_type: cls.batch_type,
   student_ids: cls.student_ids,
   before: { coach_name: cls.coach_name, student_level: cls.student_level, batch_type: cls.batch_type, time_slot: cls.time_slot, date: cls.date, student_ids: cls.student_ids },
-  after: { coach_name: to.coach_name, student_level: cls.student_level, batch_type: cls.batch_type, time_slot: to.time_slot, date: to.date, student_ids: cls.student_ids },
+  after: { coach_name: to.coach_name, student_level: cls.student_level, batch_type: cls.batch_type, time_slot: to.time_slot, date: to.date, student_ids: cls.student_ids,
+           // Another month gets it as a new class there: a tournament has to say that it is one (class kind)
+           ...(cls.tournament && monthOf(to.date) !== monthOf(cls.date) ? { tournament: cls.tournament } : {}) },
 });
 
 export const addStudentProposal = (cls: EngineClass, studentIds: string[]): Proposal => ({
@@ -87,7 +97,26 @@ export const cancelProposal = (cls: EngineClass): Proposal => ({
   after: null,
 });
 
-export const newClassProposal = (p: { date: string; time_slot: string; coach_name: string; student_level: string; batch_type: string; student_ids: string[] }): Proposal => ({
+/**
+ * An edit as the steps that are saved, in this order: who leaves, who joins, then the move with the new list. The same steps are
+ * checked first. (Review 2026-12-24: the move was checked with the old list, so a joining student's other class that day was never
+ * shown, and somebody else's reason saved it, or the save stopped half way.)
+ */
+export function editSteps(cls: EngineClass, roster: { id: string; name: string }[], to: { date: string; time_slot: string; coach_name: string }): Proposal[] {
+  const ids = roster.map((r) => r.id);
+  const steps = cls.student_ids.filter((id) => !ids.includes(id)).map((id) => removeStudentProposal(cls, id));
+  const joining = ids.filter((id) => !cls.student_ids.includes(id));
+  if (joining.length) steps.push(addStudentProposal({ ...cls, student_ids: cls.student_ids.filter((id) => ids.includes(id)) }, joining));
+  if (to.date !== cls.date || to.time_slot !== cls.time_slot || to.coach_name !== cls.coach_name) {
+    steps.push(moveProposal({ ...cls, student_ids: ids, student_names: roster.map((r) => r.name) }, to));
+  }
+  return steps;
+}
+
+/** Class kind (owner 2026-12-23, docs/features/15): what a tournament made by hand carries (after.tournament). */
+export interface ByHandTournament { kind: 'by_hand'; label: string; levels: string[]; duration_minutes: number; extra: true }
+
+export const newClassProposal = (p: { date: string; time_slot: string; coach_name: string; student_level: string; batch_type: string; student_ids: string[]; tournament?: ByHandTournament | null }): Proposal => ({
   ...base(monthOf(p.date)),
   date: p.date,
   time_slot: p.time_slot,
@@ -99,7 +128,8 @@ export const newClassProposal = (p: { date: string; time_slot: string; coach_nam
   batch_type: p.batch_type,
   student_ids: p.student_ids,
   before: null,
-  after: { date: p.date, time_slot: p.time_slot, coach_name: p.coach_name, student_level: p.student_level, batch_type: p.batch_type, student_ids: p.student_ids },
+  after: { date: p.date, time_slot: p.time_slot, coach_name: p.coach_name, student_level: p.student_level, batch_type: p.batch_type, student_ids: p.student_ids,
+           ...(p.tournament ? { tournament: p.tournament } : {}) },
 });
 
 export interface Checked {
@@ -113,13 +143,20 @@ export interface Checked {
 }
 export interface OverCount { student_id: string; name: string; will_have: number; of: number }
 
-/** Several checks of one save as one answer. */
-export const mergeChecks = (rs: Checked[]): Checked => ({
-  violations: rs.flatMap((r) => r.violations),
-  blocked: rs.some((r) => r.blocked),
-  needsReason: rs.some((r) => r.needsReason),
-  overCount: [...new Map(rs.flatMap((r) => r.overCount).map((o) => [o.student_id, o])).values()],
-});
+/** Several checks of one save as one answer; the same problem found by two steps is one line (a new one before "already like this"). */
+export function mergeChecks(rs: Checked[]): Checked {
+  const said = new Map<string, Violation>();
+  for (const v of rs.flatMap((r) => r.violations)) {
+    const key = `${v.rule_name}|${v.reason}`;
+    if (!said.has(key) || (said.get(key)!.pre_existing && !v.pre_existing)) said.set(key, v);
+  }
+  return {
+    violations: [...said.values()],
+    blocked: rs.some((r) => r.blocked),
+    needsReason: rs.some((r) => r.needsReason),
+    overCount: [...new Map(rs.flatMap((r) => r.overCount).map((o) => [o.student_id, o])).values()],
+  };
+}
 
 /** Asks the engine which rules the change would break (the same check the server repeats when saving). */
 export async function checkChange(p: Proposal): Promise<Checked> {
@@ -133,6 +170,8 @@ export async function checkChange(p: Proposal): Promise<Checked> {
     batch_type: p.batch_type,
     student_ids: p.student_ids,
     action_type: p.action_type,
+    // Class kind: a new class made as a tournament is checked with the tournament rules (an existing class: its own kind)
+    ...((p.after as any)?.tournament ? { is_tournament: true, tournament: (p.after as any).tournament } : {}),
   });
   const violations = ((res?.violations || []) as Violation[]).filter((v) => v.severity === 'hard' || v.severity === 'soft');
   const stopped = violations.filter(isBlocking);

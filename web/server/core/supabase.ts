@@ -93,20 +93,59 @@ export async function rpc<T = any>(fn: string, args: Record<string, unknown>): P
 
 async function rpcWith<T>(client: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await client.rpc(fn, args);
-  if (error) {
-    // Deliberate messages from our functions use SQLSTATE P0001 / 22023 / 23505 / 42501.
-    const code = (error as any).code as string | undefined;
-    if (code === '42501') throw new HttpError(403, error.message || 'Not allowed.', 'forbidden');
-    if (code === 'P0001' || code === '22023' || code === '23514') throw new HttpError(400, error.message, 'invalid');
-    if (code === '23505') throw new HttpError(409, 'That record already exists.', 'duplicate');
-    if (code === 'P0002') throw new HttpError(404, error.message || 'Not found.', 'not_found');
-    console.error(`[rpc] ${fn} failed:`, code, error.message);
-    throw new HttpError(dbFailureStatus(code), dbFailureText(code), 'db_error', code ? { db_code: code } : undefined);
-  }
+  if (error) throw rpcFailure(fn, error);
   if (data && typeof data === 'object' && 'ok' in (data as any) && (data as any).ok === false) {
     const d = data as any;
     const status = d.status || (d.error === 'not_found' ? 404 : d.error === 'not_authorized' ? 403 : d.error === 'conflict' ? 409 : 400);
     throw new HttpError(status, d.message || 'Request refused.', d.error, d.details);
   }
   return data as T;
+}
+
+/**
+ * APP-06 (2026-12-23): EVERY row of a set-returning function. The API answers at most about 1,000 rows a call, so a plain
+ * rpc() of a long list was cut without a word. Pages with .range(); the first page also asks the exact count; rows are
+ * de-duplicated by `key`; if the rows read are not exactly that count (a smaller server limit, or the order shifted between
+ * pages on ties) the answer is a retryable 503, never a short list.
+ */
+export async function rpcAll<T = any>(fn: string, args: Record<string, unknown>,
+  opts: { key: (row: T) => string; client?: SupabaseClient; page?: number }): Promise<T[]> {
+  const client = opts.client || getAdmin();
+  const page = opts.page || 1000;
+  const out: T[] = [];
+  const seen = new Set<string>();
+  let total: number | null = null;
+  for (let from = 0; ; from += page) {
+    const { data, error, count } = await (client.rpc(fn, args, from === 0 ? { count: 'exact' } : undefined) as any).range(from, from + page - 1);
+    if (error) throw rpcFailure(fn, error);
+    if (from === 0) total = typeof count === 'number' ? count : null;
+    const rows = (Array.isArray(data) ? data : []) as T[];
+    for (const r of rows) {
+      const k = opts.key(r);
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(r);
+      }
+    }
+    if (rows.length < page || (total !== null && from + page >= total)) break;
+    if (from > 1_000_000) break;
+  }
+  if (total === null || out.length !== total) {
+    console.error(`[rpc] ${fn}: read ${out.length} of ${total ?? 'unknown'} rows`);
+    throw new HttpError(503, 'The list could not be read completely. Try again.', 'incomplete');
+  }
+  return out;
+}
+
+function rpcFailure(fn: string, error: any): HttpError {
+  {
+    // Deliberate messages from our functions use SQLSTATE P0001 / 22023 / 23505 / 42501.
+    const code = (error as any).code as string | undefined;
+    if (code === '42501') return new HttpError(403, error.message || 'Not allowed.', 'forbidden');
+    if (code === 'P0001' || code === '22023' || code === '23514') return new HttpError(400, error.message, 'invalid');
+    if (code === '23505') return new HttpError(409, 'That record already exists.', 'duplicate');
+    if (code === 'P0002') return new HttpError(404, error.message || 'Not found.', 'not_found');
+    console.error(`[rpc] ${fn} failed:`, code, error.message);
+    return new HttpError(dbFailureStatus(code), dbFailureText(code), 'db_error', code ? { db_code: code } : undefined);
+  }
 }

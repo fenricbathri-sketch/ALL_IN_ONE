@@ -16,6 +16,10 @@ const KIND: Record<string, string> = {
   repair: 'Repair after a change', waiting_list: 'Waiting list', golden_swap: 'Golden-hour swap', reschedule: 'Class rescheduled',
 };
 
+/** SCH-02: a class the admin added by hand is saved as "normal_assignment" too; its record says so (by_hand / origin). */
+const kindOf = (m: NonNullable<EngineClass['exception_metadata']>) =>
+  (m.after?.by_hand || m.after?.origin === 'by_hand') ? 'Added by hand' : (KIND[m.subtype || ''] || 'Change');
+
 /** The coach was deleted or made inactive: the class stays where it is and says "Coach needed" (owner 2026-12-21). */
 export const coachNeeded = (c: EngineClass) => Boolean(c.pending_coach_reassignment);
 export const CoachNeeded: React.FC<{ was?: string | null }> = ({ was }) => (
@@ -75,7 +79,7 @@ export const ClassMarkers: React.FC<{ c: EngineClass; onReverted?: () => void }>
             <div key={sid} className="text-success-800"><StudentName code={sid}>{c.student_names[c.student_ids.indexOf(sid)] || sid}</StudentName>: {compensationText(info)}</div>
           ))}
           {m && <>
-          <div className="font-semibold text-sm">{KIND[m.subtype || ''] || 'Change'}</div>
+          <div className="font-semibold text-sm">{kindOf(m)}</div>
           <div className="text-fg-muted">Single occurrence — this date only</div>
           <div>By {m.author || 'Admin'}{m.created_at ? ` · ${m.created_at}` : ''}</div>
           {m.reason && <div>Reason: {m.reason}</div>}

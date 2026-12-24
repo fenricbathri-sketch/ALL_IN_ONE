@@ -52,3 +52,13 @@ other people's screens follow at once. Without it they follow at the next attend
 
 `web/server/lib/operational.test.ts` (figures, empty and odd values) · `web/scripts/db/absences.test.ts` (the counter) ·
 `npm run check:contrast`.
+
+## Full fix 2026-12-23: parts that could not be read (APP-04, APP-03)
+
+- Today and Month-end read every row (paged, exact counts). A part that fails is `null` and named in `unavailable`; the answer is
+  still 200. The page shows "—" / "Could not be read" with Try again, never 0, "all clear" or "not submitted". Month-end ticks
+  are disabled for a part that is unknown.
+- Month-end, Fees, the student profile and the coach's My Students accept only the newest request's answer, for the month, year
+  or student shown. A Month-end tick goes only for the month on screen.
+- The offline copy of a coach's classes belongs to the signed-in account. It is removed when the session ends for any reason or
+  another account signs in (SEC-01/03).

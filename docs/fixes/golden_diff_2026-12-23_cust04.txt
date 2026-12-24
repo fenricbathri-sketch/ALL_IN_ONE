@@ -1,0 +1,122 @@
+  current  build_v1           20 answers   13.3 s
+  current  build_v2_main       4 answers   35.2 s
+  current  build_v2_other      8 answers   51.5 s
+  current  build_v2_more       8 answers   47.8 s
+  current  api               238 answers   19.8 s
+  current  api_writes        122 answers   21.8 s
+  current  api_master         83 answers   14.3 s
+  current  api_v2             72 answers   35.1 s
+current: 533 of 555 answers identical
+  api_writes/after_changes/effective/2027-02
+     .body.scheduled_classes[80].exception_metadata.after.origin: (missing) -> manual
+     .body.scheduled_classes[169].exception_metadata.after.origin: (missing) -> manual
+     .body.scheduled_classes[182].exception_metadata.after.origin: (missing) -> manual
+     .body.scheduled_classes[243].exception_metadata.after.origin: (missing) -> manual
+     .body.student_schedules[2].classes[7].exception_metadata.after.origin: (missing) -> manual
+     .body.student_schedules[6].classes[1].exception_metadata.after.origin: (missing) -> manual
+  api_writes/after_old_routes/effective/2027-02
+     .body.scheduled_classes[14].exception_metadata.after.origin: (missing) -> engine
+     .body.scheduled_classes[80].exception_metadata.after.origin: (missing) -> manual
+     .body.scheduled_classes[96].exception_metadata.after.origin: (missing) -> engine
+     .body.scheduled_classes[100].exception_metadata.after.origin: (missing) -> engine
+     .body.scheduled_classes[185].exception_metadata.after.origin: (missing) -> manual
+     .body.scheduled_classes[246].exception_metadata.after.origin: (missing) -> manual
+  api_writes/write/assign
+     .body.schedule.scheduled_classes[80].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.scheduled_classes[182].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.scheduled_classes[243].exception_metadata.after.origin: (missing) -> manual
+  api_writes/write/class_delete
+     .body.schedule.scheduled_classes[80].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.scheduled_classes[184].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.scheduled_classes[245].exception_metadata.after.origin: (missing) -> manual
+  api_writes/write/exception_apply
+     .body.schedule.scheduled_classes[80].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.scheduled_classes[182].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.scheduled_classes[243].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.student_schedules[2].classes[7].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.student_schedules[6].classes[1].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.student_schedules[15].classes[0].exception_metadata.after.origin: (missing) -> manual
+  api_writes/write/exception_revert
+     .body.schedule.scheduled_classes[80].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.scheduled_classes[182].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.scheduled_classes[243].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.student_schedules[2].classes[7].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.student_schedules[6].classes[1].exception_metadata.after.origin: (missing) -> manual
+     .body.schedule.student_schedules[15].classes[0].exception_metadata.after.origin: (missing) -> manual
+  api_writes/write/reassign_coach
+     .body.effective_schedule.scheduled_classes[80].exception_metadata.after.origin: (missing) -> manual
+     .body.effective_schedule.scheduled_classes[184].exception_metadata.after.origin: (missing) -> manual
+     .body.effective_schedule.scheduled_classes[245].exception_metadata.after.origin: (missing) -> manual
+     .body.effective_schedule.student_schedules[2].classes[7].exception_metadata.after.origin: (missing) -> manual
+     .body.effective_schedule.student_schedules[6].classes[1].exception_metadata.after.origin: (missing) -> manual
+     .body.effective_schedule.student_schedules[15].classes[2].exception_metadata.after.origin: (missing) -> manual
+  api_master/after_master/effective/2027-01
+     .body.l_batches: 1 -> 2
+     .body.total_batches: 3 -> 4
+  api_master/after_master/effective/2027-02
+     .body.l_batches: 1 -> 2
+     .body.total_batches: 3 -> 4
+  api_master/after_master/master_batches
+     .body.batches: 3 entries -> 4
+     .body.batches[0].capacity_min: 1 -> 4
+     .body.batches[1].batch_id: IB1 -> LB9
+     .body.batches[1].batch_name: I Golden 1 -> L Golden 9
+     .body.batches[1].batch_type: I -> L
+     .body.batches[1].capacity_max: 1 -> 4
+  api_master/after_master/master_data
+     .body.batches: 3 entries -> 4
+     .body.batches[0].capacity_min: 1 -> 4
+     .body.batches[1].batch_id: IB1 -> LB9
+     .body.batches[1].batch_name: I Golden 1 -> L Golden 9
+     .body.batches[1].batch_type: I -> L
+     .body.batches[1].capacity_max: 1 -> 4
+  api_master/after_master/master_stats
+     .body.squad_batches: 1 -> 2
+     .body.total_batches: 3 -> 4
+  api_master/after_upload/effective/2027-01
+     .body.l_batches: 1 -> 2
+     .body.total_batches: 3 -> 4
+  api_master/after_upload/effective/2027-02
+     .body.l_batches: 1 -> 2
+     .body.total_batches: 3 -> 4
+  api_master/after_upload/master_batches
+     .body.batches: 3 entries -> 4
+     .body.batches[0].capacity_min: 1 -> 4
+     .body.batches[1].batch_id: GB1 -> LB9
+     .body.batches[1].batch_name: G Golden 1 -> L Golden 9
+     .body.batches[1].batch_type: G -> L
+     .body.batches[1].capacity_max: 8 -> 4
+  api_master/after_upload/master_data
+     .body.batches: 3 entries -> 4
+     .body.batches[0].capacity_min: 1 -> 4
+     .body.batches[1].batch_id: GB1 -> LB9
+     .body.batches[1].batch_name: G Golden 1 -> L Golden 9
+     .body.batches[1].batch_type: G -> L
+     .body.batches[1].capacity_max: 8 -> 4
+  api_master/after_upload/master_stats
+     .body.squad_batches: 1 -> 2
+     .body.total_batches: 3 -> 4
+  api_master/master/after_upload
+     .body.batches: 3 entries -> 4
+     .body.batches[0].capacity_min: 1 -> 4
+     .body.batches[1].batch_id: GB1 -> LB9
+     .body.batches[1].batch_name: G Golden 1 -> L Golden 9
+     .body.batches[1].batch_type: G -> L
+     .body.batches[1].capacity_max: 8 -> 4
+  api_master/master/batch_group
+     .body.batch.capacity_min: 1 -> 7
+  api_master/master/batch_squad
+     .body.batch.capacity_min: 1 -> 4
+  api_master/master/batch_too_big
+     .body.batch: (missing) -> {'batch_id': 'LB9', 'batch_name': 'L Golden 9', 'batch_type': 'L', 'level': 'Level 4', 'capacity_min': 4, 'capacity_max': 4, 'fixed_trainer': 'Unassigned', 'sch
+     .body.detail: A L batch holds at most 4 student(s); capacity 8 is not allowed. -> (missing)
+     .body.status: (missing) -> success
+     .status: 400 -> 200
+  api_master/master/batches
+     .body.batches: 3 entries -> 4
+     .body.batches[0].capacity_min: 1 -> 4
+     .body.batches[1].batch_id: IB1 -> LB9
+     .body.batches[1].batch_name: I Golden 1 -> L Golden 9
+     .body.batches[1].batch_type: I -> L
+     .body.batches[1].capacity_max: 1 -> 4
+exit 1

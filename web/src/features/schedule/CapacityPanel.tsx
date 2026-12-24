@@ -24,7 +24,7 @@ import { monthLabel } from './shared';
 import { StudentName } from '../students/StudentPanel';
 import { useLatest } from '../../lib/useLatest';
 import { useLiveVersion } from '../../lib/useLiveVersion';
-import { levelText } from '../../../shared/levels';
+import { bySettingsOrder, levelText } from '../../../shared/levels';
 
 interface Row { level: string; weekday: string; start: string; time_slot: string; students: number; free_seats: number; coaches_free: string[]; supply: number; no_coach_available: boolean; text: string | null }
 interface Gap { student_id: string; student_name: string; needed: number; text: string; reasons?: string[] }
@@ -276,7 +276,7 @@ const ForecastResult: React.FC<{ f: Forecast }> = ({ f }) => {
               <strong>{monthLabel(r.month)}</strong>
               <div>{r.joins} new expected <span className="text-fg-muted">(likely {r.low}–{r.high})</span>, {r.leaves} leaving</div>
               <ul className="text-xs text-fg-muted">
-                {r.by_level.filter((l) => l.joins > 0 || l.leaves > 0).map((l) => (
+                {bySettingsOrder(r.by_level.filter((l) => l.joins > 0 || l.leaves > 0), (l) => l.level).map((l) => (
                   <li key={l.level} className="break-words">{levelText(l.level)}: +{l.joins} ({l.low}–{l.high}), −{l.leaves}</li>
                 ))}
               </ul>

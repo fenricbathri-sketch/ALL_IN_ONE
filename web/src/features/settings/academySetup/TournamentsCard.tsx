@@ -14,6 +14,8 @@ export const TournamentsCard: React.FC<SetupCard> = ({ draft, up, err }) => {
   const set = (change: Partial<AcademyConfig['tournaments']>) => up((d) => void Object.assign(d.tournaments, change));
   const grand = (change: (g: AcademyConfig['tournaments']['grand']) => void) => up((d) => change(d.tournaments.grand));
   const groups = t.grand.groups.filter((g) => g.length);
+  // CUST-07: the preview follows the draft's own level order (not the saved one)
+  const draftOrder = [...draft.levels].sort((a, b) => (a.sort_order ?? a.number) - (b.sort_order ?? b.number) || a.number - b.number).map((l) => l.number);
   return (
     <Card>
       <CardHeader title="Tournaments" subtitle="Regular tournaments are always on Sunday. A tournament on another day is added by hand." />
@@ -43,7 +45,7 @@ export const TournamentsCard: React.FC<SetupCard> = ({ draft, up, err }) => {
                       <Button size="sm" variant="ghost" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => up((d) => void d.tournaments.sunday_slots.push('10:00'))}>Time</Button>
                     </div>
                   </Field>
-                  <Field label="Most tournaments per student a month" hint="Empty = every Sunday" error={err('tournaments.per_student_per_month')}>
+                  <Field label="Most tournaments per student a month" hint="Empty = no limit (every Sunday)" error={err('tournaments.per_student_per_month')}>
                     <Input type="number" min={1} max={10} className="w-28" value={t.per_student_per_month ?? ''} onChange={(e) => set({ per_student_per_month: numOrEmpty(e.target.value) })} />
                   </Field>
                 </div>
@@ -51,25 +53,25 @@ export const TournamentsCard: React.FC<SetupCard> = ({ draft, up, err }) => {
             )}
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Players per tournament" error={err('tournaments.size')}>
+            <Field label="Players per tournament" hint="Most players empty = no limit" error={err('tournaments.size')}>
               <div className="flex items-center gap-2">
                 <Input aria-label="Fewest players" type="number" min={2} max={100} className="w-24" value={t.min_size} onChange={(e) => set({ min_size: num(e.target.value) })} />
                 <span className="text-fg-muted text-sm">to</span>
-                <Input aria-label="Most players" type="number" min={2} max={100} className="w-24" value={t.max_size} onChange={(e) => set({ max_size: num(e.target.value) })} />
+                <Input aria-label="Most players" type="number" min={2} max={100} className="w-24" placeholder="No limit" value={t.max_size ?? ''} onChange={(e) => set({ max_size: numOrEmpty(e.target.value) })} />
               </div>
             </Field>
             <Field label="Batch types that play" error={err('tournaments.batch_types')}>
               <Chips<string> label="Batch types that play" value={t.batch_types} onChange={(v) => set({ batch_types: v })}
                 options={draft.batch_types.filter((b) => b.active !== false).map((b) => ({ id: b.code, name: b.name || b.code }))} />
             </Field>
-            <Field label="Coordinator (optional)" hint="No coordinator: each level's coach runs that level's tournaments." error={err('tournaments.coordinator')}>
+            <Field label="Coordinator (optional)" hint="Any coach may run a tournament: the one with the fewest classes of the month takes it." error={err('tournaments.coordinator')}>
               <PersonPicker kind="coach" value={t.coordinator_profile_id} onChange={(id) => set({ coordinator_profile_id: id })} placeholder="No coordinator" />
             </Field>
           </div>
           <fieldset className="rounded-md border border-border p-3 space-y-3">
             <legend className="px-1 text-xs font-medium">Grand tournament</legend>
             <Toggle checked={t.grand.enabled} onChange={(v) => grand((g) => void (g.enabled = v))} label="One grand tournament a month"
-              description={`${groups.length ? `Levels ${groups.map(levelSpan).join(' and ')} together. ` : ''}It counts as one class of the month. You add it on Schedule → Tournaments.`} />
+              description={`${groups.length ? `Levels ${groups.map((g) => levelSpan(g, draftOrder)).join(' and ')} together. ` : ''}It is extra: nobody uses a class of the month for it. You add it on Schedule → Tournaments.`} />
             {t.grand.enabled && (
               <>
                 <div className="flex items-center gap-2">

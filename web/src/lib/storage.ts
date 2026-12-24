@@ -1,9 +1,12 @@
+import { pageAll } from './pageAll';
 import { Batch, TrackingPeriod, TrackingStats } from '../types';
 import { getSupabase, isValidUuid, generateUuid } from './supabase';
 import { parseISODate } from './dateUtils';
 import { apiFetch, unwrapRpcResult } from './api';
 import { ClassTopic, saveClassTopics } from './curriculum';
+import { ClassSaveDeps, saveClassCore } from './classSave';
 import { BATCH_COLUMNS } from '../../shared/readColumns';
+import { mayWriteCache } from './cacheOwner';
 
 export const TRACKING_PREFERENCE_KEY = 'clevermate_tracking_view_pref';
 
@@ -49,6 +52,7 @@ export function getLocalCachedBatches(userId: string): Batch[] {
 }
 
 export function setLocalCachedBatches(userId: string, batches: Batch[]): void {
+  if (!mayWriteCache(userId)) return;   // SEC-03: a late answer after sign-out or an account switch never refills the copy
   try {
     localStorage.setItem(cacheKey(userId), JSON.stringify(batches));
   } catch (err) {
@@ -117,6 +121,7 @@ function readSyncMark(userId: string): SyncMark | null {
 
 function writeSyncMark(userId: string, mark: SyncMark | null): void {
   try {
+    if (mark && !mayWriteCache(userId)) return;   // SEC-03: as above
     if (mark) localStorage.setItem(syncKey(userId), JSON.stringify(mark));
     else localStorage.removeItem(syncKey(userId));
   } catch {
@@ -133,7 +138,9 @@ const byDateDesc = (a: Batch, b: Batch) => (a.work_date < b.work_date ? 1 : a.wo
 async function syncChangedBatches(supabase: NonNullable<ReturnType<typeof getSupabase>>, userId: string, cached: Batch[], mark: SyncMark) {
   const since = new Date((Date.parse(mark.since) || 0) - SYNC_OVERLAP_MS).toISOString();
   const [changed, live] = await Promise.all([
-    supabase.from('batches').select(`${BATCH_COLUMNS}, deleted_at`).eq('user_id', userId).gt('updated_at', since),
+    // APP-06: every changed row (paged, stable order); the mark moves only after all pages and the count check succeed
+    pageAll<any>((a, z, first) => supabase.from('batches').select(`${BATCH_COLUMNS}, deleted_at`, first ? { count: 'exact' } : undefined)
+      .eq('user_id', userId).gt('updated_at', since).order('updated_at').order('id').range(a, z)),
     supabase.from('batches').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('deleted_at', null),
   ]);
   if (changed.error || live.error || live.count == null) return null;
@@ -164,12 +171,15 @@ export async function fetchAllBatches(userId: string): Promise<Batch[]> {
       const synced = await syncChangedBatches(supabase, userId, cached, mark);
       if (synced) return synced;
     }
-    const { data, error } = await supabase
+    // APP-06: a long history is read page by page (one select was cut at the API's ~1,000 rows)
+    const { data, error } = await pageAll<any>((a, z, first) => supabase
       .from('batches')
-      .select(BATCH_COLUMNS)
+      .select(BATCH_COLUMNS, first ? { count: 'exact' } : undefined)
       .eq('user_id', userId)
       .is('deleted_at', null)
-      .order('work_date', { ascending: false });
+      .order('work_date', { ascending: false })
+      .order('id')
+      .range(a, z));
 
     if (error) {
       console.warn('Supabase fetch error, using cached data:', error.message);
@@ -185,16 +195,15 @@ export async function fetchAllBatches(userId: string): Promise<Batch[]> {
   }
 }
 
-function isNetworkError(err: any): boolean {
-  return err instanceof TypeError || /fetch|network/i.test(String(err?.message || ''));
-}
-
 /**
  * Insert or update a class. `ownerId` is the coach the class belongs to (the signed-in
  * user for their own workspace; admins may pass another coach's id — RLS enforces who may).
- * Rejections from the database (e.g. permission denied) are surfaced as errors instead of
- * being silently kept only on this device.
+ * Rejections from the database (e.g. permission denied) are surfaced as errors.
  * `topics` (optional): the class's "Syllabus Covered" topics, saved right after the class.
+ *
+ * APP-01 (2026-12-23): it resolves only when the database confirmed the class, its students and its topics. Without a
+ * connection it throws SaveNotConfirmedError (lib/classSave.ts) and keeps nothing as if saved: the form keeps what was
+ * typed and Save can be pressed again. Give a new class its id once (BatchModal does), so a retry never makes a second one.
  */
 export async function upsertBatch(
   batch: Batch,
@@ -213,77 +222,52 @@ export async function upsertBatch(
     created_at: batch.created_at || nowIso,
   };
 
-  const updateCache = () => {
-    if (!cacheForUserId) return;
+  if (!supabase) throw new Error('Not connected to the database.');
+
+  const fields = {
+    user_id: finalBatch.user_id,
+    syllabus_id: finalBatch.syllabus_id || null,
+    work_date: finalBatch.work_date,
+    start_time: finalBatch.start_time,
+    end_time: finalBatch.end_time,
+    class_name: finalBatch.class_name,
+    topic: finalBatch.topic,
+    homework: finalBatch.homework || '',
+    class_type: finalBatch.class_type,
+    class_status: finalBatch.class_status || 'scheduled',
+    notes: finalBatch.notes || '',
+    updated_at: finalBatch.updated_at,
+  };
+  // Update first, insert if the class doesn't exist yet. (A single upsert would also try to
+  // write the `id` column, which the database deliberately doesn't let browsers update.)
+  const deps: ClassSaveDeps = {
+    update: async (id, f) => {
+      const { data, error } = await supabase.from('batches').update(f).eq('id', id).select('id');
+      if (error) console.error('[Supabase] Update error:', error.message, error.code);
+      return { rows: (data || []).length, error };
+    },
+    insert: async (id, createdAt, f) => {
+      const { error } = await supabase.from('batches').insert({ id, created_at: createdAt, ...f });
+      if (error && error.code !== '23505') console.error('[Supabase] Insert error:', error.message, error.code);
+      return { error };
+    },
+    // Requirement 3: the students by ID (the class name text stays as the readable history)
+    putStudents: async (id, studentIds) => {
+      await apiFetch(`/api/class-logs/${id}/students`, { method: 'PUT', body: { student_ids: studentIds } });
+    },
+    saveTopics: (id, list) => saveClassTopics(id, list),
+  };
+  const done = await saveClassCore(deps, finalBatch.id, finalBatch.created_at, fields,
+    Array.isArray(batch.student_ids) ? batch.student_ids : undefined, topics);
+  if (done.topic) finalBatch.topic = done.topic;
+
+  if (cacheForUserId) {
     const local = getLocalCachedBatches(cacheForUserId);
     const index = local.findIndex((b) => b.id === finalBatch.id || b.id === batch.id);
     if (index >= 0) local[index] = finalBatch;
     else local.push(finalBatch);
     setLocalCachedBatches(cacheForUserId, local);
-  };
-
-  if (!supabase) throw new Error('Not connected to the database.');
-
-  try {
-    const fields = {
-      user_id: finalBatch.user_id,
-      syllabus_id: finalBatch.syllabus_id || null,
-      work_date: finalBatch.work_date,
-      start_time: finalBatch.start_time,
-      end_time: finalBatch.end_time,
-      class_name: finalBatch.class_name,
-      topic: finalBatch.topic,
-      homework: finalBatch.homework || '',
-      class_type: finalBatch.class_type,
-      class_status: finalBatch.class_status || 'scheduled',
-      notes: finalBatch.notes || '',
-      updated_at: finalBatch.updated_at,
-    };
-    // Update first, insert if the class doesn't exist yet. (A single upsert would also try to
-    // write the `id` column, which the database deliberately doesn't let browsers update.)
-    let { data: updated, error } = await supabase.from('batches').update(fields).eq('id', finalBatch.id).select('id');
-    if (!error && (!updated || updated.length === 0)) {
-      ({ error } = await supabase
-        .from('batches')
-        .insert({ id: finalBatch.id, created_at: finalBatch.created_at, ...fields }));
-    }
-    if (error) {
-      console.error('[Supabase] Upsert error:', error.message, error.code);
-      throw new Error(
-        /active coach/i.test(error.message)
-          ? 'This coach is not an active coach any more. Choose an active coach for the class.'
-          : error.code === '42501' ? 'You do not have permission to change this class.' : `Could not save: ${error.message}`
-      );
-    }
-    // Requirement 3: the students by ID (the class name text stays as the readable history)
-    if (Array.isArray(batch.student_ids)) {
-      try {
-        await apiFetch(`/api/class-logs/${finalBatch.id}/students`, { method: 'PUT', body: { student_ids: batch.student_ids } });
-      } catch (linkErr: any) {
-        if (isNetworkError(linkErr)) throw linkErr;
-        throw new Error(`The class was saved, but its students could not be linked: ${linkErr?.message || 'unknown error'}. Please press Save again.`);
-      }
-    }
-    if (topics) {
-      try {
-        const summary = await saveClassTopics(finalBatch.id, topics);
-        if (summary) finalBatch.topic = summary;
-      } catch (topicErr: any) {
-        if (isNetworkError(topicErr)) throw topicErr;
-        throw new Error(`The class was saved, but its topics could not be saved: ${topicErr?.message || 'unknown error'}. Please press Save again.`);
-      }
-    }
-  } catch (err: any) {
-    if (isNetworkError(err)) {
-      // Offline: keep the change on this device so the coach does not lose work.
-      console.warn('[Supabase] Offline — class kept on this device only:', err?.message);
-      updateCache();
-      return finalBatch;
-    }
-    throw err;
   }
-
-  updateCache();
   return finalBatch;
 }
 

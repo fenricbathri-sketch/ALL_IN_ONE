@@ -116,13 +116,17 @@ async function coachingImpact(id: string): Promise<CoachingImpact> {
 
 /** Is this account's coaching active? (decides "+ Coach" in the five combinations) */
 async function coachActive(id: string): Promise<boolean> {
-  const { data } = await getAdmin().from('coach_profiles').select('coach_status').eq('user_id', id).maybeSingle();
+  const { data, error } = await getAdmin().from('coach_profiles').select('coach_status').eq('user_id', id).maybeSingle();
+  if (error) throw notRead();   // Phase 6: a failed read is never "not coaching"
   return data?.coach_status === 'active';
 }
 
 /** Does this account teach now (an active account with active coaching)? The engine plans with the same two flags. */
+const notRead = () => new HttpError(503, 'Could not read this account just now. Nothing was changed; try again in a moment.', 'read_failed');
+
 async function teaches(id: string): Promise<boolean> {
-  const { data } = await getAdmin().from('profiles').select('account_status').eq('id', id).maybeSingle();
+  const { data, error } = await getAdmin().from('profiles').select('account_status').eq('id', id).maybeSingle();
+  if (error) throw notRead();
   return data?.account_status === 'active' && (await coachActive(id));
 }
 
@@ -133,10 +137,12 @@ export const accountDeps = { teaches, queueResync, today: () => academyToday() }
  * from today on say "Coach needed", or have the coach again. Nothing is queued when the change is about something else.
  */
 export async function followCoach(id: string, change: () => Promise<ApiResponse>): Promise<ApiResponse> {
-  const before = await accountDeps.teaches(id);
+  const before = await accountDeps.teaches(id);   // a failed read stops here: nothing was changed
   const r = await change();
-  const after = await accountDeps.teaches(id);
-  if (before !== after) await accountDeps.queueResync(monthsFrom(accountDeps.today()), after ? 'A coach teaches again' : 'A coach stopped teaching');
+  // the change is made: when it cannot be read back, the months are re-synced anyway (the worker reads what is true)
+  const after = await accountDeps.teaches(id).catch(() => null);
+  if (after === null || before !== after)
+    await accountDeps.queueResync(monthsFrom(accountDeps.today()), after === null ? 'A coach account changed' : after ? 'A coach teaches again' : 'A coach stopped teaching');
   return r;
 }
 

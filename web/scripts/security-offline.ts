@@ -252,6 +252,15 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     if (res.status !== 403 || JSON.stringify(res.body).includes('DATA')) coachLeaks.push(`${r.method} ${r.path} → ${res.status}`);
   }
   check(`Coach is refused (403, no data) on all ${coachBlocked.length} admin / locked routes`, coachLeaks.length === 0, coachLeaks.slice(0, 5).join('; '));
+  // Class kind (owner 2026-12-23, docs/features/15): coaches never make a class by hand, a tournament, or the override across levels
+  for (const [m, p] of [['POST', '/api/schedule/engine/schedule/exception/validate'], ['POST', '/api/schedule/engine/schedule/exception/apply'],
+                        ['POST', '/api/schedule/engine/exceptions/apply-many'], ['POST', '/api/tournaments/plan'], ['POST', '/api/tournaments/preview'],
+                        // §7 (2026-12-24): who has the fewest classes, and the rule check whose "information" carries an admin's reason (also its Excel)
+                        ['GET', '/api/schedule/engine/tournaments/coaches?date=2030-03-05&start_time=18:00'], ['GET', '/api/schedule/engine/schedule/SCH_1/validate?month=2030-03'],
+                        ['GET', '/api/schedule/engine/schedule/SCH_1/export-monthly-excel?month=2030-03']] as const) {
+    const res = await call(m, p, 'coach');
+    check(`${m} ${p}: a Coach is refused (403, no data): no class kind choice, no tournament, no override`, res.status === 403 && !JSON.stringify(res.body).includes('DATA'));
+  }
 
   // 3. Admin → 403 on super-admin routes.
   const superOnly = all.filter((r) => r.auth === 'super_admin');

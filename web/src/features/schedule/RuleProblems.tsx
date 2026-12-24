@@ -1,7 +1,8 @@
 /**
  * Rule-violation dialog (M2.18): hard / soft counts, the rule, the reason and the exact values; rules that can never
  * be overridden block saving; the rest need a kind (Rule exception · Compensation · Manual change) and a reason, and the
- * class is then marked Changed (applies to this date only).
+ * class is then marked Changed (applies to this date only). A second class of a student that day at another time and mixed batch types ask for the reason too
+ * (owner 2026-12-24, Q134); a person in two classes at one time, or a class on a break day, stays blocked.
  */
 import React from 'react';
 import { AlertTriangle, Ban } from 'lucide-react';

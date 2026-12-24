@@ -25,7 +25,7 @@ import { CoachName } from '../features/coaches/CoachPanel';
 import { WEEKDAYS } from '../../shared/academyConfig';
 import { StudentName, StudentNames } from '../features/students/StudentPanel';
 import { zoned } from '../../shared/zone';
-import { compareLevels, levelLabel, levelNumber, levelText } from '../../shared/levels';
+import { compareLevels, levelLabel, levelNumber, levelSearchTerms, levelsInText, levelText, removedMark } from '../../shared/levels';
 
 interface Batch {
   batch_id: string;
@@ -90,7 +90,11 @@ export const BatchesPage: React.FC = () => {
             if (type && b.batch_type !== type) return false;
             if (level && b.level !== level) return false;
             if (stat && statusOf(b, b.capacity_max ?? c?.max_size ?? types.main.max_size, b.capacity_min ?? c?.min_size ?? 1) !== stat) return false;
-            return !needle || `${b.batch_name} ${b.batch_id} ${b.fixed_trainer || ''} ${b.level}`.toLowerCase().includes(needle);
+            // CUST-06: what the page shows is searchable (custom level name / short code, the type's name, the trainer's shown name);
+            // the filters keep the stable keys ("Level 3", the type code)
+            const hay = [b.batch_name, levelsInText(b.batch_name), b.batch_id, b.fixed_trainer || '', b.fixed_trainer ? displayCoachName(b.fixed_trainer) : '',
+              levelSearchTerms(b.level), levelText(b.level), b.batch_type, c?.name || ''].join(' ').toLowerCase();
+            return !needle || hay.includes(needle);
           });
           const seats = batches.reduce((n, b) => n + (b.student_ids || []).length, 0);
           // charts: status, type and seats per level, from the same batches the cards show
@@ -110,7 +114,7 @@ export const BatchesPage: React.FC = () => {
             const bs = batches.filter((b) => b.level === l);
             const used = bs.reduce((n, b) => n + (b.student_ids || []).length, 0);
             const max = bs.reduce((n, b) => n + maxOf(b), 0);
-            return { key: l, label: l, value: used, max, tone: used > max ? 'critical' as const : 'accent' as const, figure: <span className="tabular-nums">{used}<span className="text-fg-muted"> / {max}</span></span>, onClick: () => setLevel(level === l ? '' : l) };
+            return { key: l, label: `${levelText(l)}${removedOf(l)}`, value: used, max, tone: used > max ? 'critical' as const : 'accent' as const, figure: <span className="tabular-nums">{used}<span className="text-fg-muted"> / {max}</span></span>, onClick: () => setLevel(level === l ? '' : l) };
           });
           return (
             <>
@@ -134,7 +138,7 @@ export const BatchesPage: React.FC = () => {
                       onSelect={(k) => setType(type === k ? '' : k)} />
                   </ChartCard>
                   <ChartCard title="Seats used per level" subtitle="Enrolled vs the batches' maximum" live={['schedule']}
-                    table={{ columns: ['Level', 'Enrolled', 'Seats'], rows: levelRows.map((r) => [r.key, r.value, r.max]) }}>
+                    table={{ columns: ['Level', 'Enrolled', 'Seats'], rows: levelRows.map((r) => [r.label, r.value, r.max]) }}>
                     <MeterList rows={levelRows} />
                   </ChartCard>
                 </div>
@@ -142,7 +146,7 @@ export const BatchesPage: React.FC = () => {
               <FilterBar>
                 <Input aria-label="Search" placeholder="Search batch, trainer, level…" className="w-64" value={q} onChange={(e) => setQ(e.target.value)} />
                 <Select aria-label="Batch type" className="w-auto" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{types.all.filter((b) => b.active !== false || typeCodes.includes(b.engine_code)).map((b) => <option key={b.code} value={b.engine_code}>{b.name}</option>)}</Select>
-                <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{(config?.levels || []).filter((l) => l.active || levels.includes(`Level ${l.number}`)).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number)}</option>)}</Select>
+                <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{(config?.levels || []).filter((l) => l.active || levels.includes(`Level ${l.number}`)).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}{removedMark(l.number)}</option>)}</Select>
                 <Select aria-label="Status" className="w-auto" value={stat} onChange={(e) => setStat(e.target.value)}><option value="">Any status</option>{Object.keys(TONE).map((s) => <option key={s}>{s}</option>)}</Select>
               </FilterBar>
               {rows.length === 0 ? (
@@ -159,7 +163,7 @@ export const BatchesPage: React.FC = () => {
                           <div><div className="font-semibold">{b.batch_name}</div><div className="text-xs text-fg-muted font-mono">{b.batch_id}</div></div>
                           <Badge tone={TONE[st]}>{st}</Badge>
                         </div>
-                        <div className="text-xs text-fg-muted">{levelText(b.level)} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? <CoachName name={b.fixed_trainer} /> : 'not fixed'}</div>
+                        <div className="text-xs text-fg-muted">{levelText(b.level)}{removedOf(b.level)} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? <CoachName name={b.fixed_trainer} /> : 'not fixed'}</div>
                         <div className="text-xs"><StudentNames people={((b.student_ids || []) as string[]).slice(0, 8).map((id) => ({ code: id, label: displayStudentName(String(nameOf.get(id) || id)) }))} />{(b.student_ids || []).length > 8 ? ' …' : ''}</div>
                         <div className="flex gap-1 pt-1">
                           <Button size="sm" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing(b)}>Edit</Button>
@@ -182,6 +186,9 @@ export const BatchesPage: React.FC = () => {
   );
 };
 
+/** CUST-06: " (removed)" for a level removed in Settings; only for the exact form "Level N" (a name is never read as a number). */
+const removedOf = (t: string | null | undefined) => (/^Level \d{1,2}$/.test(String(t ?? '')) ? removedMark(levelNumber(t)) : '');
+
 const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onClose: () => void; onSaved: (msg: string) => void }> = ({ batch, names, onClose, onSaved }) => {
   const { config } = useAcademyConfig();
   const types = useBatchTypes();
@@ -195,21 +202,41 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const type = types.find(f.type) ?? types.main;
-  const max = Number(f.max) || type.max_size;
+  // CUST-04: an empty box = the batch type's own size; a typed number is checked as typed (0 is not "empty")
+  const max = f.max === '' ? type.max_size : Number(f.max);
+  const min = f.min === '' ? Math.min(type.min_size, type.max_size) : Number(f.min);
+  const sizeError = min < 1 ? 'Minimum must be at least 1 student.'
+    : max < 1 ? 'Maximum must be at least 1 student.'
+    : max > type.max_size ? `A ${type.name} holds at most ${type.max_size} students.`
+    : min > max ? `Minimum ${min} is more than the maximum ${max}.` : '';
   const levelNum = Number(/\d+/.exec(f.level)?.[0]) || null;
   const eligible = coaches.filter((c) => c.active && (!levelNum || c.levels.some((l) => l.level === levelNum)));
+  // CUST-05: a trainer kept from before (another level, or made inactive) stays visible and must be resolved, unless this edit
+  // keeps both the level and the trainer as saved (an unrelated edit keeps the history)
+  const trainerOk = f.trainer === 'Unassigned' || eligible.some((c) => c.engine_key === f.trainer);
+  const trainerKept = Boolean(batch) && f.trainer === (batch?.fixed_trainer || 'Unassigned') && f.level === (batch?.level || '');
+  const trainerName = coaches.find((c) => c.engine_key === f.trainer);
+  const trainerError = trainerOk || trainerKept ? '' : `${trainerName ? displayCoachName(trainerName.full_name, trainerName.name_keep_exact) : f.trainer} ${trainerName && !trainerName.active ? 'is not an active coach' : `does not teach ${levelNum ? levelLabel(levelNum) : 'this level'}`}. Choose a fixed trainer for this level, or Not fixed.`;
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+  /** CUST-04: a new type refreshes the sizes that were the old type's own (typed ones stay and are checked). */
+  const setType = (code: string) => setF((x) => ({
+    ...x, type: code,
+    min: x.min === '' || Number(x.min) === type.min_size ? '' : x.min,
+    max: x.max === '' || Number(x.max) === type.max_size ? '' : x.max,
+  }));
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!f.name.trim() || !f.level) return setError('Give the batch a name and a level.');
-    if (roster.length > max) return setError(`A ${type.name} holds at most ${max} students.`);
+    if (sizeError) return setError(sizeError);
+    if (trainerError) return setError(trainerError);
+    if (roster.length > max) return setError(`This batch holds at most ${max} students.`);
     setBusy(true);
     try {
       await engine.saveBatch({
         batch_id: f.id.trim() || `B-${Date.now().toString(36).toUpperCase()}`, batch_name: f.name.trim(), batch_type: type.engine_code, level: f.level,
-        capacity_min: Number(f.min) || type.min_size, capacity_max: max, fixed_trainer: f.trainer || 'Unassigned',
+        capacity_min: f.min === '' ? null : Number(f.min), capacity_max: f.max === '' ? null : Number(f.max), fixed_trainer: f.trainer || 'Unassigned',
         weekly_slots: f.slots.split('\n').map((x) => x.trim()).filter(Boolean), student_ids: roster.map((r) => r.id), notes: f.notes, remove_from_other_batches: true,
       });
       onSaved(batch ? 'Batch saved.' : 'Batch created.');
@@ -226,13 +253,14 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Name" htmlFor="bf-name" required hint={`The standard pattern, e.g. “${types.main.engine_code} Level 3 Batch 1”`}><Input id="bf-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label="Batch ID" htmlFor="bf-id" hint="Leave empty to generate"><Input id="bf-id" value={f.id} disabled={Boolean(batch)} onChange={(e) => set('id', e.target.value)} /></Field>
-          <Field label="Batch type" htmlFor="bf-type"><Select id="bf-type" value={type.engine_code} onChange={(e) => set('type', e.target.value)}>{types.all.filter((b) => b.active !== false || b.code === type.code).map((b) => <option key={b.code} value={b.engine_code}>{b.name} ({batchSizeText(b)})</option>)}</Select></Field>
+          <Field label="Batch type" htmlFor="bf-type"><Select id="bf-type" value={type.engine_code} onChange={(e) => setType(e.target.value)}>{types.all.filter((b) => b.active !== false || b.code === type.code).map((b) => <option key={b.code} value={b.engine_code}>{b.name} ({batchSizeText(b)})</option>)}</Select></Field>
           <Field label="Level" htmlFor="bf-level" required><Select id="bf-level" value={f.level} onChange={(e) => set('level', e.target.value)}><option value="">Choose a level</option>{(config?.levels || []).filter((l) => l.active || l.number === levelNum).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}</option>)}</Select></Field>
-          <Field label="Fixed trainer" htmlFor="bf-tr" hint={levelNum ? `Coaches who teach ${levelLabel(levelNum)}` : undefined}><Select id="bf-tr" value={f.trainer} onChange={(e) => set('trainer', e.target.value)}><option value="Unassigned">Not fixed</option>{eligible.map((c) => <option key={c.profile_id} value={c.engine_key}>{displayCoachName(c.full_name, c.name_keep_exact)}</option>)}</Select></Field>
+          <Field label="Fixed trainer" htmlFor="bf-tr" hint={levelNum ? `Coaches who teach ${levelLabel(levelNum)}` : undefined}><Select id="bf-tr" value={f.trainer} onChange={(e) => set('trainer', e.target.value)}><option value="Unassigned">Not fixed</option>{!trainerOk && <option value={f.trainer}>{trainerName ? displayCoachName(trainerName.full_name, trainerName.name_keep_exact) : f.trainer} (not for this level now)</option>}{eligible.map((c) => <option key={c.profile_id} value={c.engine_key}>{displayCoachName(c.full_name, c.name_keep_exact)}</option>)}</Select></Field>
           <div className="grid grid-cols-2 gap-2"><Field label="Minimum" htmlFor="bf-min"><Input id="bf-min" inputMode="numeric" value={f.min} placeholder={String(type.min_size)} onChange={(e) => set('min', e.target.value.replace(/\D/g, ''))} /></Field><Field label="Maximum" htmlFor="bf-max"><Input id="bf-max" inputMode="numeric" value={f.max} placeholder={String(type.max_size)} onChange={(e) => set('max', e.target.value.replace(/\D/g, ''))} /></Field></div>
         </div>
         <Field label="Weekly slots" htmlFor="bf-slots" hint={`One per line, e.g. “${WEEKDAYS[1]} 06:00 PM”`}><Textarea id="bf-slots" rows={2} value={f.slots} onChange={(e) => set('slots', e.target.value)} /></Field>
-        <Field label="Students" hint={`${roster.length} of ${max}`}>
+        {(sizeError || trainerError) && <Alert tone="warning">{sizeError || trainerError}</Alert>}
+        <Field label="Students" hint={`${roster.length} of ${max}${roster.length > 0 && roster.length < min ? ` · below the minimum of ${min} (allowed)` : ''}`}>
           <div className="space-y-2">
             <ul className="flex flex-wrap gap-1">{roster.map((r) => <li key={r.id} className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5">{displayStudentName(r.name)}<button type="button" aria-label={`Remove ${r.name}`} className="px-1 text-fg-muted hover:text-danger-700 cursor-pointer" onClick={() => setRoster((x) => x.filter((y) => y.id !== r.id))}>×</button></li>)}{roster.length === 0 && <li className="text-xs text-fg-muted">No students yet</li>}</ul>
             <PersonPicker kind="student" multiple level={levelNum} value={picker} placeholder="Enrol a student by name or Student ID"

@@ -7,9 +7,17 @@ import { useCallback, useRef } from 'react';
  *   const mine = latest(); … await …; if (!mine()) return;
  */
 export function useLatest() {
-  const seq = useRef(0);
-  return useCallback(() => {
-    const n = ++seq.current;
-    return () => n === seq.current;
-  }, []);
+  const gate = useRef<ReturnType<typeof latestGate> | null>(null);
+  if (!gate.current) gate.current = latestGate();
+  const g = gate.current;
+  return useCallback(() => g(), [g]);
+}
+
+/** The same gate outside React (APP-03: tested in server/lib/latestGate.test.ts). */
+export function latestGate() {
+  let seq = 0;
+  return () => {
+    const n = ++seq;
+    return () => n === seq;
+  };
 }

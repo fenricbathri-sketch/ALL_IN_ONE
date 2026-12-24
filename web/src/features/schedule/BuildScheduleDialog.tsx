@@ -198,7 +198,22 @@ export function withLiveFigures(summary: BuildSummary, eff: { total_classes?: nu
   };
 }
 
-export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; mode?: string | null; live?: boolean }> = ({ month, summary, mode, live }) => {
+export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; mode?: string | null; live?: boolean; onRechecked?: () => void }> = ({ month, summary, mode, live, onRechecked }) => {
+  // SCH-09: the clash check could not run after the build (the plan is saved): "not checked", never "0 set aside"
+  const [recheck, setRecheck] = useState<{ busy: boolean; error: string; done: string }>({ busy: false, error: '', done: '' });
+  const unchecked = summary.clash_check === 'failed' && !recheck.done;
+  const checkAgain = async () => {
+    setRecheck({ busy: true, error: '', done: '' });
+    try {
+      const r = await scheduling.recheckClashes(month);
+      const n = r.changes_set_aside || 0;
+      const l = r.changes_left || 0;
+      setRecheck({ busy: false, error: '', done: r.already ? 'Already checked.' : `Checked: ${n ? `${n} earlier change${n === 1 ? ' was' : 's were'} set aside` : 'nothing to set aside'}${l ? `, ${l} left for you in the Action Center` : ''}.` });
+      onRechecked?.();
+    } catch (e: any) {
+      setRecheck({ busy: false, error: e?.message || 'The check could not run. Try again.', done: '' });
+    }
+  };
   const short = summary.students_short || 0;
   const merged = summary.classes_merged || 0;
   const setAside = summary.changes_set_aside || 0;
@@ -238,9 +253,20 @@ export const BuildSummaryCard: React.FC<{ month: string; summary: BuildSummary; 
       {left > 0 && (
         <p className="text-fg">
           {left} earlier change{left === 1 ? ' does' : 's do'} not fit the new plan but {left === 1 ? 'was' : 'were'} left for you to decide
-          (a tournament, a make-up class, or a class shared with students who do not clash). The Action Center shows {left === 1 ? 'it' : 'them'}.
+          (a tournament, a make-up class, a class shared with students who do not clash, or a class moved or edited later). The Action Center shows {left === 1 ? 'it' : 'them'}.
         </p>
       )}
+      {unchecked && (
+        <Alert tone="warning">
+          <span className="mr-2">
+            The plan is saved, but the check for earlier changes that clash with it could not run. Until it runs, an earlier change
+            can still give a student a second class on a day.
+          </span>
+          <Button size="sm" loading={recheck.busy} onClick={checkAgain}>Check again</Button>
+          {recheck.error && <span className="block mt-1 text-danger-700">{recheck.error}</span>}
+        </Alert>
+      )}
+      {recheck.done && <p className="text-fg">{recheck.done}</p>}
       {notSetUp.length > 0 && (
         <Alert tone="warning">
           {notSetUp.map((name) => displayCoachName(name)).join(', ')} {notSetUp.length === 1 ? 'is' : 'are'} active but {notSetUp.length === 1 ? 'has' : 'have'} no levels or working hours yet, so the engine can’t give {notSetUp.length === 1 ? 'this coach' : 'these coaches'} new classes.{' '}

@@ -2,6 +2,10 @@
  * Edit / move / new class (M2.13–M2.17): one drawer. Date, time (the academy's start times), coach (qualified for the
  * level; the current coach marked), level, batch type with its capacity, and the roster (students picked by ID, ranked
  * suggestions with notes). "Check rules" shows the rule problems; nothing is saved unchecked.
+ * Class kind (owner 2026-12-23, docs/features/15): a new class asks "Regular class or Tournament?" on every day (Tournament
+ * by default on a Sunday). A tournament has no seat limit, is extra (never uses a class of the month), and a student of
+ * another level needs the admin's reason (the rule check asks for it: "Tournament Across Levels"). Any coach may run it; the one
+ * with the fewest classes of the month is suggested (owner 2026-12-24).
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
@@ -10,15 +14,18 @@ import { Alert, Badge, Button, Drawer, Field, Input, Select, cx, toast } from '.
 import { PersonPicker } from '../../components/people/PersonPicker';
 import type { PersonOption } from '../people/api';
 import { engine, EngineClass } from './engineApi';
-import { addStudentProposal, cancelProposal, Checked, checkChange, mergeChecks, moveProposal, newClassProposal, Proposal, removeStudentProposal, saveChange } from './changes';
+import { addStudentProposal, cancelProposal, Checked, checkChange, editSteps, mergeChecks, newClassProposal, Proposal, saveChange } from './changes';
 import { Override, RuleProblems } from './RuleProblems';
 import { useBatchTypes } from '../academy/batchTypes';
 import { levelNumber, useCoaches, useStartTimes } from './lookups';
+import { SuggestedCoach, useFreeCoaches } from './SuggestedCoach';
 import { useAcademyConfig } from '../academy/api';
+import { Choice } from '../settings/academySetup/parts';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { classWords } from '../../../shared/academyConfig';
 import { StudentName } from '../students/StudentPanel';
 import { levelLabel, levelText } from '../../../shared/levels';
+import { dayLabel, todayISO } from './shared';
 
 export type EditorMode = 'edit' | 'new' | 'add_student';
 export interface EditorState {
@@ -41,6 +48,11 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
   const [coach, setCoach] = useState(state.coach_name || cls?.coach_name || '');
   const [level, setLevel] = useState(cls?.student_level || '');
   const [pickedType, setBtype] = useState(cls?.batch_type || '');
+  // Class kind: null = not chosen yet, so the default follows the date (Tournament on a Sunday, Regular class otherwise)
+  const [pickedKind, setKind] = useState<'regular' | 'tournament' | null>(null);
+  const sunday = /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(`${date}T12:00:00`).getDay() === 0;
+  const kind = mode === 'new' ? pickedKind ?? (sunday ? 'tournament' : 'regular') : (cls?.is_tournament || cls?.tournament ? 'tournament' : 'regular');
+  const tourney = mode === 'new' && kind === 'tournament';
   const btype = pickedType || types.main.engine_code;
   const [roster, setRoster] = useState<{ id: string; name: string }[]>(
     mode === 'edit' && cls ? cls.student_ids.map((id, i) => ({ id, name: cls.student_names[i] || id })) : state.student ? [state.student] : []
@@ -53,45 +65,40 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
   const starts = useStartTimes(date);
   const slotOptions = starts.some((s) => s.label === slot) || !slot ? starts : [{ label: slot, value: slot }, ...starts];
 
-  const cap = (types.find(btype) ?? types.main).max_size;
   const levelNum = levelNumber(level);
-  const eligible = coaches.filter((c) => c.active && (levelNum == null || c.levels.some((l) => l.level === levelNum)));
+  // A tournament has no seat limit (rule 3); its own levels are the level's Sunday group (e.g. Level 3 → Levels 3 and 4)
+  const cap = tourney || (mode !== 'new' && kind === 'tournament') ? Infinity : (types.find(btype) ?? types.main).max_size;
+  const tournament = useMemo(() => {
+    if (!tourney || levelNum == null) return null;
+    const rule = config?.levels.find((l) => l.number === levelNum);
+    const nums = rule?.tournament_day === 'sunday' && rule.tournament_group != null
+      ? (config?.levels || []).filter((l) => l.active && l.tournament_day === 'sunday' && l.tournament_group === rule.tournament_group).map((l) => l.number).sort((a, b) => a - b)
+      : [levelNum];
+    const levels = nums.map((n) => `Level ${n}`);
+    return { kind: 'by_hand' as const, label: `${levels.join(' + ')} Tournament`, levels, duration_minutes: config?.class_minutes || 60, extra: true as const };
+  }, [tourney, levelNum, config]);
+  const isTournament = kind === 'tournament';
+  const free = useFreeCoaches(isTournament && mode !== 'add_student' ? {
+    date, start_time: slot, duration_minutes: cls?.tournament?.duration_minutes || config?.class_minutes || undefined,
+    levels: (tournament?.levels || cls?.tournament?.levels || []).join(','), class_id: cls?.class_id,
+  } : null);
+  const eligible = coaches.filter((c) => c.active && (isTournament || levelNum == null || c.levels.some((l) => l.level === levelNum)));
   const coachList = eligible.some((c) => c.engine_key === coach) || !coach ? eligible : [...eligible, ...coaches.filter((c) => c.engine_key === coach)];
-  useEffect(() => setChecked(null), [date, slot, coach, level, btype, roster.length]);
+  useEffect(() => setChecked(null), [date, slot, coach, level, btype, roster.length, kind]);
 
-  const proposal = (): Proposal | null => {
-    if (mode === 'new') return newClassProposal({ date, time_slot: slot, coach_name: coach, student_level: level, batch_type: btype, student_ids: roster.map((r) => r.id) });
-    if (!cls) return null;
-    if (mode === 'add_student') return addStudentProposal(cls, roster.map((r) => r.id));
-    // edit: the engine takes one change at a time — time / coach / date first
-    return moveProposal(cls, { date, time_slot: slot, coach_name: coach });
+  /** What is checked is what is saved: the engine takes one change at a time (see editSteps). */
+  const steps = (): Proposal[] => {
+    if (mode === 'new') return [newClassProposal({ date, time_slot: slot, coach_name: coach, student_level: level, batch_type: btype, student_ids: roster.map((r) => r.id), tournament })];
+    if (!cls) return [];
+    if (mode === 'add_student') return [addStudentProposal(cls, roster.map((r) => r.id))];
+    return editSteps(cls, roster, { date, time_slot: slot, coach_name: coach });
   };
-
-  const rosterChanges = useMemo(() => {
-    if (mode !== 'edit' || !cls) return { added: [] as typeof roster, removed: [] as { id: string; name: string }[] };
-    const ids = new Set(roster.map((r) => r.id));
-    return {
-      added: roster.filter((r) => !cls.student_ids.includes(r.id)),
-      removed: cls.student_ids.filter((id) => !ids.has(id)).map((id) => ({ id, name: cls.student_names[cls.student_ids.indexOf(id)] || id })),
-    };
-  }, [mode, cls, roster]);
-  const moved = mode === 'edit' && cls && (date !== cls.date || slot !== cls.time_slot || coach !== cls.coach_name);
 
   const check = async () => {
     setBusy(true);
     setError('');
     try {
-      const steps: Proposal[] = [];
-      if (mode === 'edit' && cls) {
-        if (moved) steps.push(moveProposal(cls, { date, time_slot: slot, coach_name: coach }));
-        rosterChanges.removed.forEach((r) => steps.push(removeStudentProposal(cls, r.id)));
-        if (rosterChanges.added.length) steps.push(addStudentProposal(cls, rosterChanges.added.map((r) => r.id)));
-      } else {
-        const p = proposal();
-        if (p) steps.push(p);
-      }
-      const results = await Promise.all(steps.map(checkChange));
-      setChecked(mergeChecks(results));
+      setChecked(mergeChecks(await Promise.all(steps().map(checkChange))));
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -104,20 +111,9 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
     setBusy(true);
     setError('');
     try {
-      const why = mode === 'new' ? 'Class added from the schedule' : mode === 'add_student' ? 'Student added from the schedule' : 'Class edited from the schedule';
-      if (mode === 'edit' && cls) {
-        // Roster changes first (on the class as it stands), then the move
-        for (const r of rosterChanges.removed) await saveChange(removeStudentProposal(cls, r.id), checked, override, why);
-        if (rosterChanges.added.length) await saveChange(addStudentProposal(cls, rosterChanges.added.map((r) => r.id)), checked, override, why);
-        if (moved) {
-          const afterRoster = { ...cls, student_ids: roster.map((r) => r.id), student_names: roster.map((r) => r.name) };
-          await saveChange(moveProposal(afterRoster as EngineClass, { date, time_slot: slot, coach_name: coach }), checked, override, why);
-        }
-      } else {
-        const p = proposal();
-        if (p) await saveChange(p, checked, override, why);
-      }
-      onSaved(mode === 'new' ? 'Class added.' : mode === 'add_student' ? 'Student added.' : 'Class saved.');
+      const why = mode === 'new' ? (tourney ? 'Tournament added from the schedule' : 'Class added from the schedule') : mode === 'add_student' ? 'Student added from the schedule' : 'Class edited from the schedule';
+      for (const step of steps()) await saveChange(step, checked, override, why);
+      onSaved(mode === 'new' ? (tourney ? 'Tournament added.' : 'Class added.') : mode === 'add_student' ? 'Student added.' : 'Class saved.');
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -125,9 +121,9 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
     }
   };
 
-  const title = mode === 'new' ? 'New class' : mode === 'add_student' ? 'Add students to this class' : 'Edit class';
+  const title = mode === 'new' ? (tourney ? 'New tournament' : 'New class') : mode === 'add_student' ? 'Add students to this class' : 'Edit class';
   const needRoster = mode === 'add_student' && roster.length === 0;
-  const nothingChanged = mode === 'edit' && !moved && rosterChanges.added.length === 0 && rosterChanges.removed.length === 0;
+  const nothingChanged = mode === 'edit' && steps().length === 0;
   const over = roster.length > cap;
   const canSave = !(needRoster || nothingChanged || (mode === 'new' && (!date || !slot || !coach || !level)) || checked?.blocked || (checked?.needsReason && override.reason.trim().length < 5));
 
@@ -150,6 +146,15 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
       }
     >
       <div className="space-y-4">
+        {mode === 'new' && (
+          <Field label="Regular class or Tournament?" required hint={sunday ? 'Sundays are tournament days; a regular class is allowed too.' : 'A tournament is allowed on any day.'}>
+            <Choice<'regular' | 'tournament'> label="Regular class or Tournament?" value={kind} onChange={setKind}
+              options={[
+                { id: 'regular', name: 'Regular class', text: 'Counts in the monthly classes.' },
+                { id: 'tournament', name: 'Tournament', text: 'Extra: any number of players, never uses a monthly class.' },
+              ]} />
+          </Field>
+        )}
         {mode !== 'add_student' && (
           <div className="grid grid-cols-2 gap-3">
             <Field label="Date" htmlFor="ce-date" required>
@@ -169,24 +174,25 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
                     {(config?.levels || []).filter((l) => l.active).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}</option>)}
                   </Select>
                 </Field>
-                <Field label="Batch type" htmlFor="ce-bt">
+                <Field label="Batch type" htmlFor="ce-bt" hint={tourney && tournament ? `Plays: ${tournament.levels.join(', ')}` : undefined}>
                   <Select id="ce-bt" value={btype} onChange={(e) => setBtype(e.target.value)}>
                     {types.list.map((b) => <option key={b.code} value={b.engine_code}>{b.name} (max {b.max_size})</option>)}
                   </Select>
                 </Field>
               </>
             )}
-            <Field label="Coach" htmlFor="ce-coach" required className="col-span-2" hint={levelNum ? `Coaches who teach ${levelLabel(levelNum)}` : undefined}>
-              <PersonPicker id="ce-coach" kind="coach" level={levelNum} placeholder="Choose a coach"
+            <Field label="Coach" htmlFor="ce-coach" required className="col-span-2" hint={isTournament ? 'Any coach may run a tournament.' : levelNum ? `Coaches who teach ${levelLabel(levelNum)}` : undefined}>
+              <PersonPicker id="ce-coach" kind="coach" level={isTournament ? null : levelNum} placeholder="Choose a coach"
                 value={coaches.find((c) => c.engine_key === coach)?.profile_id || null}
                 onChange={(id) => setCoach(coaches.find((c) => c.profile_id === id)?.engine_key || '')} />
+              {isTournament && <SuggestedCoach suggestion={free[0]} chosen={coach} onPick={setCoach} />}
               {cls && coach !== cls.coach_name && <span className="block text-xs text-fg-muted mt-1">Current coach: {displayCoachName(cls.coach_name)}</span>}
               {coach && !coachList.some((c) => c.engine_key === coach) && <span className="block text-xs text-warning-800 mt-1">This coach does not teach this level — the rule check will say so.</span>}
             </Field>
           </div>
         )}
 
-        <Field label={mode === 'add_student' ? 'Add students' : 'Students'} hint={`${roster.length} of ${cap} seats${cls ? ` · ${types.name(cls.batch_type)}` : ''}`}>
+        <Field label={mode === 'add_student' ? 'Add students' : 'Students'} hint={cap === Infinity ? `${roster.length} players · no limit` : `${roster.length} of ${cap} seats${cls ? ` · ${types.name(cls.batch_type)}` : ''}`}>
           <div className="space-y-2">
             <ul className="flex flex-wrap gap-1">
               {roster.map((r) => (
@@ -205,7 +211,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
             <PersonPicker
               kind="student"
               multiple
-              level={levelNum ?? levelNumber(cls?.student_level)}
+              level={isTournament ? null : levelNum ?? levelNumber(cls?.student_level)}   // (a tournament holds several levels, and guests)
               value={pickerIds}
               exclude={[]}
               placeholder="Add a student by name or Student ID"
@@ -218,7 +224,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
             />
             {over && <Alert tone="warning">{classWords(`That is more than the ${cap} seats a ${types.name(btype)} class has.`)} The rule check will list it.</Alert>}
             {date && (
-              <Candidates date={date} level={level || cls?.student_level || ''} btype={btype} have={roster.map((r) => r.id)}
+              <Candidates date={date} levels={tournament?.levels || cls?.tournament?.levels || [level || cls?.student_level || '']} btype={btype} have={roster.map((r) => r.id)}
                 onAdd={(r) => setRoster((x) => (x.some((y) => y.id === r.id) ? x : [...x, r]))} />
             )}
           </div>
@@ -234,25 +240,31 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
   );
 };
 
-/** Delete class: students go back to the Action Center as missing a class. */
+/** Delete class: students go back to the Action Center as missing a class. A class whose day has passed asks for a reason first. */
 const CancelClass: React.FC<{ cls: EngineClass; onDone: (msg: string) => void }> = ({ cls, onDone }) => {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [why, setWhy] = useState('');
+  const past = cls.date < todayISO();
+  const month = cls.date.slice(0, 7);
   const go = async () => {
     setBusy(true);
     try {
       const p = cancelProposal(cls);
       const checked = await checkChange(p);
-      const saved: any = await saveChange(p, checked, { subtype: 'manual', reason: 'Class cancelled from the schedule' }, 'Class cancelled from the schedule');
+      const reason = past ? why.trim() : 'Class cancelled from the schedule';
+      const saved: any = await saveChange(p, checked, { subtype: 'manual', reason }, reason);
       const id = saved?.exception_id as string | undefined;
-      // Undo is the same restore as Action Center → Deleted classes (checked again, safe to press twice)
+      // Undo is the same restore as Action Center → Deleted classes (checked again, safe to press twice); that list never brings a
+      // past class back, so there the change itself is undone
       if (id) {
-        toast.show('Class deleted.', { tone: 'success', onUndo: () => engine.restoreDeletedClass(id, cls.date.slice(0, 7))
+        toast.show('Class deleted.', { tone: 'success', onUndo: () => (past ? engine.revertException(id, month) : engine.restoreDeletedClass(id, month))
           .then(() => { toast.show('Class restored.', { tone: 'success' }); onDone('Class restored.'); })
           .catch((e) => toast.show(e.message || 'Could not restore the class.', { tone: 'danger' })) });
       }
-      onDone('Class cancelled. Its students are listed in the Action Center as missing a class. Restore it from Action Center → Deleted classes.');
+      onDone(past ? 'Class deleted from the record of that day.'
+        : 'Class cancelled. Its students are listed in the Action Center as missing a class. Restore it from Action Center → Deleted classes.');
     } catch (e: any) {
       setErr(e.message);
     } finally {
@@ -265,8 +277,15 @@ const CancelClass: React.FC<{ cls: EngineClass; onDone: (msg: string) => void }>
         <Button variant="ghost" className="text-danger-700" icon={<Trash2 className="w-4 h-4" />} onClick={() => setOpen(true)}>Delete this class…</Button>
       ) : (
         <Alert tone="danger" className="flex flex-wrap items-center justify-between gap-2">
-          <span>Cancel this class ({cls.student_ids.length} students)? They go back to the Action Center as missing a class.</span>
-          <span className="flex gap-1"><Button size="sm" onClick={() => setOpen(false)}>Keep</Button><Button size="sm" variant="danger" loading={busy} onClick={go}>Cancel class</Button></span>
+          <span>{past ? `${dayLabel(cls.date)} has passed. Delete this class (${cls.student_ids.length} students) from the record of that day?`
+            : `Cancel this class (${cls.student_ids.length} students)? They go back to the Action Center as missing a class.`}</span>
+          {past && (
+            <Field label="Reason (at least 5 characters)" htmlFor="cancel-why" required className="basis-full">
+              <Input id="cancel-why" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why this past class is deleted" />
+            </Field>
+          )}
+          <span className="flex gap-1"><Button size="sm" onClick={() => setOpen(false)}>Keep</Button>
+            <Button size="sm" variant="danger" loading={busy} disabled={past && why.trim().length < 5} onClick={go}>{past ? 'Delete class' : 'Cancel class'}</Button></span>
         </Alert>
       )}
       {err && <p className="text-xs text-danger-700 mt-1">{err}</p>}
@@ -280,7 +299,7 @@ const CancelClass: React.FC<{ cls: EngineClass; onDone: (msg: string) => void }>
  * (free that day, same level, same batch type), each with what does not fit ("has a class this day", "level unknown",
  * "different level", "different batch type"). The rule check still decides; this only ranks.
  */
-const Candidates: React.FC<{ date: string; level: string; btype: string; have: string[]; onAdd: (r: { id: string; name: string }) => void }> = ({ date, level, btype, have, onAdd }) => {
+const Candidates: React.FC<{ date: string; levels: string[]; btype: string; have: string[]; onAdd: (r: { id: string; name: string }) => void }> = ({ date, levels, btype, have, onAdd }) => {
   const month = date.slice(0, 7);
   const { data } = useEngine(() => engine.effective(month), [month]);
   const types = useBatchTypes();
@@ -288,7 +307,7 @@ const Candidates: React.FC<{ date: string; level: string; btype: string; have: s
   const list = useMemo(() => {
     if (!data) return [];
     const busy = new Set((data.scheduled_classes || []).filter((c) => c.date === date).flatMap((c) => c.student_ids || []));
-    const lvl = level.toLowerCase();
+    const own = levels.filter(Boolean).map((l) => l.toLowerCase());
     const type = types.find(btype)?.code;
     const needle = q.trim().toLowerCase();
     const taken = new Set(have);
@@ -304,13 +323,13 @@ const Candidates: React.FC<{ date: string; level: string; btype: string; have: s
         if (onBreak) notes.push(s.break_start ? `On break since ${String(s.break_start).slice(5)}` : 'On break');
         if (busy.has(s.student_id)) notes.push('has a class this day');
         if (!s.student_level || s.student_level === 'Unassigned') notes.push('level unknown');
-        else if (lvl && String(s.student_level).toLowerCase() !== lvl) notes.push('different level');
+        else if (own.length && !own.includes(String(s.student_level).toLowerCase())) notes.push('different level');
         if (type && types.find(s.batch_type)?.code !== type) notes.push('different batch type');
         return { id: String(s.student_id), name: String(s.student_name || s.student_id), level: String(s.student_level || ''), type: String(s.batch_type || ''), missing, notes, onBreak };
       })
       .sort((a, b) => Number(a.onBreak) - Number(b.onBreak) || Number(b.missing > 0) - Number(a.missing > 0) || a.notes.length - b.notes.length || a.name.localeCompare(b.name))
       .slice(0, 30);
-  }, [data, date, level, btype, q, have, types]);
+  }, [data, date, levels.join(','), btype, q, have, types]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return null;
   return (
     <div className="rounded-md border border-border">

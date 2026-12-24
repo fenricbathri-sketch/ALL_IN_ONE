@@ -30,6 +30,7 @@ import { useLiveVersion } from '../lib/useLiveVersion';
 import { BatchTypeName } from '../features/academy/batchTypes';
 import { academyZone } from '../../shared/zone';
 import { levelLabel, levelText } from '../../shared/levels';
+import { useLatest } from '../lib/useLatest';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -71,17 +72,25 @@ export const StudentProfilePage: React.FC = () => {
   const [life, setLife] = useState<StudentLifecycleInfo | null>(null);
   const [toast, setToast] = useState('');
   const [rev, setRev] = useState(0);
+  // APP-03: only the newest request, and only for the student in the address, may change the screen (A → B → A, late answers)
+  const latest = useLatest();
+  const latestLife = useLatest();
   const load = () => {
     setRev((n) => n + 1);
-    lifecycle.info(id).then(setLife).catch(() => undefined); // a failed reload keeps the status it had
-    return apiFetch<{ student: Profile; quota: QuotaRow | null; month: string }>(`/api/students/${id}/profile`)
+    const asked = id;
+    const mine = latest();
+    const mineLife = latestLife();
+    lifecycle.info(asked).then((v) => { if (mineLife()) setLife(v); }).catch(() => undefined); // a failed reload keeps the status it had
+    return apiFetch<{ student: Profile; quota: QuotaRow | null; month: string }>(`/api/students/${asked}/profile`)
       .then((r) => {
+        if (!mine() || r.student?.id !== asked) return;
         setP(r.student);
         setQuota(r.quota);
         setMonth(r.month);
         setError('');
       })
       .catch((e) => {
+        if (!mine()) return;
         if (!didNotArrive(e)) setP(null);
         setError(e.message);
       });
@@ -122,8 +131,8 @@ export const StudentProfilePage: React.FC = () => {
         <div className="flex-1 min-w-56">
           {quota?.quota != null ? (
             <>
-              <div className="flex justify-between text-xs mb-1"><span>{month}: {quota.completed}/{quota.quota} classes</span><span className={quota.over_quota ? 'text-danger-700' : 'text-fg-muted'}>{quota.over_quota ? 'over quota' : `${quota.remaining} left · ${quota.percent ?? 0}%`}</span></div>
-              <Meter value={quota.completed} max={quota.quota} tone={quota.over_quota ? 'critical' : 'accent'} ariaLabel={`Quota ${month}: ${quota.completed} of ${quota.quota} classes`} />
+              <div className="flex justify-between text-xs mb-1"><span>{month}: {quota.completed}/{quota.quota} classes</span><span className={quota.over_quota ? 'text-warning-700' : 'text-fg-muted'}>{quota.over_quota ? 'extra classes' : `${quota.remaining} left · ${quota.percent ?? 0}%`}</span></div>
+              <Meter value={quota.completed} max={quota.quota} tone={quota.over_quota ? 'warning' : 'accent'} ariaLabel={`Quota ${month}: ${quota.completed} of ${quota.quota} classes`} />
             </>
           ) : (
             <span className="text-xs text-fg-muted">No quota set for {month} · {quota?.completed ?? 0} classes done</span>

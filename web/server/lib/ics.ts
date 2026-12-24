@@ -10,20 +10,28 @@ export interface IcsEvent {
 
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const stamp = (date: string, time: string) => `${date.replace(/-/g, '')}T${time.replace(/:/g, '').padEnd(6, '0').slice(0, 6)}`;
+/** RFC 5545 3.1: at most 75 bytes (not characters) a line; the rest goes on after a line break and one space. */
 const fold = (line: string) => {
   const out: string[] = [];
-  let rest = line;
-  while (rest.length > 74) {
-    out.push(rest.slice(0, 74));
-    rest = ' ' + rest.slice(74);
+  let part = '';
+  let bytes = 0;
+  for (const ch of line) {   // whole characters, so an emoji is never cut in two
+    const size = Buffer.byteLength(ch, 'utf8');
+    if (bytes + size > 75) {
+      out.push(part);
+      part = ' ';
+      bytes = 1;
+    }
+    part += ch;
+    bytes += size;
   }
-  out.push(rest);
+  out.push(part);
   return out.join('\r\n');
 };
 
 export function buildIcs(name: string, events: IcsEvent[], now = new Date()): string {
   const dtstamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Clevermate//Schedule//EN', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${esc(name)}`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Clevermate//Schedule//EN', 'CALSCALE:GREGORIAN', fold(`X-WR-CALNAME:${esc(name)}`)];
   for (const e of events) {
     const end = e.end || (() => {
       const [h, m] = e.start.split(':').map(Number);

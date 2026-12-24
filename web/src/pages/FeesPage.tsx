@@ -12,7 +12,9 @@ import { BarChart, C, ChartCard, Donut, KpiRow, StatTile, slot } from '../compon
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { todayISO } from '../features/schedule/shared';
 import { StudentProfileButton } from '../features/students/StudentPanel';
+import { newRequestId } from '../features/students/lifecycle';
 import { academyToday } from '../../shared/zone';
+import { useLatest } from '../lib/useLatest';
 
 type CellState = 'not_enrolled' | 'no_fee' | 'free' | 'paid' | 'partial' | 'unpaid';
 interface Payment { id: string; instalment_no: number; amount: number | null; paid_on: string | null; remarks: string | null }
@@ -80,27 +82,32 @@ const FeesBody: React.FC = () => {
 
   /** The year and month of what is on screen: a failed reload keeps it, a failed change of year or month does not. */
   const onScreen = useRef('');
+  // APP-03: only the newest request may change the screen (a late answer for another year or month is dropped)
+  const latest = useLatest();
   const load = useCallback(async () => {
     const wanted = `${year}|${focusMonth}`;
+    const mine = latest();
     try {
       const [g, s, y] = await Promise.all([
         apiFetch<{ rows: GridRow[] }>(`/api/fees/grid?year=${year}`),
         apiFetch<{ summary: Summary }>(`/api/fees/summary?year=${year}${focusMonth ? `&month=${focusMonth}` : ''}`),
         focusMonth ? apiFetch<{ summary: Summary }>(`/api/fees/summary?year=${year}`) : Promise.resolve(null),
       ]);
+      if (!mine()) return;
       setRows(g.rows);
       setSummary(s.summary);
       setYearSummary(y ? y.summary : s.summary);
       onScreen.current = wanted;
       setError('');
     } catch (e) {
+      if (!mine()) return;
       if (!handleLockError(e)) setError((e as Error).message);
       if (onScreen.current === wanted && didNotArrive(e)) return;
       setRows([]);
       setSummary(null);
       setYearSummary(null);
     }
-  }, [year, focusMonth, handleLockError]);
+  }, [year, focusMonth, handleLockError, latest]);
   useEffect(() => {
     load();
   }, [load]);
@@ -262,13 +269,18 @@ const MonthDialog: React.FC<{ year: number; row: GridRow; cell: MonthCell; onClo
   const { handleLockError } = useLockGate();
   const hasPayment = cell.payments.length > 0;
   const [amount, setAmount] = useState(String(hasPayment ? cell.pending || '' : cell.fee ?? ''));
+  /** APP-05: the browser reports '' for text it cannot read as a number; never send that as "no amount" (= the month's fee). */
+  const [amountBad, setAmountBad] = useState(false);
   const [paidOn, setPaidOn] = useState(todayISO());
   const [remarks, setRemarks] = useState('');
   const [voiding, setVoiding] = useState<Payment | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** LOG-001: one key for this window, so pressing again after a lost answer never records the same money twice. */
+  const [requestKey] = useState(newRequestId);
   const run = async (fn: () => Promise<unknown>) => {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
@@ -312,12 +324,12 @@ const MonthDialog: React.FC<{ year: number; row: GridRow; cell: MonthCell; onClo
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
-              run(() => apiFetch('/api/fees/payments', { method: 'POST', body: { student_id: row.student_id, year, month: cell.month, amount: amount === '' ? null : Number(amount), paid_on: paidOn, remarks, new_instalment: hasPayment } }));
+              run(() => apiFetch('/api/fees/payments', { method: 'POST', body: { student_id: row.student_id, year, month: cell.month, amount: amountBad ? 'not a number' : amount.trim() === '' ? null : amount.trim(), paid_on: paidOn, remarks, new_instalment: hasPayment, request_key: requestKey } }));
             }}
           >
             <div className="text-sm font-medium text-fg">{hasPayment ? '+ Add instalment' : 'Mark as paid'}</div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount paid (₹)" htmlFor="pay-amt"><Input id="pay-amt" type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter amount" /></Field>
+              <Field label="Amount paid (₹)" htmlFor="pay-amt"><Input id="pay-amt" type="number" min={0} step="0.01" value={amount} onChange={(e) => { setAmount(e.target.value); setAmountBad(e.target.validity.badInput); }} placeholder="Enter amount" /></Field>
               <Field label="Payment date" htmlFor="pay-date"><Input id="pay-date" type="date" max={todayISO()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></Field>
             </div>
             <Field label="Remarks" htmlFor="pay-rem"><Input id="pay-rem" value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Optional, e.g. paid by UPI" /></Field>
@@ -350,7 +362,7 @@ const FeeDialog: React.FC<{ year: number; row: GridRow; onClose: () => void; onS
           <Button variant="primary" loading={busy} onClick={async () => {
             setBusy(true);
             try {
-              await apiFetch('/api/fees/plans', { method: 'POST', body: { student_id: row.student_id, monthly_fee: Number(fee), year, month: from, note } });
+              await apiFetch('/api/fees/plans', { method: 'POST', body: { student_id: row.student_id, monthly_fee: fee.trim(), year, month: from, note } });
               onSaved();
             } catch (e) {
               if (!handleLockError(e)) setError((e as Error).message);

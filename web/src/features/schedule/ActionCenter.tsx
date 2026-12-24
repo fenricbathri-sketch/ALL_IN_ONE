@@ -14,6 +14,7 @@ import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, FilterBar, Input
 import { awayNote, engine, FixPreviewResult, PlanOption } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { monthLabel } from './shared';
+import { giveToCoach } from './changes';
 import { useUrlState } from '../../lib/navigation';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { ItemCard, AcItem } from './actionCenter/ItemCard';
@@ -250,7 +251,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
         });
         toast({ tone: 'success', text: batchCreatedText(res), doneId: res.done_id });
       } else {
-        const res: any = await engine.reassignBatchCoach({ batch_name: f.batch_name, old_coach_name: f.old_coach, new_coach_name: f.coach, month, day: undefined });
+        const res: any = await engine.reassignBatchCoach(giveToCoach(f, month));
         toast({ tone: 'success', text: `Class given to ${f.coach}.${awayNote(res)}` });
       }
       setConfirm(null);

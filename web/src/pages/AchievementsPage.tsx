@@ -240,14 +240,19 @@ const RecordForm: React.FC<{
   });
   // Group D (I5): the tournament class this record came from, picked among the student's tournaments that month
   const [tourneys, setTourneys] = useState<{ id: string; label: string }[]>([]);
+  // Phase 6: a list that could not be read says so instead of looking like "no tournament this month"
+  const [tourneysFailed, setTourneysFailed] = useState(false);
   useEffect(() => {
+    let live = true;   // a late answer for another student or month never fills this one
+    setTourneysFailed(false);
     if (!f.student_id) return setTourneys([]);
     const month = String(f.tournament_date || academyToday()).slice(0, 7);
     apiFetch<{ sessions: any[] }>(`/api/students/${f.student_id}/sessions?month=${month}`)
-      .then((r) => setTourneys(r.sessions.filter((x) => x.kind === 'tournament').map((x) => ({
+      .then((r) => live && setTourneys(r.sessions.filter((x) => x.kind === 'tournament').map((x) => ({
         id: x.id, label: `${new Date(`${x.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${x.tournament?.label || x.batch_label || 'Tournament'}`,
       }))))
-      .catch(() => setTourneys([]));
+      .catch(() => { if (live) { setTourneys([]); setTourneysFailed(true); } });
+    return () => { live = false; };
   }, [f.student_id, f.tournament_date]);
   // Fix round 1 (1.2): a record is never dated before the student joined (the database refuses it too)
   const [joined, setJoined] = useState<string | null>(null);
@@ -372,7 +377,7 @@ const RecordForm: React.FC<{
             <Input id="rf-date" type="date" min={joined || undefined} value={f.tournament_date} onChange={(e) => set('tournament_date', e.target.value)} />
           </Field>
         </div>
-        <Field label="Academy tournament (optional)" htmlFor="rf-session" hint="Link the record to the tournament class it came from (the student's tournaments in the record's month)">
+        <Field label="Academy tournament (optional)" htmlFor="rf-session" hint={tourneysFailed ? "The student's tournaments could not be read just now: change the date or open the form again to retry." : "Link the record to the tournament class it came from (the student's tournaments in the record's month)"}>
           <Select id="rf-session" value={f.session_id} onChange={(e) => set('session_id', e.target.value)}>
             <option value="">— Not an academy tournament —</option>
             {(initial as any).session_id && !tourneys.some((x) => x.id === (initial as any).session_id) && <option value={(initial as any).session_id}>{(initial as any).session_label || 'Linked tournament'}</option>}

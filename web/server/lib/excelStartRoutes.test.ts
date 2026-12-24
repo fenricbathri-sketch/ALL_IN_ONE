@@ -129,3 +129,15 @@ test('files: only .xlsx, not empty, not too big', async () => {
   await refused(run('/api/excel-start/check', { filename: 'a.xls', base64: 'AAAA' }), 400);
   await refused(run('/api/excel-start/check', { filename: 'a.xlsx', base64: '' }), 413);
 });
+
+test('APP-09: more answers than people a file can hold is refused, never cut at 5,000; nothing is read or saved', async () => {
+  const many: Record<string, unknown> = {};
+  for (let i = 0; i < 10_001; i++) many[`k${i}`] = { answer: 'new' };
+  calls.length = 0;
+  await refused(run('/api/excel-start/check', { ...upload, answers: many }), 400, /answers/);
+  await refused(run('/api/excel-start/save', { ...upload, answers: many, fingerprint: 'x' }), 400, /answers/);
+  assert.deepEqual(names().filter((n) => n.startsWith('excel_start_save')), []);
+  const fine: Record<string, unknown> = {};
+  for (let i = 0; i < 10_000; i++) fine[`k${i}`] = { answer: 'new' };
+  await run('/api/excel-start/check', { ...upload, answers: fine });   // the limit itself is read in full
+});
