@@ -1,7 +1,7 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
-## The family app and the family code · 2026-12-28 · **on main, live database updated**; sign-in needs `FAMILY_TOKEN_PEPPER`
+## The family app and the family code · 2026-12-28 · **live**, the app's switch is still off
 
 - Families sign in to the mobile app with a code `CLEV-XXXX-XXXX` and see their own children's academic data. Staff: Records → Mobile
   app, Family notices, Academy achievements. Spec: `docs/features/16_family_app.md`; state and next steps: `docs/FAMILY_APP_PROGRESS.md`.
