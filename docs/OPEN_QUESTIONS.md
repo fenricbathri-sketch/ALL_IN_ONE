@@ -18,7 +18,7 @@ work that doesn't depend on an answer continues with the default.
 10. ✅ ANSWERED 2026-12-03 (owner: on, INR, no due day — as built). Original question: **Fees module** default ON or OFF? Currency only INR? Fee due day (for "overdue")? [ON, INR, no due day yet]
 11. ✅ ANSWERED 2026-12-03 (owner: Admin + Super Admin — as built). Original question: **Who changes the "Enable Required Details" toggles** — Admin too, or Super Admin only? [Admin + Super Admin]
 12. **Final UI/branding**: logo, colours, fonts. [neutral tokens until provided]
-13. ✅ ANSWERED 2026-11-16 — **Parent portal, WhatsApp/SMS reminders, PDF receipts**: not wanted. Do not build them.
+13. ✅ ANSWERED 2026-11-16 — **Parent portal, WhatsApp/SMS reminders, PDF receipts**: not wanted. Do not build them. (Changed 2026-12-28 for the parent side only: Bathri asked for the family app, features/16.)
 14. ✅ ANSWERED 2026-11-16 (prompt.md, data rules) — **Academy-specific scheduler rules** tied to real people (named coordinator, the approved Saturday 9 PM pair, named coach priorities/limits, the October baseline) become **empty configuration**: the mechanism stays, the data goes.
 15. **Hosting plan**: Render paid tier for the scheduler (free tier sleeps)? [handle cold start gracefully]
 

@@ -14,15 +14,16 @@ on Railway (variables, deploy). Pushing the branch `family-app` was asked for.
 | 1. Database | `20261231254000_family_app.sql`, `20261231254100_academy_achievements.sql`, `20261231254200_family_clear_all.sql` + 47 tests in `web/scripts/db/family*.test.ts` |
 | 2. Server | `server/family/*`, `server/routes/{family,academyAchievements}.ts`, login level `family`, rate limits, CORS, push worker; 6 new security checks; tried on a local production-mode server (preflight, `/meta`, refusals) |
 | 3. Screens | Menu → Records: Mobile app, Family notices, Academy achievements; Mobile app → App settings (Super Admin). Audit lines under People → Family app |
+| 4. Checks | Type check 0 errors; offline security 77 / 77; unit 424 / 424; database 523 / 523; all migrations on a real PostgreSQL 17. Screens opened in a real browser with made-up data as Super Admin, Admin (phone size) and Coach (refused, no menu entry). Not run: scheduler tests (no Python file changed) and the live security suite (needs a Supabase project) |
+| 5. Docs | `docs/features/16_family_app.md`, NAVIGATION, DEPLOYMENT, ARCHITECTURE, PROGRESS |
+| 6. Mobile app | One app, the server chosen by the code's letters (`APP_API_SERVERS`), in the Multi-Branch repository, commit `c0f0d41`. `verify:live` against a local Clevermate: 63 / 63. In a browser, with the main server switched off, a CLEV code signs in here |
 
 ## Next steps
 
 1. ~~Baseline tests + lint.~~ 2. ~~Finish the SQL, port its tests, call every `family_*` function at least once, clear-all test.~~
 3. ~~Server.~~
 4. ~~Screens.~~
-5. **Docs, full checks, push `family-app`.**
-6. **The mobile app** (`CLEAVERMATE_APP` in the Multi-Branch repository): one app, the server chosen by the code's letters;
-   `verify:live` against a local Clevermate with made-up data.
+5. ~~Docs, full checks, push `family-app`.~~ 6. ~~The mobile app.~~
 7. **Before Clevermate `main` moves**: Multi-Branch must not run the 254000 / 254100 files (a fresh database would break on
    `family_notices.branch_id`, a live one would lose its branch filters for a moment). Idea: a list of upstream files it skips, in its
    `migrate.ts` and test harness; the clear-all file gets a normal `__branch.sql` adapter. Prove it on a fresh and an upgraded

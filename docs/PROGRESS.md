@@ -1,6 +1,12 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## The family app and the family code · 2026-12-28 · branch `family-app`, **not on main, not live**
+
+- Families sign in to the mobile app with a code `CLEV-XXXX-XXXX` and see their own children's academic data. Staff: Records → Mobile
+  app, Family notices, Academy achievements. Spec: `docs/features/16_family_app.md`; state and next steps: `docs/FAMILY_APP_PROGRESS.md`.
+- **Fixed on the way:** the change message and the Audit log showed a long internal ID when a line had no name; now they leave it out.
+
 ## A coach's break stops new classes + the word "Squad" · 2026-12-21 · **not committed, not live**
 
 - **Break (owner, question 112):** inside a recorded break the engine puts no new student or class with that coach (builds, suggestions,

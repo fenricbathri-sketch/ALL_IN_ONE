@@ -19,6 +19,9 @@ Principle: **order by how often the job is done, not by data type.** Daily work 
 | 10 | **Records** 🔒 | **Fees** 🔒 | Fee table Jan–Dec · Dashboard & pie · History | monthly |
 | 11 | | **Achievements** 🔒 | Tournament & achievement records | after tournaments |
 | 12 | | **Contacts** 🔒 | Students · Coaches | occasional lookups |
+| 12a | | **Mobile app** 🔒 (Contacts lock) | Student logins (Make family code) · Families · App settings (Super Admin, Settings lock) — `docs/features/16_family_app.md` | when a student joins |
+| 12b | | **Family notices** | Leave notices from the app (accept / decline with a reply) · Message families | daily |
+| 12c | | **Academy achievements** | Posts families see on the app's Home: write, preview, publish, take down | after tournaments |
 | 13 | **System** | **Audit log** | General · Attendance · Fees · Security | rare |
 | 14 | | **Settings** 🔒 | Academy · Academy Configuration · Users · Holidays · Validation toggles · Page locks & PINs (Super Admin only) · Deletion & archive · Master data import · Engine rules — the whole page behind the Settings PIN when that lock is ON. A new academy starts with the setup wizard `/setup` (Super Admin; only without current students) | rare |
 

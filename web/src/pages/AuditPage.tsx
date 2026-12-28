@@ -59,6 +59,11 @@ interface Counts { module: Module; total: number; hidden: number }
 export const istTime = (iso: string) =>
   `${zoned(iso, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} ${zoneLabel()}`;
 
+/** The record a line is about, for people to read: its name, code or month. A bare internal ID says nothing, so it is left out
+    (the line itself keeps it). */
+const BARE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const recordLabel = (r: Pick<AuditEvent, 'target_label'>) => (r.target_label && !BARE_ID.test(r.target_label) ? r.target_label : '');
+
 /** "student.break_started" → "Student · break started". */
 export const actionLabel = (a: string) => {
   const [head, ...rest] = a.split('.');
@@ -244,7 +249,7 @@ export const AuditPage: React.FC = () => {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-medium text-fg">{actionLabel(r.action)}</span>
-                        {r.target_label && <span className="text-sm text-fg-muted truncate">· {r.target_label}</span>}
+                        {recordLabel(r) && <span className="text-sm text-fg-muted truncate">· {recordLabel(r)}</span>}
                         {r.result === 'refused' ? <Badge tone="danger">Refused</Badge> : null}
                         {r.source === 'scheduler' && <Badge tone="neutral">engine</Badge>}
                       </div>

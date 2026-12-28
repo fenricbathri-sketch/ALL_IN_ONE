@@ -198,6 +198,22 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
 - **Dynamic academy, step 8 (2026-12-17).** Migration `20261231236000_academy_setup.sql` (after 20261231235000): two new functions for the setup wizard. No rows change, so a correct report is empty. Nothing changes for Clevermate: its setup is done and it has students, so the wizard never opens and refuses to save.
 - **Dynamic academy, step 7e (2026-12-17).** Migration `20261231237000_sunday_waiting_list.sql` (after 20261231236000): the waiting list accepts Sunday where the academy teaches on Sundays. One wider rule and one function; no rows change, so a correct report is empty. Nothing changes for Clevermate.
 - **Dynamic academy, live (2026-12-18).** The migrations `20261231180000` to `20261231237000` were applied to the live database with the owner's OK, after a clean dry run (`PLAN_DYNAMIC_ACADEMY.md` §7). Still to do: deploy the scheduler, then the web app; until both are live, don't change engine settings, the golden hour or opening hours. Then `npm run check:integrity`.
+- **The family app (2026-12-28, not live).** `docs/features/16_family_app.md`. Migrations `20261231254000_family_app.sql`,
+  `20261231254100_academy_achievements.sql` (also makes the private bucket `academy-achievements`) and
+  `20261231254200_family_clear_all.sql`. They add tables and functions, and replace `public.data_clear_all` and `public.audit_module`;
+  no student record changes. Order:
+  1. **Multi-Branch first:** its sync must be ready for these files (`docs/FAMILY_APP_PROGRESS.md`, step 7), because it reads `main`.
+  2. `npm run db:migrate:dry`, read the report, then `npm run db:migrate`.
+  3. On the web service: `FAMILY_TOKEN_PEPPER` (32+ random characters, a new one, never the Multi-Branch one; changing it later stops
+     every code) and `FAMILY_APP_ORIGINS` (the web app's exact address, if there is one). Leave `FAMILY_TEST_MODE` unset. For pushes:
+     `FAMILY_FCM_SERVICE_ACCOUNT`, from the **same Firebase project** as the app. All `FAMILY_*` variables: `web/.env.example`.
+  4. Deploy the web app **on a host that keeps `web/server.ts` running** (Railway). On Netlify no push goes out and no due account is
+     deleted. No scheduler deploy.
+  5. Check: `GET <site>/api/family/v1/meta` answers `success: true`; `POST …/auth/start` with `{"family_code":"CLEV-AAAA-AAAA"}` answers 401
+     `invalid_code` (503: the pepper is missing or too short).
+  6. The mobile app must be built with `APP_API_SERVERS=CLEV=https://<site>`: an app built without it does not know this server.
+  7. Super Admin: Records → Mobile app → App settings → "Families can sign in to the app". It is **off** until then.
+  Undo: turn that switch off, or deploy the version before; the new tables can stay.
 
 ## 6. Keeping the Railway bill under $0.50
 

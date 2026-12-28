@@ -10,7 +10,7 @@ import { CheckCircle2, History, XCircle } from 'lucide-react';
 import { Badge, Button, EmptyState, toast } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { useLiveVersion } from '../../lib/useLiveVersion';
-import { actionLabel, type AuditEvent } from '../../pages/AuditPage';
+import { actionLabel, recordLabel, type AuditEvent } from '../../pages/AuditPage';
 import { displayCoachName } from '../../../shared/names';
 import { academyToday, zoned, zoneLabel } from '../../../shared/zone';
 
@@ -28,7 +28,7 @@ const MODULE_WORD: Record<string, string> = { schedule: 'Schedule', people: 'Peo
 
 export function toRecentChange(r: AuditEvent): RecentChange {
   const engineLine = r.uid.startsWith('eng:');
-  const title = engineLine ? r.target_label || actionLabel(r.action) : [actionLabel(r.action), r.target_label].filter(Boolean).join(' · ');
+  const title = engineLine ? r.target_label || actionLabel(r.action) : [actionLabel(r.action), recordLabel(r)].filter(Boolean).join(' · ');
   const changes = r.changes && typeof r.changes === 'object'
     ? Object.entries(r.changes).filter(([, v]) => v && typeof v === 'object' && !v.changed).slice(0, 3)
         .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v.from ?? '—')} → ${String(v.to ?? '—')}`).join(' · ')
