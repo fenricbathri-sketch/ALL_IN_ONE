@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { displayStudentName } from '../../../shared/names';
 import { AlertTriangle, BarChart3, CalendarPlus, CheckCircle2, CheckSquare, Clock, ListChecks, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, RefreshButton, Skeleton } from '../../components/ui';
-import { useProfile } from '../../app/AuthContext';
+import { useAuth, useProfile } from '../../app/AuthContext';
 import { ClassSession, clock, rosterName, sessionsApi } from '../sessions/api';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../attendance/api';
 import { FinishClassForm } from '../attendance/FinishClassForm';
@@ -14,9 +14,11 @@ import { StudentName, StudentNames } from '../students/StudentPanel';
 import { academyMinutes, academyToday } from '../../../shared/zone';
 import { fromMinutes } from '../../../shared/academyConfig';
 
-/** Coach landing page: today's classes in time order, each with Finish class; what still needs submitting. */
+/** Coach landing page, and "My classes" of an Admin / Super Admin who also teaches: today's classes in time order, each with Finish class; what still needs submitting. */
 export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ headerRight }) => {
   const profile = useProfile();
+  // An Admin or Super Admin who also teaches opens this as "My classes"; a coach has it as Today
+  const { isStaff } = useAuth();
   const today = todayISO();
   const [sessions, setSessions] = useState<ClassSession[] | null>(null);
   const [requests, setRequests] = useState<AttendanceRequest[]>([]);
@@ -34,7 +36,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
       const monthEnd = `${today.slice(0, 7)}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
       const [s, r] = await Promise.all([
         sessionsApi.mine({ from, to: monthEnd }),
-        attendanceApi.requests({ status: 'all', from: addDays(today, -21) < monthStart ? addDays(today, -21) : monthStart }),
+        attendanceApi.requests({ status: 'all', coach: profile.id, from: addDays(today, -21) < monthStart ? addDays(today, -21) : monthStart }),
       ]);
       setSessions(s.sessions);
       setRequests(r.requests);
@@ -43,7 +45,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
       setError(e.message);
       setSessions((x) => x || []); // a failed reload never says "no classes"
     }
-  }, [today]);
+  }, [today, profile.id]);
   useEffect(() => {
     load();
     if (new URLSearchParams(window.location.search).get('log') === '1') setOpen({ session: null });
@@ -118,7 +120,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
   return (
     <>
       <PageHeader
-        title={`Hello, ${profile.full_name.split(' ')[0]}`}
+        title={isStaff ? 'My classes' : `Hello, ${profile.full_name.split(' ')[0]}`}
         description={new Date(`${academyToday()}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
         actionsBeside
         actions={

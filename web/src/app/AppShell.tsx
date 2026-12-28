@@ -82,7 +82,7 @@ export const AppShell: React.FC = () => {
 
   const items = useMemo(
     () => (isStaff ? STAFF_NAV.filter((i) => (!i.tournaments || hasTournaments()) && (!i.coachOnly || isCoach) && (!i.superAdminOnly || profile?.role === 'super_admin')
-      && (!i.approverOnly || canApprove) && (!i.notApprover || !canApprove)
+      && (!i.approverOnly || canApprove)
       && !(i.path === '/fees' && settings?.fees_module_enabled === false)) : COACH_NAV),
     [isStaff, isCoach, canApprove, profile?.role, settings?.fees_module_enabled]
   );
@@ -91,7 +91,7 @@ export const AppShell: React.FC = () => {
   const sidebarNav = (iconOnly: boolean) => (
     <nav aria-label="Main" className={cx('flex flex-col gap-0.5 text-sm', iconOnly ? 'p-2' : 'p-3')}>
       {isStaff ? (
-        STAFF_GROUPS.map((g) =>
+        STAFF_GROUPS.filter((g) => items.some((i) => i.group === g)).map((g) =>
           iconOnly ? (
             <div key={g} className="mb-2 flex flex-col gap-0.5 border-b border-border pb-2 last:border-0">
               {items.filter((i) => i.group === g).map((i) => (

@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listRequests, rejections, requestIds, uuidList } from '../routes/attendance';
+import { listRequests, onlyMine, rejections, requestIds, uuidList } from '../routes/attendance';
 
 const KID = '00000000-0000-4000-8000-000000000001';
 const S_REG = '00000000-0000-4000-8000-0000000000a1';
@@ -103,4 +103,18 @@ test('a tournament of 100 players: everyone is sent, approved or rejected; nobod
   assert.throws(() => uuidList(Array(501).fill(KID)), /max 500/);
   assert.throws(() => rejections(Array(501).fill({ student_id: KID, reason: 'x' })), /max 500/);
   assert.throws(() => rejections([{ student_id: KID, reason: '' }]), /needs a reason/);
+});
+
+test('My students of an Admin / Super Admin who teaches: assigned to me or in my classes that month, nobody else', async () => {
+  const asked: [string, unknown][] = [];
+  const client = (res: any) => ({ from: () => { const q: any = { select: () => q, eq: (c: string, v: unknown) => { asked.push([c, v]); return q; }, then: (ok: any) => ok(res) }; return q; } });
+  const rows = [
+    { student_id: 'assigned', coach_id: 'me' }, { student_id: 'taught', coach_id: 'other' },
+    { student_id: 'foreign', coach_id: 'other' }, { student_id: 'nobody', coach_id: null },
+  ];
+  const mine = await onlyMine(client({ data: [{ id: 'x', class_session_students: [{ student_id: 'taught' }] }], error: null }), 'me', '2030-03', rows);
+  assert.deepEqual(mine.map((r) => r.student_id), ['assigned', 'taught']);
+  assert.deepEqual(asked, [['coach_id', 'me'], ['month', '2030-03']]);
+  // a failed read is an error, never the whole academy
+  await assert.rejects(onlyMine(client({ data: null, error: { message: 'down' } }), 'me', '2030-03', rows), /Could not load your students/);
 });

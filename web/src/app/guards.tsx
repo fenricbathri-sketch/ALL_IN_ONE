@@ -30,7 +30,7 @@ export const RequireApprover: React.FC<{ children: React.ReactNode }> = ({ child
 
 export const RequireCoachRole: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isCoach, isStaff } = useAuth();
-  return isCoach || !isStaff ? <>{children}</> : <NotFoundPage message="My Workspace is for accounts with the Coach role. Ask a Super Admin to add it." />;
+  return isCoach || !isStaff ? <>{children}</> : <NotFoundPage message="This page is for accounts with the Coach role. Ask a Super Admin to add it." />;
 };
 
 export const NotFoundPage: React.FC<{ message?: string }> = ({ message }) => (

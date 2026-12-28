@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckSquare } from 'lucide-react';
+import { useAuth, useProfile } from '../../app/AuthContext';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, FilterBar, PageHeader, Select, Skeleton } from '../../components/ui';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../../features/attendance/api';
 import { clock } from '../../features/sessions/api';
@@ -15,6 +16,8 @@ const STATUS_COLOR: Record<string, string> = { pending: C.warning, approved: C.g
 
 /** Coach: status history of my attendance requests (Pending amber, Approved green, Rejected red with reason). */
 export const MyRequestsPage: React.FC = () => {
+  const profile = useProfile();
+  const { isStaff } = useAuth();
   const [status, setStatus] = useState('all');
   const [rows, setRows] = useState<AttendanceRequest[] | null>(null);
   const [error, setError] = useState('');
@@ -23,7 +26,7 @@ export const MyRequestsPage: React.FC = () => {
   const load = useCallback((quiet?: boolean) => {
     if (quiet !== true) setRows(null);
     attendanceApi
-      .requests({ status })
+      .requests({ status, coach: profile.id })   // an approver would get everyone's
       .then((r) => {
         setRows(r.requests);
         setError('');
@@ -32,7 +35,7 @@ export const MyRequestsPage: React.FC = () => {
         setError(e.message);
         setRows((x) => (didNotArrive(e) && x) || []);
       });
-  }, [status]);
+  }, [status, profile.id]);
   useEffect(() => load(), [load]);
   // An approver's decision shows here within one live check
   useLiveVersion(() => load(true), ['attendance']);
@@ -58,7 +61,7 @@ export const MyRequestsPage: React.FC = () => {
         </Card>
       ) : rows.length === 0 ? (
         <Card>
-          <EmptyState title="No requests" message="Use Finish class on the Today page after each class." />
+          <EmptyState title="No requests" message={`Use Finish class on the ${isStaff ? 'My classes' : 'Today'} page after each class.`} />
         </Card>
       ) : (
         <ul className="space-y-2">

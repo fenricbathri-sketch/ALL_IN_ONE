@@ -248,3 +248,18 @@ test('a refused Finish class saves nothing (no orphan class log)', async () => {
   await assert.rejects(rpc('finish_class', [coach, null, JSON.stringify({ date: future, start_time: '10:00' }), `{${s1}}`, '{}']), /has happened/);
   assert.equal((await t.service(`select count(*)::int n from public.batches`))[0].n, before);
 });
+
+test('Finish class works for Admin + Coach and Super Admin + Coach (their own classes), and not once coaching is paused', async () => {
+  const superCoach = await t.createAccount({ role: 'super_admin', coach: true });
+  const own = JSON.stringify({ date: TODAY, start_time: '00:00', batch_label: 'Extra' });
+  const log = JSON.stringify({ topic: 'Forks', homework: '', notes: '', class_type: 'general' });
+  for (const who of [adminCoach, superCoach]) {
+    const r = await rpc('finish_class', [who, null, own, `{${s3}}`, log]);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const row = (await t.service(`select coach_id, status from public.attendance_requests where id = $1`, [r.request_id]))[0];
+    assert.deepEqual([row.coach_id, row.status], [who, 'pending'], 'their own request, waiting like any coach\'s');
+  }
+  assert.equal((await rpc('finish_class', [superCoach, sessA, null, `{${s1}}`, log])).error, 'not_found', "another coach's class");
+  await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [superCoach]);
+  assert.equal((await rpc('finish_class', [superCoach, null, own, `{${s3}}`, log])).error, 'not_authorized');
+});

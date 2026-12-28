@@ -1,6 +1,6 @@
 import {
   Activity, BadgeIndianRupee, BookOpen, Cake, CalendarDays, CheckSquare, ClipboardList, Contact, Home, LayoutGrid,
-  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers, CalendarCheck, Award, CalendarOff, Smartphone } from 'lucide-react';
+  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers, CalendarCheck, Award, CalendarOff, Smartphone, ClipboardCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 /** Page lock keys (features/04 B; Settings added in Group G). */
@@ -12,7 +12,7 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   /** Matches NAVIGATION.md groups for the staff sidebar. */
-  group?: 'Daily' | 'People' | 'Teaching' | 'Records' | 'System';
+  group?: 'Daily' | 'My coaching' | 'People' | 'Teaching' | 'Records' | 'System';
   lock?: LockKey;
   badge?: BadgeKey;
   /** Only shown to staff accounts that also have the Coach role. */
@@ -22,18 +22,20 @@ export interface NavItem {
   tournaments?: boolean;
   /** Group G: only for attendance approvers (Super Admins + the Admins a Super Admin chose). */
   approverOnly?: boolean;
-  /** Group G: only for accounts that are NOT approvers (they follow their own requests instead). */
-  notApprover?: boolean;
 }
 
 /** Admin / Super Admin sidebar — ordered by how often the job is done (NAVIGATION.md). */
 export const STAFF_NAV: NavItem[] = [
   { path: '/today', label: 'Today', icon: Home, group: 'Daily' },
   { path: '/approvals', label: 'Approvals', icon: CheckSquare, group: 'Daily', badge: 'approvals', approverOnly: true },
-  { path: '/more/requests', label: 'My requests', icon: CheckSquare, group: 'Daily', coachOnly: true, notApprover: true },
   { path: '/schedule', label: 'Schedule', icon: CalendarDays, group: 'Daily', badge: 'attention' },
   { path: '/messages', label: 'Messages', icon: MessageSquare, group: 'Daily' },
-  { path: '/workspace', label: 'My workspace', icon: NotebookPen, group: 'Daily', coachOnly: true },
+  // Admin + Coach and Super Admin + Coach: everything a coach has, for their own classes and students only
+  { path: '/my-classes', label: 'My classes', icon: ClipboardCheck, group: 'My coaching', coachOnly: true },
+  { path: '/workspace', label: 'My workspace', icon: NotebookPen, group: 'My coaching', coachOnly: true },
+  { path: '/my-students', label: 'My students', icon: GraduationCap, group: 'My coaching', coachOnly: true },
+  { path: '/more/schedule', label: 'My schedule', icon: LayoutGrid, group: 'My coaching', coachOnly: true },
+  { path: '/more/requests', label: 'My requests', icon: CheckSquare, group: 'My coaching', coachOnly: true },
   { path: '/students', label: 'Students', icon: Users, group: 'People' },
   { path: '/coaches', label: 'Coaches', icon: UserCog, group: 'People' },
   { path: '/batches', label: 'Batches', icon: Layers, group: 'People' },
@@ -71,6 +73,6 @@ export const COACH_MORE: { path: string; label: string; description: string; ico
   { path: '/more/profile', label: 'Profile & password', description: 'Your details, availability and password', icon: UserCog },
 ];
 
-export const STAFF_GROUPS: NonNullable<NavItem['group']>[] = ['Daily', 'People', 'Teaching', 'Records', 'System'];
+export const STAFF_GROUPS: NonNullable<NavItem['group']>[] = ['Daily', 'My coaching', 'People', 'Teaching', 'Records', 'System'];
 /** Groups that start collapsed on small screens (NAVIGATION.md). */
 export const COLLAPSIBLE_GROUPS = new Set<NavItem['group']>(['Records', 'System']);

@@ -76,6 +76,20 @@ const classTarget = (body: any) => {
   return { session, man };
 };
 
+/**
+ * My students for an Admin / Super Admin who also teaches: the same rule attendance_quota_rows has for a coach (assigned to
+ * me, or in one of my classes that month). The database gives staff every student, so the rows are cut down here.
+ */
+export async function onlyMine<T extends { student_id: string; coach_id: string | null }>(admin: any, actorId: string, month: string, rows: T[]): Promise<T[]> {
+  const { data, error } = await admin.from('class_sessions').select('id, class_session_students(student_id)').eq('coach_id', actorId).eq('month', month);
+  if (error) {
+    console.error('[attendance] my students', error.message);
+    throw new HttpError(500, 'Could not load your students.');
+  }
+  const taught = new Set((data || []).flatMap((s: any) => (s.class_session_students || []).map((x: any) => x.student_id)));
+  return rows.filter((r) => r.coach_id === actorId || taught.has(r.student_id));
+}
+
 /** Requests with names, the scheduled roster and the differences the approval inbox highlights. */
 /** Exported with injectable clients for server/lib/attendanceRequests.test.ts (DB-02). */
 export async function listRequests(ctx: RouteContext, deps: { admin?: any; rpc?: typeof rpc } = {}) {
@@ -391,12 +405,13 @@ export const attendanceRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/attendance/quota',
     auth: 'user',
-    summary: 'Quota dashboard for a month (coach: own students only)',
+    summary: 'Quota dashboard for a month (coach: own students only; mine=1: own students for staff who teach)',
     handler: async (ctx) => {
       const month = ctx.query.get('month') || '';
       if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
       const student = ctx.query.get('student');
-      const rows = await rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: student ? uuid(student, 'student id') : null });
+      const all = await rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: student ? uuid(student, 'student id') : null });
+      const rows = ctx.query.get('mine') === '1' && isStaff(ctx.actor) ? await onlyMine(getAdmin(), ctx.actor.id, month, all || []) : all;
       // Requirement 11 / T4: how many of the completed classes were tournaments (the rows only cover students this user may see)
       const ids = new Set((rows || []).map((r: any) => r.student_id));
       const admin = getAdmin();

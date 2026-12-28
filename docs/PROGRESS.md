@@ -1,6 +1,14 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Coach workspace for Admin + Coach and Super Admin + Coach · 2026-12-28
+
+- They landed on the admin Today and had no Finish class button, so they could not raise attendance for their own classes. New menu
+  group **My coaching** (only for these accounts): My classes (`/my-classes`, the coach's Today), My workspace, My students, My schedule,
+  My requests; a **My classes** button on Today; "Log a class" in the search.
+- Own data only: My students asks `GET /api/attendance/quota?mine=1` (cut down on the server), My requests asks for the person's own
+  requests also when they are an approver. No migration.
+
 ## The family app and the family code · 2026-12-28 · **live**, the app's switch is still off
 
 - Families sign in to the mobile app with a code `CLEV-XXXX-XXXX` and see their own children's academic data. Staff: Records → Mobile

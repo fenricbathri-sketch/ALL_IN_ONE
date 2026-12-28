@@ -109,6 +109,8 @@ export const attendanceApi = {
   correct: (id: string, body: { student_id?: string; session_id?: string; manual?: FinishClassInput['manual']; reason: string }) =>
     apiFetch(`/api/attendance/records/${id}/correct`, { method: 'POST', body }),
   quota: (month: string, student?: string) => apiFetch<{ rows: QuotaRow[] }>(`/api/attendance/quota?${qs({ month, student })}`),
+  /** My own students only, also for an Admin / Super Admin who teaches. */
+  myQuota: (month: string) => apiFetch<{ rows: QuotaRow[] }>(`/api/attendance/quota?${qs({ month, mine: '1' })}`),
   setQuota: (student_id: string, month: string, quota: number) => apiFetch('/api/attendance/quota', { method: 'PUT', body: { student_id, month, quota } }),
   history: (student: string, month?: string) => apiFetch<{ records: AttendanceRecord[] }>(`/api/attendance/history?${qs({ student, month })}`),
 };

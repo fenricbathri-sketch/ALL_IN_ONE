@@ -15,6 +15,7 @@ const CurriculumRoute = lazyPage(() => import('./pages/managerPages'), 'Curricul
 const StudentsRoute = lazyPage(() => import('./pages/managerPages'), 'StudentsRoute');
 const WorkspaceRoute = lazyPage(() => import('./pages/managerPages'), 'WorkspaceRoute');
 const TodayPage = lazyPage(() => import('./pages/TodayPage'), 'TodayPage');
+const CoachToday = lazyPage(() => import('./features/today/CoachToday'), 'CoachToday');
 const ApprovalsPage = lazyPage(() => import('./pages/ApprovalsPage'), 'ApprovalsPage');
 const SchedulePage = lazyPage(() => import('./pages/SchedulePage'), 'SchedulePage');
 const MessagesPage = lazyPage(() => import('./pages/MessagesPage'), 'MessagesPage');
@@ -173,6 +174,7 @@ const AppRoutes: React.FC = () => (
       <Route path="/security/reset-owner-pin" element={<RequireSuperAdmin><OwnerPinResetPage /></RequireSuperAdmin>} />
 
       {/* Coach pages (an Admin needs the Coach role for them; the API also scopes every answer to the signed-in coach) */}
+      <Route path="/my-classes" element={<RequireCoachRole><CoachToday /></RequireCoachRole>} />
       <Route path="/my-students" element={<RequireCoachRole><MyStudentsPage /></RequireCoachRole>} />
       <Route path="/more" element={<MorePage />} />
       <Route path="/more/requests" element={<RequireCoachRole><MyRequestsPage /></RequireCoachRole>} />

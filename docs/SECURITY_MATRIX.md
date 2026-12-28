@@ -64,7 +64,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/attendance/eligibility` | — | ✓ | ✓ | ✓ | Coach: who in this class may be marked on its date (same rule as Finish class; reads only) |
 | `POST` | `/api/attendance/finish` | — | ✓ | ✓ | ✓ | Coach: Finish class (class log + attendance request, one transaction) |
 | `GET` | `/api/attendance/history` | — | — | ✓ | ✓ | Staff: a student's official attendance records (and reversals) |
-| `GET` | `/api/attendance/quota` | — | ✓ | ✓ | ✓ | Quota dashboard for a month (coach: own students only) |
+| `GET` | `/api/attendance/quota` | — | ✓ | ✓ | ✓ | Quota dashboard for a month (coach: own students only; mine=1: own students for staff who teach) |
 | `PUT` | `/api/attendance/quota` | — | — | ✓ | ✓ | Staff: set a student's monthly quota (manual override) |
 | `POST` | `/api/attendance/records/:id/correct` | — | — | ✓ approver | ✓ | Approver: correct an attendance record (reverse + record the right class/student) |
 | `POST` | `/api/attendance/records/:id/reverse` | — | — | ✓ approver | ✓ | Approver: reverse an official attendance record |

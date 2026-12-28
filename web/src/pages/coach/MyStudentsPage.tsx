@@ -24,7 +24,7 @@ export const MyStudentsPage: React.FC = () => {
     let live = true;
     if (tick === 0 || shownMonth.current !== month) setRows(null);
     attendanceApi
-      .quota(month)
+      .myQuota(month)
       .then((r) => {
         if (!live) return;
         shownMonth.current = month;

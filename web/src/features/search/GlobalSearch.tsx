@@ -23,7 +23,7 @@ interface Hit {
  * listed but open their PIN screen (the route enforces it).
  */
 export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
-  const { isStaff } = useAuth();
+  const { isStaff, isCoach } = useAuth();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [people, setPeople] = useState<Hit[]>([]);
@@ -80,7 +80,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
   }, [q, open, isStaff]);
 
   const pages: Hit[] = useMemo(() => {
-    const nav = isStaff ? STAFF_NAV.filter((i) => !i.tournaments || hasTournaments()) : [...COACH_NAV, ...COACH_MORE.map((m) => ({ ...m }))];
+    const nav = isStaff ? STAFF_NAV.filter((i) => (!i.tournaments || hasTournaments()) && (!i.coachOnly || isCoach)) : [...COACH_NAV, ...COACH_MORE.map((m) => ({ ...m }))];
     const base: Hit[] = nav.map((n: any) => ({ id: `p-${n.path}`, kind: 'page', label: n.label, to: n.path, locked: Boolean(n.lock) }));
     const actions: Hit[] = isStaff
       ? [
@@ -88,10 +88,11 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
           { id: 'a-att', kind: 'action', label: 'Record attendance', to: '/approvals?tab=direct' },
           { id: 'a-tour', kind: 'action', label: 'New tournament record', to: '/achievements?new=1', locked: true },
           { id: 'a-pay', kind: 'action', label: 'Record payment', to: '/fees', locked: true },
+          ...(isCoach ? [{ id: 'a-log', kind: 'action' as const, label: 'Log a class', to: '/my-classes?log=1' }] : []),
         ]
       : [{ id: 'a-log', kind: 'action', label: 'Log a class', to: '/today?log=1' }];
     return [...base, ...actions];
-  }, [isStaff]);
+  }, [isStaff, isCoach]);
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();

@@ -46,12 +46,14 @@ const ROUTES: RouteInfo[] = [
   { pattern: /^\/setup\/?$/, title: 'Set up the academy', parent: '/settings/academy-config' },
   { pattern: /^\/security\//, title: 'Security', parent: '/settings/security' },
   { pattern: /^\/more\/(requests|schedule|profile)\/?$/, title: (m) => ({ requests: 'My requests', schedule: 'My schedule', profile: 'My profile' } as Record<string, string>)[m[1]], parent: '/more' },
+  { pattern: /^\/family-app\/settings\/?$/, title: 'Mobile app settings', parent: '/family-app' },
   { pattern: /^\/account\/password\/?$/, title: 'Change password', parent: '/today' },
   ...([
     ['approvals', 'Approvals'], ['messages', 'Messages'], ['coaches', 'Coaches'], ['batches', 'Batches'], ['attendance', 'Attendance & quota'],
     ['fees', 'Fees'], ['achievements', 'Achievements'], ['contacts', 'Contacts'], ['audit', 'Audit'], ['month-end', 'Month-end close'],
     ['workspace', 'My Workspace'], ['curriculum', 'Curriculum'], ['class-reports', 'Weekly class reports'], ['my-students', 'My students'],
-    ['more', 'More'],
+    ['more', 'More'], ['my-classes', 'My classes'], ['family-app', 'Mobile app'], ['family-notices', 'Family notices'],
+    ['academy-achievements', 'Academy achievements'],
   ] as const).map(([path, title]) => ({ pattern: new RegExp(`^/${path}/?$`), title, parent: '/today' })),
 ];
 

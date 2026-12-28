@@ -94,7 +94,7 @@ const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString
 
 /** Admin landing: the Command Center (NAVIGATION.md → Today), now with live charts (UI_REDESIGN_PROMPT.md section 6). */
 export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ headerRight }) => {
-  const { settings, profile, canApprove } = useAuth();
+  const { settings, profile, canApprove, isCoach } = useAuth();
   const navigate = useNavigate();
   const [d, setD] = useState<TodayData | null>(null);
   const attention = useNavCounts(true).attention;
@@ -226,6 +226,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
     <>
       <PageHeader title="Today" description={`${new Date(`${todayStr}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · good ${now.getHours() < 12 ? 'morning' : now.getHours() < 17 ? 'afternoon' : 'evening'}, ${profile?.full_name.split(' ')[0]}`} actions={headerRight} actionsBeside />
       <div className="flex flex-wrap gap-2 mb-4">
+        {isCoach && <Link to="/my-classes"><Button size="sm" variant="primary" icon={<CheckSquare className="w-4 h-4" />}>My classes</Button></Link>}
         <Link to="/students?new=1"><Button size="sm" icon={<UserPlus className="w-4 h-4" />}>Student</Button></Link>
         {canApprove && <Link to="/approvals?tab=direct"><Button size="sm" icon={<ClipboardCheck className="w-4 h-4" />}>Record attendance</Button></Link>}
         <Link to="/achievements?new=1"><Button size="sm" icon={<Trophy className="w-4 h-4" />}>New tournament record</Button></Link>
