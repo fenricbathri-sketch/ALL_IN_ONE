@@ -8,8 +8,9 @@ no branches.
 Clevermate goes first and does not wait for Multi-Branch, which follows later in its own project. The phone app itself stays in the
 Multi-Branch repository.
 
-**State:** merged into the branch `family-app-merge` with the same 6 commits. **These wait for Bathri's yes:** moving Clevermate
-`main`, changing the live database (`npm run db:migrate`), and the web service (variables, deploy).
+**State (2026-12-28):** on `main` with the same 6 commits; the three migrations are applied to the live database (dry run first: 18 new
+empty tables, no existing row changed). **Still open:** `FAMILY_TOKEN_PEPPER` on the web service (Bathri sets it; until then every
+family sign-in answers 503), the live check, and the switch "Families can sign in to the app" (off).
 
 ## Done
 
@@ -30,7 +31,7 @@ Multi-Branch repository.
 3. ~~Server.~~
 4. ~~Screens.~~
 5. ~~Docs, full checks, push `family-app`.~~ 6. ~~The mobile app.~~
-7. **Go live in Clevermate** (each needs Bathri's yes): `main`, the live database, the variables and the deploy:
+7. **Go live in Clevermate:** ~~`main`, the live database~~, the secret, the live check and the switch:
    `docs/DEPLOYMENT.md` §5, last entry. `main` must get these same 6 commits (no squash, no rebase, no cherry-pick).
 8. **Afterwards, in the Multi-Branch project: its sync.** Nothing here waits for it. First its sync catches up to `222bb12` (four older
    commits wait there since 2026-12-24). Then `git merge -s ours e2ceda6` marks the 6 commits as already there, because it has its own
