@@ -13,14 +13,13 @@ on Railway (variables, deploy). Pushing the branch `family-app` was asked for.
 | Baseline before any change (2026-12-28) | lint, 71 offline security checks, 385 unit tests, 475 database tests: all pass |
 | 1. Database | `20261231254000_family_app.sql`, `20261231254100_academy_achievements.sql`, `20261231254200_family_clear_all.sql` + 47 tests in `web/scripts/db/family*.test.ts` |
 | 2. Server | `server/family/*`, `server/routes/{family,academyAchievements}.ts`, login level `family`, rate limits, CORS, push worker; 6 new security checks; tried on a local production-mode server (preflight, `/meta`, refusals) |
+| 3. Screens | Menu → Records: Mobile app, Family notices, Academy achievements; Mobile app → App settings (Super Admin). Audit lines under People → Family app |
 
 ## Next steps
 
 1. ~~Baseline tests + lint.~~ 2. ~~Finish the SQL, port its tests, call every `family_*` function at least once, clear-all test.~~
 3. ~~Server.~~
-4. **Screens**: `src/features/family/*`, `src/features/achievements/*`, `src/lib/{apiUpload,photoPrep}.ts`, navigation + `App.tsx`,
-   without the branch parts, colours from tokens. Audit page labels for module `family_app`. `.env.example`: `FAMILY_*` (its own
-   `FAMILY_TOKEN_PEPPER`).
+4. ~~Screens.~~
 5. **Docs, full checks, push `family-app`.**
 6. **The mobile app** (`CLEAVERMATE_APP` in the Multi-Branch repository): one app, the server chosen by the code's letters;
    `verify:live` against a local Clevermate with made-up data.

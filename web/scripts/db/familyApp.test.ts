@@ -254,6 +254,15 @@ test('the functions the app reaches never read internal notes, evidence links or
   assert.deepEqual([...new Set([...readers[0].def.matchAll(/\be\.(\w+)/g)].map((m) => m[1]))].sort(), ['is_other', 'level_then', 'on_date', 'removed', 'state', 'topic_id']);
 });
 
+test('the Audit page shows the family app\'s lines under People, and they carry no contact data', async () => {
+  const rows = await f.t.service<any>(`select module, page, action, details::text d, changes::text c from public.audit_events($1, null, '{}')`, [f.admin]);
+  const mine = rows.filter((r) => String(r.action).startsWith('family.'));
+  assert.ok(mine.length >= 5, `family lines: ${mine.length}`);
+  assert.deepEqual([...new Set(mine.map((r) => `${r.module} / ${r.page}`))], ['people / Family app']);
+  assert.ok(mine.every((r) => !/@|\+91/.test(`${r.d}${r.c}`)), 'no e-mail, no phone');
+  assert.equal((await f.q(`select public.audit_module('request.refused', '{"module":"schedule"}') m`))[0].m, 'schedule', 'the other modules as before');
+});
+
 test('every public.family_* function is called by one of these tests (a mistake inside one shows only when it runs)', async () => {
   const dir = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
   const src = fs.readdirSync(dir).filter((x) => /^family\w+(\.test)?\.ts$/.test(x)).map((x) => fs.readFileSync(path.join(dir, x), 'utf8')).join('\n');

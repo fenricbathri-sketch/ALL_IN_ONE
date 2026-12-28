@@ -42,6 +42,11 @@ const VerifyEmailPage = lazyPage(() => import('./pages/PinResetPage'), 'VerifyEm
 const MonthEndPage = lazyPage(() => import('./pages/MonthEndPage'), 'MonthEndPage');
 const SetupPage = lazyPage(() => import('./pages/SetupPage'), 'SetupPage');
 const BatchesPage = lazyPage(() => import('./pages/BatchesPage'), 'BatchesPage');
+/** The family app: families and codes behind the Contacts lock; the app's settings, Super Admin. */
+const FamiliesPage = lazyPage(() => import('./features/family/FamiliesPage'), 'FamiliesPage');
+const FamilyNoticesPage = lazyPage(() => import('./features/family/FamilyNoticesPage'), 'FamilyNoticesPage');
+const FamilyAppSettingsPage = lazyPage(() => import('./features/family/FamilyAppSettingsPage'), 'FamilyAppSettingsPage');
+const AcademyAchievementsPage = lazyPage(() => import('./features/achievements/AcademyAchievementsPage'), 'AcademyAchievementsPage');
 /** Development only: the chart kit with demo numbers (never in a production build: import.meta.env.DEV is false there). */
 const ChartGallery = import.meta.env.DEV ? React.lazy(() => import('./dev/ChartGallery').then((m) => ({ default: m.ChartGallery }))) : null;
 
@@ -155,6 +160,10 @@ const AppRoutes: React.FC = () => (
       <Route path="/achievements" element={<RequireStaff><AchievementsPage /></RequireStaff>} />
       <Route path="/contacts" element={<RequireStaff><ContactsPage /></RequireStaff>} />
       <Route path="/age-groups" element={<RequireStaff><AgeSegregationPage /></RequireStaff>} />
+      <Route path="/family-app" element={<RequireStaff><FamiliesPage /></RequireStaff>} />
+      <Route path="/family-app/settings" element={<RequireSuperAdmin><FamilyAppSettingsPage /></RequireSuperAdmin>} />
+      <Route path="/family-notices" element={<RequireStaff><FamilyNoticesPage /></RequireStaff>} />
+      <Route path="/academy-achievements" element={<RequireStaff><AcademyAchievementsPage /></RequireStaff>} />
       <Route path="/audit" element={<RequireStaff><AuditPage /></RequireStaff>} />
       <Route path="/settings" element={<RequireStaff><SettingsPage /></RequireStaff>} />
       <Route path="/settings/:tab" element={<RequireStaff><SettingsPage /></RequireStaff>} />

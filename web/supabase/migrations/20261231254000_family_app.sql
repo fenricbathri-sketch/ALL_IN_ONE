@@ -572,7 +572,7 @@ begin
   if found then
     insert into public.audit_logs (actor_user_id, action, target_type, target_id, metadata)
     values (null, 'family.consent_accepted', 'family', v_fid::text,
-            jsonb_build_object('module', 'family_app', 'version', v_now));
+            jsonb_build_object('module', 'family_app', 'page', 'Family app', 'version', v_now));
   end if;
   return jsonb_build_object('ok', true);
 end $$;
@@ -940,7 +940,7 @@ begin
   end if;
   insert into public.audit_logs (actor_user_id, action, target_type, target_id, metadata)
   values (null, 'family.notice_sent', 'family', v_fid::text,
-          jsonb_build_object('module', 'family_app', 'notice_id', n.id, 'student_id', s.id, 'kind', n.kind,
+          jsonb_build_object('module', 'family_app', 'page', 'Family app', 'notice_id', n.id, 'student_id', s.id, 'kind', n.kind,
                              'from_date', n.from_date, 'to_date', n.to_date));
   return jsonb_build_object('ok', true, 'created', true, 'notice', app_private.family_notice_json(n));
 end $$;
@@ -986,7 +986,7 @@ begin
     returning id into v_id;
     insert into public.audit_logs (actor_user_id, action, target_type, target_id, metadata)
     values (null, 'family.deletion_requested', 'family', v_fid::text,
-            jsonb_build_object('module', 'family_app', 'request_id', v_id, 'due_at', v_due));
+            jsonb_build_object('module', 'family_app', 'page', 'Family app', 'request_id', v_id, 'due_at', v_due));
   end if;
   update app_private.family_codes set status = 'revoked', revoked_at = now() where family_id = v_fid and status = 'active';
   update app_private.family_sessions set revoked_at = now(), revoked_reason = 'deletion_requested' where family_id = v_fid and revoked_at is null;
@@ -1081,7 +1081,7 @@ begin
   update app_private.family_codes set uses = uses + 1 where id = c.code_id;
   insert into public.audit_logs (actor_user_id, action, target_type, target_id, metadata)
   values (null, 'family.signed_in', 'family', c.fid::text,
-          jsonb_build_object('module', 'family_app', 'session_id', v_sid, 'platform', p_platform, 'with', 'code'));
+          jsonb_build_object('module', 'family_app', 'page', 'Family app', 'session_id', v_sid, 'platform', p_platform, 'with', 'code'));
   return jsonb_build_object('ok', true, 'next', 'done');
 end $$;
 
@@ -1125,7 +1125,7 @@ begin
   update app_private.family_codes set uses = uses + 1 where id = ch.code_id;
   insert into public.audit_logs (actor_user_id, action, target_type, target_id, metadata)
   values (null, 'family.signed_in', 'family', ch.family_id::text,
-          jsonb_build_object('module', 'family_app', 'session_id', v_sid, 'platform', p_platform, 'with', 'code_and_otp'));
+          jsonb_build_object('module', 'family_app', 'page', 'Family app', 'session_id', v_sid, 'platform', p_platform, 'with', 'code_and_otp'));
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -1160,7 +1160,7 @@ begin
       update app_private.family_sessions set revoked_at = now(), revoked_reason = 'refresh_reused' where id = s.id;
       insert into public.audit_logs (actor_user_id, action, target_type, target_id, metadata)
       values (null, 'family.session_reuse', 'family', s.family_id::text,
-              jsonb_build_object('module', 'family_app', 'session_id', s.id));
+              jsonb_build_object('module', 'family_app', 'page', 'Family app', 'session_id', s.id));
       return app_private.family_err(401, 'session_expired', 'Please sign in again.');
     end if;
     -- within 10 minutes of the last change: the phone most likely never got that answer (a reply lost on a mobile
@@ -1209,7 +1209,7 @@ begin
   get diagnostics v_n = row_count;
   insert into public.audit_logs (actor_user_id, action, target_type, target_id, metadata)
   values (null, 'family.signed_out_everywhere', 'family', v_fid::text,
-          jsonb_build_object('module', 'family_app', 'sessions', v_n));
+          jsonb_build_object('module', 'family_app', 'page', 'Family app', 'sessions', v_n));
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -1713,7 +1713,7 @@ begin
   returning id into v_id;
   insert into public.audit_logs (actor_user_id, action, target_type, target_id, metadata)
   values (null, 'family.web_deletion_requested', 'academy', v_acad::text,
-          jsonb_build_object('module', 'family_app', 'request_id', v_id));
+          jsonb_build_object('module', 'family_app', 'page', 'Family app', 'request_id', v_id));
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -2277,7 +2277,34 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   from (select * from h order by h.day desc, h.id limit 3) x
 $$;
 
--- ═══ 18. Who may call what: the server's secret key only ═════════════════════════════════════════════════════════════
+-- ═══ 18. The Audit page: the family app's lines are under People ═══════════════════════════════════════════════════
+/* As in 20261127020000_audit_unified.sql, with one line more (family_app). */
+create or replace function public.audit_module(p_action text, p_meta jsonb)
+returns text language sql immutable set search_path = '' as $$
+  select case
+    when lower(coalesce(p_meta ->> 'module', '')) in ('today', 'schedule', 'people', 'attendance', 'fees', 'records', 'contacts',
+                                                     'action_center', 'academy_config', 'security') then lower(p_meta ->> 'module')
+    when lower(coalesce(p_meta ->> 'module', '')) in ('academy', 'settings', 'curriculum') then 'academy_config'
+    when lower(coalesce(p_meta ->> 'module', '')) = 'family_app' then 'people'
+    when p_action = 'settings.change_delete_pin' then 'security'
+    else case split_part(coalesce(p_action, ''), '.', 1)
+      when 'student' then 'people' when 'coach' then 'people' when 'account' then 'people' when 'demo' then 'people'
+      when 'fide' then 'people' when 'request' then coalesce(nullif(p_meta ->> 'module', ''), 'today')
+      when 'scheduler' then 'schedule' when 'schedule' then 'schedule' when 'month_end' then 'schedule'
+      when 'holiday' then 'schedule' when 'tournament' then 'schedule'
+      when 'change_set' then 'action_center' when 'ticket' then 'action_center' when 'absence' then 'action_center'
+      when 'tournament_record' then 'records' when 'records' then 'records'
+      when 'contact' then 'contacts' when 'contacts' then 'contacts'
+      when 'security' then 'security'
+      when 'academy_config' then 'academy_config' when 'settings' then 'academy_config' when 'curriculum' then 'academy_config'
+      when 'export' then 'academy_config'
+      when 'quota' then 'attendance' when 'attendance' then 'attendance'
+      when 'fee' then 'fees'
+      else 'today' end
+  end
+$$;
+
+-- ═══ 19. Who may call what: the server's secret key only ═════════════════════════════════════════════════════════════
 -- The tables: nobody but the functions above. The functions: every one whose name starts with family_ (also a later file's), found by
 -- name, so that a changed list of arguments can never leave one open.
 do $$

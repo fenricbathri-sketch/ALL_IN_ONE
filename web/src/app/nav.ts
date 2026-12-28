@@ -1,6 +1,6 @@
 import {
   Activity, BadgeIndianRupee, BookOpen, Cake, CalendarDays, CheckSquare, ClipboardList, Contact, Home, LayoutGrid,
-  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers, CalendarCheck } from 'lucide-react';
+  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers, CalendarCheck, Award, CalendarOff, Smartphone } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 /** Page lock keys (features/04 B; Settings added in Group G). */
@@ -45,6 +45,10 @@ export const STAFF_NAV: NavItem[] = [
   { path: '/achievements', label: 'Achievements', icon: Trophy, group: 'Records', lock: 'records' },
   { path: '/contacts', label: 'Contacts', icon: Contact, group: 'Records', lock: 'contacts' },
   { path: '/age-groups', label: 'Tournament ages', icon: Cake, group: 'Records', lock: 'contacts', tournaments: true },
+  // The family app: families, children and codes are contact data (Contacts lock); notices and posts are not
+  { path: '/family-app', label: 'Mobile app', icon: Smartphone, group: 'Records', lock: 'contacts' },
+  { path: '/family-notices', label: 'Family notices', icon: CalendarOff, group: 'Records' },
+  { path: '/academy-achievements', label: 'Academy achievements', icon: Award, group: 'Records' },
   { path: '/audit', label: 'Audit log', icon: ScrollText, group: 'System' },
   { path: '/settings', label: 'Settings', icon: Settings, group: 'System', lock: 'settings' },
 ];
