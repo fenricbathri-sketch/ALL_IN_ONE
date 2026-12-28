@@ -12,17 +12,12 @@ on Railway (variables, deploy). Pushing the branch `family-app` was asked for.
 |---|---|
 | Baseline before any change (2026-12-28) | lint, 71 offline security checks, 385 unit tests, 475 database tests: all pass |
 | 1. Database | `20261231254000_family_app.sql`, `20261231254100_academy_achievements.sql`, `20261231254200_family_clear_all.sql` + 47 tests in `web/scripts/db/family*.test.ts` |
+| 2. Server | `server/family/*`, `server/routes/{family,academyAchievements}.ts`, login level `family`, rate limits, CORS, push worker; 6 new security checks; tried on a local production-mode server (preflight, `/meta`, refusals) |
 
 ## Next steps
 
 1. ~~Baseline tests + lint.~~ 2. ~~Finish the SQL, port its tests, call every `family_*` function at least once, clear-all test.~~
-3. **Server**: copy `server/family/*`, `server/routes/{family,academyAchievements}.ts` and their tests in `server/lib` (familyRoutes,
-   familyPush, familyForm, academyAchievements, postForm) from Multi-Branch. Remove `asSystem` / `core/branch`, `finishAcademyDeletes`,
-   branch_id in messages, branch_ids in posts; `academyCode` / `academyForCode` use `public.family_code_prefix()` and the academy's
-   name. Router login level `family`, rate limits, Retry-After, error words; CORS only for `/api/family/v1` and the logo; the app's
-   headers; the push worker in `server.ts` (`inProcessKicker` takes no second argument here: check). Security registry + matrix: a
-   staff token is refused on family routes, a family token on staff routes, a coach is refused, an Admin without the PIN is refused
-   on locked pages.
+3. ~~Server.~~
 4. **Screens**: `src/features/family/*`, `src/features/achievements/*`, `src/lib/{apiUpload,photoPrep}.ts`, navigation + `App.tsx`,
    without the branch parts, colours from tokens. Audit page labels for module `family_app`. `.env.example`: `FAMILY_*` (its own
    `FAMILY_TOKEN_PEPPER`).

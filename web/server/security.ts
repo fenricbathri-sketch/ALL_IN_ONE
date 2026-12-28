@@ -75,8 +75,21 @@ export function rateLimit(key: string, limit: number, windowMs: number): number 
   return b.count > limit ? Math.ceil((b.resetAt - now) / 1000) : 0;
 }
 
+/** The family app's two sign-in steps (a family code, then an e-mailed code) and the web deletion form. */
+export const FAMILY_SIGN_IN = /^\/api\/family\/v1\/(auth\/(start|verify)|account\/web-deletion-request)$/;
+
+/**
+ * The family app after sign-in: a mobile network puts hundreds of phones behind one address, so an address may ask much
+ * more than one device. Each device (its access token) has the usual limit of its own; the address limit only stops a
+ * flood. Pictures come in groups of eight with Home and carry no token: they count per address alone.
+ */
+export const FAMILY_PER_ADDRESS = 1500;
+export const FAMILY_PER_DEVICE = 120;
+export const FAMILY_APP_PATH = /^\/api\/family\/v1\//;
+
 /** Limits per client IP per minute for each class of endpoint. */
 export function limitFor(path: string): number {
   if (path.startsWith('/api/admin/') || path.startsWith('/api/account/')) return 30;
+  if (FAMILY_SIGN_IN.test(path)) return 30;   // the family app's sign-in steps (the database also throttles failures)
   return 120;
 }

@@ -13,6 +13,14 @@ export interface ApiRequest {
   body: any;
   /** Client IP, used for rate limiting (hashed before it is stored anywhere). */
   clientIp?: string | null;
+  /** The family app's X-App-Version and X-Platform headers. */
+  appVersion?: string | null;
+  platform?: string | null;
+  /** The family app's Idempotency-Key (a leave notice sent twice is one notice). */
+  idempotencyKey?: string | null;
+  /** The family web app's sign-in cookie is taken only from its own origin (Origin + Sec-Fetch-Site). */
+  origin?: string | null;
+  fetchSite?: string | null;
 }
 
 export interface ApiResponse {

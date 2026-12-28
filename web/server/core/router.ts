@@ -6,6 +6,8 @@
  *         'staff'       Admin or Super Admin
  *         'approver'    an attendance approver: every Super Admin, and the Admins a Super Admin chose (Group G)
  *         'super_admin' Super Admin only
+ *         'family'      the family app: a family access token, never a staff sign-in — no account is looked up; each
+ *                       family database function checks the token's session
  *   page: 'contacts' | 'records' | 'fees' | 'settings'
  *         → requirePageAccess(page): role check, then (if that page's lock is ON) a valid unlock
  *           session for THIS user + THIS page, else 423 with no data.
@@ -15,18 +17,20 @@
  * scripts/test-security.ts and server/router.test.ts check the registry itself (e.g. every route that
  * touches a sensitive module declares its page), so a forgotten guard fails the tests.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { ApiRequest, ApiResponse, HttpError, parseCookies, parseQuery } from './http';
 import type { Actor } from './actor';
 import { forgetActors, isStaff } from './actor';
 import type { LockKey } from './locks';
-import { rateLimit, limitFor } from '../security';
+import { rateLimit, limitFor, FAMILY_SIGN_IN, FAMILY_APP_PATH, FAMILY_PER_ADDRESS, FAMILY_PER_DEVICE } from '../security';
+import { isFamilyAuthorization } from '../family/tokens';
+import { familyError } from '../family/errors';
 
 /** Requests that change an account, its role or coaching, or the approver choice: cached identities are dropped. */
 // …and the Super Admin purges (a deleted coach's cached login must stop working at once, not after 30 s)
 const ACCOUNT_CHANGE = /^\/api\/(admin\/users|force-delete\/(accounts|pages)\/|admin\/data\/clear-all$|account\/|attendance\/approvers)/;
 
-export type AuthLevel = 'public' | 'user' | 'staff' | 'approver' | 'super_admin';
+export type AuthLevel = 'public' | 'user' | 'staff' | 'approver' | 'super_admin' | 'family';
 
 export interface RouteContext {
   req: ApiRequest;
@@ -98,9 +102,15 @@ export class Router {
     const path = req.path.replace(/\/+$/, '') || '/';
 
     if (req.clientIp) {
-      const group = /^\/api\/(admin|account|locks|security)\//.test(path) ? 'sensitive' : 'general';
-      const wait = rateLimit(`${req.clientIp}:${group}`, limitFor(path), 60_000);
-      if (wait > 0) return { status: 429, body: { success: false, error: `Too many requests. Try again in ${wait} seconds.` } };
+      // The family app's two sign-in steps (code, OTP) have their own, smaller bucket (security.ts limitFor); everything
+      // else of the app (refresh / sign-out carry a 256-bit secret, nothing to guess) counts per device and per address
+      const family = FAMILY_APP_PATH.test(path) && !FAMILY_SIGN_IN.test(path);
+      const group = /^\/api\/(admin|account|locks|security)\//.test(path) ? 'sensitive' : family ? 'family' : FAMILY_SIGN_IN.test(path) ? 'family_auth' : 'general';
+      const device = family && isFamilyAuthorization(req.authorization) ? createHash('sha256').update(String(req.authorization)).digest('base64url') : null;
+      const wait = Math.max(rateLimit(`${req.clientIp}:${group}`, family ? FAMILY_PER_ADDRESS : limitFor(path), 60_000),
+        device ? rateLimit(`family-device:${device}`, FAMILY_PER_DEVICE, 60_000) : 0);
+      // A machine code and Retry-After, so an app can wait before trying again
+      if (wait > 0) return { status: 429, headers: { 'Retry-After': String(wait) }, body: { success: false, error: `Too many requests. Try again in ${wait} seconds.`, code: 'rate_limited' } };
     }
 
     let matchedPath = false;
@@ -136,7 +146,11 @@ export class Router {
       setCookies: [],
     };
     try {
-      if (r.auth !== 'public') {
+      // The family app: a family access token (its session is checked by the family database function); a staff sign-in is
+      // refused here, and a family token never reaches resolveActor from this level
+      if (r.auth === 'family') {
+        if (!isFamilyAuthorization(req.authorization)) throw new HttpError(401, 'Please sign in again.', 'session_expired');
+      } else if (r.auth !== 'public') {
         ctx.actor = await this.guards.resolveActor(req.authorization);
         if (r.auth === 'staff' && !isStaff(ctx.actor)) throw new HttpError(403, 'Admins only.', 'forbidden');
         if (r.auth === 'approver' && !(isStaff(ctx.actor) && ctx.actor.canApprove)) {
@@ -150,6 +164,7 @@ export class Router {
       if (r.method !== 'GET' && ACCOUNT_CHANGE.test(r.path)) forgetActors();
       return withCookies(res, ctx.setCookies);
     } catch (err: any) {
+      if (r.path.startsWith('/api/family/v1/')) err = familyError(err);   // the family app's error words
       if (err instanceof HttpError) {
         if (this.guards.onRefused && ctx.actor && r.method !== 'GET' && [403, 409, 422, 423].includes(err.status)) {
           await this.guards.onRefused(r, ctx, err).catch(() => undefined);

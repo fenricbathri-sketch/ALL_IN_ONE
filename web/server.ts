@@ -4,6 +4,8 @@ import dotenv from 'dotenv';
 import { handleApiRequest } from './server/apiCore';
 import { securityHeaders } from './server/security';
 import { inProcessKicker, setResyncKicker } from './server/core/resync';
+import { startFamilyWorker } from './server/family/push';
+import { familyCors } from './server/family/core';
 import { gzipJson } from './server/core/compress';
 import { getBranding } from './server/core/branding';
 import { missingAsset, precompressedStatic, staticCacheHeaders } from './server/lib/staticFiles';
@@ -30,7 +32,9 @@ const shortName = (v: string) => (v.length <= 12 ? v : v.split(/\s+/)[0].slice(0
 
 dotenv.config();
 // Fix round 1 (1.1): this server runs as long as it likes, so the re-sync queue is worked here, right after the answer.
-setResyncKicker(inProcessKicker());
+setResyncKicker(inProcessKicker(console, () => void familyWork?.pushes()));   // a re-published month may bring the family app's pushes
+// The family app: pushes and the due account deletions, after requests (no timer while idle)
+const familyWork = startFamilyWorker();
 
 const isProduction = process.env.NODE_ENV === 'production';
 const app = express();
@@ -60,6 +64,14 @@ if (isProduction) {
   });
 }
 
+// The family app: CORS before the body parser, so even a refused body answers the app's origin
+app.use((req, res, next) => {
+  const cors = familyCors(req.path, req.method, req.headers.origin);
+  if (!cors) return next();
+  res.set(cors.headers);
+  if (cors.preflight) return res.status(204).end();
+  return next();
+});
 // The Excel import sends its file as base64 (up to 8 MB → about 11 MB of JSON); every other request stays at 1 MB.
 // Before (security sweep 2026-12-05) a workbook over ~750 KB was refused as "Invalid request body." The route itself
 // still checks the decoded size (≤ 8 MB), the file type and the Settings lock.
@@ -67,6 +79,9 @@ app.use(['/api/schedule/upload', '/api/excel-start/check', '/api/excel-start/sav
 app.use(express.json({ limit: '1mb' }));
 
 // No CORS middleware on purpose: the API is same-origin only, so browsers block other sites.
+// The one exception is above: /api/family/v1/* (and the logo picture) answer the family app's own origins (Capacitor's
+// https://localhost and capacitor://localhost, + FAMILY_APP_ORIGINS); the one cookie is the family web app's own sign-in
+// (server/family/core.ts), taken from its own origin only.
 // Every /api/* route is served by the shared API core (same code as the Netlify function).
 app.all(/^\/api\/.*/, async (req, res) => {
   const qIndex = req.originalUrl.indexOf('?');
@@ -79,7 +94,13 @@ app.all(/^\/api\/.*/, async (req, res) => {
     userAgent: req.headers['user-agent'] || null,
     body: req.body,
     clientIp: req.ip || req.socket.remoteAddress || 'unknown',
+    appVersion: (req.headers['x-app-version'] as string | undefined) || null,   // the family app
+    platform: (req.headers['x-platform'] as string | undefined) || null,
+    idempotencyKey: (req.headers['idempotency-key'] as string | undefined) || null,
+    origin: req.headers.origin || null,
+    fetchSite: (req.headers['sec-fetch-site'] as string | undefined) || null,
   });
+  familyWork?.afterRequest(req.method, result.status);
   res.status(result.status).set('Cache-Control', 'no-store');
   for (const [k, v] of Object.entries(result.headers || {})) res.setHeader(k, v);
   if (result.raw) {
@@ -90,7 +111,7 @@ app.all(/^\/api\/.*/, async (req, res) => {
   }
   // Same as the Netlify function: big JSON answers travel gzipped
   const out = gzipJson(JSON.stringify(result.body), req.headers['accept-encoding'] as string | undefined);
-  res.setHeader('Vary', 'Accept-Encoding');
+  res.vary('Accept-Encoding');   // added to (not replacing) the family app's "Vary: Origin"
   res.type('application/json');
   if (out.gzip) res.setHeader('Content-Encoding', 'gzip');
   res.send(typeof out.body === 'string' ? out.body : Buffer.from(out.body));

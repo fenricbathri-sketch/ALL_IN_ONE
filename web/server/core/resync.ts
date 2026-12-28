@@ -137,8 +137,9 @@ export function verifyResyncSignature(sent: string | null | undefined): boolean 
   return timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 
-/** The in-process worker of a long-running server (server.ts): one loop at a time; a wake-up while it runs runs it again. */
-export function inProcessKicker(log = console): Kicker {
+/** The in-process worker of a long-running server (server.ts): one loop at a time; a wake-up while it runs runs it again.
+ *  published (the family app): called after a run that published a month, for the pushes that brings. */
+export function inProcessKicker(log = console, published?: () => void): Kicker {
   let running = false;
   let again = false;
   return () => {
@@ -153,6 +154,7 @@ export function inProcessKicker(log = console): Kicker {
           again = false;
           const r = await runResyncQueue({ worker: 'server', budgetMs: 10 * 60_000, engineTimeoutMs: 120_000 });
           if (r.done.length || r.failed.length || r.busy.length) log.log(JSON.stringify({ type: 'resync', ...r }));
+          if (r.done.length) published?.();
           // Owner Q90: safe repairs apply by themselves (loaded late: autoRepair imports the change-set service)
           const { runSafeRepairs } = await import('./autoRepair');
           const a = await runSafeRepairs({ budgetMs: 60_000, max: 20 }).catch((e: any) => ({ applied: [], error: String(e?.message || e) }));

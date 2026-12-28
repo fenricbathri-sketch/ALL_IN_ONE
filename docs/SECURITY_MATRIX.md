@@ -5,6 +5,7 @@ Generated from `web/server/routes` by `npm run docs:security-matrix` — do not 
 contacts, records (Achievements), fees and settings (the whole Settings page and every settings API, incl. accounts).
 "✓ approver" = only an Admin a Super Admin chose as an attendance approver (Super Admins always approve).
 A coach-only account writes nothing but its own work (Finish class, withdraw, class-log students, own profile / password).
+"✓ family token" = the family app's own token only: no staff sign-in opens those routes (docs/features/16_family_app.md).
 Checked offline by `scripts/security-offline.ts` and live by `scripts/test-security.ts`.
 
 | Method | Path | Signed out | Coach | Admin | Super Admin | What |
@@ -15,6 +16,15 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/absences/hold` | — | — | ✓ | ✓ | Put absence cases on hold (note, remind date) |
 | `POST` | `/api/absences/reopen` | — | — | ✓ | ✓ | Undo a Hold / Cancel (case back to open) |
 | `POST` | `/api/absences/reschedule/preview` | — | — | ✓ | ✓ | Preview make-up classes for one or many cases (checked by the engine, nothing saved) |
+| `GET` | `/api/academy-achievements` | — | — | ✓ | ✓ | Academy achievements: the posts for the family app that you may see (30 a page) |
+| `POST` | `/api/academy-achievements` | — | — | ✓ | ✓ | Academy achievements: a new draft (the same id again is the same draft) |
+| `DELETE` | `/api/academy-achievements/:id` | — | — | ✓ | ✓ | Academy achievements: delete a post and its picture |
+| `GET` | `/api/academy-achievements/:id` | — | — | ✓ | ✓ | Academy achievements: one post with its full text |
+| `PATCH` | `/api/academy-achievements/:id` | — | — | ✓ | ✓ | Academy achievements: change a post (409 when somebody else changed it meanwhile) |
+| `DELETE` | `/api/academy-achievements/:id/image` | — | — | ✓ | ✓ | Academy achievements: take the picture off a post |
+| `PUT` | `/api/academy-achievements/:id/image` | — | — | ✓ | ✓ | Academy achievements: the picture of a post (JPEG, checked and cleaned on the server) |
+| `POST` | `/api/academy-achievements/:id/status` | — | — | ✓ | ✓ | Academy achievements: publish a post, or take it down |
+| `POST` | `/api/academy-achievements/order` | — | — | ✓ | ✓ | Academy achievements: the order of the posts, from top to bottom |
 | `GET` | `/api/academy-config` | — | — | ✓ | ✓ | Academy Configuration (batch types, levels, hours, morning, tournaments, quota) — read by every form |
 | `PUT` | `/api/academy-config` | — | — | 🔒 settings | 🔒 settings | Save the configuration (version check, impact confirmation, audited) |
 | `POST` | `/api/academy-config/batch-types/:code/delete` | — | — | 🔒 settings | 🔒 settings | Delete a hidden batch type that nothing ever used, under any of its spellings (audited with the whole row) |
@@ -132,6 +142,49 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/excel-start/questions` | — | — | ✓ | ✓ | Question cards of an uploaded Excel ("is this the same person?") and classes still waiting for the schedule; no dates of birth |
 | `POST` | `/api/excel-start/questions/:id` | — | — | ✓ (🔒 settings: an answer that makes a new coach account) | ✓ (🔒 settings: an answer that makes a new coach account) | Answer a question card: same person / new person / leave out; their classes go into the month (audited) |
 | `POST` | `/api/excel-start/save` | — | — | 🔒 settings | 🔒 settings | Save the checked Excel: people and questions in one transaction, new coach accounts (role Coach, no login given), then the schedule; audited |
+| `GET` | `/api/family-app` | — | — | 🔒 contacts | 🔒 contacts | Family app: the families, their children and codes (no code itself) |
+| `POST` | `/api/family-app/families` | — | — | 🔒 contacts | 🔒 contacts | Family app: a new family for one or more students |
+| `PATCH` | `/api/family-app/families/:id` | — | — | 🔒 contacts | 🔒 contacts | Family app: change a family's name, sign-in e-mail or guardians |
+| `POST` | `/api/family-app/families/:id/children` | — | — | 🔒 contacts | 🔒 contacts | Family app: link a student to a family, or unlink one |
+| `POST` | `/api/family-app/families/:id/code` | — | — | 🔒 contacts | 🔒 contacts | Family app: a new family code (shown once; older codes stop) |
+| `POST` | `/api/family-app/families/:id/deletion` | — | — | 🔒 contacts | 🔒 contacts | Family app: complete a family's deletion request now (the account and the app's data about it), or cancel it with the reason |
+| `POST` | `/api/family-app/families/:id/sign-out` | — | — | 🔒 contacts | 🔒 contacts | Family app: sign every device of a family out (a lost phone) |
+| `POST` | `/api/family-app/families/:id/status` | — | — | 🔒 contacts | 🔒 contacts | Family app: turn a family off (every device is signed out) or on again |
+| `POST` | `/api/family-app/logins` | — | — | 🔒 contacts | 🔒 contacts | Mobile app: a student's first login and its code in one step (409 when the student has one) |
+| `GET` | `/api/family-app/settings` | — | — | — | 🔒 settings | Family app: the academy's app settings, as the settings form edits them |
+| `PUT` | `/api/family-app/settings` | — | — | — | 🔒 settings | Family app: turn the app on for the academy, sign-in OTP, consent text, links, colours |
+| `GET` | `/api/family-app/web-deletions` | — | — | — | 🔒 contacts | Family app: deletion requests sent from the web form (open, and closed in the last 30 days) |
+| `POST` | `/api/family-app/web-deletions/:id` | — | — | — | 🔒 contacts | Family app: close a web deletion request: delete the family it names, or close it with a note (nothing to delete, or rejected) |
+| `POST` | `/api/family-messages` | — | — | ✓ | ✓ | Family notices: a message to every family that uses the app (an alert each; a push where it can go) |
+| `GET` | `/api/family-notices` | — | — | ✓ | ✓ | Family notices: leave notices from families (open, or the last 90 days) |
+| `POST` | `/api/family-notices/:id` | — | — | ✓ | ✓ | Family notices: mark a leave notice seen, or accept / decline it with a reply (the family gets an alert) |
+| `GET` | `/api/family/v1/academy` | ✓ family token | — | — | — | Family app: the academy (name, logo, links, what the app offers) |
+| `POST` | `/api/family/v1/account/deletion-request` | ✓ family token | — | — | — | Family app: delete the family account (signed out at once, deleted within 7 days) |
+| `POST` | `/api/family/v1/account/web-deletion-request` | ✓ | ✓ | ✓ | ✓ | Family app: ask, without the app, for a family account to be deleted (the academy checks it) |
+| `GET` | `/api/family/v1/alerts` | ✓ family token | — | — | — | Family app: alerts (newest first, 30 a page) |
+| `POST` | `/api/family/v1/alerts/read` | ✓ family token | — | — | — | Family app: mark alerts read |
+| `POST` | `/api/family/v1/auth/logout` | ✓ | ✓ | ✓ | ✓ | Family app: sign this device out (never fails) |
+| `POST` | `/api/family/v1/auth/logout-all` | ✓ family token | — | — | — | Family app: sign every device of the family out |
+| `POST` | `/api/family/v1/auth/refresh` | ✓ | ✓ | ✓ | ✓ | Family app: a new access token (the refresh token is replaced too) |
+| `POST` | `/api/family/v1/auth/start` | ✓ | ✓ | ✓ | ✓ | Family app sign-in, step 1: the family code (then an OTP, or signed in) |
+| `POST` | `/api/family/v1/auth/verify` | ✓ | ✓ | ✓ | ✓ | Family app sign-in, step 2: the OTP |
+| `GET` | `/api/family/v1/children/:child_id/academy-achievements` | ✓ family token | — | — | — | Family app: the academy's achievements meant for a child (20 a page) |
+| `GET` | `/api/family/v1/children/:child_id/academy-achievements/:post_id` | ✓ family token | — | — | — | Family app: one achievement of the academy (404 when it was taken down) |
+| `GET` | `/api/family/v1/children/:child_id/achievements` | ✓ family token | — | — | — | Family app: a child's outside tournament results (no evidence) |
+| `GET` | `/api/family/v1/children/:child_id/attendance` | ✓ family token | — | — | — | Family app: a child's month (attendance calendar) |
+| `GET` | `/api/family/v1/children/:child_id/home` | ✓ family token | — | — | — | Family app: a child's home screen (next class, today, attendance, syllabus, homework, highlights) |
+| `GET` | `/api/family/v1/children/:child_id/homework` | ✓ family token | — | — | — | Family app: a child's homework (newest first) |
+| `GET` | `/api/family/v1/children/:child_id/notices` | ✓ family token | — | — | — | Family app: a child's leave notices (newest first) |
+| `POST` | `/api/family/v1/children/:child_id/notices` | ✓ family token | — | — | — | Family app: send a leave notice (Idempotency-Key: sent twice is one notice) |
+| `GET` | `/api/family/v1/children/:child_id/profile` | ✓ family token | — | — | — | Family app: a child's profile (no fees, no staff notes) |
+| `GET` | `/api/family/v1/children/:child_id/syllabus` | ✓ family token | — | — | — | Family app: a child's syllabus of the current level |
+| `POST` | `/api/family/v1/consent` | ✓ family token | — | — | — | Family app: the parent agrees to the consent text |
+| `PUT` | `/api/family/v1/devices` | ✓ family token | — | — | — | Family app: this device's push token (on / off) |
+| `GET` | `/api/family/v1/events` | ✓ family token | — | — | — | Family app: the children's upcoming holidays and tournaments |
+| `GET` | `/api/family/v1/me` | ✓ family token | — | — | — | Family app: the family, the consent to give, its children |
+| `GET` | `/api/family/v1/meta` | ✓ | ✓ | ✓ | ✓ | Family app: the oldest app version served, maintenance, the server time |
+| `GET` | `/api/family/v1/pictures/:token` | ✓ | ✓ | ✓ | ✓ | Family app: the picture of an academy achievement (a signed address; 404 once the family may not see it any more) |
+| `GET` | `/api/family/v1/public-academies` | ✓ | ✓ | ✓ | ✓ | Family app: the academies whose families use the app (the web deletion form) |
 | `GET` | `/api/fees/grid` | — | — | 🔒 fees | 🔒 fees | Fee table January–December for a year |
 | `GET` | `/api/fees/history` | — | — | 🔒 fees | 🔒 fees | A student's fee plans and payments |
 | `POST` | `/api/fees/payments` | — | — | 🔒 fees | 🔒 fees | Mark a month paid (or add an instalment) |

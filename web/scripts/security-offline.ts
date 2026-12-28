@@ -50,6 +50,14 @@ const COACH_OWN_WORK = new Set([
   'PUT /api/notes/me',                  // own private note (2026-12-12): saved AS the caller (auth.uid()), no user id from the browser
 ]);
 
+/** The family app's sign-in before a family token exists (rate-limited; the database throttles failed codes and OTPs and
+ *  keeps only HMACs), the web deletion form's two, and the signed picture address (an <img> sends no token;
+ *  server/family/pictures.ts). Every other family route is login level 'family'. */
+const FAMILY_PUBLIC = ['GET /api/family/v1/meta', 'POST /api/family/v1/auth/start', 'POST /api/family/v1/auth/verify',
+  'POST /api/family/v1/auth/refresh', 'POST /api/family/v1/auth/logout',
+  'GET /api/family/v1/public-academies', 'POST /api/family/v1/account/web-deletion-request',
+  'GET /api/family/v1/pictures/:token'];
+
 /** In-memory lock store: lock ON for every page; one valid session token per (user, page). */
 function memoryLocks() {
   const enabled: Record<LockKey, boolean> = { contacts: true, records: true, fees: true, settings: true };
@@ -102,8 +110,27 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   const all = buildRoutes();
   const publicRoutes = all.filter((r) => r.auth === 'public').map((r) => r.path);
   // /api/branding (+ /logo): the sign-in page shows the academy name, accent and logo before anyone signs in (fix plan step 4)
-  const allowedPublic = new Set(['/api/health', '/api/config-status', '/api/supabase/status', '/api/branding', '/api/branding/logo']);
-  check('Only health/config/branding routes are public', publicRoutes.every((p) => allowedPublic.has(p)), publicRoutes.filter((p) => !allowedPublic.has(p)).join(', '));
+  const allowedPublic = new Set(['/api/health', '/api/config-status', '/api/supabase/status', '/api/branding', '/api/branding/logo',
+    ...FAMILY_PUBLIC.map((k) => k.split(' ')[1])]);
+  check('Only health/config/branding and family-app sign-in routes are public', publicRoutes.every((p) => allowedPublic.has(p)), publicRoutes.filter((p) => !allowedPublic.has(p)).join(', '));
+  {
+    // The family app: /api/family/v1 is family-token only (or the public list above); the academy's side is staff behind
+    // the Contacts PIN (guardian phones / e-mails), its settings Super Admin behind the Settings PIN
+    const names = (rs: RouteDef[]) => rs.map((r) => `${r.method} ${r.path} ${r.auth} page=${r.page}`).join(', ');
+    const fam = all.filter((r) => r.path.startsWith('/api/family/v1/'));
+    const famPublic = fam.filter((r) => r.auth === 'public').map((r) => `${r.method} ${r.path}`).sort();
+    check('Family app: every /api/family/v1 route takes a family token, except exactly its sign-in, web deletion and signed picture routes',
+      fam.length === 27 && fam.every((r) => (r.auth === 'family' || r.auth === 'public') && !r.page && !r.pageIf)
+        && famPublic.join('|') === [...FAMILY_PUBLIC].sort().join('|'), famPublic.join(', '));
+    check('Family app: no route outside /api/family/v1 takes a family token', all.every((r) => r.auth !== 'family' || r.path.startsWith('/api/family/v1/')));
+    const famAdmin = all.filter((r) => r.path.startsWith('/api/family-app'));
+    check('Family app, the academy\'s side: staff behind the Contacts PIN; web deletion requests Super Admin; the settings Super Admin behind the Settings PIN',
+      famAdmin.length === 13 && famAdmin.every((r) => (r.path === '/api/family-app/settings' ? r.auth === 'super_admin' && r.page === 'settings'
+        : r.auth === (r.path.startsWith('/api/family-app/web-deletions') ? 'super_admin' : 'staff') && r.page === 'contacts')), names(famAdmin));
+    const open = all.filter((r) => /^\/api\/(academy-achievements|family-notices|family-messages)(\/|$)/.test(r.path));
+    check('Academy achievements, family notices and messages: Admins and Super Admins, no lock (no contact data, no evidence in them)',
+      open.length === 12 && open.every((r) => r.auth === 'staff' && !r.page && !r.pageIf), names(open));
+  }
   {
     const br = all.find((r) => r.path === '/api/branding');
     const res: any = br ? await br.handler({ body: undefined, query: {}, params: {} } as any) : null;
@@ -183,7 +210,8 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   check('The engine proxy guards its Settings paths with the Settings lock', proxy.length === 5 && proxy.every((r) => r.pageIf?.page === 'settings'));
 
   // Q56: a coach-only account writes nothing except its own work — a new write route open to coaches fails here.
-  const coachWrites = all.filter((r) => r.method !== 'GET' && (r.auth === 'user' || r.auth === 'public'));
+  const coachWrites = all.filter((r) => r.method !== 'GET' && (r.auth === 'user' || r.auth === 'public')
+    && !FAMILY_PUBLIC.includes(`${r.method} ${r.path}`));   // the family app's sign-in (no account at all)
   check(`Coaches can reach only their own-work writes (${COACH_OWN_WORK.size})`, coachWrites.every((r) => COACH_OWN_WORK.has(`${r.method} ${r.path}`)) && coachWrites.length === COACH_OWN_WORK.size,
     coachWrites.filter((r) => !COACH_OWN_WORK.has(`${r.method} ${r.path}`)).map((r) => `${r.method} ${r.path}`).join(', '));
 
@@ -212,6 +240,7 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['*', /^\/api\/vacant-batches(\/|$)/],          // Vacant Batch Management (Group J): Admins only (09 CQ5)
     ['*', /^\/api\/coach-attendance(\/|$)/],        // Coach Attendance & Performance (Group K): Admins only (10 CQ2)
     ['*', /^\/api\/handover(\/|$)/],                // Coach break handover (BREAK_HANDOVER Parts 3–5): Admins only — class lists carry student names
+    ['*', /^\/api\/(family-app|family-notices|family-messages|academy-achievements)(\/|$)/],   // The family app's staff side: Admins only
     ['*', /^\/api\/sessions$/],
     ['*', /^\/api\/students\/[^/]+\//],
     ['*', /^\/api\/attendance\/requests\/[^/]+\/review$/],
@@ -243,6 +272,23 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     if (res.status !== 401 || JSON.stringify(res.body).includes('DATA')) anonLeaks++;
   }
   check('Signed-out requests are refused (401) on every protected route', anonLeaks === 0, `${anonLeaks} routes answered without sign-in`);
+
+  // 1b. The family app and the staff side never open each other: a staff sign-in on a family route, a family token on a staff route.
+  {
+    const familyToken = `fa_${'A'.repeat(43)}`;
+    const leaks: string[] = [];
+    let tried = 0;
+    for (const r of all) {
+      for (const who of r.auth === 'family' ? ['coach', 'admin', 'super', 'approver', `fr_${'A'.repeat(43)}`] : r.auth === 'public' ? [] : [familyToken]) {
+        tried++;
+        const res = await call(r.method, sampleUrl(r.path, r.page), who);
+        if (res.status !== 401 || JSON.stringify(res.body).includes('DATA')) leaks.push(`${who} ${r.method} ${r.path} → ${res.status}`);
+      }
+    }
+    check(`A staff sign-in opens no family route, a family token no staff route (${tried} tries)`, tried > 0 && leaks.length === 0, leaks.slice(0, 10).join('; '));
+    const opened = await call('GET', '/api/family/v1/me', familyToken);
+    check('…and a family token does open its own routes (the handler asks the database about its session)', opened.status === 200);
+  }
 
   // 2. Coach → 403 on staff / approver / super_admin / page routes.
   const coachBlocked = all.filter((r) => r.auth === 'staff' || r.auth === 'approver' || r.auth === 'super_admin' || r.page);
@@ -360,8 +406,8 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   }
 
   // Exactly the requests above that were meant to succeed reached a handler (2 page-lock, 2 schedule, 2 approver,
-  // 1 Settings); nothing refused did.
-  check('No refused request ever reached a handler', calls.length === 7, `${calls.length} handler calls`);
+  // 1 Settings, 1 family app); nothing refused did.
+  check('No refused request ever reached a handler', calls.length === 8, `${calls.length} handler calls`);
   return { failures, passes };
 }
 

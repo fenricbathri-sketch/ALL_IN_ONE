@@ -10,6 +10,8 @@ const who = {
   // Group G: an Admin only when a Super Admin chose them as an attendance approver; every Super Admin
   approver: ['—', '—', '✓ approver', '✓'],
   super_admin: ['—', '—', '—', '✓'],
+  // The family app: a family access token only; no staff sign-in opens these routes
+  family: ['✓ family token', '—', '—', '—'],
 } as const;
 const rows = buildRoutes()
   .slice()
@@ -27,6 +29,7 @@ Generated from \`web/server/routes\` by \`npm run docs:security-matrix\` — do 
 contacts, records (Achievements), fees and settings (the whole Settings page and every settings API, incl. accounts).
 "✓ approver" = only an Admin a Super Admin chose as an attendance approver (Super Admins always approve).
 A coach-only account writes nothing but its own work (Finish class, withdraw, class-log students, own profile / password).
+"✓ family token" = the family app's own token only: no staff sign-in opens those routes (docs/features/16_family_app.md).
 Checked offline by \`scripts/security-offline.ts\` and live by \`scripts/test-security.ts\`.
 
 | Method | Path | Signed out | Coach | Admin | Super Admin | What |

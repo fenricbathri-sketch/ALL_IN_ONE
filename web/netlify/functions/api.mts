@@ -2,6 +2,7 @@ import { handleApiRequest } from '../../server/apiCore';
 import { securityHeaders } from '../../server/security';
 import { resyncSignature, setResyncKicker } from '../../server/core/resync';
 import { gzipJson } from '../../server/core/compress';
+import { familyCors } from '../../server/family/core';
 
 // Same limit as the Express server (express.json limit).
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -17,6 +18,15 @@ const json = (status: number, body: unknown, extra: Record<string, string | stri
 
 // Single Netlify function serving every /api/* route via the shared API core.
 export default async (req: Request, context: { ip?: string }): Promise<Response> => {
+  // The family app: its own origins get CORS headers; a preflight is answered here
+  const cors = familyCors(new URL(req.url).pathname, req.method, req.headers.get('origin'));
+  if (cors?.preflight) return new Response(null, { status: 204, headers: cors.headers });
+  const res = await serve(req, context);
+  if (cors) for (const [k, v] of Object.entries(cors.headers)) (k === 'Vary' ? res.headers.append(k, v) : res.headers.set(k, v));
+  return res;
+};
+
+async function serve(req: Request, context: { ip?: string }): Promise<Response> {
   let body: unknown = {};
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     const declared = Number(req.headers.get('content-length') || 0);
@@ -50,6 +60,11 @@ export default async (req: Request, context: { ip?: string }): Promise<Response>
     userAgent: req.headers.get('user-agent'),
     body,
     clientIp: context?.ip || null,
+    appVersion: req.headers.get('x-app-version'),   // the family app
+    platform: req.headers.get('x-platform'),
+    idempotencyKey: req.headers.get('idempotency-key'),
+    origin: req.headers.get('origin'),
+    fetchSite: req.headers.get('sec-fetch-site'),
   });
   if (result.raw) {
     const headers = new Headers({ ...securityHeaders(true), 'Content-Type': result.raw.contentType, 'Cache-Control': 'no-store' });
@@ -62,7 +77,7 @@ export default async (req: Request, context: { ip?: string }): Promise<Response>
     return new Response(result.raw.data as any, { status: result.status, headers });
   }
   return json(result.status, result.body, result.headers || {}, req.headers.get('accept-encoding'));
-};
+}
 
 export const config = {
   path: '/api/*',
