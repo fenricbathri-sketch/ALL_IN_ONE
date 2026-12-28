@@ -27,8 +27,8 @@ on Railway (variables, deploy). Pushing the branch `family-app` was asked for.
 5. ~~Docs, full checks, push `family-app`.~~ 6. ~~The mobile app.~~
 7. **Multi-Branch and its sync.** Prepared, one step left. Multi-Branch keeps its own family app and never takes these files: after its
    sync has caught up to `222bb12` (four older commits still wait there since 2026-12-24), one `git merge -s ours` marks this branch
-   as already there. Tried out in a separate copy. Steps: its `docs/branch/README.md` → "The family app". If `main` moves
-   earlier, its hourly sync only stops with a message and pushes nothing. It refuses `CLEV` as an academy code.
+   as already there. Tried out in a separate copy. Steps: its `docs/branch/README.md` → "The family app". Do it before `main`
+   moves, and move `main` to these same commits (no squash, no rebase). It refuses `CLEV` as an academy code.
 8. **Go live** (each needs Bathri's yes): `main`, the live database, the variables and the deploy: `docs/DEPLOYMENT.md` §5, last entry.
 9. ~~The docs of both products.~~
 

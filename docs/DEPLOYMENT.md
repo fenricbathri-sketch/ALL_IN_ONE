@@ -202,7 +202,7 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
   `20261231254100_academy_achievements.sql` (also makes the private bucket `academy-achievements`) and
   `20261231254200_family_clear_all.sql`. They add tables and functions, and replace `public.data_clear_all` and `public.audit_module`;
   no student record changes. Order:
-  1. Multi-Branch's sync reads `main`: do `docs/FAMILY_APP_PROGRESS.md`, step 7, there (before or soon after; until then its sync stops).
+  1. Multi-Branch's sync reads `main`: do `docs/FAMILY_APP_PROGRESS.md`, step 7, there **first**. Then move `main` forward to these same commits (never squash or rebase).
   2. `npm run db:migrate:dry`, read the report, then `npm run db:migrate`.
   3. On the web service: `FAMILY_TOKEN_PEPPER` (32+ random characters, a new one, never the Multi-Branch one; changing it later stops
      every code) and `FAMILY_APP_ORIGINS` (the web app's exact address, if there is one). Leave `FAMILY_TEST_MODE` unset. For pushes:
