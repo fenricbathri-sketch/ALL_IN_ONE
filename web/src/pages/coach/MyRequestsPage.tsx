@@ -104,7 +104,7 @@ export const MyRequestsPage: React.FC = () => {
       <ConfirmDialog
         open={Boolean(withdraw)}
         title="Withdraw this request?"
-        message="The admin will no longer see it. You can submit the class again from Today."
+        message={`The admin will no longer see it. You can submit the class again from ${isStaff ? 'My classes' : 'Today'}.`}
         confirmLabel="Withdraw"
         onClose={() => setWithdraw(null)}
         onConfirm={async () => {

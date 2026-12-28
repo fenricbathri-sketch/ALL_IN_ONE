@@ -699,7 +699,7 @@ const CodeDialog: React.FC<{ shown: ShownCode; onClose: () => void }> = ({ shown
         <ul className="text-sm text-fg space-y-1 list-disc pl-5">
           <li>In the mobile app: tap Sign in and type this code.</li>
           <li>Works until {day(shown.expires_at)}, for {shown.max_uses} sign-ins.</li>
-          <li>The older codes of this family stopped working just now.</li>
+          <li>Only this code works now: any older code of this family has stopped.</li>
           <li>Give it to the family yourself, or in a private message: anyone with the code can sign in as the family.</li>
         </ul>
       </div>

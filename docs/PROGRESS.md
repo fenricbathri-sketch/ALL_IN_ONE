@@ -1,6 +1,13 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Live test of My coaching and the family app · 2026-12-28
+
+- Both tested on the live site with made-up `zz_test_` records: `HANDOVER.md` section 3 has the list. Three wrong texts found and fixed:
+  the refusal to delete an account whose attendance was all reversed said it "is counted" (migration
+  `20261231255000_account_delete_message.sql`, message only: the rule stays); the Withdraw box sent an Admin + Coach to "Today" instead of
+  My classes; a first family code said that older codes had stopped.
+
 ## Coach workspace for Admin + Coach and Super Admin + Coach · 2026-12-28
 
 - They landed on the admin Today and had no Finish class button, so they could not raise attendance for their own classes. New menu

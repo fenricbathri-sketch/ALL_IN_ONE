@@ -263,3 +263,20 @@ test('Finish class works for Admin + Coach and Super Admin + Coach (their own cl
   await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [superCoach]);
   assert.equal((await rpc('finish_class', [superCoach, null, own, `{${s3}}`, log])).error, 'not_authorized');
 });
+
+test('an account whose attendance was all reversed is still kept, and the refusal says so (live test 2026-12-28)', async () => {
+  const gone = await t.createAccount({ role: 'coach', username: 'reversed_coach' });
+  assert.equal((await rpc('attendance_direct', [admin, `{${s2}}`, null, JSON.stringify({ date: TODAY, start_time: '06:15' }), 'extra'])).added, 1);
+  const rec = (await t.service(`select id from public.attendance_records where student_id = $1 and session_key like '%06:15%'`, [s2]))[0].id;
+  await t.service(`update public.attendance_records set coach_id = $2 where id = $1`, [rec, gone]);
+  await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [gone]);
+  const boss = await t.createAccount({ role: 'super_admin' });
+  const counted = await rpc('account_delete', [boss, gone]);
+  assert.equal(counted.error, 'conflict');
+  assert.match(counted.message, /^1 attendance record.*are counted in students' monthly quotas/);
+  assert.equal((await rpc('attendance_reverse', [admin, rec, 'test'])).ok, true);
+  const reversed = await rpc('account_delete', [boss, gone]);
+  assert.equal(reversed.error, 'conflict', 'the record stays, so the account stays');
+  assert.match(reversed.message, /^1 attendance record.*were reversed.*count for no student/);
+  assert.equal((await t.service(`select count(*)::int n from public.profiles where id = $1`, [gone]))[0].n, 1);
+});
