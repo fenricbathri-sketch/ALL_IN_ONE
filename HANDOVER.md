@@ -67,13 +67,14 @@ not run, because no scheduler file changed. The live page files are identical to
 - **My coaching** as a real Admin + Coach: first sign-in and new password, the menu, all five pages (also at phone width), Log a class,
   "Pending approval", Approve by the Super Admin, the count going up, Withdraw, only its own student and requests. Approving its own request: 403.
 - **Family app:** code, sign-in, consent (403 before it), home, profile, attendance, homework, syllabus, events, alerts, leave notice
-  (sent twice = one), token refresh, sign out, new code (the old one stops), family off / on, account deletion and Delete now.
+  (sent twice = one), token refresh, sign out, new code (the old one stops), account deletion and Delete now,
+  the web deletion form and closing its request. With the family off, or the app's switch off, sign-in and an open session are refused.
 - **Staff side:** answer to a leave notice, a message, an achievement with a picture (preview, publish, take down, delete), app settings.
 - **Refused as it should be:** another family's child 404, a student's internal id 404, a staff sign-in on family routes 401, a family token on staff
-  routes 401. No admin note and no internal id of a student or coach in 47 answers.
+  routes 401. No admin note and no internal id of a student or coach in 47 answers, and no field for fees (no fee record was made to look for).
 
-**Not tested yet:** the one-time code by e-mail (it needs a real mailbox); Finish class on a *scheduled* class on the live site (only Log a class);
-real phones; phone notifications; the web deletion form on the live site.
+**Not tested yet:** Finish class on a *scheduled* class on the live site (task E); My coaching as Super Admin + Coach on the live site; the one-time
+code by e-mail (it needs a real mailbox); real phones; phone notifications.
 
 ---
 
@@ -86,14 +87,18 @@ Mark each task `[x]` with the date and one line of result.
 - [x] **C. Fix what A and B found.** 2026-12-28: three wrong texts, `80bb939`, live and checked again.
 - [x] **D. The Multi-Branch sync text** (section 6) is up to date and was given to Bathri on 2026-12-28.
 
-Nothing is open for Claude. New wishes of Bathri go here as the next tasks.
+- [ ] **E. Finish class on a scheduled class, on the live site.** Log a class is tested there; a class from the schedule only off the live data. It needs a
+  published class for a `zz_test_` coach without disturbing the real month: find the smallest safe way first (for example one manual class on a
+  free day), check Finish class with one student unticked, approve, then undo all of it. Do the same once as Super Admin + Coach.
+
+New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
 - Run the sync text in the Multi-Branch project.
 - Have the phone app built there with `APP_API_SERVERS=CLEV=https://allinone-production-baff1c39.up.railway.app`.
 - Set `FAMILY_FCM_SERVICE_ACCOUNT` (Firebase, the same project as the app) for phone notifications.
 - Decide when "Families can sign in to the app" stays on.
-- If they want the last test records gone for good: Force delete, with their PIN (list in section 7).
+- If they want the last test records gone: delete the three class logs with the deletion PIN, and Force delete the rest (list in section 7).
 - Know that all four page locks (Contacts, Fees, Records, Settings) are switched off on the live site: every Admin opens these pages without
   a PIN. Fine for demo data; switch them on in Settings → Page locks & PINs before real data comes in.
 
@@ -144,7 +149,8 @@ Read docs/branch/README.md, "The family app", first. Keep this order:
    here, because this project has its own copy of the family app.
 3. Sync the rest as usual, up to 80bb939: 4 docs commits, 1 sign-in fix (4422cc9),
    "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), and three corrected
-   texts with a small migration that changes one message (80bb939). Keep this project's
+   texts (80bb939). Its migration 20261231255000 re-creates the whole function account_delete
+   to change one message: if this project has its own version, keep it and change only the message. Keep this project's
    branch rules: a person sees only their own classes and students, in their own branches.
 4. Keep this project's own FAMILY_TOKEN_PEPPER, and never allow CLEV as an academy code.
 Run all tests. Ask me before you change the live database or push to main.
@@ -166,8 +172,9 @@ Do this after each finished task, and always before stopping:
 8. Give Bathri the prompt from section 1.
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the students CMI1009 and
-CMI1010 (`zz_test_One` / `zz_test_Two`, in Students → Deleted). Their two attendance records are reversed and count for nothing. Delete is
-refused by design, because official records stay; only a Force delete removes them.
+CMI1010 (`zz_test_One` / `zz_test_Two`, in Students → Deleted). Their two attendance records are reversed and count for nothing. Delete of the
+account is refused by design, because official records stay; only a Force delete removes account and students. Also its three class logs `zz_test_Class A`,
+`B`, `C` of 2026-12-28 (Coaches → Classes; Delete there needs the deletion PIN) and its three requests (two approved, one withdrawn).
 
 ## 8. Log
 
