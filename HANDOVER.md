@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 1 · last updated 2026-12-28.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 2 · last updated 2026-12-28.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 It is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 ---
@@ -39,7 +39,7 @@ me the prompt for the next session.
 - Test records get names starting with `zz_test_`, and are removed afterwards. Audit rows stay (append-only).
 - Never put real names, phones, family codes, keys or PINs in files, tests, commits or this file.
 - Never read `.env*`, `.ssh` or credentials. `gh` and `git remote` are blocked. Do not work around a refused command.
-- Live migrations are never edited (all up to `20261231254200`). A fix is a new, later file.
+- Live migrations are never edited (all up to `20261231255000`). A fix is a new, later file.
 - Leave these untracked files alone, they are not Claude's: `.claude/`, `.vscode/`, `ACADEMY_TEST_PLAN.md`,
   `CLAUDE_CODE_FULL_PROJECT_FIX.md`, `CLAUDE_CODE_LOGICAL_FIXES.md`, `docs/qa/`, root `package-lock.json`. Stage files by name, never `git add -A`.
 
@@ -47,7 +47,7 @@ me the prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-28: `main` = `cd7a031` on both GitHub copies and on the live site. This file is in a later commit that changes documents only.
+State on 2026-12-28: `main` = `80bb939` on both GitHub copies and on the live site. This file is in a later commit that changes documents only and is not pushed yet.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -57,16 +57,23 @@ State on 2026-12-28: `main` = `cd7a031` on both GitHub copies and on the live si
 | 4 | Docs: Clevermate goes first and is the main place for the family server and staff screens | `fffde60`, `9d5fd20`, `a895bf6` | done |
 | 5 | "No access" no longer flashes while a page loads (before: 6 of 10 reloads; after: 0 of 13) | `4422cc9` | live |
 | 6 | **My coaching** menu for Admin + Coach and Super Admin + Coach: My classes (Finish class, Log a class), My workspace, My students, My schedule, My requests; own classes and students only. Tab titles for the family pages | `cd7a031` | live |
+| 7 | Live test of My coaching and the family app (tasks A and B): all passed, three wrong texts found | | done |
+| 8 | Those three texts fixed, with a test; migration `20261231255000_account_delete_message.sql` (a message only) | `80bb939` | live |
 
-**Tests of the last version:** type check, build, 77 security checks, 425 unit tests, 524 database tests: all pass. The scheduler tests were
-not run, because no scheduler file changed.
+**Tests of the last version:** type check, build, 77 security checks, 425 unit tests, 525 database tests: all pass. The scheduler tests were
+not run, because no scheduler file changed. The live page files are identical to the tested build.
 
-**My coaching, whole path** (real server, throw-away database with the real migrations, made-up people): finish, log a class, withdraw, untick an
-absent student, My students, My requests, approval and the count (1 of 12) all work. Another coach's class: refused (404). Approving without being
-an approver: refused (403).
+**Tested on the live site on 2026-12-28, with `zz_test_` records:**
+- **My coaching** as a real Admin + Coach: first sign-in and new password, the menu, all five pages (also at phone width), Log a class,
+  "Pending approval", Approve by the Super Admin, the count going up, Withdraw, only its own student and requests. Approving its own request: 403.
+- **Family app:** code, sign-in, consent (403 before it), home, profile, attendance, homework, syllabus, events, alerts, leave notice
+  (sent twice = one), token refresh, sign out, new code (the old one stops), family off / on, account deletion and Delete now.
+- **Staff side:** answer to a leave notice, a message, an achievement with a picture (preview, publish, take down, delete), app settings.
+- **Refused as it should be:** another family's child 404, a student's internal id 404, a staff sign-in on family routes 401, a family token on staff
+  routes 401. No admin note and no internal id of a student or coach in 47 answers.
 
-**Not tested yet:** My coaching with a real sign-in on the live site; the Approve button after such a request; a real family code and family sign-in
-on the live site; saving in Family notices and Academy achievements on the live site; real phones; phone notifications.
+**Not tested yet:** the one-time code by e-mail (it needs a real mailbox); Finish class on a *scheduled* class on the live site (only Log a class);
+real phones; phone notifications; the web deletion form on the live site.
 
 ---
 
@@ -74,33 +81,21 @@ on the live site; saving in Family notices and Academy achievements on the live 
 
 Mark each task `[x]` with the date and one line of result.
 
-- [ ] **A. Test My coaching on the live site.**
-  1. Open the live site in the Playwright browser. On 2026-12-28 it was signed in as a Super Admin **without** the Coach role. If it is signed
-     out, ask Bathri to sign in in that window; never ask for the password in the chat.
-  2. In Coaches, make a temporary `zz_test_` account with the role Admin + Coach, and a temporary `zz_test_` student for that coach.
-  3. Sign in as that account in a separate browser context. Check: the My coaching menu; Log a class with the test student; Submit;
-     "Pending approval"; My students shows only the test student; My requests shows only its own.
-  4. As the Super Admin, click **Approve** in Approvals. Check "Approved" and the student's count.
-  5. Submit and withdraw one more.
-  6. Clean up: reverse the test attendance, then remove the test student and account by the normal way in the app. If that needs a PIN,
-     ask Bathri to type it, or leave the record inactive and write it here.
-- [ ] **B. Test the family app on the live site.**
-  1. With a `zz_test_` student: Records → Mobile app → Make family code. Never write the code in a file or in the chat.
-  2. Turn on App settings → "Families can sign in to the app" (it is off). Remember its state first.
-  3. Call the app's own routes (`docs/features/16_family_app.md`, list in `docs/SECURITY_MATRIX.md`): start, verify if asked, home, the child's
-     profile, attendance, homework, leave notice, refresh, sign out. Check that another student's id is refused, and that no fee, admin note or
-     internal id is in any answer.
-  4. Staff side: answer the leave notice, send one message, and write, preview, publish and take down one achievement. A message and a
-     post for everybody reach every family, so do this only while no real family is signed in.
-  5. Clean up, and set the switch back as it was. Leaving it on is Bathri's decision.
-- [ ] **C. Fix whatever A and B find.** Find the real cause, add a test, run all checks, release (section 5), test again on the live site.
-- [ ] **D. Give Bathri the Multi-Branch sync text** (section 6), with the newest commit in it. The sync itself runs in the Multi-Branch project.
+- [x] **A. Test My coaching on the live site.** 2026-12-28: everything works (section 3).
+- [x] **B. Test the family app on the live site.** 2026-12-28: everything works (section 3). The switch is off again, as it was.
+- [x] **C. Fix what A and B found.** 2026-12-28: three wrong texts, `80bb939`, live and checked again.
+- [x] **D. The Multi-Branch sync text** (section 6) is up to date and was given to Bathri on 2026-12-28.
+
+Nothing is open for Claude. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
 - Run the sync text in the Multi-Branch project.
 - Have the phone app built there with `APP_API_SERVERS=CLEV=https://allinone-production-baff1c39.up.railway.app`.
 - Set `FAMILY_FCM_SERVICE_ACCOUNT` (Firebase, the same project as the app) for phone notifications.
 - Decide when "Families can sign in to the app" stays on.
+- If they want the last test records gone for good: Force delete, with their PIN (list in section 7).
+- Know that all four page locks (Contacts, Fees, Records, Settings) are switched off on the live site: every Admin opens these pages without
+  a PIN. Fine for demo data; switch them on in Settings → Page locks & PINs before real data comes in.
 
 **Known and accepted, build only if Bathri asks:** no delete button for a family whose last student was deleted for good; no phone notification for a
 new achievement.
@@ -113,7 +108,7 @@ new achievement.
 1. In `web/`: `npm run lint`, `npm run test:offline`, `npm run build`. Scheduler files changed: also the scheduler tests.
    These are slow one after another. Run lint, security, unit tests, build, and the database tests in parts (`--test-shard=1/3` and so on) side by side.
 2. A new migration: `npm run db:migrate:dry`, read the report, then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231255000`.
+   number is `20261231256000`.
 3. Commit on `main`. Fetch, check with `git merge-base --is-ancestor` that both remotes are behind, then push without force to both:
    `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
@@ -126,6 +121,8 @@ new achievement.
 - `npm run dev` (port 3000) uses the **live** database. Family codes cannot be made there: the secret is only on the live site.
 - Many reloads in a row bring 429 for a minute, and the first call after a pause can bring 503 while the engine wakes up. Neither is a bug.
 - A browser may show the old version once or twice after a release: reload.
+- The coach picker in the student form shows only coaches who teach that level.
+- The family code routes: `POST /api/family-app/families/:id/code` needs `seen_hint`; without it 409 when a code exists.
 - In Finish class, a student's name opens the profile; the tick box marks absent.
 
 **Testing without live data:** `createTestDb()` in `web/scripts/db/harness.ts` makes an in-memory database with all migrations. A small local HTTP server
@@ -139,14 +136,15 @@ environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCH
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
-Sync from Clevermate. Its main is now cd7a031 (repository fenricbathri-sketch/ALL_IN_ONE).
+Sync from Clevermate. Its main is now 80bb939 (repository fenricbathri-sketch/ALL_IN_ONE).
 Read docs/branch/README.md, "The family app", first. Keep this order:
 1. Sync normally up to 222bb12 (four older commits are still waiting) and run the tests.
 2. Run: git merge -s ours e2ceda6
    Use exactly e2ceda6, never main. This marks Clevermate's 6 family commits as already
    here, because this project has its own copy of the family app.
-3. Sync the rest as usual, up to cd7a031: 3 docs commits, 1 sign-in fix (4422cc9) and
-   "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031). Keep this project's
+3. Sync the rest as usual, up to 80bb939: 4 docs commits, 1 sign-in fix (4422cc9),
+   "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), and three corrected
+   texts with a small migration that changes one message (80bb939). Keep this project's
    branch rules: a person sees only their own classes and students, in their own branches.
 4. Keep this project's own FAMILY_TOKEN_PEPPER, and never allow CLEV as an academy code.
 Run all tests. Ask me before you change the live database or push to main.
@@ -167,10 +165,13 @@ Do this after each finished task, and always before stopping:
 7. Commit this file by name. A commit that changes only documents can wait for the next release, because every push restarts the live site.
 8. Give Bathri the prompt from section 1.
 
-**Leftover test records on the live site:** none.
+**Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the students CMI1009 and
+CMI1010 (`zz_test_One` / `zz_test_Two`, in Students → Deleted). Their two attendance records are reversed and count for nothing. Delete is
+refused by design, because official records stay; only a Force delete removes them.
 
 ## 8. Log
 
 | Cycle | Date | In one line |
 |---|---|---|
 | 1 | 2026-12-28 | Family app merged and live, "No access" flash fixed, My coaching built and live, all tested off the live data |
+| 2 | 2026-12-28 | My coaching and the family app tested on the live site, three wrong texts fixed and live (`80bb939`) |
