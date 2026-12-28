@@ -1,10 +1,15 @@
 # Family app in Clevermate: progress
 
 Asked by Bathri on 2026-12-28: "Just push that feature to Clevermate." The family app and the family code were built first in the
-Multi-Branch product; this branch (`family-app`, from `222bb12`) builds them for Clevermate: one academy, no branches.
+Multi-Branch product; the branch `family-app` (6 commits from `222bb12`, last one `e2ceda6`) builds them for Clevermate: one academy,
+no branches.
 
-**Three things wait for Bathri's yes:** moving Clevermate `main`, changing the live database (`npm run db:migrate`), and anything
-on Railway (variables, deploy). Pushing the branch `family-app` was asked for.
+**Clevermate is the main place for the family server and the staff screens (Bathri, 2026-12-28).** New work on them is done here.
+Clevermate goes first and does not wait for Multi-Branch, which follows later in its own project. The phone app itself stays in the
+Multi-Branch repository.
+
+**State:** merged into the branch `family-app-merge` with the same 6 commits. **These wait for Bathri's yes:** moving Clevermate
+`main`, changing the live database (`npm run db:migrate`), and the web service (variables, deploy).
 
 ## Done
 
@@ -25,14 +30,15 @@ on Railway (variables, deploy). Pushing the branch `family-app` was asked for.
 3. ~~Server.~~
 4. ~~Screens.~~
 5. ~~Docs, full checks, push `family-app`.~~ 6. ~~The mobile app.~~
-7. **Multi-Branch and its sync.** Prepared, one step left. Multi-Branch keeps its own family app and never takes these files: after its
-   sync has caught up to `222bb12` (four older commits still wait there since 2026-12-24), one `git merge -s ours` marks this branch
-   as already there. Tried out in a separate copy. Steps: its `docs/branch/README.md` → "The family app". Do it before `main`
-   moves, and move `main` to these same commits (no squash, no rebase). It refuses `CLEV` as an academy code.
-8. **Go live** (each needs Bathri's yes): `main`, the live database, the variables and the deploy: `docs/DEPLOYMENT.md` §5, last entry.
+7. **Go live in Clevermate** (each needs Bathri's yes): `main`, the live database, the variables and the deploy:
+   `docs/DEPLOYMENT.md` §5, last entry. `main` must get these same 6 commits (no squash, no rebase, no cherry-pick).
+8. **Afterwards, in the Multi-Branch project: its sync.** Nothing here waits for it. First its sync catches up to `222bb12` (four older
+   commits wait there since 2026-12-24). Then `git merge -s ours e2ceda6` marks the 6 commits as already there, because it has its own
+   copy of this feature. Name exactly `e2ceda6`, never `main`: `-s ours` on `main` would also drop everything newer. Then it syncs the
+   later commits as usual. Steps: its `docs/branch/README.md` → "The family app". It refuses `CLEV` as an academy code.
 9. ~~The docs of both products.~~
 
-What to take from the shared files: in the Multi-Branch repository, branch `family-api`, run
+History, not needed any more (this is how the shared files were taken over): in the Multi-Branch repository, branch `family-api`, run
 `git diff b7f80a9d family-api -- web/server/core/router.ts web/server/core/http.ts web/server/security.ts web/server.ts web/netlify/functions/api.mts web/server/routes/index.ts`
 and take only the family hunks.
 

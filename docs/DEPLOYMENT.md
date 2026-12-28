@@ -200,9 +200,10 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
 - **Dynamic academy, live (2026-12-18).** The migrations `20261231180000` to `20261231237000` were applied to the live database with the owner's OK, after a clean dry run (`PLAN_DYNAMIC_ACADEMY.md` §7). Still to do: deploy the scheduler, then the web app; until both are live, don't change engine settings, the golden hour or opening hours. Then `npm run check:integrity`.
 - **The family app (2026-12-28, not live).** `docs/features/16_family_app.md`. Migrations `20261231254000_family_app.sql`,
   `20261231254100_academy_achievements.sql` (also makes the private bucket `academy-achievements`) and
-  `20261231254200_family_clear_all.sql`. They add tables and functions, and replace `public.data_clear_all` and `public.audit_module`;
+  `20261231254200_family_clear_all.sql`. They add tables and functions, and replace `public.audit_module` and `app_private.purge_all_only` (the list of tables that Clear all empties);
   no student record changes. Order:
-  1. Multi-Branch's sync reads `main`: do `docs/FAMILY_APP_PROGRESS.md`, step 7, there **first**. Then move `main` forward to these same commits (never squash or rebase).
+  Clevermate goes first and is the main place for the family server and staff screens; Multi-Branch follows in its own project (Bathri, 2026-12-28).
+  1. `main` gets these same 6 commits, last one `e2ceda6` (never squash, rebase or cherry-pick: Multi-Branch's later sync needs them). If a push to `main` deploys the site, do steps 2 and 3 **before** the push: the database must be ready before the new code.
   2. `npm run db:migrate:dry`, read the report, then `npm run db:migrate`.
   3. On the web service: `FAMILY_TOKEN_PEPPER` (32+ random characters, a new one, never the Multi-Branch one; changing it later stops
      every code) and `FAMILY_APP_ORIGINS` (the web app's exact address, if there is one). Leave `FAMILY_TEST_MODE` unset. For pushes:
