@@ -1,5 +1,5 @@
 import { rememberBranding } from '../lib/branding';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppSettings, CoachProfile, UserProfile, isStaffRole } from '../types';
 import { getSupabase } from '../lib/supabase';
 import { ApiError, fetchMyProfile, apiFetch } from '../lib/api';
@@ -144,7 +144,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     Boolean(authUserId && profile),
   );
 
-  useEffect(() => {
+  // Before the browser paints: with a plain effect, the first picture after the sign-in is known had no profile and nothing
+  // loading yet, so "No access" flashed up
+  useLayoutEffect(() => {
     // another account (or none): nothing the previous account loaded may be shown again
     invalidateShared();
     resetNavCounts();
