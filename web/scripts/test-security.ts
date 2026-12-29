@@ -13,7 +13,7 @@
  */
 import dotenv from 'dotenv';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { usernameToAuthEmail } from '../shared/accounts';
 import { runOfflineSecurityTests } from './security-offline';
 
@@ -28,9 +28,11 @@ const API = (process.env.TEST_API_BASE || 'http://localhost:3000').replace(/\/+$
 // (never shown, saved or kept in command history), or as TEST_DELETE_PIN. Otherwise they are
 // skipped. The PIN is never printed.
 let PIN = (process.env.TEST_DELETE_PIN || '').trim();
-let ANY_PIN = PIN || '0000';
-/** A 4-digit PIN that is guaranteed NOT to be the real one (for wrong-PIN checks). */
-const wrongPin = (candidate: string) => (candidate !== PIN ? candidate : candidate === '0000' ? '1111' : '0000');
+// Without the PIN, a random number stands in: a fixed one could by chance be the real PIN and really delete.
+const GUESS = String(randomInt(2000, 9999));
+let ANY_PIN = PIN || GUESS;
+/** A 4-digit PIN that is not the real one. When the PIN is not known: the random number, right once in about 8,000 runs. */
+const wrongPin = (candidate: string) => (!PIN ? GUESS : candidate !== PIN ? candidate : candidate === '0000' ? '1111' : '0000');
 
 /** Reads one line from the terminal without showing what is typed (shows * instead). */
 function askHidden(question: string): Promise<string> {
@@ -693,13 +695,22 @@ async function main() {
       full_name: `${PREFIX}${name}`, joining_date: `${thisMonth}-01`, level: 3, ...extra,
     });
     const tag = Date.now().toString(36);
+    // Since 20261222000000_security_fixes no browser writes students, not even a Super Admin's: the server does (service role).
+    // The test students are added the same way, with an ID of their own so that no real student number is used up.
+    let codeNo = 0;
+    const add = (by: string | null, fields: Record<string, unknown>) =>
+      service.from('students').insert({ student_code: `ZZT${tag.toUpperCase()}${++codeNo}`, created_by: by, ...fields });
+    for (const [who, c] of [['Super Admin', superS], ['Admin', admin1]] as const) {
+      const w = await c.client.from('students').insert(st('stu_browser'));
+      check(`A ${who}'s browser cannot write students directly (the server does it)`, w.error?.code === '42501', w.error?.message || 'the student was added');
+    }
 
-    let r1 = await superS.client.from('students').insert(st('stu_one', { chesscom_username: `ZzCc_${tag}`, lichess_username: `zzli_${tag}`, assigned_coach_id: coachA.id })).select(cols).single();
-    check('Super Admin can add a student with chess.com + lichess IDs, level and coach', !r1.error && r1.data?.status === 'current', r1.error?.message);
+    let r1 = await add(superS.id, st('stu_one', { chesscom_username: `ZzCc_${tag}`, lichess_username: `zzli_${tag}`, assigned_coach_id: coachA.id })).select(cols).single();
+    check('A student is added with chess.com + lichess IDs, level and coach', !r1.error && r1.data?.status === 'current', r1.error?.message);
     const s1 = r1.data!;
     check('New student records who added it', s1?.created_by === superS.id);
-    let r2 = await admin1.client.from('students').insert(st('stu_two', { level: 7 })).select(cols).single();
-    check('Admin can add a student (IDs are optional)', !r2.error && r2.data?.chesscom_username === null && r2.data?.lichess_username === null, r2.error?.message);
+    let r2 = await add(admin1.id, st('stu_two', { level: 7 })).select(cols).single();
+    check('Chess.com / lichess IDs are optional', !r2.error && r2.data?.chesscom_username === null && r2.data?.lichess_username === null, r2.error?.message);
     const s2 = r2.data!;
 
     let bad = await coachA.client.from('students').insert(st('stu_coach'));
@@ -718,29 +729,29 @@ async function main() {
     check('A Coach cannot remove a student', (coachRemove.data?.length || 0) === 0);
 
     // Validation
-    bad = await admin1.client.from('students').insert(st('stu_bad', { level: 11 }));
-    check('Level must be 1–10 (11 rejected)', Boolean(bad.error));
-    bad = await admin1.client.from('students').insert(st('stu_bad', { level: 0 }));
-    check('Level must be 1–10 (0 rejected)', Boolean(bad.error));
-    bad = await admin1.client.from('students').insert(st('stu_bad', { chesscom_username: 'bad name!' }));
+    bad = await add(admin1.id, st('stu_bad', { level: 99 }));
+    check('A level that does not exist is rejected (99)', Boolean(bad.error));
+    bad = await add(admin1.id, st('stu_bad', { level: 0 }));
+    check('A level that does not exist is rejected (0)', Boolean(bad.error));
+    bad = await add(admin1.id, st('stu_bad', { chesscom_username: 'bad name!' }));
     check('Invalid chess.com ID rejected', Boolean(bad.error));
-    bad = await admin1.client.from('students').insert(st('stu_bad', { full_name: '   ' }));
+    bad = await add(admin1.id, st('stu_bad', { full_name: '   ' }));
     check('Blank student name rejected', Boolean(bad.error));
-    bad = await admin1.client.from('students').insert(st('stu_dup', { chesscom_username: `zzcc_${tag}`.toUpperCase() }));
+    bad = await add(admin1.id, st('stu_dup', { chesscom_username: `zzcc_${tag}`.toUpperCase() }));
     check('Same chess.com ID can’t be given to two current students (any capitals)', bad.error?.code === '23505', bad.error?.message);
-    bad = await admin1.client.from('students').insert(st('stu_dup', { lichess_username: `ZZLI_${tag}` }));
+    bad = await add(admin1.id, st('stu_dup', { lichess_username: `ZZLI_${tag}` }));
     check('Same lichess ID can’t be given to two current students', bad.error?.code === '23505', bad.error?.message);
-    bad = await admin1.client.from('students').insert(st('stu_bad', { assigned_coach_id: admin3.data!.id }));
+    bad = await add(admin1.id, st('stu_bad', { assigned_coach_id: admin3.data!.id }));
     check('A student can only be assigned to someone with the Coach role', Boolean(bad.error));
-    bad = await admin1.client.from('students').insert({ ...st('stu_forge'), created_by: coachA.id } as any);
-    check('Record history (created by) can’t be forged', Boolean(bad.error));
-    bad = await admin1.client.from('students').insert(st('stu_future', { joining_date: '2099-01-01' }));
+    bad = await add(admin1.id, st('stu_future', { joining_date: '2099-01-01' }));
     check('Joining date far in the future rejected', Boolean(bad.error));
 
     // Edit
-    const ed = await admin1.client.from('students').update({ level: 4, lichess_username: `zzli2_${tag}` }).eq('id', s1.id).select(cols).single();
-    check('Admin can edit level and IDs', !ed.error && ed.data?.level === 4 && ed.data?.lichess_username === `zzli2_${tag}`, ed.error?.message);
-    check('Editing keeps who originally added the student', ed.data?.created_by === superS.id);
+    const edDirect = await admin1.client.from('students').update({ level: 5 }).eq('id', s1.id).select('id');
+    check('An Admin\'s browser cannot edit a student directly', edDirect.error?.code === '42501', edDirect.error?.message || 'the student was changed');
+    const ed = await service.from('students').update({ level: 4, lichess_username: `zzli2_${tag}`, created_by: admin1.id }).eq('id', s1.id).select(cols).single();
+    check('Level and IDs can be edited', !ed.error && ed.data?.level === 4 && ed.data?.lichess_username === `zzli2_${tag}`, ed.error?.message);
+    check('Editing keeps who originally added the student (it cannot be forged)', ed.data?.created_by === superS.id);
 
     // Remove → past, never erased
     const hardDel = await admin1.client.from('students').delete().eq('id', s2.id);
@@ -759,7 +770,7 @@ async function main() {
     check('Removed student is kept with all details in Past Students', pastList.data?.length === 1 && pastList.data[0].chesscom_username === `ZzCc_${tag}` && pastList.data[0].level === 4);
 
     // A past student's ID is free again; restoring while someone else uses it is refused.
-    const reuse = await admin1.client.from('students').insert(st('stu_three', { chesscom_username: `ZzCc_${tag}` })).select('id').single();
+    const reuse = await add(admin1.id, st('stu_three', { chesscom_username: `ZzCc_${tag}` })).select('id').single();
     check('A past student’s chess.com ID can be given to a new student', !reuse.error, reuse.error?.message);
     const clash = await service.from('students').update({ status: 'current' }).eq('id', s1.id);
     check('Restoring is refused if a current student now has the same ID', clash.error?.code === '23505');
@@ -772,8 +783,7 @@ async function main() {
     // Deleting an account that added / removed students must work, and the students are kept.
     r = await mk(superS.token, `${PREFIX}stuadmin`, 'admin', { is_coach: true });
     const tmpId: string = r.json?.user?.id;
-    const tmp = await signIn(`${PREFIX}stuadmin`);
-    const tmpStu = await tmp.client.from('students').insert(st('stu_tmp', { assigned_coach_id: tmpId })).select('id').single();
+    const tmpStu = await add(tmpId, st('stu_tmp', { assigned_coach_id: tmpId })).select('id').single();
     await service.from('students').update({ status: 'past', left_at: new Date().toISOString(), left_by: tmpId }).eq('id', tmpStu.data!.id);
     await service.from('audit_logs').update({ actor_user_id: null }).eq('actor_user_id', tmpId);
     const delTmp = await service.auth.admin.deleteUser(tmpId);
@@ -810,10 +820,10 @@ async function main() {
     curriculumSnapshot = { levels: snapLevels || [], topics: snapTopics || [] };
     const ver = async () => ((await service.from('curriculum_state').select('version').eq('id', 1).single()).data as any).version as number;
     const level10 = async (client = service) =>
-      ((await client.from('curriculum_topics').select('id, name, position').eq('level_number', 10).is('deleted_at', null).order('position')).data || []) as any[];
+      ((await client.from('curriculum_topics').select('id, name, position').eq('level_number', 10).eq('is_other', false).is('deleted_at', null).order('position')).data || []) as any[];   // without the fixed "Other" topic, always last
 
     const lv = await coachA.client.from('curriculum_levels').select('level_number, name').order('level_number');
-    check('Everyone signed in can read Levels 1–10', lv.data?.length === 10 && lv.data[0].level_number === 1 && lv.data[9].level_number === 10, lv.error?.message);
+    check('Everyone signed in can read every level', lv.data?.length === curriculumSnapshot.levels.length && lv.data[0].level_number === 1 && lv.data[9].level_number === 10, lv.error?.message);
     const topicsRead = await coachA.client.from('curriculum_topics').select('id').limit(1);
     check('A Coach can read the curriculum topics', !topicsRead.error && (topicsRead.data?.length || 0) === 1);
     const anonRead = await anon().from('curriculum_topics').select('id');
@@ -852,8 +862,8 @@ async function main() {
     check('Duplicate topic names in a level are refused (any capitals/spaces)', x.error?.code === '23505', x.error?.message);
     x = await admin1.client.rpc('curriculum_add_topic', { p_level: 10, p_name: '   ', p_expected: v });
     check('Blank topic names are refused', Boolean(x.error));
-    x = await admin1.client.rpc('curriculum_add_topic', { p_level: 11, p_name: `${PREFIX}x`, p_expected: v });
-    check('Topics can only be added to Levels 1–10', Boolean(x.error));
+    x = await admin1.client.rpc('curriculum_add_topic', { p_level: 99, p_name: `${PREFIX}x`, p_expected: v });
+    check('Topics can only be added to a level that exists', Boolean(x.error));
 
     // Historical snapshot: a report saved with T1 before it is renamed.
     const histClass = batch(coachA.id, `${thisMonth}-11`, `${PREFIX}History Kid`);
@@ -1051,7 +1061,7 @@ async function main() {
     // Requirement 3: the students of a class log by ID — only the class's owner or staff
     const mine = batch(coachA.id, `${thisMonth}-15`, `${PREFIX}Linked Kid`);
     await coachA.client.from('batches').insert(mine);
-    const kid = await service.from('students').insert({ full_name: `${PREFIX}linked kid`, joining_date: `${thisMonth}-01`, level: 3 }).select('id').single();
+    const kid = await service.from('students').insert({ student_code: `ZZT${Date.now().toString(36).toUpperCase()}K`, full_name: `${PREFIX}linked kid`, joining_date: `${thisMonth}-01`, level: 3 }).select('id').single();
     let r27 = await api('PUT', `/api/class-logs/${mine.id}/students`, coachA.token, { student_ids: [kid.data!.id] });
     check('A coach links a student (by ID) to their own class log', r27.status === 200 && r27.json?.linked === 1, JSON.stringify(r27.json));
     r27 = await api('PUT', `/api/class-logs/${mine.id}/students`, coachC.token, { student_ids: [] });
