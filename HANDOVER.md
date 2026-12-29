@@ -50,7 +50,7 @@ prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-29: local `main` has the code up to `dd76f2d` (rows 11 to 13) and documents. **Not pushed, not live** until task G, step 2 is ticked.
+State on 2026-12-29: `main` = `2e353dd` on both GitHub copies and on the live site (last code commit: see row 12). Only a commit of this file is newer, not pushed.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -64,9 +64,9 @@ State on 2026-12-29: local `main` has the code up to `dd76f2d` (rows 11 to 13) a
 | 8 | Those three texts fixed, with a test; migration `20261231255000_account_delete_message.sql` (a message only) | `80bb939` | live |
 | 9 | Finish class on a scheduled class tested on the live site as Admin + Coach (task E) | | done |
 | 10 | Bug found by it and fixed: **Edit** of a waiting class opened blank (absent student ticked again, homework, note and syllabus empty), and Submit saved that over the real one. It now opens with what was submitted; when that cannot be loaded, Submit is blocked. No migration | `c90869a`, `e205315` | live |
-| 11 | Workspace follows the account type (Bathri, 2026-12-29). It already did since row 6; two gaps closed: a coaching switch the database did not save was reported as done, and a plain Admin saw "My requests waiting" on Today with a link they may not open. No migration | `e062ddb` | **not pushed, not live** |
-| 12 | Nothing behind a card may be seen (task H): one shared layer `web/src/components/ui/Overlay.tsx` for every box, full colour, page behind locked; the browser's yes/no boxes became the app's; Back on a phone returns to the old place; the offline message shows above a box. No migration | `251c926`, `dd76f2d` | **not pushed, not live** |
-| 13 | Change role says what happens to classes when coaching stops (task G, step 1) | `bb11a17` | **not pushed, not live** |
+| 11 | Workspace follows the account type (Bathri, 2026-12-29). It already did since row 6; two gaps closed: a coaching switch the database did not save was reported as done, and a plain Admin saw "My requests waiting" on Today with a link they may not open. No migration | `e062ddb` | live |
+| 12 | Nothing behind a card may be seen (task H): one shared layer `web/src/components/ui/Overlay.tsx` for every box, full colour, page behind locked; the browser's yes/no boxes became the app's; Back on a phone returns to the old place; the offline message shows above a box. No migration | `251c926`, `dd76f2d` | live |
+| 13 | Change role says what happens to classes when coaching stops (task G, step 1) | `bb11a17` | live |
 
 **Tests of the last version (`dd76f2d`, 2026-12-29):** type check, build, 77 security checks, 438 unit tests, contrast check: all pass. The database tests (526) last ran
 on `e062ddb`; no database file changed since. The scheduler tests were not run, because no scheduler file changed.
@@ -77,6 +77,7 @@ on `e062ddb`; no database file changed since. The scheduler tests were not run, 
 - Two boxes: Escape closes only the top one, typed text stays. Saving, toasts above a box, printing the Dispatch text, the phone menu with Back: all work.
 - The "Forgot" card is most likely "Settings PIN needed" (Coaches → Create / Edit account while Settings is locked): the only box of the app with "Forgot PIN?" in it. The PIN screen
   of a locked page is a page, not a box: menu and header stay, no data of the page shows. A browser's own password box cannot be changed by the app.
+- **Live site after the release:** Add student at 1440 and 390, search, phone menu: the same result, no new console errors. The "Forgot" card not there, because the Settings lock is off.
 - **Not tested:** a real iPhone or Android phone (Safari on iPhone has known faults with locking a page; there is a second guard for it in the code).
 
 **Tested on the live site on 2026-12-28, with `zz_test_` records:**
@@ -125,24 +126,16 @@ Mark each task `[x]` with the date and one line of result.
   + Coach passed in the in-memory database only (section 3). All undone.
 - [x] **F. Release the Edit fix.** 2026-12-29: pushed to both, live; the live page files are identical to the tested build, `/api/health` 200.
 
-- [ ] **H. Nothing behind a card may be seen.** 2026-12-29: built, tested and committed (section 3, row 12). **Only step 7 is open:** after the release in task G, look at one form
-  and the phone menu once more on the live site. The "Forgot" card opens there only while the Settings lock is on: do not switch a lock on for it.
+- [x] **H. Nothing behind a card may be seen.** 2026-12-29: built, tested, live and looked at again on the live site (section 3, row 12).
+- [x] **G. Workspace by account type.** 2026-12-29: text corrected, released to both, live files identical to the tested build, `/api/health` 200. On the live site with `zz_test_h8kf8`:
+  Admin + Coach has all five My coaching pages; changed to Admin they went after 29 seconds and the open page closed; changed back they returned after 27 seconds. Undone.
 
-- [ ] **G. Workspace by account type: finish and release.** Bathri's rule: Coach, Admin + Coach and Super Admin + Coach have the workspace; a plain Admin or Super Admin does
-  not. Promoting gives it, downgrading takes it away. The name, past classes and past attendance stay; only the present and coming things change.
-  1. [x] 2026-12-29: the yellow box of Change role says what happens when coaching stops (`bb11a17`).
-  2. Release: section 5, step 3 (check both remotes are behind, push both). No migration. If the push is refused, end the turn with that call so Bathri can allow it.
-  3. Live check: section 5, step 4. Then once on the live site with `zz_test_h8kf8`: Coaches → All coaches → Edit account → Active, Reset password, sign in in a separate
-     browser window, see My coaching; Change role to Admin → it goes; back to Admin + Coach (Admins tab) → it returns. Only these two types.
-  4. Undo: reset its password to a random one, set the account Inactive (it must end as Admin + Coach, inactive, as in section 7).
-  5. Put the last pushed commit and this work into section 6, tick G here, update sections 3, 7 and 8, commit.
-
-After H and G nothing is open. If Bathri has no new wish, say so and remind them of the list below. New wishes of Bathri go here as the next tasks.
+Nothing is open. If Bathri has no new wish, say so and remind them of the list below. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. Both months are only drafts, so no coach sees a
   scheduled class in My classes and nobody can finish one. December is optional: few days are left, and its past classes would show as "Not submitted".
-- Run the sync text in the Multi-Branch project (after tasks H and G, so it is done once).
+- Run the sync text (section 6) in the Multi-Branch project. It is up to date now.
 - Have the phone app built there with `APP_API_SERVERS=CLEV=https://allinone-production-baff1c39.up.railway.app`.
 - Set `FAMILY_FCM_SERVICE_ACCOUNT` (Firebase, the same project as the app) for phone notifications.
 - Decide when "Families can sign in to the app" stays on.
@@ -195,7 +188,7 @@ environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCH
 
 ## 6. Text for the Multi-Branch project
 
-The commits after `e205315` are pushed only when task G, step 2 is ticked. Give the text to Bathri after that.
+Up to date on 2026-12-29.
 
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
@@ -246,4 +239,4 @@ account is refused by design, because official records stay; only a Force delete
 | 2 | 2026-12-28 | My coaching and the family app tested on the live site, three wrong texts fixed and live (`80bb939`) |
 | 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
 | 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G); new wish written down: nothing behind a card may be seen (task H, not started) |
-| 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); next: release, task G step 2 |
+| 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); both released and checked on the live site; nothing open |
