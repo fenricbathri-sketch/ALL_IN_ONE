@@ -161,7 +161,7 @@ is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5
 again when no code changed since the last run (section 3), and do not make up work. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
-- **Change the deletion PIN** (Settings → Page locks & PINs). It is a very easy number: the security test hit it by chance on 2026-12-29. Every coach can delete their own classes with it. Never write a PIN here.
+- **Change the deletion PIN** (Settings → Deletion & archive → Change deletion PIN). It is a very easy number: the security test hit it by chance on 2026-12-29. Every coach can delete their own classes with it. Never write a PIN here.
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. December 2026 and January 2027 are only drafts, so no coach sees a
   scheduled class in My classes and nobody can finish one. December is optional: few days are left, and its past classes would show as "Not submitted".
 - Run the sync text (section 6) in the Multi-Branch project. It is up to date now.
