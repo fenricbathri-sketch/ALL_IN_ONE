@@ -622,8 +622,10 @@ export const RoleChangeModal: React.FC<{
         {changed && (
           <div className="rounded-md bg-warning-50 border border-warning-200 px-3 py-2 text-xs text-warning-900">
             {promoting ? 'Promote' : demoting ? 'Demote' : 'Change'} <b>{user.full_name}</b> from <b>{COMBO_LABELS[current]}</b> to <b>{COMBO_LABELS[combo]}</b>?
-            {' '}It takes effect immediately. Their classes, students and password are not changed.
-            {splitCombo(current).isCoach && !to.isCoach ? ' Their coaching is paused (coach profile and class history are kept).' : ''}
+            {' '}It takes effect immediately.
+            {splitCombo(current).isCoach && !to.isCoach
+              ? ' Their coaching stops: past classes and attendance stay, and their coming classes will need a new coach (Schedule → Action Center). Their password is not changed.'
+              : ' Their classes, students and password are not changed.'}
             {user.role === 'admin' && user.can_approve_attendance && to.role !== 'admin' ? ' They stop being an attendance approver.' : ''}
           </div>
         )}
