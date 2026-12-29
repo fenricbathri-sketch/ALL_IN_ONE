@@ -22,6 +22,10 @@ the coach, and never more classes than the monthly quota. The two design texts a
 
 The task is: read the whole scheduler, compare it with the two texts, check the logic, give an opinion, and list what could be removed and what must be decided. Not build.
 
+**What the new way must do:** one fixed week for each student, kept until a person changes it · every month made from it by itself · exactly the monthly number, never more by itself · a change counts from its day on · one can see at once who has no complete week.
+
+**What it does not do:** no change of the fees · no change of a past month · no ON / OFF for a whole batch yet (answer 6) · no filling of gaps with classes on odd days (answer 7) · nothing for several academies.
+
 ---
 
 ## 2. My opinion (final, step K6)
@@ -43,8 +47,15 @@ The task is: read the whole scheduler, compare it with the two texts, check the 
 **The strongest argument against it.** Today 126 of 130 made-up students get all their classes, because the engine may use any date. With fixed times only, 89 to 107 of them do at the start. If "everybody has 12 classes" counts more than "always the same time", today's way is better. I still agree with Bathri's choice (answer 7): a family can plan with
 a fixed time, and a missing time is visible and can be solved once, for good. But the choice should be made with this number in mind.
 
-**Is there a smaller way?** Yes, but it is not enough. The mark `permanent` on every change, plus months that publish themselves, would repair most of "the next month forgets it". It cannot keep a class every second week, "Tuesday OFF", two students sharing one seat, or a true 49 / 50, because the week would still be guessed. Its first half needs no building at all: as soon as one
-month is published, the next Build repeats its times (measured in 3.8). When to publish is Bathri's decision.
+**Other ways I looked at**
+
+| Way | Why not |
+|---|---|
+| Change nothing, only publish every month | The next Build then repeats the times (measured in 3.8), so cause 1 of section 3.2 is gone without building anything. But what is changed after the Build is still forgotten, and the different days inside a month stay. When to publish is Bathri's decision |
+| The smaller way: the mark `permanent` on every change, plus months that publish themselves | Repairs most of "the next month forgets it". It cannot keep a class every second week, "Tuesday OFF", two students sharing one seat, or a true 49 / 50, because the week would still be guessed |
+| A new weekly engine beside the old one | Two rule books that must always agree. The old engine already finds weekly times |
+| Weeks by the calendar ("Week 1 = days 1 to 7"), or a fixed rhythm of two weeks through the year | Bathri rejected the first. The second gives 2 or 3 classes in a month, so the monthly number would not hold |
+| Write the classes straight into the tables of coaches and families, without the engine's month | Day Planner, Action Center and the rule checks read the engine's month. They would then see another month than the coaches |
 
 **Order:** Task J goes live first (monthly quota per batch type): its quota order and its hard limit are the base of this plan. Then section 8, step by step, each step behind a switch.
 
@@ -313,6 +324,8 @@ The third line follows from counting by the weekday (answer 1). The number of cl
 4. **The switch belongs into the change sets** (section 9.1, point 1), so the week, the dates, the audit row and Undo go together. Undo of a weekly change gives the old time back from today on; it never changes a past class.
 5. **Say what happened.** After saving, the message names the dates that changed, for example "Tuesday 7 PM stops. Wednesday 7 PM: 13, 20 and 27 January, then every week". This also shows a wrong choice at once.
 
+6. **Security as everywhere in the app:** the week is written only by Admin and Super Admin, through functions of the database that write an audit row in the same step. Coaches read only their own classes, families only their own child's, checked by the server and the database, not by hiding buttons. The new tables hold no contact data and no fees. Security tests come with each step.
+
 ### 5.6 Checked from other sides
 
 The questions come from the skill `egm-brainstorm`, which Bathri named.
@@ -327,6 +340,18 @@ The questions come from the skill `egm-brainstorm`, which Bathri named.
 | Does one see when something goes wrong? | Today shows "written until 28 February, last run 2:10", or a red card. Every change of the week has an audit row |
 | What will be hard to keep up later? | Two ways side by side. So the old one goes after two good months (section 6). And two words with two meanings: "absolute" (5.5) and "batch" (question 16) |
 | Which conflict does the idea accept? | "The same time every week" against "12 classes in every month". It is solved in this order: the 5th weekday, another seat, a person |
+
+### 5.7 What can go wrong, and what catches it
+
+| What can go wrong | What catches it |
+|---|---|
+| A wrong weekly time is saved and fills two months at once | The check at saving (rule 10), the message with the dates (5.5, point 5), Undo, the audit row |
+| The night run fails, and nobody notices | Two months are always there; the first page of a day asks again; Today shows a red card |
+| A past class or a class with attendance is changed | Rule 9, guarded by the database too, not only by the program |
+| A class is written twice | One fixed key for each class and date, unique in the database |
+| Two Admins change the same week at the same time | The second one gets "the week has changed, look again" and nothing is saved, as with today's change sets |
+| At the start many students show as "not covered" | The proposal shows the number before anything is switched on; nothing starts until an Admin accepts it (question 7) |
+| The maker has a fault nobody saw in the tests | It is behind a switch, and one month is made both ways and compared before it is used (section 8, step 2) |
 
 ---
 
