@@ -136,14 +136,30 @@ Mark each task `[x]` with the date and one line of result.
 **Asked by Bathri on 2026-12-29: test the rest yourself through the Playwright MCP, on the live site.** Test records `zz_test_`, undo afterwards, write each result here.
 - [x] **I1. Edit** of a waiting class. 2026-12-29: passed on the live site at phone size as Admin + Coach: opens with the absent student, topic, homework and note as submitted; a change is saved and
   shows when opened again; Withdraw works. The class was one row put into `class_sessions` (removed again).
-- [ ] **I2. Publish.** Looked at on 2026-12-29, NOT pressed: there is no unpublish, a published month is never built again, and January is "Out of date": 383 classes, 40 of 52 students complete,
-  42 classes missing, 5 old changes to decide. Bathri was asked: build January again first, publish it as it is, or leave it. After publishing: check that a coach sees the classes.
-- [ ] **I3. My coaching as Super Admin + Coach** on the live site. Needs Super Admin rights for the test account for some minutes; the automatic check refused that before. Bathri was asked for a clear yes.
-- [ ] **I4. The live part of `npm run test:security`** (needs `npm run dev` on port 3000). Read on 2026-12-29, NOT run. On the live database it makes a temporary Super Admin, takes the name of the test accounts
-  out of their audit rows, deletes every `zz_test_` account and student for good, changes the shared curriculum and puts it back, and tries to switch off all Super Admins to prove the database refuses. Bathri was asked.
-- [ ] **I5. The one-time code by e-mail** (the family app's code). Sending is set up (Brevo). Needs a mailbox: Bathri was asked for an address and to read the code out.
 - [x] **I6. Phones** in Playwright. 2026-12-29, live site, sign-in, Today and the five My coaching pages, iPhone 13 (Safari engine) and Pixel 7 (Chrome), with touch: nothing too wide, no errors, the menu hides the
   whole page and the page stays in place. A real phone and its notifications (Firebase key) cannot be tested from here.
+
+**Next, in this order. Bathri said yes to I5 and I4 on 2026-12-29. I5 goes first, because I4 deletes every `zz_test_` account and student.**
+- [ ] **I5. The one-time code by e-mail** (family app). The address is in Bathri's prompt, never in this file. Sending is set up (Brevo; Settings → Page locks & PINs → E-mail sending).
+  1. Playwright on the live site, signed in as Super Admin. If it is not signed in, ask Bathri to sign in in that window.
+  2. Students → Deleted: Restore `zz_test_One`. Mobile app page: make a family `zz_test_Family` with this student and the address as sign-in e-mail; "One-time code" must be on ("when_email"). Write down how the
+     settings were, then switch "Families can sign in to the app" on. Make the family code.
+  3. Ask Bathri to be ready. Then `POST /api/family/v1/auth/start` with `family_code`: the answer must be `next: "otp"` with a masked address. The code has 6 digits and lives 10 minutes: ask Bathri to read it out.
+  4. `POST /api/family/v1/auth/verify` with `challenge_id` and `otp`: first a wrong code (refused), then the right one (a session), then the same one again (refused). `GET /me` with the session works.
+  5. Undo: family off, the settings as they were, the address taken out of the family, `zz_test_One` deleted again. No mail came: ask about spam, read the server's answer, look at the sender in Brevo.
+- [ ] **I4. The live part of `npm run test:security`.** Bathri agreed to all it does on the live database: a temporary Super Admin, `zz_test_` accounts and students deleted for good, their names taken out of the audit rows,
+  the curriculum changed and put back, and one try to switch off all Super Admins to prove the database refuses.
+  1. First make sure that protection is really there: find the last-Super-Admin guard in the migrations and run its offline database test. No guard or no test: do not run the live part, tell Bathri.
+  2. Write down before: number of students, accounts, active Super Admins, curriculum topics. The Settings lock must be off.
+  3. `npm run dev` (port 3000 must be free), then `npm run test:security`. The PIN checks are skipped without a PIN: that is fine.
+  4. After: the same numbers except the `zz_test_` records, no `zz_test_` left (accounts, students, curriculum), all Super Admins active, the live site works. Stop the server and its Node process.
+  5. Bring the list of leftover test records in section 7 up to date.
+
+**Not answered by Bathri yet. Do not do these, ask again at the end:**
+- [ ] **I2. Publish January.** Looked at on 2026-12-29, not pressed: there is no unpublish, a published month is never built again, and January is "Out of date": 383 classes, 40 of 52 students complete,
+  42 classes missing, 5 old changes to decide. Question: build January again and publish it if the result is better? After publishing: check that a coach sees the classes.
+- [ ] **I3. My coaching as Super Admin + Coach** on the live site. Question: may the test account have Super Admin rights for some minutes? The automatic check refused that before. After I4 the account
+  `zz_test_h8kf8` is gone, so a new one is needed.
 
 **When nothing is open,** a session does only this: ask for new wishes, check that the live site answers, remind Bathri of the list below, update this file. Do not run all tests
 again when no code changed since the last run (section 3), and do not make up work. New wishes of Bathri go here as the next tasks.
@@ -267,4 +283,4 @@ account is refused by design, because official records stay; only a Force delete
 | 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
 | 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G); new wish written down: nothing behind a card may be seen (task H, not started) |
 | 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); both released and checked on the live site; nothing open |
-| 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; I2 to I5 wait for Bathri's answer |
+| 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; Bathri said yes to I5 and I4 (next session); I2 and I3 not answered yet |
