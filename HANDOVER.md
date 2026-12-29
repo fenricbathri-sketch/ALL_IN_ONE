@@ -5,6 +5,9 @@ Bathri is the owner of the academy and of this app; the words of the project are
 
 **Where we are now.** Open: **task K**, start at **K1** (Absolute Weekly Schedule, THINKING ONLY). ON HOLD: **task J** (monthly quota per batch type, built, not released).
 
+**Warning: while task J is ON HOLD, do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
+release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
+
 ---
 
 ## 1. The prompt for a new session (always the same)
@@ -169,6 +172,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 - [ ] **K10. Give Bathri the opinion** in the chat, in simple words, exactly as section 11 of the plan file says. Then stop and wait for the answer.
 - [ ] **K11. After the answer:** write each decision into section 7 of the plan file and into `docs/DECISIONS.md` (date, decision, why). Only after a clear "yes, build it" write the building steps here as task L (from section 8 of the plan
   file; task J comes first). Otherwise tick task K and write "building ON HOLD".
+  If there is no answer from Bathri in this chat (the old chat was deleted), give the opinion again from section 11 of the plan file and ask.
 
 **The skills Bathri named for this task.** If one is missing in a new session, skip that step and say so in the answer.
 
@@ -287,7 +291,7 @@ new achievement.
 
 ## 5. How things work here
 
-**Release**
+**Release** (not from `main` while task J is ON HOLD: see the warning at the top)
 1. Commit the work on `main`, files by name. Then test. All in `web/` except the last; run them side by side, because one after another is slow:
 
    | Check | Command |
@@ -376,7 +380,7 @@ Run all tests. Ask me before you change the live database or push to main.
 4. Sections 2, 5 and 6: correct what is no longer true, and put the newest code commit in section 6.
 5. Keep it short: when section 3 has more than about 15 rows, move the oldest to `docs/PROGRESS.md`; the same for test notes older than two cycles.
 6. Leftover `zz_test_` records on the live site: list them here, or write "none".
-7. Commit this file by name. A commit that changes only documents can wait for the next release, because every push to the official copy restarts the live site.
+7. Commit this file by name, but do not push it: a commit that changes only documents waits for the next release, because every push to the official copy restarts the live site, and a push of `main` now would also release task J (warning at the top).
 8. Give Bathri the prompt from section 1, exactly as it is there. Change it only when it no longer fits, and then in section 1 first.
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the student CMI1009 (`zz_test_One`, in Students → Deleted). The database keeps both because
