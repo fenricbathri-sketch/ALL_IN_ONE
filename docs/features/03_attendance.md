@@ -42,7 +42,7 @@ attendance_audit(id bigint identity, at timestamptz, actor_id, actor_role, actio
 - Coaches have no INSERT/UPDATE grants on any of these tables; RLS lets a coach SELECT only their own requests (+ their students' quota numbers, not other students').
 
 ### UI
-- Coach: Finish class form (NAVIGATION.md) · My Requests list with status chips (Pending amber, Approved green, Rejected red with reason, Partially approved).
+- Coach: Finish class form (NAVIGATION.md); Edit of a waiting request opens with what was submitted, students and class log · My Requests list with status chips (Pending amber, Approved green, Rejected red with reason, Partially approved).
 - Admin: **Approvals** inbox (smart approve, partial approve, reject with reason) · **Direct entry** (pick date/session → tick students) · **Attendance & Quota** dashboard table (sortable: remaining, %, pending) with month picker · student history drawer with reverse/correct actions · Audit tab.
 - Realtime: Supabase realtime or 30 s polling on Approvals + dashboards.
 

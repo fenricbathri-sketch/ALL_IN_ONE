@@ -1,6 +1,13 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Edit of a waiting class opened blank · 2026-12-29 · see HANDOVER.md for the release
+
+- Found while testing Finish class on a scheduled class. **Edit** (My classes, a request still waiting) opened a fresh form: everyone ticked,
+  homework, note and syllabus empty. A submit replaces the whole request, so the absent student became present and the class log was wiped.
+- Now the form opens with the request's students (guests too) and its class log (`web/src/features/attendance/editRequest.ts`). While that loads, or when
+  it cannot be read, nothing can be submitted ("Try again"). No migration. Tests: `editRequest.test.ts`, and Super Admin + Coach in `attendance.test.ts`.
+
 ## Live test of My coaching and the family app · 2026-12-28
 
 - Both tested on the live site with made-up `zz_test_` records: `HANDOVER.md` section 3 has the list. Three wrong texts found and fixed:

@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 2 · last updated 2026-12-28.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 3 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 It is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 ---
@@ -47,7 +47,8 @@ me the prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-28: `main` = `80bb939` on both GitHub copies and on the live site. This file is in a later commit that changes documents only and is not pushed yet.
+State on 2026-12-29: both GitHub copies and the live site were at `80bb939` when this was written. Local `main` is ahead with the Edit fix (`c90869a`), its
+test (`e205315`) and documents: **not pushed**, the automatic check refused the push. Task F says how to see whether it is live by now.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -59,9 +60,12 @@ State on 2026-12-28: `main` = `80bb939` on both GitHub copies and on the live si
 | 6 | **My coaching** menu for Admin + Coach and Super Admin + Coach: My classes (Finish class, Log a class), My workspace, My students, My schedule, My requests; own classes and students only. Tab titles for the family pages | `cd7a031` | live |
 | 7 | Live test of My coaching and the family app (tasks A and B): all passed, three wrong texts found | | done |
 | 8 | Those three texts fixed, with a test; migration `20261231255000_account_delete_message.sql` (a message only) | `80bb939` | live |
+| 9 | Finish class on a scheduled class tested on the live site as Admin + Coach (task E) | | done |
+| 10 | Bug found by it and fixed: **Edit** of a waiting class opened blank (absent student ticked again, homework, note and syllabus empty), and Submit saved that over the real one. It now opens with what was submitted; when that cannot be loaded, Submit is blocked. No migration | `c90869a`, `e205315` | **not pushed, not live** |
 
-**Tests of the last version:** type check, build, 77 security checks, 425 unit tests, 525 database tests: all pass. The scheduler tests were
-not run, because no scheduler file changed. The live page files are identical to the tested build.
+**Tests of the last version (2026-12-29):** type check, build, 77 security checks, 427 unit tests, 526 database tests: all pass. One database test
+file (`timeprefs`) crashed inside Node itself while the parts ran side by side; alone it passes 5 of 5. The scheduler tests were not run, because no
+scheduler file changed.
 
 **Tested on the live site on 2026-12-28, with `zz_test_` records:**
 - **My coaching** as a real Admin + Coach: first sign-in and new password, the menu, all five pages (also at phone width), Log a class,
@@ -73,7 +77,17 @@ not run, because no scheduler file changed. The live page files are identical to
 - **Refused as it should be:** another family's child 404, a student's internal id 404, a staff sign-in on family routes 401, a family token on staff
   routes 401. No admin note and no internal id of a student or coach in 47 answers, and no field for fees (no fee record was made to look for).
 
-**Not tested yet:** Finish class on a *scheduled* class on the live site (task E); My coaching as Super Admin + Coach on the live site; the one-time
+**Tested on 2026-12-29 with `zz_test_` records:**
+- **Live site, Admin + Coach:** a scheduled class shows in My classes with Finish class; one student unticked; Pending approval; the approver sees
+  "1 absent" and the coach's note; approved; the present student +1, the absent one 0 and one open case under Action Center → Absences; no button any
+  more after the approval; Cancel of the case; Reverse.
+- **The fixed Edit:** the local app (`npm run dev`) with the same test records: opens as submitted, saves a change, and the blocked / Try again case.
+- **Super Admin + Coach:** the same path only in the in-memory database (a permanent test). Not on the live site: the automatic check refused to
+  give the test account Super Admin rights.
+- The class was one row put straight into `class_sessions`, shaped as publishing writes it, because **no month is published** on the live site.
+  Publishing itself was not tested there.
+
+**Not tested yet:** the fixed Edit on the live site (task F); My coaching as Super Admin + Coach on the live site; Publish on the live site; the one-time
 code by e-mail (it needs a real mailbox); real phones; phone notifications.
 
 ---
@@ -87,18 +101,21 @@ Mark each task `[x]` with the date and one line of result.
 - [x] **C. Fix what A and B found.** 2026-12-28: three wrong texts, `80bb939`, live and checked again.
 - [x] **D. The Multi-Branch sync text** (section 6) is up to date and was given to Bathri on 2026-12-28.
 
-- [ ] **E. Finish class on a scheduled class, on the live site.** Log a class is tested there; a class from the schedule only off the live data. It needs a
-  published class for a `zz_test_` coach without disturbing the real month: find the smallest safe way first (for example one manual class on a
-  free day), check Finish class with one student unticked, approve, then undo all of it. Do the same once as Super Admin + Coach.
+- [x] **E. Finish class on a scheduled class.** 2026-12-29: works on the live site as Admin + Coach; one bug found (Edit opened blank) and fixed. Super Admin
+  + Coach passed in the in-memory database only (section 3). All undone.
+- [ ] **F. Release the Edit fix.** First look whether `c90869a` is already in both remotes (section 5, step 3). If not: push. No migration, and the tests are
+  done. Then the live check of section 5, step 4, and, if it can be done simply, one Edit of a waiting `zz_test_` class: the unticked student stays unticked.
 
 New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
+- **Publish December (and January)** when the plan is right: Schedule → Month plans → Publish & lock. Both months are only drafts, so no coach sees a
+  scheduled class in My classes and nobody can finish one. Publishing locks the month, so it is their decision.
 - Run the sync text in the Multi-Branch project.
 - Have the phone app built there with `APP_API_SERVERS=CLEV=https://allinone-production-baff1c39.up.railway.app`.
 - Set `FAMILY_FCM_SERVICE_ACCOUNT` (Firebase, the same project as the app) for phone notifications.
 - Decide when "Families can sign in to the app" stays on.
-- If they want the last test records gone: delete the three class logs with the deletion PIN, and Force delete the rest (list in section 7).
+- If they want the last test records gone: delete the five class logs with the deletion PIN, and Force delete the rest (list in section 7).
 - Know that all four page locks (Contacts, Fees, Records, Settings) are switched off on the live site: every Admin opens these pages without
   a PIN. Fine for demo data; switch them on in Settings → Page locks & PINs before real data comes in.
 
@@ -128,6 +145,10 @@ new achievement.
 - A browser may show the old version once or twice after a release: reload.
 - The coach picker in the student form shows only coaches who teach that level.
 - The family code routes: `POST /api/family-app/families/:id/code` needs `seen_hint`; without it 409 when a code exists.
+- "New class" in the Day Planner reaches the coaches only in a **published** month. In a draft month there are no `class_sessions` at all.
+- Opening the Action Center board or Schedule → Changes runs the automatic repairs: a `student_added` of the last 72 hours can get classes. While test
+  students are active, open a section directly instead: `/schedule/attention?section=absences`.
+- Undo a tested scheduled class in this order: cancel the absence case, remove the class row, then Reverse the attendance. Otherwise Reverse opens a new absence case.
 - In Finish class, a student's name opens the profile; the tick box marks absent.
 
 **Testing without live data:** `createTestDb()` in `web/scripts/db/harness.ts` makes an in-memory database with all migrations. A small local HTTP server
@@ -138,18 +159,18 @@ environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCH
 
 ## 6. Text for the Multi-Branch project
 
-Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
+Give it only after task F is done (the newest commits must be on GitHub). Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
-Sync from Clevermate. Its main is now 80bb939 (repository fenricbathri-sketch/ALL_IN_ONE).
+Sync from Clevermate. Its main is now e205315 (repository fenricbathri-sketch/ALL_IN_ONE).
 Read docs/branch/README.md, "The family app", first. Keep this order:
 1. Sync normally up to 222bb12 (four older commits are still waiting) and run the tests.
 2. Run: git merge -s ours e2ceda6
    Use exactly e2ceda6, never main. This marks Clevermate's 6 family commits as already
    here, because this project has its own copy of the family app.
-3. Sync the rest as usual, up to 80bb939: 4 docs commits, 1 sign-in fix (4422cc9),
-   "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), and three corrected
-   texts (80bb939). Its migration 20261231255000 re-creates the whole function account_delete
+3. Sync the rest as usual, up to e205315: 4 docs commits, 1 sign-in fix (4422cc9),
+   "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), three corrected
+   texts (80bb939), and the fix of Edit on a waiting class (c90869a, its test e205315). Its migration 20261231255000 re-creates the whole function account_delete
    to change one message: if this project has its own version, keep it and change only the message. Keep this project's
    branch rules: a person sees only their own classes and students, in their own branches.
 4. Keep this project's own FAMILY_TOKEN_PEPPER, and never allow CLEV as an academy code.
@@ -172,9 +193,9 @@ Do this after each finished task, and always before stopping:
 8. Give Bathri the prompt from section 1.
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the students CMI1009 and
-CMI1010 (`zz_test_One` / `zz_test_Two`, in Students → Deleted). Their two attendance records are reversed and count for nothing. Delete of the
-account is refused by design, because official records stay; only a Force delete removes account and students. Also its three class logs `zz_test_Class A`,
-`B`, `C` of 2026-12-28 (Coaches → Classes; Delete there needs the deletion PIN) and its three requests (two approved, one withdrawn).
+CMI1010 (`zz_test_One` / `zz_test_Two`, in Students → Deleted). Their four attendance records are reversed, their two absence cases are cancelled, and count for nothing. Delete of the
+account is refused by design, because official records stay; only a Force delete removes account and students. Also its five class logs `zz_test_Class A`,
+`B`, `C` of 2026-12-28 and `zz_test_Scheduled 1`, `2` of 2026-12-29 (Coaches → Classes; Delete there needs the deletion PIN) and its five requests (four approved, one withdrawn). No test class is left in the schedule.
 
 ## 8. Log
 
@@ -182,3 +203,4 @@ account is refused by design, because official records stay; only a Force delete
 |---|---|---|
 | 1 | 2026-12-28 | Family app merged and live, "No access" flash fixed, My coaching built and live, all tested off the live data |
 | 2 | 2026-12-28 | My coaching and the family app tested on the live site, three wrong texts fixed and live (`80bb939`) |
+| 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed (`c90869a`), waiting for its push |
