@@ -1,6 +1,6 @@
 # 17 · Absolute Weekly Schedule: the design to build
 
-Status 2026-12-29: **allowed by Bathri ("all 18 accepted , and Build B also"), nothing of it is built.** The building steps are task L in `HANDOVER.md`.
+Status 2026-12-29: **allowed by Bathri ("all 18 accepted , and Build B also"), nothing of it is built.** The building steps, Action Center and live updates are in `ABSOLUTE_WEEKLY_SCHEDULE.md` (main folder).
 The rules, the reasons and Bathri's two design texts word for word are in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md` ("the plan file"): rules 5.2, example month 5.3, points for the builder 5.8, ten answers 7.1, 18 accepted defaults 7.3, order 8.
 Marks: **[Bathri]** asked for by them, **[mine]** my proposal, they see it in the sample page of step L1 before it is built.
 

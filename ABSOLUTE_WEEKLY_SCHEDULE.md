@@ -1,0 +1,99 @@
+# Absolute Weekly Schedule: the one file to build it from
+
+**Status 2026-12-29: allowed by Bathri, nothing built yet.** This file holds the order of work and the progress (section 5). Tick a step here when it is done, and correct "Where we are now" in `HANDOVER.md`.
+
+**Read in this order:** `HANDOVER.md` → this file → `docs/features/17_absolute_weekly_schedule.md` (how it looks: heatmap drawer, slots, numbers, checklist) → `docs/PLAN_absolute_weekly_schedule_2026-12-29.md` (rules 5.2, example month 5.3, points for the builder 5.8, ten answers 7.1, 18 accepted defaults 7.3, both design texts of Bathri).
+If two files do not agree: Bathri's own words win, then this file, then the 17 file, then the plan file. Never ask again what is decided there.
+
+## 1. In five sentences
+
+1. Every student has one fixed week; every week and every month follows it by itself, exactly up to the monthly quota.
+2. It is shown as a heatmap in a drawer: time slots × seven days, filter by any batch types; a click shows the details below, and they can be changed there.
+3. "Absolute schedule" ON = the class goes into the fixed week. OFF = one single class, like a compensation class.
+4. The month stays: it is the fixed week written on real dates, and it is used to **find problems**, which go to Action Center.
+5. Every change is seen everywhere, without pressing Refresh.
+
+## 2. What Bathri added on 2026-12-29 (word for word, the parts that say what to build)
+
+> make sure this upgrade schedule is adding things which works perfectly along with the already action center. […] we are just completely follow this upgrade weekly schedule, but even though we have a monthly schedule, right? So we can just use the monthly schedule for the checking the if anything problem is there or not. So you can use it for the action center. […] Only there is a 1 or 2% is the problem. We will fix that those issues. Okay, once we know the exceptions, we will fix based on the things.
+
+> we are changing most of the things because those changes should be connected with everything. So everything should work like a real-time thing. When we add something, we should spread on everywhere that actually connected, interlinked, dependent. Even if it is independent, it should change perfectly and updated everywhere. So everything is a real-time. […] for every single thing.
+
+## 3. The week leads, the month checks, Action Center solves
+
+- **The fixed week is the only truth.** Nobody builds, checks or publishes a month by hand (answer 9). The month is made from the week and is never a second plan of its own.
+- **The month is the test.** When the week is written on real dates, the app sees what a week cannot show: a holiday, a coach on leave, a break, a clash with a single class, a missing 5th date, a student below the monthly number. Today's rule checks run on this month (plan 5.8, point 4). Bathri does not have to look at it; only problems are shown.
+- **Every problem becomes one card in the Action Center that is there today,** not in a new place. The same problem never makes two cards; a solved problem closes its card by itself.
+
+| Problem | Found by | Card in Action Center, ready proposal |
+|---|---|---|
+| No complete week ("not covered") | week | the best free times; saved as "Absolute schedule" ON |
+| A time no longer fits (level, type, hours, coach left) | week | another time or coach |
+| Holiday or coach away, no free 5th date | month | another date, only this one |
+| Clash on one date, or a rule broken on one date | month | another date or a substitute, only this one |
+| Below the monthly number this month | month | an extra date, only this month |
+| A single class whose fixed class stopped or moved | both | keep it, move it or cancel it |
+| Absence, compensation | attendance, as today | as today, only this date |
+
+- The cards of today that ask about a month ("missing 4 of 12") stay for what happens inside a month. Their proposals "Best fit" and "Finish soonest" only give single dates; "Same routine" becomes the proposal for the fixed week.
+- **Expected share of problems.** Bathri expects 98 to 99 % to work and wants the exceptions solved one by one. What was measured on **made-up, very busy** data says more at the **start**: 95 % of the students with two weekday times get a complete week, 68 to 82 % of those with three (plan 3.9). The rest needs an Admin once: ask for another day, a second coach. After that the week stays solved. L2 gives the true number; tell Bathri. New kinds of exceptions are written into the list below.
+
+**Exceptions found while building** (add here: date, what happened, how it was solved): none yet.
+
+## 4. Everything updates everywhere
+
+**How it works today, keep it.** One system: change counters (`public.live_version()`, `web/src/lib/useLiveVersion.ts`) are read right after an own change, on returning to the window, and every 30 seconds. Each screen says which counters it follows. Refresh buttons use `refreshAll()`. **No second system and no own timer in a screen.**
+**What "real time" means here:** the window of the person who changes something is right **at once**. Every other open window follows by itself, **within 30 seconds** (less often when nobody uses it, then on return). Months are written in the background after the change (the queue of `web/server/core/resync.ts`); until that is ready the page says "updating the month", never old numbers without a word.
+
+**One change, one transaction:** the week, the audit row and the counter change together or not at all. Then the maker writes this month and the next one, then the counters `schedule` and `sessions` move. When the maker fails: old month stays, red card on Today, tries again.
+
+| When this changes … | … these must follow by themselves |
+|---|---|
+| a fixed time: added, moved, ON / OFF, deleted, other coach, other weeks | heatmap and all its numbers · covered 49 / 50 · Action Center (open and solved cards) · Day Planner, week and month views · student's and coach's timetable · My classes, My schedule, My students · calendar file · vacant batches, waiting list, coach workload · Batches (days, coach) · Attendance and its quota · class sessions and coach attendance · Today · tournaments of a Sunday · family app (next class, alerts) · audit log |
+| a single class ("Absolute schedule" OFF), a compensation class, an absence | the same, only for this date; the heatmap's week does not change |
+| a student: new, level, batch type, own number, times, break, left, back | the fixed week and covered number · seats · every line above |
+| a coach: hours, leave, level, stopped, back | the times of this coach (mark "Coach needed") · substitutes · every line above |
+| Settings: quota, batch type, size, class length, opening times, levels, tournaments, holidays | the rows and colours of the heatmap · covered number · what no longer fits · all forms that show these values |
+| attendance given or approved | the four numbers · student profile · coach's page · family app; the week does not change |
+
+- **"Independent" things too:** names, colours, levels and types are read from one place and never copied into a schedule record as text that can grow old (what a held class keeps as history stays as it was).
+- **Two people at the same time:** the second one gets "the week has changed, look again"; nothing is overwritten.
+- **Undo** goes the same way back, and updates the same list.
+- **Never changed by this:** past dates, started classes, classes with attendance.
+
+**Test for each change (part of "done"):** two browser windows with different people (Admin and coach). Change in one; without a reload the other shows it within 30 seconds, and each place of the row above has the new value. Write the table of results into this file.
+
+## 5. The steps
+
+**Each step is done when:** migration (new file, next free number), checks on the server and in the database, page with loading / empty / error states, audit row, Undo where something changes, a security test (a coach is refused), docs, all suites green, the live-update table (section 4) checked with two open windows, golden snapshot identical, a look in a real browser with made-up data (1440, 768 and 390 wide, light and dark).
+**Skills:** L1 `egm-draft` (read its `SKILL.md`, see the table in task K), `design:accessibility-review` for the sample page; `advisor` before L2 and at the end of each step; `security-review` for L2 and L4; `code-review` before each release.
+
+- [ ] **L0. Work on a branch** `absolute-week`, made after the release of task J. Then `main` stays equal to the live site and a small fix can go live any time. Task L comes back to `main` only for a release.
+- [ ] **L1. Design.** (a) Finish the tables and functions in the 17 file: weekly class, weekly time with its weeks and from / to date, stored choices, from which state a month was written; settle 5.8, points 1 to 3, first. Code name `weekly_plan`, never "absolute". (b) Make **one sample page** (`docs/absolute_schedule_sample.html`, made-up data) of the heatmap drawer that can be clicked: filter by type, slots of 60, 90 and 120 minutes, numbers of cell / day / week / month, 49 / 50, details below, phone width.
+  Show it to Bathri and ask only: "Is the look right?" Go on with L2's tables while waiting.
+- [ ] **L2. The week, only to look at.** Tables; the search "fixed weekly times only" for the whole academy; the drawer with heatmap, filters, numbers, coverage and the details (without changing); the five 60-minute places of the engine. Then tell Bathri two numbers from the demo data: how many students get a complete fixed week, how many need a half time. Ask for a yes, then release.
+- [ ] **L3. The maker as a trial run:** the four checks (5.8, point 4), merging / splitting / trimming off, every case of 5.3 as a test, compared with the old way, nothing saved. Also the monthly check (section 3): the month the maker makes goes through today's rule checks, and what they find becomes cards in Action Center.
+- [ ] **L4. Changing it.** Section 3 (Action Center) and section 4 (everything updates) are tested here for every single change. The changes below the heatmap (17 file, section 5); the switch "Absolute schedule" in Add class, Action Center, Change, Move student and Reschedule of students; the Day Planner first moves onto change sets; everything of 5.8, point 5 writes the week; what hangs on Build gets its new place; halves when L2 shows somebody needs them. This is the biggest step: cut it into L4a, L4b … here before starting.
+- [ ] **L5. The four attendance numbers** (rule 14).
+- [ ] **L6. Turn it on for a real month:** only with a yes from Bathri. Removing old parts (section 8, step 5) only after two good months, with a yes of its own.
+
+## 6. Models and effort
+
+(Claude's recommendation, not measured; Bathri chooses with `/model` and `/effort`):
+
+| Step | Model | Effort | Size |
+|---|---|---|---|
+| J7, J8, J9 release and live test | Opus 5.6 | medium | small |
+| L0, L1 design and sample page | Opus 5.6 | high | medium |
+| L2 tables, search, heatmap | Opus 5.6 | high | large |
+| L3 the maker | Opus 5.6 | xhigh | large |
+| L4 changing and the switch | Opus 5.6 | high | very large, several sessions |
+| L5 attendance numbers | Opus 5.6 | medium | medium |
+| L6 turning it on | Opus 5.6 | high | small |
+| Small corrections, texts, running tests again | Sonnet 5.6 | medium | small |
+
+Claude cannot change its own model or effort: Bathri sets them before the prompt is sent. At the end of each session Claude writes the right line into the prompt.
+
+## 7. Findings while building
+
+(date, step, what was found; newest at the bottom)
