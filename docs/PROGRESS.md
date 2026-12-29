@@ -1,6 +1,12 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Monthly quota per batch type · 2026-12-29 · live
+
+- Settings → Academy configuration → Monthly classes: one number for the whole academy, or one for each batch type. Each type also has "Tournament eligible". The student form fills the number by itself; a typed number stays.
+- One order everywhere: the student's own number, then the batch type, then the academy (`app_private.monthly_count`; engine `engine/month_count.py`). With a fixed number no Build gives more than it.
+- Migration `20261231256000_monthly_quota_scope.sql`. Tests: `monthlyQuotaScope.test.ts`, `test_monthly_quota_scope.py`; tried on the live site with 56 students (HANDOVER.md, section 3).
+
 ## Nothing behind a card can be seen · 2026-12-29 · see HANDOVER.md for the release
 
 - Every box above the screen (dialogs, side panels, account forms, PIN boxes, class form, search, phone menu) uses `components/ui/Overlay.tsx`: full-colour

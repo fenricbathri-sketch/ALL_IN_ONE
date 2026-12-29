@@ -3,11 +3,10 @@
 **Cycle 13 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Two tasks are open, in this order:
-1. **Task J: released on 2026-12-29 (J7 done), go on at J8, the live test.** Built and fully tested. **Bathri said yes to the release on 2026-12-29** (asked: update the live database and push to both GitHub copies; answer: "yes do that"). They cleared the chat at that moment, so nothing was released yet. Do not ask again.
-2. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). Start at L0. **Everything about it is in `ABSOLUTE_WEEKLY_SCHEDULE.md`.**
+**Where we are now.** Task J is released and tested on the live site (2026-12-29, cycle 13). One task is open:
+1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). Start at L0. **Everything about it is in `ABSOLUTE_WEEKLY_SCHEDULE.md`.**
 
-**Warning:** local `main` holds task J. A push of `main` or `npm run db:migrate` releases it. Do that only in the order of J7, not by the way. Later the same holds for unfinished parts of task L: see L0 in `ABSOLUTE_WEEKLY_SCHEDULE.md`.
+**Warning:** task L is built on the branch `absolute-week`, never on `main`. A push of `main` or `npm run db:migrate` from that branch would release it: neither without a new yes from Bathri.
 
 ---
 
@@ -91,8 +90,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 ## 3. What is done
 
-State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: this file, the tests `11d374f`,
-`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is fully tested but not released. Cycles 9 to 11 changed only documents; cycle 12 also five outdated tests and one text of task J.
+State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` change only documents.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -109,6 +107,7 @@ State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub cop
 | 11 | Workspace follows the account type (Bathri, 2026-12-29). It already did since row 6; two gaps closed: a coaching switch the database did not save was reported as done, and a plain Admin saw "My requests waiting" on Today with a link they may not open. No migration | `e062ddb` | live |
 | 12 | Nothing behind a card may be seen (task H): one shared layer `web/src/components/ui/Overlay.tsx` for every box, full colour, page behind locked; the browser's yes/no boxes became the app's; Back on a phone returns to the old place; the offline message shows above a box. No migration | `251c926`, `dd76f2d` | live |
 | 13 | Change role says what happens to classes when coaching stops (task G) | `bb11a17` | live |
+| 14 | **Monthly quota per batch type**, tournament switch per type, own number per student (task J); migration `20261231256000_monthly_quota_scope.sql` | `1156c3c`, `e964989`, `19e82f1` | live |
 
 **Tests of the last version (`dd76f2d`), all run again on 2026-12-29 (cycle 6), all pass:** type check, 77 offline security checks, 438 unit tests, 526 database tests,
 1337 scheduler tests (2 skipped), contrast check. The live page files are identical to the tested build; `/api/health` 200 and the family address answers.
@@ -152,13 +151,17 @@ command ends with an error; that is not a fault of the app.
   Super Admin + Coach; Admin + Coach ↔ Super Admin + Coach; Coach → Admin; name and coach profile kept, nothing deleted, the published months asked to follow.
 - **Super Admin + Coach** in a browser on the live site: task I3. Super Admin without Coach: Bathri's kind of account, used in every live test.
 
+**Tested on the live site on 2026-12-29 after the release of task J (J8), with `zz_test_` students:** switch OFF with 8 / 10 / 6 and tournaments off for Individual; the form fills 8 / 10 / 6, a typed 5 stays;
+February 2027 built as a draft: of 56 students nobody above their number, own number 5 = exactly 5, no Individual in a tournament, nobody twice on one day; Attendance of February shows the same numbers; the old
+settings taken back through History (version 14, saved as 16) and compared value by value; no console errors.
+
 **Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications.
 
 ---
 
 ## 4. What to do next, in this order
 
-**Open: task J, then task L.** Task K and all other tasks in this section are done.
+**Open: task L.** Tasks J, K and all other tasks in this section are done.
 
 ### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule, thinking. DONE
 
@@ -210,9 +213,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 | `/godmode`, `/debug`, `/run-skill-generator`, `/skill-finder` (also as `/anthropic-skills:skill-finder`) | not there as skills that Claude can start; Bathri was told on 2026-12-29 |
 | `/skill-doctor` | only Bathri can type it |
 
-### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student. OPEN, first
-
-**Go on at J7** (the yes is given). Bathri allowed it on 2026-12-29 (it is the base of task L). The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
+### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student. DONE, live since 2026-12-29
 
 **What Bathri asked for** ("batch" is read as **batch type**: Individual, Squad, Group and own ones)
 1. Settings: a switch. ON = one monthly quota for the whole academy. OFF = every batch type has its own monthly quota.
@@ -246,15 +247,15 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 - [x] **J7 Release.** 2026-12-29, cycle 13: dry run as expected (one new column, no row changed), migration `20261231256000` applied, `79f54c5` pushed to both copies, live page file identical to the build, `/api/health` 200, engine live on `79f54c5`. The task was: Both copies were looked at that day: nobody else had pushed (`2e353dd`). If the dry run shows anything else than expected here, stop and ask. Order: `git fetch` checks of section 5 point 2 → `npm run db:migrate:dry` and read the report
   (expected: one new column, no student or batch type row changed) → `npm run db:migrate` → push `main` to both copies → `npm run engine:live`. The migration may go before the code: the old
   engine and the old pages work with it. Web and engine are in one commit, so the "push only the scheduler commit" step of section 5 is not needed here.
-- [ ] **J8 Live test after the release** with `zz_test_` records, then remove them: switch OFF, three different numbers, one student with an own number, tournaments off for one type, a
+- [x] **J8 Live test after the release.** 2026-12-29: everything works (section 3). Built was February 2027, which did not exist, so January was not touched. The task was: with `zz_test_` records, then remove them: switch OFF, three different numbers, one student with an own number, tournaments off for one type, a
   Build of a draft month (nobody above their number), Attendance shows the same numbers; then put the settings back exactly as they were. Do not publish January.
-- [ ] **J9** Add this work to section 3, section 6 (Multi-Branch text) and `docs/PROGRESS.md`.
+- [x] **J9** 2026-12-29: done. Add this work to section 3, section 6 (Multi-Branch text) and `docs/PROGRESS.md`.
 
 **Tested so far (2026-12-29):** 8 new database tests (`monthlyQuotaScope.test.ts`) and 11 new engine tests (`test_monthly_quota_scope.py`: both engines, Build and Mixed, four months in a row, exact numbers and
 repeating times); 439 unit tests and 77 security checks passed. In a real browser with made-up data: a missing number is refused, a new type is saved with its number, the form fills 4 / 16 / 8 / 10, a typed number
 stays when the type changes, Attendance shows the same numbers. A second reviewer read the change: one real bug (usual weekdays with a changed batch type) fixed and tested.
 
-### Task L (Bathri, 2026-12-29): build the Absolute Weekly Schedule. After task J
+### Task L (Bathri, 2026-12-29): build the Absolute Weekly Schedule. OPEN
 
 **It has its own file: `ABSOLUTE_WEEKLY_SCHEDULE.md`** (in this folder). Read it completely; the steps L0 to L6, what is ticked, the connection with Action Center, "everything updates everywhere" and the models are there. Here only the next step is named.
 
@@ -292,7 +293,7 @@ Mark each task `[x]` with the date and one line of result.
   Afterwards: 3 active Super Admins, 20 accounts, 11 levels, 70 topics and all settings exactly as before; the student CMI1010 is gone for good with its two cancelled absence cases. The audit log and the engine's events have more rows
   ("coach added" for test coaches that no longer exist; harmless, they may show under Schedule → Changes).
 
-**Open: task J, then task L.** Everything else in this section is done.
+**Open: task L.** Everything else in this section is done.
 
 **Not for Claude:** I2, publish January. Bathri said on 2026-12-29 to leave it. Do not press it; only remind (list below). Looked at that day: there is no unpublish, a published month is never built again, and January
 is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5 old changes to decide. Building it again before publishing is the advice.
@@ -336,7 +337,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231257000` (`20261231256000` is written, not applied live: task J). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231257000`. If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -381,17 +382,18 @@ Up to date on 2026-12-29.
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
-Sync from Clevermate. Its last code commit is dd76f2d (repository fenricbathri-sketch/ALL_IN_ONE).
+Sync from Clevermate. Its last code commit is 19e82f1 (repository fenricbathri-sketch/ALL_IN_ONE).
 Read docs/branch/README.md, "The family app", first. Keep this order:
 1. Sync normally up to 222bb12 (four older commits are still waiting) and run the tests.
 2. Run: git merge -s ours e2ceda6
    Use exactly e2ceda6, never main. This marks Clevermate's 6 family commits as already
    here, because this project has its own copy of the family app.
-3. Sync the rest as usual, up to dd76f2d: commits that change only documents, 1 sign-in fix (4422cc9),
+3. Sync the rest as usual, up to 19e82f1: commits that change only documents, 1 sign-in fix (4422cc9),
    "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), three corrected
    texts (80bb939), the fix of Edit on a waiting class (c90869a, its test e205315), the workspace by
    account type (e062ddb), one shared full-colour layer behind every box (251c926, dd76f2d) and a text in Change role
-   (bb11a17). If this project has boxes of its own, move them onto components/ui/Overlay.tsx; the test
+   (bb11a17), and the monthly quota per batch type with a tournament switch for each type (1156c3c, e964989, 19e82f1;
+   migration 20261231256000: run it dry first, it adds one column and changes no row). If this project has boxes of its own, move them onto components/ui/Overlay.tsx; the test
    server/lib/overlays.test.ts names them. The migration 20261231255000 re-creates the whole function account_delete
    to change one message: if this project has its own version, keep it and change only the message. Keep this project's
    branch rules: a person sees only their own classes and students, in their own branches.
@@ -415,12 +417,14 @@ Run all tests. Ask me before you change the live database or push to main.
 4. Sections 2, 5 and 6: correct what is no longer true, and put the newest code commit in section 6.
 5. Keep it short: when section 3 has more than about 15 rows, move the oldest to `docs/PROGRESS.md`; the same for test notes older than two cycles.
 6. Leftover `zz_test_` records on the live site: list them here, or write "none".
-7. Commit this file by name, but do not push it: a commit that changes only documents waits for the next release, because every push to the official copy restarts the live site, and a push of `main` now would also release task J (warning at the top).
+7. Commit this file by name, but do not push it: a commit that changes only documents waits for the next release, because every push to the official copy restarts the live site.
 8. **Make the prompt of section 1 ready for the next cycle:** only its first line (model and effort of the next step, table in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 6) and its point 3, "MY YES", change. Take out what is done, put in what Bathri allowed in this chat (only what they really wrote), and what still needs a yes. Then give Bathri the prompt exactly as it stands there, and tell them to set the model and effort first.
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the student CMI1009 (`zz_test_One`, in Students → Deleted). The database keeps both because
 attendance records belong to them: four, all reversed, they count for nothing. Only a Force delete removes them. Also the account's seven class logs `zz_test_Class A`, `B`, `C` of 2026-12-28 and `zz_test_Scheduled 1` to `4` of
 2026-12-29 (Coaches → Classes; Delete there needs the deletion PIN), its seven requests (four approved, three withdrawn), and one closed web deletion request `zz_test Parent` on the Mobile app page. No test class, no test family.
+From cycle 13 (J8): four students in Students → Deleted, `zz_test_Ind` CMI3011, `zz_test_Group` CMG4010, `zz_test_Own` CMG4011, `zz_test_Squad` CMS4011 (only a Force delete removes them), and the draft month **February 2027**, built again with the normal settings and without test students.
+The app has no button that removes one draft month; it is only a draft and may be built again at any time.
 
 ## 8. Log
 
