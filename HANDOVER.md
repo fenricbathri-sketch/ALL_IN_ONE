@@ -30,8 +30,7 @@ prompt for the next session.
   each time. What counts is that everything works properly.
 - Claude tests by itself and does not hand test steps back.
 - Simple words in every answer.
-- Claude may push to both GitHub copies (allowed 2026-12-18), for work Bathri asked for. A migration goes live only after a dry run; if it would change or remove existing
-  rows in a way the task did not ask for, ask first.
+- Claude may push to both GitHub copies (allowed 2026-12-18) when Bathri asks, or when a task in section 4 says to release.
 - One academy only. Multi-Branch is a different project: never edit it, its database or its Railway project from here.
 
 **Still ask first, because it cannot be undone or breaks sign-ins**
@@ -44,6 +43,7 @@ prompt for the next session.
 - Test records get names starting with `zz_test_`, and are removed afterwards as far as that works without a Force delete or a PIN; the rest is listed in section 7. Audit rows stay (append-only).
 - Never put real names, phones, family codes, keys or PINs in files, tests, commits or this file.
 - Never read `.env*`, `.ssh` or credentials. `gh` and `git remote` are blocked. Do not work around a refused command. "The automatic check" in this file is Claude Code's own check of each command.
+- A migration goes live only after a dry run; if it would change or remove existing rows in a way the task did not ask for, ask first.
 - Live migrations are never edited (all up to `20261231255000`). A fix is a new, later file.
 - Leave these untracked files alone, they are not Claude's: `.claude/`, `.vscode/`, `ACADEMY_TEST_PLAN.md`,
   `CLAUDE_CODE_FULL_PROJECT_FIX.md`, `CLAUDE_CODE_LOGICAL_FIXES.md`, `docs/qa/`, root `package-lock.json`. Stage files by name, never `git add -A`.
@@ -134,8 +134,8 @@ Mark each task `[x]` with the date and one line of result.
   Admin + Coach has all five My coaching pages; changed to Admin they went after 29 seconds and the open page closed; changed back they returned after 27 seconds. Undone.
 
 **Nothing is open.** Then a session does only this: ask for new wishes, check that the live site answers, remind Bathri of the list below, update this file. Do not run all tests
-again when no code changed since the last run (section 3), and do not make up work. The "Not tested yet" list in section 3 is accepted: Super Admin + Coach on the live site is
-refused by the automatic check, Publish, the e-mail code and phones are Bathri's. New wishes of Bathri go here as the next tasks.
+again when no code changed since the last run (section 3), and do not make up work. The "Not tested yet" list in section 3 stays untested for these reasons: Super Admin + Coach on the
+live site is refused by the automatic check; Edit on the live site would leave records that need the deletion PIN or a Force delete; Publish, the e-mail code and phones need Bathri. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. December 2026 and January 2027 are only drafts, so no coach sees a
@@ -165,12 +165,12 @@ new achievement.
    | the same in parts | `npx tsx scripts/security-offline.ts` · `npx tsx --test server/lib/*.test.ts` · `npx tsx --test --test-concurrency=3 --test-shard=1/3 scripts/db/*.test.ts` (then 2/3, 3/3) |
    | Contrast | `npm run check:contrast` |
    | Build | `npm run build` |
-   | Only when a file in `scheduler/` changed | in `scheduler/`: `python -m pytest -q -p no:cacheprovider` (about 30 minutes in one piece: give it groups of `tests/test_*.py` side by side) |
+   | Only when a file in `scheduler/` changed | in `scheduler/`: `python -m pytest -q -p no:cacheprovider` (about 30 minutes in one piece: groups of `tests/test_*.py` side by side should be faster, not tried yet) |
 
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231256000`. If `scheduler/` changed too, that goes first of all: push its commit, wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231256000`. If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
