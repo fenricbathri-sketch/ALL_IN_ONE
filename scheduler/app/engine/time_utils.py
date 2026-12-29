@@ -49,8 +49,14 @@ def _parse_time_to_minutes(time_str: str) -> Optional[int]:
 
     return None
 
+def class_length() -> int:
+    """How long a class is when only its start is given: the academy's class length (Academy Configuration), not always an hour."""
+    from app.config import active_config
+    return int(getattr(active_config(), "class_duration_minutes", 60) or 60)
+
+
 def parse_slot_range(slot_str: str) -> Tuple[Optional[int], Optional[int]]:
-    """Parses a slot string like '06:00 PM – 07:00 PM' or range '5 PM - 9 PM' into (start_min, end_min)."""
+    """Parses a slot string like '06:00 PM – 07:00 PM' or range '5 PM - 9 PM' into (start_min, end_min). A start alone: one class length."""
     if not slot_str:
         return (None, None)
     parts = re.split(r'\s*(?:[\-–—]|\bto\b)\s*', slot_str)
@@ -63,7 +69,7 @@ def parse_slot_range(slot_str: str) -> Tuple[Optional[int], Optional[int]]:
             return (start_min, end_min)
     single = parse_time_to_minutes(slot_str)
     if single is not None:
-        return (single, single + 60)
+        return (single, single + class_length())
     return (None, None)
 
 def is_slot_in_preference(slot_str: str, preference_str: str) -> bool:

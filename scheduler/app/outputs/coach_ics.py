@@ -5,10 +5,13 @@ from app.branding import ACADEMY_NAME
 from app.outputs.level_names import shown
 from app.config import main_batch_type
 from app.engine import clock
+from app.engine.time_utils import class_length
 
 def parse_time_slot(date_str: str, time_slot: str):
     """
     Parses date (YYYY-MM-DD) and time slot string (e.g. '05:00 PM - 06:00 PM') into DTSTART and DTEND datetime objects.
+    A time that cannot be read becomes 5 PM, one class length long. A start alone still ends where it starts: known mistake,
+    corrected only with the owner's yes, because the recorded answers change (ABSOLUTE_WEEKLY_SCHEDULE.md, section 7).
     """
     try:
         parts = re.split(r'[-–—]', time_slot)
@@ -21,7 +24,7 @@ def parse_time_slot(date_str: str, time_slot: str):
     except Exception:
         # Fallback to 5 PM if parsing fails
         dt = datetime.strptime(f"{date_str} 17:00", "%Y-%m-%d %H:%M")
-        return dt, dt + timedelta(hours=1)
+        return dt, dt + timedelta(minutes=class_length())
 
 def generate_coach_ics(coach_name: str, scheduled_classes: List[Dict[str, Any]]) -> str:
     """

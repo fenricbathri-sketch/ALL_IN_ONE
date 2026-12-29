@@ -523,10 +523,16 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
     label = month_label(month)
     upcoming: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     days = CoachDays(classes, cfg) if parallel_on(cfg) else None      # a coach may have several classes at once
-    busy: Set[Tuple[str, str, int]] = set()
+    # each coach's classes of a date as (from, to); a tournament has its own length, every other class the academy's
+    busy: Dict[Tuple[str, str], List[Tuple[int, int]]] = defaultdict(list)
+
+    def span(c: Dict[str, Any]) -> Tuple[int, int]:
+        start = _slot_minutes(c.get("time_slot"))
+        return start, start + int((c.get("tournament") or {}).get("duration_minutes") or cfg.class_duration_minutes or 60)
+
     for cls in classes:
         coach = canonical_coach_name(cls.get("coach_name", ""))
-        busy.add((coach, str(cls.get("date", "")), _slot_minutes(cls.get("time_slot"))))
+        busy[(coach, str(cls.get("date", "")))].append(span(cls))
         if coach and coach != "UNASSIGNED" and coach not in active and not is_non_teaching_staff(coach)                 and str(cls.get("date", "")) >= today_str:
             upcoming[coach].append(cls)
 
@@ -542,8 +548,7 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
             if days is not None:
                 return sum(1 for c in own if days.clash(name, str(c.get("date", ""))[:10], busy_of_row(c, days.minutes)) is None)
             return sum(1 for c in own if not any(
-                (name, str(c.get("date", "")), m) in busy
-                for m in range(_slot_minutes(c.get("time_slot")) - 59, _slot_minutes(c.get("time_slot")) + 60)))
+                a < span(c)[1] and span(c)[0] < b for a, b in busy.get((name, str(c.get("date", ""))), ())))
 
         # free on the most of these dates first, then the one order for new classes: how full they are, then the list (coach_load.py)
         ranked = sorted(((free_for(n), n) for n in qualified), key=lambda x: (-x[0], load.order(x[1], levels), x[1]))
@@ -669,6 +674,7 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
             if 0 < len(sids) < b_cfg.min_capacity and b_cfg.under_size_policy != "allow":
                 note("UNDER_MIN_SIZE", "info", cls, f"{b_cfg.name} short by {b_cfg.min_capacity - len(sids)} ({len(sids)} of {b_cfg.min_capacity}–{b_cfg.max_capacity})")
 
+    minutes_of = lambda c: int((c.get("tournament") or {}).get("duration_minutes") or cfg.class_duration_minutes or 60)
     for (coach, c_date), day_classes in by_coach_day.items():
         if not coach or coach == "UNASSIGNED":
             continue
@@ -681,14 +687,16 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
                 if clash_found:
                     note("COACH_OVERLAP", "action", b, f"{coach} {clash_found.text(format_minutes_to_slot_time)}")
             continue
-        for a, b in zip(ordered, ordered[1:]):
-            if _slot_minutes(b.get("time_slot")) - _slot_minutes(a.get("time_slot")) < 60:
+        a = ordered[0]      # the class that ends last of those already seen
+        for b in ordered[1:]:
+            if _slot_minutes(b.get("time_slot")) - _slot_minutes(a.get("time_slot")) < minutes_of(a):
                 note("COACH_OVERLAP", "action", b, f"{coach} already teaches at {a.get('time_slot')}")
+            if _slot_minutes(b.get("time_slot")) + minutes_of(b) >= _slot_minutes(a.get("time_slot")) + minutes_of(a):
+                a = b
     # Class kind (owner 2026-12-23): a regular class and a tournament on one day are allowed when their times do not overlap
     from app.engine.rule_engine import _extra_pair
     from app.engine.time_utils import parse_time_to_minutes as _start_of
     is_t = lambda c: bool(c.get("tournament") or c.get("is_tournament"))
-    minutes_of = lambda c: int((c.get("tournament") or {}).get("duration_minutes") or cfg.class_duration_minutes or 60)
     for (sid, _d), day_classes in student_day.items():
         if len(day_classes) > 1 and any(not _extra_pair(is_t(a), _start_of(a.get("time_slot") or ""), minutes_of(a), b, cfg)
                                         for n, a in enumerate(day_classes) for b in day_classes[n + 1:]):

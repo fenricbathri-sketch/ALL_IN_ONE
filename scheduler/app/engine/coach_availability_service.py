@@ -21,7 +21,7 @@ from app.engine.rule_engine import (
     parse_time_to_minutes, format_minutes_to_time,
     check_intervals_overlap, get_operating_window
 )
-from app.engine.time_utils import derive_coach_availability_from_classes, get_slot_rules
+from app.engine.time_utils import class_length, derive_coach_availability_from_classes, get_slot_rules
 from app.storage.database import load_master_data_db, get_active_baseline_db, get_db_path
 
 
@@ -32,9 +32,9 @@ def parse_time_window_to_minutes(time_str: str) -> Optional[Tuple[int, int]]:
     try:
         parts = time_str.replace("–", "-").split("-")
         if len(parts) != 2:
-            # A single start time ('06:00 PM') is a 60-minute class
+            # A single start time ('06:00 PM') is one class of the academy's length
             s_min = parse_time_to_minutes(time_str.strip())
-            return (s_min, s_min + 60) if s_min is not None else None
+            return (s_min, s_min + class_length()) if s_min is not None else None
         s_min = parse_time_to_minutes(parts[0].strip())
         e_min = parse_time_to_minutes(parts[1].strip())
         if s_min is not None and e_min is not None and e_min > s_min:
@@ -126,7 +126,7 @@ def get_derived_coach_availability(coach_name: str, absolute_baseline: Optional[
 
 
 def _derived_to_windows(derived: Dict[str, Any]) -> Tuple[Dict[str, List[Tuple[str, str]]], Dict[str, int]]:
-    """Derived start times -> ([("HH:MM", "HH:MM")] one-hour windows per weekday, daily caps)."""
+    """Derived start times -> ([("HH:MM", "HH:MM")] windows of one class length per weekday, daily caps)."""
     avail, caps = {}, {}
     for day in WEEKDAY_NAMES:
         info = derived.get(day) or {}
@@ -134,7 +134,8 @@ def _derived_to_windows(derived: Dict[str, Any]) -> Tuple[Dict[str, List[Tuple[s
         for st in info.get("starts", []):
             s_min = parse_time_to_minutes(st)
             if s_min is not None:
-                wins.append((f"{s_min // 60:02d}:{s_min % 60:02d}", f"{(s_min + 60) // 60:02d}:{(s_min + 60) % 60:02d}"))
+                e_min = s_min + class_length()
+                wins.append((f"{s_min // 60:02d}:{s_min % 60:02d}", f"{e_min // 60:02d}:{e_min % 60:02d}"))
         avail[day] = wins
         caps[day] = info.get("daily_cap", 0)
     return avail, caps
@@ -422,9 +423,9 @@ def calculate_coach_availability_records(
             elif classes_count_today >= daily_limit:
                 status = "Daily Limit Reached"
             else:      # (the monthly maximum is a target: the free hours of a coach who reached it are still offered, and marked)
-                # Scan candidate 1-hour slots inside coach's preferred availability
+                # Scan candidate slots of one class length inside coach's preferred availability
                 for w_start, w_end in pref_windows:
-                    # 1-hour step slots starting on the hour or half-hour
+                    # One class after the other; outside the academy's hours the search goes on in half hours
                     current_start = w_start
                     while current_start + duration <= w_end:
                         current_end = current_start + duration
@@ -447,7 +448,7 @@ def calculate_coach_availability_records(
                             if slot_label not in available_slots:
                                 available_slots.append(slot_label)
 
-                        current_start += 60  # Non-overlapping 1-hour class blocks
+                        current_start += duration  # Class blocks that do not overlap
 
                 if len(available_slots) > 0:
                     status = "Available"

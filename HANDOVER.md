@@ -1,10 +1,10 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 14 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 14 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** Task J is released and tested on the live site (2026-12-29, cycle 13). One task is open:
-1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). L0 and L1 are done (open: Bathri's answer to "Is the look right?" about `docs/absolute_schedule_sample.html`). **Go on at the first open point of L2 in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; everything about the task is in that file.**
+1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). L0 and L1 are done (open: Bathri's answer to "Is the look right?" about `docs/absolute_schedule_sample.html`). L2a, L2b (tables, only in the in-memory database) and L2c (class length in the engine) are done. **Go on at L2d, the search, in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; everything about the task is in that file.**
 
 **The newest version of this file is on the branch `absolute-week`** (the folder stands on it: check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
@@ -29,7 +29,8 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 3. MY YES for this session:
    - Yes: go on building task L (Absolute Weekly Schedule with the heatmap drawer) on this computer,
-     on the branch absolute-week, from the first point that is not ticked in ABSOLUTE_WEEKLY_SCHEDULE.md.
+     on the branch absolute-week, from the first point that is not ticked in ABSOLUTE_WEEKLY_SCHEDULE.md
+     (L2d, the search).
    - Task J (monthly quota) is live and tested. Do not do it again.
    - Not yet: putting any part of task L live (no push of it, no db:migrate on the live database), and
      turning it on for a real month. Ask me first.
@@ -85,7 +86,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 - Never put real names, phones, family codes, keys or PINs in files, tests, commits or this file.
 - Never read `.env*`, `.ssh` or credentials. `gh` and `git remote` are blocked. Do not work around a refused command. "The automatic check" in this file is Claude Code's own check of each command.
 - A migration goes live only after a dry run; if it would change or remove existing rows in a way the task did not ask for, ask first.
-- Live migrations are never edited (all up to `20261231255000`). A fix is a new, later file.
+- Live migrations are never edited (all up to `20261231256000`). A fix is a new, later file.
 - Leave these untracked files alone, they are not Claude's: `.claude/`, `.vscode/`, `ACADEMY_TEST_PLAN.md`,
   `CLAUDE_CODE_FULL_PROJECT_FIX.md`, `CLAUDE_CODE_LOGICAL_FIXES.md`, `docs/qa/`, root `package-lock.json`. Stage files by name, never `git add -A`.
 
@@ -93,7 +94,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 ## 3. What is done
 
-State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` and on the branch `absolute-week` change only documents (no app code of task L exists yet).
+State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` change only documents. The branch `absolute-week` has the first code of task L since 2026-12-30: `40f1732` (migration `20261231257000`, **not live**) and the commit "class length" after it; nothing of it is pushed.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -262,7 +263,8 @@ stays when the type changes, Attendance shows the same numbers. A second reviewe
 
 **It has its own file: `ABSOLUTE_WEEKLY_SCHEDULE.md`** (in this folder). Read it completely; the steps L0 to L6, what is ticked, the connection with Action Center, "everything updates everywhere" and the models are there. Here only the next step is named.
 
-- [ ] **Next step of task L: the first open point of L2** (L2a, L2b, ...). L1 done 2026-12-29 (cycle 14): the sample page is tried, completed and checked.
+- [ ] **Next step of task L: L2d, the search.** L1, L2a, L2b, L2c done 2026-12-30 (cycle 14). Before writing it, read completely: the 17 file, section 10; `scheduler/app/engine_v2/solver/model.py` and `cpsat.py`; `scheduler/bench/schedule_quality.py`; plan file, section 3.9. It is one piece of work: start it in a fresh chat.
+- [ ] **Two questions wait for Bathri** (do not wait for the answers): (1) is the look of `docs/absolute_schedule_sample.html` right? (2) may the calendar file be corrected (a class ends at its start time there; `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, L2c)? With a yes: change `scheduler/app/outputs/coach_ics.py`, add the test, record the golden snapshot again with the reason.
 
 Mark each task `[x]` with the date and one line of result.
 
@@ -340,7 +342,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231257000`. If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231258000` (`20261231257000_weekly_plan.sql` is written on the branch `absolute-week` and not live). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -368,7 +370,7 @@ new achievement.
 - Before `npm run dev`: port 3000 must be free. Stopping the task leaves the Node server running; stop that process too.
 - In Finish class, a student's name opens the profile; the tick box marks absent.
 - When Python or Node stops without a reason ("Segmentation fault", "paging file is too small", "Zone Allocation failed"), the computer is out of memory: every open Claude chat keeps its helper programs running (2026-12-29: 15 old chats, about 10 GB).
-  Do not close them yourself: ask Bathri to close old chats, and run big tests one after the other.
+  Do not close them yourself: ask Bathri to close old chats, and run big tests one after the other. Seen again on 2026-12-30: with two scheduler groups side by side even the golden snapshot fails; alone it takes 4 minutes here.
 
 **Testing without live data:** `createTestDb()` in `web/scripts/db/harness.ts` makes an in-memory database with all migrations. A small local HTTP server
 (not in the repository: write it in a temporary folder) that answers Supabase's `/auth/v1/user`, `/rest/v1/rpc/*` and `/rest/v1/<table>` from it lets the real `server.ts` run against it. Set in the
@@ -448,4 +450,4 @@ The app has no button that removes one draft month; it is only a draft and may b
 | 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
 | 12 | 2026-12-29 | Task K finished: last scope review, Bathri accepted the 18 defaults and said yes to building. Task J tested to the end (J5, J6): five outdated tests and one text corrected. Yes to its release given, **not released** because the chat was cleared. Heatmap drawer asked for and designed (`docs/features/17_absolute_weekly_schedule.md`), task L written into its own file `ABSOLUTE_WEEKLY_SCHEDULE.md` (Action Center, the month as the check, everything updates everywhere), new prompt in section 1. Nothing pushed |
 | 13 | 2026-12-29 | Task J released and tested on the live site (J7 to J9). Task L: branch `absolute-week` made (L0), tables, keys, routes and row rules designed (L1 a), sample page written but not looked at (L1 b). Stopped by Bathri there |
-| 14 | 2026-12-29 | Started at L1 (b), what is left, point 1 (look at the sample page): done. Then L2a |
+| 14 | 2026-12-29/30 | Started at L1 (b), point 1. Done: L1 (b) (sample page tried and completed), L2a (design checked by the advisor and three reviewers), L2b (tables and search functions, in memory only), L2c (class length instead of 60 minutes in the engine). Found: a class length of its own for each batch type cannot be planned today; the calendar file gives classes of no length. Next: L2d. Nothing pushed |
