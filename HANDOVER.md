@@ -3,7 +3,7 @@
 **Cycle 9 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY), at **K0b**: ten doubts were asked in the chat, the answers are not written down yet. ON HOLD: **task J** (monthly quota per batch type, built, not released).
+**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY), start at **K1**. Bathri answered my ten doubts on 2026-12-29: the answers are final and are in the plan file, section 7.1. ON HOLD: **task J** (monthly quota per batch type, built, not released).
 
 **Warning: while task J is ON HOLD, do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
 release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
@@ -21,6 +21,7 @@ ready for the next cycle even if this chat is deleted in the middle.
 
 Then do the first open task in section 4 yourself. Follow its steps in order, exactly as written, and
 leave none out. Follow the rules in section 2. You may use the skills and helper agents that the task names.
+What I have already decided is written in the files: do not ask me the same things again.
 
 Do not start a task marked ON HOLD. For a task marked THINKING ONLY build nothing: no code, no database,
 no settings, no live data, no push, until I say yes in this chat.
@@ -141,38 +142,40 @@ command ends with an error; that is not a fault of the app.
 
 ### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule. THINKING ONLY
 
-**Start here, at K0b.** Building it is **ON HOLD** until Bathri says yes in the chat. Bathri, 2026-12-29: they are only developing the idea now, it does not go straight into the Clevermate site.
+**Start here, at K1.** Building it is **ON HOLD** until Bathri says yes in the chat. Bathri, 2026-12-29: they are only developing the idea now, it does not go straight into the Clevermate site.
 
 **What Bathri asked:** read their two design texts, compare them with today's scheduler, check the logic and tell them an opinion. In their words: "just think and check. same dont build anything until
 get my permission to build."
 
 **Read first, completely:** `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`, called "the plan file" below. It has both texts word for word (appendix), everything found so far with file and line, the first opinion, the corrections,
-the questions with a recommended answer each, and the list of what is read and not read.
+**Bathri's ten decisions (section 7.1)**, what is still open with a default each (7.3), and the list of what is read and not read.
 
 **Allowed:** reading code and documents; writing the plan file, this file and the files named in the steps; the skills and helper agents named below (Bathri asked for them). **Not allowed:** any change in `web/`, `scheduler/`, a database, a
 setting or the live site; a push; starting task J. No test run is needed, because no code changes.
 
 - [x] **K0. First reading, first opinion.** 2026-12-29: engine, solver, tournaments, quota and attendance read. Found: three separate causes of the "random" days, which changes the next month remembers and which it forgets, what is missing for
   the "Absolute" switch. First opinion: the idea fits, with corrections. The advisor was asked once (about these findings, not about a final opinion). Stopped here by Bathri.
-- [ ] **K0b. The doubts first** (Bathri, 2026-12-29: "Just ask only your doubts"). They corrected one thing: the week is Sunday to Saturday and it goes by the weekday, not "days 1 to 7" (plan file, section 5, point 1). Ten doubts were asked in the chat; they are
-  in section 7.1 of the plan file. Write every answer there at once and correct the plan with it. If this chat has no answers, ask the ten again: only the questions, short, no explanations around them.
-- [ ] **K1. Check the one claim that can change the opinion.** Does a re-publish (`web/server/core/resync.ts`, `web/server/lib/sessions.ts`) write later changes into the locked month that the next month is read from (`_latest_locked_source`,
-  `scheduler/app/engine/reference_scheduler.py:78`)? Follow it from the web call to the table. Then correct sections 3.2 (point 2) and 3.3 of the plan file.
+- [x] **K0b. The doubts first.** 2026-12-29: ten asked, all ten answered by Bathri (plan file, section 7.1). The most important: it goes by the weekday; no odd dates, the Admin sets another day; a change counts in the same month; **no Build, no check, no publish:
+  every month follows the weekly schedule by itself**; the 5th weekday is used when a class was lost.
+- [ ] **K1. What depends on publishing today?** Bathri wants no publishing any more, but today the classes that coaches see (`class_sessions`) are made only when a month is published. Find out, with file and line: who makes them and `monthly_quotas`
+  (`web/server/lib/sessions.ts`, `web/server/core/resync.ts`); who reads them or asks for a published or locked month (My classes, attendance, the family app, Action Center, reports, the engine); what must make them instead; how past dates stay
+  unchanged. On the way answer the older question: does a re-publish write later changes into the locked month (`_latest_locked_source`, `scheduler/app/engine/reference_scheduler.py:78`)? Then correct sections 3.2 (point 2), 3.3 and 6 of the plan file.
 - [ ] **K2. Read the rest.** The table "Left to read" in section 9 of the plan file: answer every question there, with file and line. Then look up who calls each part of section 6 and correct that table. Do not read again what section 9 lists as
   read, unless a line must be checked.
 - [ ] **K3. One number, only if it is simple.** On the made-up academy of `scheduler/bench/` (look at `schedule_quality.py` first, it already reads weekly patterns): how many classes are away from the student's usual weekly time today, and
-  how many students would be short with fixed weekly times only. The script stays in the temporary folder. If it is not simple, write "not measured" in the plan file and go on.
+  how many students cannot get a complete fixed week from their own free days (the ones an Admin must ask for another day). The script stays in the temporary folder. If it is not simple, write "not measured" in the plan file and go on.
 - [ ] **K4. Ask the `advisor`** before the opinion is changed.
 - [ ] **K5. Research outside** with the skill `anthropic-skills:deep-research` (Bathri named it twice). The three topics are in section 10 of the plan file; general words only, never the name of the app, the academy or Bathri. Use `docs/research/`
   as its working folder. Put the useful points with their sources into the plan file, keep the report, delete the notes.
-- [ ] **K6. Finish the plan file.** The final opinion in section 2; every [not checked] answered or clearly left open; and the points Bathri listed answered one by one under their own headings: "What I Need From You Right Now" (text A, 3 points)
+- [ ] **K6. Finish the plan file.** The final opinion in section 2; the exact rules of the new way in simple words, proven on one example month (quota 12; quota 10 with a 0.50; a joiner on the 15th; a holiday with and without a 5th weekday;
+  a change on the 10th; the four attendance numbers); every [not checked] answered or clearly left open; and the points Bathri listed answered one by one under their own headings: "What I Need From You Right Now" (text A, 3 points)
   and "What to Verify & Report Back" (text B, 3 points).
 - [ ] **K7. Review the plan file** with `egm:egm-review`: target = the plan file, step = `uninterrupted`, context = `docs/reference/MAP_scheduler_engine.md` (give all three, then it asks nothing). It has no implementation plan, so stage 9 is left out. Work the findings in as `egm-resolve` describes. The reports are working papers: delete them afterwards, do not
   commit them.
 - [ ] **K8. One picture** with `archify` (type workflow): today's way and the new way, from "a student joins" to "the next month". Save it as `docs/absolute_weekly_schedule.html`, open it in the browser and look at it before giving it to Bathri.
 - [ ] **K9. Commit, then ask the `advisor` again** and correct what it finds.
 - [ ] **K10. Give Bathri the opinion** in the chat, in simple words, exactly as section 11 of the plan file says. Then stop and wait for the answer.
-- [ ] **K11. After the answer:** write each decision into section 7 of the plan file and into `docs/DECISIONS.md` (date, decision, why). Only after a clear "yes, build it" write the building steps here as task L (from section 8 of the plan
+- [ ] **K11. After the answer:** write it into section 7 of the plan file. Only after a clear "yes, build it" put the decisions into `docs/DECISIONS.md` (date, decision, why) and write the building steps here as task L (from section 8 of the plan
   file; task J comes first). Otherwise tick task K and write "building ON HOLD".
   If there is no answer from Bathri in this chat (the old chat was deleted), give the opinion again from section 11 of the plan file and ask.
 
@@ -401,4 +404,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; Bathri said yes to I5, I3 and I4 (next session), and to leave I2 |
 | 7 | 2026-12-29 | I5 (e-mail code), I3 (Super Admin + Coach) and I4 (live security test) passed and undone. The security test was outdated: repaired (`3c06bfd`, `358a1e6`). Found: the deletion PIN is too easy. Nothing open |
 | 8 | 2026-12-29 | Monthly quota per batch type, tournament switch per type and own number per student built and mostly tested (task J, J1 to J4); stopped by Bathri in J5; not released |
-| 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked, next is K0b. The prompt in section 1 is new. No code changed, nothing pushed |
+| 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked and all ten answered, saved in the plan file (7.1); next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
