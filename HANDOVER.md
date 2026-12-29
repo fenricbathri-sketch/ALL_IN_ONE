@@ -3,9 +3,9 @@
 **Cycle 12 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY). K1 to K10 are done: the opinion was given to Bathri on 2026-12-29 in cycle 11 and again in cycle 12. **Next is K11: wait for Bathri's answer** to two separate things: **A** = the 18 defaults (plan file 7.3): **accepted, "18 is ok", 2026-12-29, do not ask again**; **B, still open** = build it or keep it on hold (task J would have to go live first). Nothing was built. Bathri answered my ten doubts on 2026-12-29: the answers are final and are in the plan file, section 7.1. ON HOLD: **task J** (monthly quota per batch type, built, not released).
+**Where we are now.** Bathri said yes on 2026-12-29: "all 18 accepted , and Build B also". Task K is done. **Open, in this order: task J** (monthly quota per batch type: finish the tests at J5, then ask Bathri before the release J7), **then task L** (build the Absolute Weekly Schedule). No release of either has a yes yet.
 
-**Warning: while task J is ON HOLD, do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
+**Warning: until Bathri says yes to the release of task J (J7), do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
 release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
 
 ---
@@ -79,7 +79,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 ## 3. What is done
 
 State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: this file, the tests `11d374f`,
-`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is not finished testing and is ON HOLD. Cycles 9 to 12 changed only documents.
+`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is not finished testing. Cycles 9 to 12 changed only documents.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -145,11 +145,9 @@ command ends with an error; that is not a fault of the app.
 
 ## 4. What to do next, in this order
 
-**Open: task K. ON HOLD: task J.** All other tasks in this section are done.
+**Open: task J, then task L.** Task K and all other tasks in this section are done.
 
-### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule. THINKING ONLY
-
-**Start here, at K11.** Building it is **ON HOLD** until Bathri says yes in the chat. Bathri, 2026-12-29: they are only developing the idea now, it does not go straight into the Clevermate site.
+### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule, thinking. DONE
 
 **What Bathri asked:** read their two design texts, compare them with today's scheduler, check the logic and tell them an opinion. In their words: "just think and check. same dont build anything until
 get my permission to build."
@@ -183,11 +181,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 - [x] **K8. One picture** 2026-12-29: `docs/absolute_weekly_schedule.html`, looked at. The task was: with `archify` (type workflow): today's way and the new way, from "a student joins" to "the next month". Save it as `docs/absolute_weekly_schedule.html`, open it in the browser and look at it before giving it to Bathri.
 - [x] **K9.** 2026-12-29: done. **Commit, then ask the `advisor` again** and correct what it finds.
 - [x] **K10. Give Bathri the opinion** (given 2026-12-29, six questions to look at and twelve small ones, plan file 7.3) in the chat, in simple words, exactly as section 11 of the plan file says. Then stop and wait for the answer.
-- [ ] **K11. After the answer:** write it into section 7 of the plan file. Only after a clear "yes, build it" put the decisions into `docs/DECISIONS.md` (date, decision, why) and write the building steps here as task L (from section 8 of the plan
-  file; task J comes first). Otherwise tick task K and write "building ON HOLD".
-  If there is no answer from Bathri in this chat (the old chat was deleted), give the opinion again from section 11 of the plan file and ask.
-  **A bare "yes" counts for A (the defaults) only, never for B (building).** The usual prompt with the skill list, or "finish it properly", is no answer either.
-  Cycle 12: opinion given again. **A answered: "18 is ok". B not answered yet:** Bathri asked what B is and where the "Absolute" button is (answer: designed, not built; section 8 step 3 of the plan file). Only ask B now, briefly, not the whole opinion. Before that the scope review left out in K7 was done and worked in, and the calendar numbers were worked out again (plan file 9.3). All skills of the table below are used up: do not start more reviews or research.
+- [x] **K11. The answer.** 2026-12-29: "all 18 accepted , and Build B also". Written into `docs/DECISIONS.md` and the plan file (7.3, also what the Absolute button means). The building steps are task L.
 
 **The skills Bathri named for this task** (the same list again in cycles 10 and 11). Used in cycle 11: `advisor` (K4), `deep-research` (K5), the questions of `egm-brainstorm` (K6), `egm-review` and `egm-resolve` (K7), `archify` (K8). If one is missing in a new session, skip that step and say so in the answer.
 
@@ -203,9 +197,9 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 | `/godmode`, `/debug`, `/run-skill-generator`, `/skill-finder` (also as `/anthropic-skills:skill-finder`) | not there as skills that Claude can start; Bathri was told on 2026-12-29 |
 | `/skill-doctor` | only Bathri can type it |
 
-### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student. ON HOLD
+### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student. OPEN, first
 
-**ON HOLD since 2026-12-29** (Bathri: "save this we will do this in later"). Do not start it until Bathri says so in the chat; then go on **at J5**. The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
+**Go on at J5.** Bathri allowed it on 2026-12-29 (it is the base of task L). The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
 
 **What Bathri asked for** ("batch" is read as **batch type**: Individual, Squad, Group and own ones)
 1. Settings: a switch. ON = one monthly quota for the whole academy. OFF = every batch type has its own monthly quota.
@@ -247,6 +241,18 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 repeating times); 439 unit tests and 77 security checks passed. In a real browser with made-up data: a missing number is refused, a new type is saved with its number, the form fills 4 / 16 / 8 / 10, a typed number
 stays when the type changes, Attendance shows the same numbers. A second reviewer read the change: one real bug (usual weekdays with a changed batch type) fixed and tested.
 
+### Task L (Bathri, 2026-12-29): build the Absolute Weekly Schedule. After task J
+
+**Read first, completely:** `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; the rules are 5.2 and 5.8, the accepted defaults 7.3, the order section 8. Everything stays behind a switch; the old way works until Bathri turns it on.
+**Skills:** `egm-draft` for L1 and `egm-lite` for small corrections (read their `SKILL.md`, see the table in task K). Each step: migration, server checks, page, audit row, security test (a coach is refused), docs, a test in a real browser with made-up data.
+
+- [ ] **L1. Design of the tables** (`docs/features/16_absolute_weekly_schedule.md`): weekly class, weekly time with ticks and from / to date, stored choices, the state a month was written from. Settle 5.8, points 1 to 3, before the first table. Code name `weekly_plan`, not "absolute".
+- [ ] **L2. The week, only to look at** (section 8, step 1): tables, the search "fixed weekly times only" for the whole academy, the page with grid, filters, totals and "49 / 50". Then tell Bathri the two numbers: how many real students get a complete fixed week, how many need a half time. Ask before the release.
+- [ ] **L3. The maker as a trial run** (step 2): four checks (5.8, point 4), merging, splitting and trimming off, compared with the old way, nothing saved.
+- [ ] **L4. The switch "Absolute schedule"** (step 3): Add class, Action Center, Change, Move student, Reschedule of students; the Day Planner first moves onto change sets; every lasting change writes the week; what hangs on Build gets its new place; halves when L2 shows somebody needs them.
+- [ ] **L5. The four attendance numbers** (step 4).
+- [ ] **L6. Turn it on for a real month:** only with a yes from Bathri. Removing old parts (step 5): only after two good months, with a yes of its own.
+
 Mark each task `[x]` with the date and one line of result.
 
 - [x] **A. Test My coaching on the live site.** 2026-12-28: everything works (section 3).
@@ -279,7 +285,7 @@ Mark each task `[x]` with the date and one line of result.
   Afterwards: 3 active Super Admins, 20 accounts, 11 levels, 70 topics and all settings exactly as before; the student CMI1010 is gone for good with its two cancelled absence cases. The audit log and the engine's events have more rows
   ("coach added" for test coaches that no longer exist; harmless, they may show under Schedule → Changes).
 
-**Open: task K. ON HOLD: task J.** Everything else in this section is done.
+**Open: task J, then task L.** Everything else in this section is done.
 
 **Not for Claude:** I2, publish January. Bathri said on 2026-12-29 to leave it. Do not press it; only remind (list below). Looked at that day: there is no unpublish, a published month is never built again, and January
 is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5 old changes to decide. Building it again before publishing is the advice.
@@ -308,7 +314,7 @@ new achievement.
 
 ## 5. How things work here
 
-**Release** (not from `main` while task J is ON HOLD: see the warning at the top)
+**Release** (not from `main` before the yes to J7: see the warning at the top)
 1. Commit the work on `main`, files by name. Then test. All in `web/` except the last; run them side by side, because one after another is slow:
 
    | Check | Command |
@@ -423,4 +429,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked and all ten answered, saved in the plan file (7.1); next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
 | 10 | 2026-12-29 | Task K, thinking only: K1 (what depends on publishing), K2 (the rest read, except a short list) and K3 (measured on made-up data) done and saved in the plan file. Stopped by Bathri before K4; next is K2b. The prompt in section 1 is new. No code changed, nothing pushed |
 | 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
-| 12 | 2026-12-29 | Task K, thinking only: started at step K11; Bathri accepted the 18 defaults, build or hold still open. The left-out scope review done, plan file corrected (no "write it anyway", halves before the switch, step 1 only to look at), opinion given again with two separate questions A and B. No code changed, nothing pushed |
+| 12 | 2026-12-29 | Task K, thinking only: started at step K11; Bathri accepted the 18 defaults and said yes to building; task L written, task J taken up again at J5. The left-out scope review done, plan file corrected (no "write it anyway", halves before the switch, step 1 only to look at), opinion given again with two separate questions A and B. No code changed, nothing pushed |

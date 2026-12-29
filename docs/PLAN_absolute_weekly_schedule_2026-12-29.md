@@ -1,8 +1,8 @@
 # Absolute Weekly Schedule: checking the idea
 
-> **THINKING ONLY. Status 2026-12-29 (cycle 12).** Nothing is built. The opinion was given in cycle 11; Bathri accepted the 18 defaults (7.3); "build or hold" is still open (step K11). No code, setting, database or live record was changed, and no test of the app was run.
+> **BUILDING ALLOWED by Bathri, 2026-12-29 (cycle 12):** "all 18 accepted , and Build B also". Task J goes first, then section 8 step by step (Task L in `HANDOVER.md`). Nothing of it is built yet. The opinion was given in cycle 11; Bathri accepted the 18 defaults (7.3). No code, setting, database or live record was changed, and no test of the app was run.
 > Read first: the words (start of section 3, and 5.1), the opinion (section 2), the rules (5.2) with the example month (5.3), the open questions (7.3), Bathri's own questions (12). Sections 3, 6 and 9 are the evidence.
-> Building is **ON HOLD** until Bathri says yes in the chat. The steps that are left are in `HANDOVER.md`, section 4, **Task K**.
+> The steps are in `HANDOVER.md`, section 4.
 > **Bathri, 2026-12-29:** they are only developing the idea for now; it does not go straight into the Clevermate site. No month is published yet. They answered my ten doubts the same day: **section 7.1, final, do not ask them again.**
 
 Marks used here:
@@ -465,7 +465,12 @@ It is written as rules in section 5.2 now, with an example month in 5.3.
 
 ### 7.3 One list, each with my default: ACCEPTED by Bathri
 
-**Bathri, 2026-12-29 (cycle 12): "18 is ok".** Read as: all 18 defaults are accepted (Bathri was told so in the chat and can still correct it). Do not ask them again. Building (answer B) is still open.
+**Bathri, 2026-12-29 (cycle 12): "18 is ok".** Read as: all 18 defaults are accepted (Bathri was told so in the chat and can still correct it). Do not ask them again. Confirmed the same day: "all 18 accepted".
+
+**The Absolute button, in Bathri's words (2026-12-29):** "if we add a one class randomly there should show a button absolute schedule, if we enable that it should carry that has a absolute schedule. so it follows every week and every month as it is, if we didnt enable that it just like a compensation."
+- **What it means:** the switch is shown as "Absolute schedule" wherever a class is added. ON: the class goes into the fixed week (when the week is full, rule 3 asks which time it replaces). OFF: one single class; attended counts as Compensation, a missed one is not Absent, the monthly number does not change.
+- A fixed class that is only **moved** to another date is no added class: it stays Present or Absent (rule 8).
+- The name of the switch is Bathri's; the text under it says "Every week from now on" or "Only this date". It starts OFF or ON by nobody's guess: the Admin chooses (question 9).
 
 One "yes" from Bathri accepts them all. Questions 1 to 6 change an earlier rule of theirs or have a price, so they should look at those. Of the others, 18 also changes a rule of today. 8, 11, 12, 13, 14 and 17 only follow from earlier answers: Bathri says something only when one is wrong. **"Yes" to this list is not a "yes, build it"**: two separate answers (section 11). (The numbers are new since cycle 11. In 9.1 and 9.2 they are adapted; older commits use the old ones.)
 
