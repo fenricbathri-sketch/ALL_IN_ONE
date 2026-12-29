@@ -1,25 +1,37 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 8 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 9 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
+
+**Where we are now.** Open: **task K**, start at **K1** (Absolute Weekly Schedule, THINKING ONLY). ON HOLD: **task J** (monthly quota per batch type, built, not released).
 
 ---
 
 ## 1. The prompt for a new session (always the same)
 
 ```
-Read HANDOVER.md in the Clevermate folder completely, then CLAUDE.md. HANDOVER.md is the only
-memory from the last session: I delete the chats.
-Do the tasks in HANDOVER.md section 4 yourself, in order, starting with the first one that is
-not ticked. Follow the steps written there exactly and leave none out. Follow the rules in section 2.
-Test everything yourself, in a real browser through the Playwright MCP; do not give me test steps to do.
-Ask me only for things that only I can do.
-After each finished task, and always before you stop or the chat gets too long, update HANDOVER.md
-for the next cycle as its section 7 says: raise the cycle number, tick what is done, write exactly
-where you stopped and what comes next, add a line to the log, and commit it. The next session must
-be able to go on from that file alone.
-At the end tell me in simple words: what is done, what you tested, what is left, and give me the
-prompt for the next session.
+Read HANDOVER.md in the Clevermate folder completely, then CLAUDE.md, then the files that the open
+task in HANDOVER.md tells you to read. HANDOVER.md is the only memory from the last session: I delete the chats.
+
+Right after reading, raise the cycle number in HANDOVER.md and add a line to its log, so the file is
+ready for the next cycle even if this chat is deleted in the middle.
+
+Then do the first open task in section 4 yourself. Follow its steps in order, exactly as written, and
+leave none out. Follow the rules in section 2. You may use the skills and helper agents that the task names.
+
+Do not start a task marked ON HOLD. For a task marked THINKING ONLY build nothing: no code, no database,
+no settings, no live data, no push, until I say yes in this chat.
+
+If a task does change the app, test everything yourself in a real browser through the Playwright MCP;
+do not give me test steps. Ask me only for things that only I can do or decide.
+
+After each finished step save it: tick the step in HANDOVER.md and write what you found into the file the
+task names. Always before you stop, and before the chat gets too long, update HANDOVER.md as its section 7
+says: what is done, exactly where you stopped, what comes next. Commit it. The next session must be able
+to go on from that file alone.
+
+At the end tell me in simple words: what is done, what you found, what is left, what you need from me,
+and give me the prompt for the next session.
 ```
 
 ---
@@ -33,6 +45,8 @@ prompt for the next session.
 - Simple words in every answer.
 - Claude may push to both GitHub copies (allowed 2026-12-18) when Bathri asks, or when a task in section 4 says to release.
 - One academy only. Multi-Branch is a different project: never edit it, its database or its Railway project from here.
+- **ON HOLD** = do not start it until Bathri says so in the chat. **THINKING ONLY** = build nothing: no code, database, setting, live data or push; only the
+  documents the task names (2026-12-29).
 
 **Still ask first, because it cannot be undone or breaks sign-ins**
 - Settings → *Clear all data*, the Force deletes, deleting the owner's account.
@@ -54,7 +68,7 @@ prompt for the next session.
 ## 3. What is done
 
 State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: this file, the tests `11d374f`,
-`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database and is not finished testing.
+`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is not finished testing and is ON HOLD. Cycle 9 changed only documents.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -120,9 +134,59 @@ command ends with an error; that is not a fault of the app.
 
 ## 4. What to do next, in this order
 
-### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student
+**Open: task K. ON HOLD: task J.** All other tasks in this section are done.
 
-**Start here, at J5.** The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
+### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule. THINKING ONLY
+
+**Start here, at K1.** Building it is **ON HOLD** until Bathri says yes in the chat.
+
+**What Bathri asked:** read their two design texts, compare them with today's scheduler, check the logic and tell them an opinion. In their words: "just think and check. same dont build anything until
+get my permission to build."
+
+**Read first, completely:** `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`, called "the plan file" below. It has both texts word for word (appendix), everything found so far with file and line, the first opinion, the corrections,
+the questions with a recommended answer each, and the list of what is read and not read.
+
+**Allowed:** reading code and documents; writing the plan file, this file and the files named in the steps; the skills and helper agents named below (Bathri asked for them). **Not allowed:** any change in `web/`, `scheduler/`, a database, a
+setting or the live site; a push; starting task J. No test run is needed, because no code changes.
+
+- [x] **K0. First reading, first opinion.** 2026-12-29: engine, solver, tournaments, quota and attendance read. Found: three separate causes of the "random" days, which changes the next month remembers and which it forgets, what is missing for
+  the "Absolute" switch. First opinion: the idea fits, with corrections. The advisor was asked once (about these findings, not about a final opinion). Stopped here by Bathri.
+- [ ] **K1. Check the one claim that can change the opinion.** Does a re-publish (`web/server/core/resync.ts`, `web/server/lib/sessions.ts`) write later changes into the locked month that the next month is read from (`_latest_locked_source`,
+  `scheduler/app/engine/reference_scheduler.py:78`)? Follow it from the web call to the table. Then correct sections 3.2 (point 2) and 3.3 of the plan file.
+- [ ] **K2. Read the rest.** The table "Left to read" in section 9 of the plan file: answer every question there, with file and line. Then look up who calls each part of section 6 and correct that table. Do not read again what section 9 lists as
+  read, unless a line must be checked.
+- [ ] **K3. One number, only if it is simple.** On the made-up academy of `scheduler/bench/` (look at `schedule_quality.py` first, it already reads weekly patterns): how many classes are away from the student's usual weekly time today, and
+  how many students would be short with fixed weekly times only. The script stays in the temporary folder. If it is not simple, write "not measured" in the plan file and go on.
+- [ ] **K4. Ask the `advisor`** before the opinion is changed.
+- [ ] **K5. Research outside** with the skill `anthropic-skills:deep-research` (Bathri named it twice). The three topics are in section 10 of the plan file; general words only, never the name of the app, the academy or Bathri. Use `docs/research/`
+  as its working folder. Put the useful points with their sources into the plan file, keep the report, delete the notes.
+- [ ] **K6. Finish the plan file.** The final opinion in section 2; every [not checked] answered or clearly left open; and the points Bathri listed answered one by one under their own headings: "What I Need From You Right Now" (text A, 3 points)
+  and "What to Verify & Report Back" (text B, 3 points).
+- [ ] **K7. Review the plan file** with `egm:egm-review`: target = the plan file, step = `uninterrupted`, context = `docs/reference/MAP_scheduler_engine.md` (give all three, then it asks nothing). It has no implementation plan, so stage 9 is left out. Work the findings in as `egm-resolve` describes. The reports are working papers: delete them afterwards, do not
+  commit them.
+- [ ] **K8. One picture** with `archify` (type workflow): today's way and the new way, from "a student joins" to "the next month". Save it as `docs/absolute_weekly_schedule.html`, open it in the browser and look at it before giving it to Bathri.
+- [ ] **K9. Commit, then ask the `advisor` again** and correct what it finds.
+- [ ] **K10. Give Bathri the opinion** in the chat, in simple words, exactly as section 11 of the plan file says. Then stop and wait for the answer.
+- [ ] **K11. After the answer:** write each decision into section 7 of the plan file and into `docs/DECISIONS.md` (date, decision, why). Only after a clear "yes, build it" write the building steps here as task L (from section 8 of the plan
+  file; task J comes first). Otherwise tick task K and write "building ON HOLD".
+
+**The skills Bathri named for this task.** If one is missing in a new session, skip that step and say so in the answer.
+
+| Named | What to do |
+|---|---|
+| `advisor` | a tool, not a skill: K4 and K9 |
+| `deep-research` | K5 |
+| `egm-review`, `egm-review-loop`, `egm-resolve` | K7. Claude can start only `egm-review` and `egm-brainstorm` itself. For the others read `SKILL.md` in `C:\Users\Bathrinath\.claude\plugins\cache\egm\egm\0.1.1\skills\<name>\` and follow it |
+| `egm-brainstorm` | K6: use its lenses as a check (is it needed, cost, easy to use, moving old data, later upkeep). It asks many open questions before it goes on; the questions for Bathri are in the plan file already |
+| `egm-draft`, `egm-lite` | only after K10: `egm-draft` for the design of task L, `egm-lite` for small corrections |
+| `archify` | K8 |
+| `egm-bootstrap` | left out: it writes README files all over the project, and nothing may be built |
+| `/godmode`, `/debug`, `/run-skill-generator`, `/skill-finder` | not there as skills that Claude can start; tell Bathri once |
+| `/skill-doctor` | only Bathri can type it |
+
+### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student. ON HOLD
+
+**ON HOLD since 2026-12-29** (Bathri: "save this we will do this in later"). Do not start it until Bathri says so in the chat; then go on **at J5**. The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
 
 **What Bathri asked for** ("batch" is read as **batch type**: Individual, Squad, Group and own ones)
 1. Settings: a switch. ON = one monthly quota for the whole academy. OFF = every batch type has its own monthly quota.
@@ -196,12 +260,12 @@ Mark each task `[x]` with the date and one line of result.
   Afterwards: 3 active Super Admins, 20 accounts, 11 levels, 70 topics and all settings exactly as before; the student CMI1010 is gone for good with its two cancelled absence cases. The audit log and the engine's events have more rows
   ("coach added" for test coaches that no longer exist; harmless, they may show under Schedule → Changes).
 
-**Task J above is open.** Everything below it is done.
+**Open: task K. ON HOLD: task J.** Everything else in this section is done.
 
 **Not for Claude:** I2, publish January. Bathri said on 2026-12-29 to leave it. Do not press it; only remind (list below). Looked at that day: there is no unpublish, a published month is never built again, and January
 is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5 old changes to decide. Building it again before publishing is the advice.
 
-**When nothing is open,** a session does only this: ask for new wishes, check that the live site answers, remind Bathri of the list below, update this file. Do not run all tests
+**When nothing is open** (a task ON HOLD does not count as open)**,** a session does only this: ask for new wishes, check that the live site answers, remind Bathri of the list below, update this file. Do not run all tests
 again when no code changed since the last run (section 3), and do not make up work. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
@@ -302,16 +366,18 @@ Run all tests. Ask me before you change the live database or push to main.
 
 ## 7. How to update this file for the next cycle
 
-Do this after each finished task, and always before stopping:
-1. Raise the cycle number and the date at the top, once per session.
+**Right after reading it:** raise the cycle number and the date at the top, once per session, and add a line to the log (section 8): "started at step …". Then the file is right even if the chat is deleted in the middle.
+
+**After each finished step, and always before stopping:**
+1. Correct "Where we are now" at the top, and finish this session's line in the log.
 2. Section 4: tick what is finished with its result, add what was found or newly asked, and keep the order. The next session starts at the first
-   open task. If a task is half done, write exactly where it stopped.
+   open task; a task ON HOLD is not open. If a task is half done, write exactly where it stopped. Long findings go into the file the task names.
 3. Section 3: the new commit on `main`, what is live, which tests ran, and what is not tested. Only facts that were checked.
 4. Sections 2, 5 and 6: correct what is no longer true, and put the newest code commit in section 6.
 5. Keep it short: when section 3 has more than about 15 rows, move the oldest to `docs/PROGRESS.md`; the same for test notes older than two cycles.
 6. Leftover `zz_test_` records on the live site: list them here, or write "none".
 7. Commit this file by name. A commit that changes only documents can wait for the next release, because every push to the official copy restarts the live site.
-8. Give Bathri the prompt from section 1.
+8. Give Bathri the prompt from section 1, exactly as it is there. Change it only when it no longer fits, and then in section 1 first.
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the student CMI1009 (`zz_test_One`, in Students → Deleted). The database keeps both because
 attendance records belong to them: four, all reversed, they count for nothing. Only a Force delete removes them. Also the account's seven class logs `zz_test_Class A`, `B`, `C` of 2026-12-28 and `zz_test_Scheduled 1` to `4` of
@@ -329,3 +395,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; Bathri said yes to I5, I3 and I4 (next session), and to leave I2 |
 | 7 | 2026-12-29 | I5 (e-mail code), I3 (Super Admin + Coach) and I4 (live security test) passed and undone. The security test was outdated: repaired (`3c06bfd`, `358a1e6`). Found: the deletion PIN is too easy. Nothing open |
 | 8 | 2026-12-29 | Monthly quota per batch type, tournament switch per type and own number per student built and mostly tested (task J, J1 to J4); stopped by Bathri in J5; not released |
+| 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri, next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
