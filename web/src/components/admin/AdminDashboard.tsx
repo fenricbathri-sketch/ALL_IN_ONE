@@ -8,7 +8,7 @@ import { displayCoachName } from '../../../shared/names';
 import { CoachName } from '../../features/coaches/CoachPanel';
 import { CoachTimesText, useCoachTimes } from '../../features/coaches/CoachTimes';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, ROLE_COMBOS } from '../../../shared/roles';
-import { LockedScreen, RefreshButton } from '../ui';
+import { LockedScreen, RefreshButton, askConfirm } from '../ui';
 import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
 import { getSupabase } from '../../lib/supabase';
 import { apiFetch } from '../../lib/api';
@@ -170,7 +170,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
 
   const toggleStatus = async (p: UserProfile) => {
     const next = p.account_status === 'active' ? 'inactive' : 'active';
-    if (next === 'inactive' && !window.confirm(`Deactivate ${p.full_name} (${p.username})? They will be signed out and unable to log in.`)) return;
+    if (next === 'inactive' && !(await askConfirm({ title: 'Deactivate this account?', message: `${p.full_name} (${p.username}) will be signed out and unable to log in.`, confirmLabel: 'Deactivate' }))) return;
     try {
       const r = await apiFetch<{ impact?: { upcoming_classes: number; students_assigned: number } }>(`/api/admin/users/${p.id}`, { method: 'PATCH', body: { account_status: next } });
       flash(`${p.username} is now ${next}.${impactText(r.impact)}`);
@@ -183,7 +183,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const toggleCoachStatus = async (p: UserProfile) => {
     const current = coachById.get(p.id)?.coach_status || 'active';
     const next = current === 'active' ? 'inactive' : 'active';
-    if (next === 'inactive' && !window.confirm(`Set ${p.full_name}'s coaching status to inactive? They keep their login and admin access, but can't be assigned new classes.`)) return;
+    if (next === 'inactive' && !(await askConfirm({ title: 'Stop coaching?', message: `${p.full_name}'s coaching status becomes inactive. They keep their login and admin access, but can't be assigned new classes.`, confirmLabel: 'Set inactive' }))) return;
     try {
       const r = await saveCoachProfile(p.id, { coach_status: next });
       flash(`${p.username}: coaching status is now ${next}.${impactText(r.impact)}`);

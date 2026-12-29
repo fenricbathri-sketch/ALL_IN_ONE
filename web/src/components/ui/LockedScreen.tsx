@@ -51,7 +51,7 @@ export const LockedScreen: React.FC<{ page: LockKey; onUnlocked: () => void; inl
   };
 
   return (
-    <div className={inline ? 'py-6' : 'min-h-[60vh] flex items-center justify-center p-4'}>
+    <div className={inline ? 'py-6 flex justify-center' : 'min-h-[60vh] flex items-center justify-center p-4'}>
       <Card className="w-full max-w-sm">
         <form onSubmit={submit} className="space-y-4">
           <div className="flex flex-col items-center text-center gap-2">

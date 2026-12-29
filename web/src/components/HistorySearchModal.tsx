@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { X, Search, Calendar, User, BookOpen, Clock, ArrowRight } from 'lucide-react';
 import { Batch } from '../types';
 import { formatFullHeaderDate, sortBatchesByTime } from '../lib/dateUtils';
+import { Overlay, useDialogFocus } from './ui';
 
 interface HistorySearchModalProps {
   isOpen: boolean;
@@ -47,17 +48,16 @@ export const HistorySearchModal: React.FC<HistorySearchModalProps> = ({
       .map(([date, items]) => [date, sortBatchesByTime(items)] as [string, Batch[]]);
   }, [filteredBatches]);
 
-
+  const boxRef = useDialogFocus(isOpen);
   if (!isOpen) return null;
 
   return (
-    <div
-      id="history-search-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-    >
+    <Overlay id="history-search-modal-backdrop" label="Search classes and history" className="items-center justify-center p-4">
       <div
+        ref={boxRef}
+        tabIndex={-1}
         id="history-search-container"
-        className="w-full max-w-2xl rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900 max-h-[85vh] flex flex-col"
+        className="relative outline-none w-full max-w-2xl rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900 max-h-[85vh] flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -69,6 +69,7 @@ export const HistorySearchModal: React.FC<HistorySearchModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="p-1 text-neutral-400 hover:text-neutral-700 rounded hover:bg-neutral-100 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -196,6 +197,6 @@ export const HistorySearchModal: React.FC<HistorySearchModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 };

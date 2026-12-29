@@ -292,7 +292,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                   type="button"
                   data-remove-topic={t.name}
                   onClick={() => remove(i)}
-                  className="p-0.5 rounded-full hover:bg-overlay"
+                  className="p-0.5 rounded-full hover:bg-primary-200"
                   aria-label={`Remove ${t.name}`}
                 >
                   <X className="w-3 h-3" />

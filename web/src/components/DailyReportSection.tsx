@@ -68,7 +68,7 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
       {toastMessage && (
         <div
           id="copy-toast-alert"
-          className="fixed top-20 right-4 z-50 flex items-center gap-2 rounded-lg bg-success-600 px-4 py-2 text-xs font-semibold text-on-solid shadow-lg"
+          className="fixed top-20 right-4 z-[60] flex items-center gap-2 rounded-lg bg-success-600 px-4 py-2 text-xs font-semibold text-on-solid shadow-lg"
         >
           <Check className="w-4 h-4" />
           <span>{toastMessage}</span>

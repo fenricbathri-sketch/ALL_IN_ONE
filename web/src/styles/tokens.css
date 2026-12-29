@@ -147,7 +147,8 @@
   /* Text on an amber fill: always dark (white on amber is below 4.5:1) */
   --cm-on-warning: #1c1307;
   --cm-focus-ring: var(--cm-primary-500);
-  --cm-overlay: rgb(16 15 14 / 0.45);
+  /* Behind every open box (components/ui/Overlay.tsx): a full colour, so nothing of the page can be seen. Never see-through */
+  --cm-backdrop: var(--cm-neutral-200);
   --cm-nav-bg: var(--cm-neutral-50);
   --cm-nav-fg: var(--cm-neutral-600);
   --cm-nav-active-bg: var(--cm-white);
@@ -315,7 +316,7 @@
   --cm-surface-raised: var(--cm-neutral-100);
   --cm-on-primary: var(--cm-neutral-50);
   --cm-on-solid: var(--cm-neutral-50);
-  --cm-overlay: rgb(0 0 0 / 0.6);
+  --cm-backdrop: var(--cm-neutral-50);
   --cm-nav-bg: #0d0d0c;
   --cm-nav-active-bg: var(--cm-neutral-100);
   --cm-shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.02);

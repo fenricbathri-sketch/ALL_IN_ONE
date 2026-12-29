@@ -6,7 +6,7 @@
  *    so going back restores them.
  */
 import { useAcademyName } from './branding';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 
 interface RouteInfo {
@@ -130,8 +130,12 @@ export function useScrollMemory() {
   const navType = useNavigationType();
   const keyRef = useRef(location.key);
 
-  useEffect(() => {
+  // Before the browser paints: the page that leaves gets shorter, the browser moves up, and that place would be saved as the old page's
+  useLayoutEffect(() => {
     keyRef.current = location.key;
+  }, [location.key]);
+
+  useEffect(() => {
     let timer: number | undefined;
     if (navType === 'POP') {
       const target = readScroll()[location.key];

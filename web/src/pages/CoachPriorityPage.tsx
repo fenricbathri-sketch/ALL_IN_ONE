@@ -18,7 +18,7 @@ import { useLiveVersion } from '../lib/useLiveVersion';
 import { displayCoachName } from '../../shared/names';
 import { levelTitle } from '../../shared/levels';
 import { resetCoachCache, useCoaches } from '../features/schedule/lookups';
-import { toast } from '../components/ui';
+import { askConfirm, toast } from '../components/ui';
 
 type Tier = 'PRIMARY' | 'NORMAL' | 'LAST_RESORT';
 interface Entry {
@@ -132,7 +132,7 @@ const PriorityBody: React.FC = () => {
                           onClick={() => void run(l.level, { op: 'move', profile_id: c.profile_id, direction: 'down' })}><ArrowDown className="w-4 h-4" /></Button>
                         <Button size="icon" variant="ghost" aria-label={`Remove ${name} from ${l.name}`} disabled={busy}
                           onClick={async () => {
-                            if (!window.confirm(`Remove ${name} from ${l.name}? Their classes stay as they are; future ones are listed for review.`)) return;
+                            if (!(await askConfirm({ title: `Remove ${name} from ${l.name}?`, message: 'Their classes stay as they are; future ones are listed for review.', confirmLabel: 'Remove' }))) return;
                             const r = await run(l.level, { op: 'remove', profile_id: c.profile_id }, `${name} removed from ${levelTitle(l.level, l.name)}.`);
                             if (r && r.flagged.length) setFlagged({ level: l.level, levelName: levelTitle(l.level, l.name), who: name, items: r.flagged });
                           }}><X className="w-4 h-4" /></Button>

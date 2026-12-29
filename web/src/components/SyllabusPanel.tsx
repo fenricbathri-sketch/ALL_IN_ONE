@@ -10,7 +10,7 @@ import {
   getDocumentUrl,
   ACCEPTED_DOCUMENT_TYPES,
 } from '../lib/syllabus';
-import { RefreshButton } from './ui';
+import { RefreshButton, askConfirm } from './ui';
 import { academyZone } from '../../shared/zone';
 
 interface SyllabusPanelProps {
@@ -90,7 +90,7 @@ export const SyllabusPanel: React.FC<SyllabusPanelProps> = ({ coachId, readOnly,
   };
 
   const handleDelete = async (s: Syllabus) => {
-    if (!window.confirm(`Delete syllabus "${s.title}"? A copy stays in your syllabus history.`)) return;
+    if (!(await askConfirm({ title: 'Delete this syllabus?', message: `“${s.title}” is deleted. A copy stays in your syllabus history.`, confirmLabel: 'Delete' }))) return;
     try {
       await deleteSyllabus(s);
       await load();

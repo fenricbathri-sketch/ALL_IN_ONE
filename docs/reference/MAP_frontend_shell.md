@@ -98,7 +98,7 @@ Module singleton. `GET /api/nav-counts` (l.22) at most every 120 s, plus forced 
 `src/styles/tokens.css` (the only place colours are defined):
 - Type l.17-24 (`--cm-font-sans/mono`, `--cm-text-xs…2xl`). Radius l.27-31. `--cm-space-unit` l.34 (declared but not wired into Tailwind spacing). Shadows l.37-39. Layout `--cm-sidebar-width 15rem`, `--cm-topbar-height 3.5rem`, `--cm-bottombar-height 4rem` l.42-44.
 - Ramps (light) l.47-109: `--cm-white/black`, `neutral`, `primary` (blue #2f53d1 @600), `success`, `warning`, `danger`, each 50-950.
-- Semantic aliases l.112-128: `--cm-bg, surface, surface-muted, border, border-strong, fg, fg-muted, fg-subtle, primary, primary-hover, on-primary, focus-ring, overlay, nav-bg, nav-fg, nav-active-bg, nav-active-fg`.
+- Semantic aliases l.112-128: `--cm-bg, surface, surface-muted, border, border-strong, fg, fg-muted, fg-subtle, primary, primary-hover, on-primary, focus-ring, backdrop, nav-bg, nav-fg, nav-active-bg, nav-active-fg`.
 - Dark mode `:root[data-theme="dark"]` l.135-204: the ramps are mirrored. Note that `--cm-white` becomes `#14171c`, so the `text-white` / `bg-white` classes flip in dark mode.
 - Display prefs l.210-219: `[data-font="easy"]` switches to Atkinson Hyperlegible. `[data-bold="true"]` makes every weight one step heavier.
 
@@ -116,6 +116,8 @@ Module singleton. `GET /api/nav-counts` (l.22) at most every 120 s, plus forced 
 | `StatCard` | Card.tsx:34 | `label, value, hint?, icon?, tone` |
 | `Badge` | Badge.tsx:14 | `tone: neutral|primary|success|warning|danger`, `className?`, `title?` |
 | `CountBadge` | Badge.tsx:29 | `count?` (99+) |
+| `Overlay` | Overlay.tsx | the one layer behind every box: portal to `<body>`, full `--cm-backdrop`, page scroll lock, Escape stack. `onClose?` (Escape + click outside), `label?`, `id?`, `className` (where the box sits). Render it only while open |
+| `askConfirm` | AskConfirm.tsx | `await askConfirm({ title, message, confirmLabel?, danger? })` → yes / no, in place of `window.confirm` |
 | `Modal` | Modal.tsx:49 | `open, onClose, title, description?, footer?, children, size: sm|md|lg`. Bottom sheet on phones. Escape is stack-aware (l.6-29). Focuses on open. |
 | `Drawer` | Modal.tsx:70 | same props, right side |
 | `ConfirmDialog` | Modal.tsx:100 | `open, title, message, confirmLabel='Confirm', danger=true, busy?, onConfirm, onClose, children?`. Uses raw buttons, not `Button`. |

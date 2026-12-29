@@ -242,7 +242,7 @@ export const AbsenceSections: React.FC<{ section: AbsenceSection; month: string;
           load();
         })} />
 
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 space-y-2 w-[min(32rem,92vw)]" aria-live="polite">
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] space-y-2 w-[min(32rem,92vw)]" aria-live="polite">
         {toasts.map((t) => (
           <Alert key={t.id} tone={t.tone} className="flex items-center justify-between gap-3 shadow-lg">
             <span>{t.text}</span>

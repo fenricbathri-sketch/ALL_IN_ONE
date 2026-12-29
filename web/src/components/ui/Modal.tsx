@@ -2,32 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cx } from './cx';
 import { Button } from './Button';
-
-/** Open dialogs and drawers, newest last: Escape closes only the one on top (e.g. a student panel over a dialog). */
-const openOverlays: symbol[] = [];
-
-function useEscape(open: boolean, onClose: () => void) {
-  const me = useRef<symbol>(Symbol('overlay'));
-  // The place in the stack depends only on opening and closing, not on a new onClose function on every render
-  useEffect(() => {
-    if (!open) return;
-    const id = me.current;
-    openOverlays.push(id);
-    return () => {
-      openOverlays.splice(openOverlays.lastIndexOf(id), 1);
-    };
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || openOverlays[openOverlays.length - 1] !== me.current) return;
-      e.stopImmediatePropagation(); // closing the top one must not let the one below see the same key press
-      onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-}
+import { Overlay } from './Overlay';
 
 const CAN_FOCUS = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
 
@@ -80,7 +55,7 @@ export function useDialogFocus(open: boolean) {
   return ref;
 }
 
-interface OverlayProps {
+interface BoxProps {
   open: boolean;
   onClose: () => void;
   title: React.ReactNode;
@@ -90,14 +65,12 @@ interface OverlayProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
-export const Modal: React.FC<OverlayProps> = ({ open, onClose, title, description, footer, children, size = 'md' }) => {
-  useEscape(open, onClose);
+export const Modal: React.FC<BoxProps> = ({ open, onClose, title, description, footer, children, size = 'md' }) => {
   const ref = useDialogFocus(open);
   if (!open) return null;
   const width = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl' }[size];
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-overlay" onClick={onClose} />
+    <Overlay onClose={onClose} label={typeof title === 'string' ? title : undefined} className="items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         ref={ref}
         tabIndex={-1}
@@ -107,24 +80,22 @@ export const Modal: React.FC<OverlayProps> = ({ open, onClose, title, descriptio
         <div className="flex-1 min-h-0 px-5 py-4 overflow-y-auto overscroll-contain">{children}</div>
         {footer && <div className="shrink-0 px-5 py-3 border-t border-border flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>
-    </div>
+    </Overlay>
   );
 };
 
-export const Drawer: React.FC<OverlayProps> = ({ open, onClose, title, description, footer, children, size = 'md' }) => {
-  useEscape(open, onClose);
+export const Drawer: React.FC<BoxProps> = ({ open, onClose, title, description, footer, children, size = 'md' }) => {
   const ref = useDialogFocus(open);
   if (!open) return null;
   const width = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl' }[size];
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-overlay" onClick={onClose} />
+    <Overlay onClose={onClose} label={typeof title === 'string' ? title : undefined} className="justify-end">
       <div ref={ref} tabIndex={-1} className={cx('relative w-full h-full bg-surface border-l border-border shadow-lg flex flex-col outline-none', width)}>
         <OverlayHeader title={title} description={description} onClose={onClose} />
         <div className="flex-1 min-h-0 px-5 py-4 overflow-y-auto overscroll-contain">{children}</div>
         {footer && <div className="shrink-0 px-5 py-3 border-t border-border flex flex-wrap justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
-    </div>
+    </Overlay>
   );
 };
 

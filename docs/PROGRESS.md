@@ -1,6 +1,13 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## Nothing behind a card can be seen · 2026-12-29 · see HANDOVER.md for the release
+
+- Every box above the screen (dialogs, side panels, account forms, PIN boxes, class form, search, phone menu) uses `components/ui/Overlay.tsx`: full-colour
+  backdrop in light, dark and every look, page behind locked (wheel, keys, finger), same place after closing, Escape only for the top box.
+- Five browser yes/no boxes replaced by `askConfirm`. Also fixed: on a phone, Back did not return to the old place when the next page was shorter.
+- Permanent test: `web/server/lib/overlays.test.ts`. Checked in a real browser at 1440, 768 and 390 wide with made-up data; a real iPhone was not tested.
+
 ## The workspace follows the account type · 2026-12-29 · see HANDOVER.md for the release
 
 - Owner: Coach, Admin + Coach and Super Admin + Coach have the workspace, a plain Admin / Super Admin does not; promoting gives it, downgrading takes it

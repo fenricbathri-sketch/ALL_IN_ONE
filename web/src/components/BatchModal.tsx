@@ -10,6 +10,7 @@ import { ClassStudentsField } from './classForm/ClassStudentsField';
 import { apiFetch } from '../lib/api';
 import type { PersonOption } from '../features/people/api';
 import { TopicPicker } from './classForm/TopicPicker';
+import { Overlay, useDialogFocus } from './ui';
 
 /** What the form hands back on save: the class fields plus its "Syllabus Covered" topics. */
 export type BatchFormData = Omit<Batch, 'id' | 'user_id' | 'created_at' | 'updated_at'> & {
@@ -278,18 +279,19 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     }
   };
 
+  const boxRef = useDialogFocus(isOpen);
   if (!isOpen) return null;
 
   const isDemo = classType === 'demo';
 
   return (
-    <div
-      id="batch-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-overlay p-0 sm:p-4"
-    >
+    // no onClose here: Escape or a click outside must not throw away a long form
+    <Overlay id="batch-modal-backdrop" label={editingBatch ? 'Edit Batch' : 'Add New Batch'} className="items-end sm:items-center justify-center p-0 sm:p-4">
       <div
+        ref={boxRef}
+        tabIndex={-1}
         id="batch-modal-container"
-        className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-t-xl sm:rounded-lg bg-surface border border-neutral-200 px-5 sm:px-6 pt-5 sm:pt-6 shadow-lg transition-colors text-neutral-900"
+        className="relative outline-none w-full max-w-lg max-h-[85vh] flex flex-col rounded-t-xl sm:rounded-lg bg-surface border border-neutral-200 px-5 sm:px-6 pt-5 sm:pt-6 shadow-lg transition-colors text-neutral-900"
       >
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -306,6 +308,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -537,6 +540,6 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </Overlay>
   );
 };

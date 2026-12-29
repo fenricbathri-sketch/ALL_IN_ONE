@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { StudentPanelProvider } from '../features/students/StudentPanel';
 import { CoachPanelProvider } from '../features/coaches/CoachPanel';
@@ -7,7 +7,7 @@ import { useAuth } from './AuthContext';
 import { COACH_NAV, COLLAPSIBLE_GROUPS, NavItem, STAFF_GROUPS, STAFF_NAV } from './nav';
 import { useNavCounts } from './useNavCounts';
 import { useLockStatus } from '../features/locks/api';
-import { CountBadge, ToastHost, cx } from '../components/ui';
+import { AskConfirmHost, CountBadge, Overlay, ToastHost, cx, useDialogFocus } from '../components/ui';
 import { RecentChangesToaster } from '../features/schedule/RecentChanges';
 import { OfflineIndicator } from '../components/OfflineIndicator';
 import { PWAInstallButton } from '../components/PWAInstallButton';
@@ -65,6 +65,15 @@ export const AppShell: React.FC = () => {
   const { locks } = useLockStatus(isStaff);
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
+  // The phone menu is not there on a wide window (a tablet turned round): close it, or it would cover the page
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 48rem)');
+    const onWide = () => wide.matches && setMobileOpen(false);
+    wide.addEventListener('change', onWide);
+    return () => wide.removeEventListener('change', onWide);
+  }, []);
+  const closeMenu = useCallback(() => setMobileOpen(false), []);
+  const menuRef = useDialogFocus(mobileOpen && isStaff);
   usePageTitle();
   useScrollMemory();
 
@@ -143,19 +152,18 @@ export const AppShell: React.FC = () => {
 
       {/* Mobile drawer (staff) */}
       {mobileOpen && isStaff && (
-        <div className="md:hidden fixed inset-0 z-40">
-          <div className="absolute inset-0 bg-overlay" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-nav border-r border-border flex flex-col">
+        <Overlay onClose={closeMenu} label="Menu" className="justify-start">
+          <aside ref={menuRef} tabIndex={-1} className="relative h-full w-72 max-w-[85vw] bg-nav border-r border-border flex flex-col outline-none">
             <div className="flex items-center justify-between pr-2">
               <Brand name={academy} logo={logo} />
-              <button className="p-2 rounded-md hover:bg-surface-muted cursor-pointer" onClick={() => setMobileOpen(false)} aria-label="Close menu">
+              <button className="p-2 rounded-md hover:bg-surface-muted cursor-pointer" onClick={closeMenu} aria-label="Close menu">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto">{sidebar}</div>
             <AccountBox name={profile.full_name} role={rolesLabel(profile.role, isCoach)} onSignOut={() => signOut()} />
           </aside>
-        </div>
+        </Overlay>
       )}
 
       {/* Top bar */}
@@ -220,6 +228,7 @@ export const AppShell: React.FC = () => {
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
       {/* Every saved or refused change pops up on any page (M0.11); page messages use the same host */}
       {isStaff && <RecentChangesToaster />}
+      <AskConfirmHost />
       <ToastHost aboveBottomBar={!isStaff} />
     </div>
   );

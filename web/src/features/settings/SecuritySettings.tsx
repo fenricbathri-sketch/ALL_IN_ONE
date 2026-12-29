@@ -3,7 +3,7 @@ import { MailSettingsCard } from './MailSettings';
 import { KeyRound, Lock, Mail, ShieldCheck, Unlock } from 'lucide-react';
 import { ForcePinSettings } from './ForcePinSettings';
 import { OwnerLoginIdCard } from './OwnerLoginIdCard';
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Skeleton, Toggle } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Skeleton, Toggle, askConfirm } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { downloadApiFile } from '../../lib/download';
 import { LOCK_LABELS, notifyLocksChanged } from '../locks/api';
@@ -113,7 +113,7 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
   };
   const toggle = async (enabled: boolean) => {
     setMsg(null);
-    if (info.page === 'settings' && enabled && !window.confirm('Turn on the Settings lock? Settings will ask for the Settings PIN straight away — also for you. Make sure you know the PIN.')) return;
+    if (info.page === 'settings' && enabled && !(await askConfirm({ title: 'Turn on the Settings lock?', message: 'Settings will ask for the Settings PIN straight away — also for you. Make sure you know the PIN.', confirmLabel: 'Turn on', danger: false }))) return;
     try {
       await apiFetch(`/api/security/locks/${info.page}`, { method: 'PUT', body: { enabled } });
       notifyLocksChanged();

@@ -44,7 +44,7 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       id="offline-banner"
-      className="fixed bottom-4 right-4 z-50 flex items-center gap-2.5 rounded-xl bg-warning-600/90 px-3.5 py-2 text-xs font-medium text-on-warning shadow-lg"
+      className="fixed bottom-4 right-4 z-50 flex items-center gap-2.5 rounded-xl bg-warning-600 px-3.5 py-2 text-xs font-medium text-on-warning shadow-lg"
     >
       <WifiOff className="w-4 h-4" />
       <span>Offline Mode — Changes saved locally to device</span>

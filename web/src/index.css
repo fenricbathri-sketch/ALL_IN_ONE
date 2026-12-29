@@ -41,7 +41,7 @@
   --color-on-solid: var(--cm-on-solid);
   --color-on-warning: var(--cm-on-warning);
   --color-focus: var(--cm-focus-ring);
-  --color-overlay: var(--cm-overlay);
+  --color-backdrop: var(--cm-backdrop);
   --color-nav: var(--cm-nav-bg);
   --color-nav-fg: var(--cm-nav-fg);
   --color-nav-active: var(--cm-nav-active-bg);
@@ -143,6 +143,12 @@
 @layer utilities {
   .pb-safe { padding-bottom: calc(var(--cm-bottombar-height) + env(safe-area-inset-bottom, 0px)); }
   .hatched { background-image: repeating-linear-gradient(45deg, var(--cm-neutral-100) 0 6px, var(--cm-neutral-200) 6px 12px); }
+}
+
+/* While a box is open (components/ui/Overlay.tsx) the page behind it stands still. Only on screen: printing needs every page */
+@media screen {
+  html.cm-locked { overflow: hidden; overscroll-behavior: none; padding-right: var(--cm-scrollbar, 0px); }
+  [data-overlay] .overflow-y-auto, [data-overlay] .overflow-auto { overscroll-behavior: contain; }
 }
 
 /* Print / save as PDF of one area (Dispatch dialog): only .cm-print-area is printed while body has .cm-printing */

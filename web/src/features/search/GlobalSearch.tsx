@@ -4,7 +4,7 @@ import { ArrowRight, Lock, Search, User, UserCog, Zap } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext';
 import { COACH_MORE, COACH_NAV, STAFF_NAV } from '../../app/nav';
 import { getSupabase } from '../../lib/supabase';
-import { cx, useDialogFocus } from '../../components/ui';
+import { Overlay, cx, useDialogFocus } from '../../components/ui';
 import { levelLabel } from '../../../shared/levels';
 import { hasTournaments } from '../../../shared/basics';
 
@@ -111,8 +111,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
     k === 'student' ? <User className="w-4 h-4" /> : k === 'coach' ? <UserCog className="w-4 h-4" /> : k === 'action' ? <Zap className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[10vh]" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-      <div className="absolute inset-0 bg-overlay" onClick={onClose} />
+    <Overlay onClose={onClose} label="Search" className="items-start justify-center p-4 pt-[10vh]">
       <div ref={boxRef} tabIndex={-1} className="relative w-full max-w-xl bg-surface border border-border rounded-xl shadow-lg overflow-hidden outline-none">
         <div className="flex items-center gap-2 px-4 border-b border-border">
           <Search className="w-4 h-4 text-fg-muted" />
@@ -160,6 +159,6 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
           ))}
         </ul>
       </div>
-    </div>
+    </Overlay>
   );
 };
