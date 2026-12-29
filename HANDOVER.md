@@ -47,8 +47,7 @@ me the prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-29: both GitHub copies and the live site were at `80bb939` when this was written. Local `main` is ahead with the Edit fix (`c90869a`), its
-test (`e205315`) and documents: **not pushed**, the automatic check refused the push. Task F says how to see whether it is live by now.
+State on 2026-12-29: `main` = `398bce0` on both GitHub copies and on the live site. A later commit changes only this file and is not pushed yet.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -61,7 +60,7 @@ test (`e205315`) and documents: **not pushed**, the automatic check refused the 
 | 7 | Live test of My coaching and the family app (tasks A and B): all passed, three wrong texts found | | done |
 | 8 | Those three texts fixed, with a test; migration `20261231255000_account_delete_message.sql` (a message only) | `80bb939` | live |
 | 9 | Finish class on a scheduled class tested on the live site as Admin + Coach (task E) | | done |
-| 10 | Bug found by it and fixed: **Edit** of a waiting class opened blank (absent student ticked again, homework, note and syllabus empty), and Submit saved that over the real one. It now opens with what was submitted; when that cannot be loaded, Submit is blocked. No migration | `c90869a`, `e205315` | **not pushed, not live** |
+| 10 | Bug found by it and fixed: **Edit** of a waiting class opened blank (absent student ticked again, homework, note and syllabus empty), and Submit saved that over the real one. It now opens with what was submitted; when that cannot be loaded, Submit is blocked. No migration | `c90869a`, `e205315` | live |
 
 **Tests of the last version (2026-12-29):** type check, build, 77 security checks, 427 unit tests, 526 database tests: all pass. One database test
 file (`timeprefs`) crashed inside Node itself while the parts ran side by side; alone it passes 5 of 5. The scheduler tests were not run, because no
@@ -87,7 +86,7 @@ scheduler file changed.
 - The class was one row put straight into `class_sessions`, shaped as publishing writes it, because **no month is published** on the live site.
   Publishing itself was not tested there.
 
-**Not tested yet:** the fixed Edit on the live site (task F); My coaching as Super Admin + Coach on the live site; Publish on the live site; the one-time
+**Not tested yet:** clicking through the fixed Edit on the live site itself (the same code passed in the local app on the same database); My coaching as Super Admin + Coach on the live site; Publish on the live site; the one-time
 code by e-mail (it needs a real mailbox); real phones; phone notifications.
 
 ---
@@ -103,8 +102,9 @@ Mark each task `[x]` with the date and one line of result.
 
 - [x] **E. Finish class on a scheduled class.** 2026-12-29: works on the live site as Admin + Coach; one bug found (Edit opened blank) and fixed. Super Admin
   + Coach passed in the in-memory database only (section 3). All undone.
-- [ ] **F. Release the Edit fix.** First look whether `c90869a` is already in both remotes (section 5, step 3). If not: push. No migration, and the tests are
-  done. Then the live check of section 5, step 4, and, if it can be done simply, one Edit of a waiting `zz_test_` class: the unticked student stays unticked.
+- [x] **F. Release the Edit fix.** 2026-12-29: pushed to both, live; the live page files are identical to the tested build, `/api/health` 200.
+
+Nothing is open. If Bathri has no new wish, say so and remind them of the list below.
 
 New wishes of Bathri go here as the next tasks.
 
@@ -159,7 +159,7 @@ environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCH
 
 ## 6. Text for the Multi-Branch project
 
-Give it only after task F is done (the newest commits must be on GitHub). Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
+Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
 Sync from Clevermate. Its main is now e205315 (repository fenricbathri-sketch/ALL_IN_ONE).
@@ -203,4 +203,4 @@ account is refused by design, because official records stay; only a Force delete
 |---|---|---|
 | 1 | 2026-12-28 | Family app merged and live, "No access" flash fixed, My coaching built and live, all tested off the live data |
 | 2 | 2026-12-28 | My coaching and the family app tested on the live site, three wrong texts fixed and live (`80bb939`) |
-| 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed (`c90869a`), waiting for its push |
+| 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
