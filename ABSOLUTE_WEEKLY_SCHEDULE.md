@@ -68,7 +68,7 @@ If two files do not agree: Bathri's own words win, then this file, then the 17 f
 **Each step is done when:** migration (new file, next free number), checks on the server and in the database, page with loading / empty / error states, audit row, Undo where something changes, a security test (a coach is refused), docs, all suites green, the live-update table (section 4) checked with two open windows, golden snapshot identical, a look in a real browser with made-up data (1440, 768 and 390 wide, light and dark).
 **Skills:** L1 `egm-draft` (read its `SKILL.md`, see the table in task K), `design:accessibility-review` for the sample page; `advisor` before L2 and at the end of each step; `security-review` for L2 and L4; `code-review` before each release.
 
-- [ ] **L0. Work on a branch** `absolute-week`, made after the release of task J. Then `main` stays equal to the live site and a small fix can go live any time. Task L comes back to `main` only for a release.
+- [x] **L0. Work on a branch** (2026-12-29: `absolute-week` made from `5e3fd2c`, after the release of task J.) The task was: `absolute-week`, made after the release of task J. Then `main` stays equal to the live site and a small fix can go live any time. Task L comes back to `main` only for a release.
 - [ ] **L1. Design.** (a) Finish the tables and functions in the 17 file: weekly class, weekly time with its weeks and from / to date, stored choices, from which state a month was written; settle 5.8, points 1 to 3, first. Code name `weekly_plan`, never "absolute". (b) Make **one sample page** (`docs/absolute_schedule_sample.html`, made-up data) of the heatmap drawer that can be clicked: filter by type, slots of 60, 90 and 120 minutes, numbers of cell / day / week / month, 49 / 50, details below, phone width.
   Show it to Bathri and ask only: "Is the look right?" Go on with L2's tables while waiting.
 - [ ] **L2. The week, only to look at.** Tables; the search "fixed weekly times only" for the whole academy; the drawer with heatmap, filters, numbers, coverage and the details (without changing); the five 60-minute places of the engine. Then tell Bathri two numbers from the demo data: how many students get a complete fixed week, how many need a half time. Ask for a yes, then release.
@@ -97,3 +97,5 @@ Claude cannot change its own model or effort: Bathri sets them before the prompt
 ## 7. Findings while building
 
 (date, step, what was found; newest at the bottom)
+
+- **2026-12-29, L1 (a):** tables, keys, routes, row rules and 5.8 points 1 to 3 are in the 17 file, sections 8 to 12. `egm-draft` was read and followed, but without its approval question after each section: Bathri decided these points already (plan 7.1, 7.3).

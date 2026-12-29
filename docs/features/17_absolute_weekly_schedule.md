@@ -109,3 +109,80 @@ From texts A and B, the answers and the words above. Tick a point only when it i
 - [ ] A coach and a family cannot read or change what is not theirs (security test)
 - [ ] Phone 390 wide, tablet 768, light and dark, keyboard, screen reader names for each cell
 - [ ] Empty academy, loading, error; an academy with 200 students stays quick
+
+## 8. The tables (step L1, 2026-12-29)
+
+Code name `weekly_plan`, because "absolute" already means the saved month of the engine. All tables are in `public`, row security on, **no policy and no grant for signed-in users**: only the server and database functions reach them. Weekday numbers are those of `availability`: 0 = Monday … 6 = Sunday.
+
+**How to read it:** a *weekly class* is the thing itself and never changes its number. Its *terms* say when and with whom it runs, from which day to which day. A *weekly time* is one student's place in it. So a change never overwrites the past; it ends one row and starts another.
+
+| Table | One row is | Columns that matter |
+|---|---|---|
+| `weekly_classes` | a class that repeats | `id`, `batch_type`, `kind` (`regular`, `tournament`), `batch_id` (People → Batches, may be empty), `source` (`proposal`, `excel`, `person`, `app`), `revision` |
+| `weekly_class_terms` | how it runs in a period | `class_id`, `weekday`, `start_time`, `minutes` (30 to 180), `coach_id` (empty = "Coach needed"; always empty for a tournament), `level_from`, `level_to`, `valid_from`, `valid_to` (last day, empty = no end) |
+| `weekly_times` | one student's place | `class_id`, `student_id`, `weeks` (1 to 15: 1st = 1, 2nd = 2, 3rd = 4, 4th = 8, added up), `valid_from`, `valid_to`, `ended_as` (`off`, `paused`, `moved`, `left`, `deleted`), `previous_id` |
+| `weekly_choices` | a decision the maker took once | `class_id`, `class_date`, `what` (`tournament_coach`, `other_date`), `coach_id`, `new_date`, `new_start`, `reason`, `withdrawn_at` |
+| `weekly_months` | a month that was written | `month`, `plan_revision`, `written_at`, `state` (`ok`, `failed`), `message`, `report` |
+| `weekly_proposals` | one search for the whole academy | `made_at`, `input_hash`, `plan` (classes and students), `summary` (the numbers), `accepted_at` |
+| `weekly_plan_state` | one row only | `mode` (`proposal`, `on`), `on_from`, `revision` |
+
+**Rules the database keeps itself**
+- One open term for each class, one open place for each student in a class (unique indexes on rows without an end). Terms of one class never overlap (checked in the function that writes them; the row of the class is locked first).
+- The weeks of one student are never more than the monthly number, `app_private.monthly_count` (rule 3). Seats are counted **for each of the 4 weeks**, never by adding weights.
+- `revision` of the class and of the plan go up with every change. A change carries the revision it was based on; when it is older: "The week has changed, look again" (409), nothing is saved.
+- Every writing function writes the audit row in the same transaction and moves the `schedule` counter.
+
+**Why terms and not a new class for every change.** The key of a date is `wk:<class id>:<date>`. When only the coach or the start changes, the key stays, so leave notices, absences and one-time changes for that date stay attached. When the weekday changes, the dates are others, so the keys are others by themselves.
+
+**ON / OFF.** OFF ends the student's row (`ended_as = off`); the seat is free from that day. The list still shows it, switched off. ON makes a **new** row when the place is free (`previous_id` points back). Delete marks it `deleted`, and it leaves the list. A break ends it as `paused`. So there is no second state to keep right beside the dates.
+
+**Marks are worked out, not stored.** "Needs a new time" and "Coach needed" come from today's data each time the plan is read (level, type, availability, coach's state and hours). A stored mark could be wrong after a change nobody thought of.
+
+## 9. Section 5.8 of the plan file, points 1 to 3: settled
+
+1. **One writer for each date.** "Every week from now on" writes only the weekly tables. "Only this date" writes only a one-time change, as today. Dates are written by the maker alone. The preview before saving is a trial run of the maker with the change put in, so what the Admin reads is what will be written. Undo writes the weekly tables back (new rows, from today on) and the maker runs again.
+   A one-time change that empties a class for one date means "nobody comes on this date", not "delete this key": a student who joins the class later gets that date again. This has a test of its own.
+2. **Visible and frozen.** Visible: the month has a row in `weekly_months` with `ok`; everything that asks "is it published?" keeps its answer, because the month's state stays `locked`. Frozen: one function, `app_private.class_date_frozen(session)`: the date is before today, or the class has started, or attendance was given or waits. `publish_class_sessions` leaves frozen rows alone when the maker calls it. An Admin's correction of a past class keeps its own way with a reason (Q135).
+3. **Choices are stored** in `weekly_choices`. A class on another date has the key `wk:<class id>:<first date>:r`, so it names the date it stands for, and both count once. When the holiday is taken back: the choice is withdrawn if its new date is still ahead; if that class was already held, the first date does not come back.
+   A month = weekly tables + choices + one-time changes + calendar (holidays, leave, breaks). It can be thrown away and made again with the same result; that is a test.
+
+## 10. How the parts talk to each other
+
+```
+ Settings, students, coaches ──► search (engine) ──► weekly_proposals ──► drawer (L2, only to look at)
+                                                          │ accepted (L6)
+                                                          ▼
+ Admin's change ──► check + trial run ──► weekly_classes / terms / times ──► maker (engine) ──► saved month
+                                                          │                      │                 │
+                                                     audit, counter        weekly_choices     publishMonth ──► class_sessions
+                                                                                 │                             (coaches, families)
+                                                                       problems ──► Action Center
+```
+
+- **The engine reads** the week through one view, `scheduler.weekly_plan` (only to read), like its other settings.
+- **The search** is a job of the engine (`/api/weekly-plan/search`, the same queue as a Build). It saves nothing in the engine; the server stores the answer as a proposal.
+- **The numbers** (cell, day, row, week, month, 49 / 50) are worked out by one file, `web/shared/weeklyPlan.ts`, used by the page and by the tests. The engine returns only classes and students.
+- **A proposal that is no longer up to date** (another student, level, quota, coach, setting: `input_hash`) is shown with that sentence, and is searched again by itself when an Admin opens the drawer.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/weekly-plan` | Admin, Super Admin | the week (or the proposal), the settings it needs, who is not covered. No contact data |
+| `POST /api/weekly-plan/search` | Admin, Super Admin | search again |
+| `POST /api/weekly-plan/preview`, `/apply` (L4) | Admin, Super Admin | the check with the list of dates; save; Undo as every change set |
+| coaches, families | | no route to the plan. They see their own classes as today |
+
+## 11. The rows of the heatmap, exactly
+
+1. Start times of every weekday in use = `opens + n × step` as long as a class of the academy's length still fits before `closes`; plus the tournament starts of Sunday. The rows are all of them together, sorted.
+2. "Row size" chosen by the person: rows every 30, 60, 90 or 120 minutes, counted from the opening time of each block (morning, evening).
+3. A class belongs to the last row that starts at or before its own start, when that row reaches so far. Otherwise it gets a row of its own with the mark "outside opening hours".
+4. A class longer than its row shows a thin tail in the next rows. The tail is no number and is not counted.
+5. A cell is *closed* (hatched) when no window of that weekday covers the row, *empty* when it is open without a class.
+6. Month number of a class = how many of the four weeks at least one of its students comes. A tournament counts the same way.
+7. **Covered:** the weeks of a student's places, without those marked "needs a new time" or "Coach needed", add up exactly to the monthly number. Students on a break are left out of both numbers. A student with more than the number is not covered either ("14 of 12").
+
+## 12. What is left open by this design, on purpose
+
+- Halves are stored and shown from the first day. Whether an Admin can choose them in L4 or later depends on the count of L2 (plan 5.8, point 6).
+- OFF for a whole batch: later (answer 6). The tables need no change for it.
+- The old Build stays as it is until L6 and reads none of these tables.
