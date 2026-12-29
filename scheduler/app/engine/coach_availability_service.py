@@ -448,7 +448,8 @@ def calculate_coach_availability_records(
                             if slot_label not in available_slots:
                                 available_slots.append(slot_label)
 
-                        current_start += duration  # Class blocks that do not overlap
+                        # after a free one the next class; after a taken one look again soon, or a free time behind it is missed
+                        current_start += min(60, duration) if overlaps else duration
 
                 if len(available_slots) > 0:
                     status = "Available"

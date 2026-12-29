@@ -96,12 +96,21 @@ def test_a_long_tournament_overlaps_every_class_inside_it(minutes):
     assert len(_overlaps(cfg, starts, {"duration_minutes": minutes + 60})) == 2
 
 
-def test_free_hours_follow_each_other_by_one_class(minutes, monkeypatch):
+def _free_starts(monkeypatch, classes):
     from app.engine import effective_schedule_service as ess
-    monkeypatch.setattr(ess, "get_effective_schedule", lambda month: {"scheduled_classes": []})
+    monkeypatch.setattr(ess, "get_effective_schedule", lambda month: {"scheduled_classes": classes})
     monkeypatch.setattr(cas, "get_unified_coaches_dict", lambda: {"COACH A": {
         "coach_name": "COACH A", "levels": [], "availability": {"Tuesday": [("16:00", "20:00")]}, "daily_limits": {"Tuesday": 4}}})
     monkeypatch.setattr(cas, "get_academy_operating_windows", lambda day: [(960, 1200)])
     slots = cas.calculate_coach_availability_records(month="2027-01", filter_date="2027-01-05")[0]["available_slots"]
-    starts = [cas.parse_time_window_to_minutes(s)[0] for s in slots]
-    assert starts == list(range(960, 1200 - minutes + 1, minutes))
+    return [cas.parse_time_window_to_minutes(s)[0] for s in slots]
+
+
+def test_free_hours_follow_each_other_by_one_class(minutes, monkeypatch):
+    assert _free_starts(monkeypatch, []) == list(range(960, 1200 - minutes + 1, minutes))
+
+
+def test_a_free_time_behind_a_class_is_found(minutes, monkeypatch):
+    """A class from 4:30 PM: the search looks again every hour until it is over, not every class length."""
+    taught = [{"class_id": "C1", "coach_name": "COACH A", "date": "2027-01-05", "time_slot": "04:30 PM"}]
+    assert _free_starts(monkeypatch, taught) == {60: [1080, 1140], 90: [1080], 120: []}[minutes]

@@ -34,6 +34,9 @@ const weekClass = async (coachId: string | null, students: string[], kind = 'reg
   return c as string;
 };
 
+const chooseCoach = (c: string, who: string) =>
+  one(`insert into public.weekly_choices (class_id, class_date, what, coach_id, made_by) values ($1, '2027-01-03', 'tournament_coach', $2, 'person') returning id`, [c, who]);
+
 before(async () => {
   t = await createTestDb();
   owner = await t.createAccount({ role: 'super_admin' });
@@ -145,6 +148,7 @@ test('the tables refuse what the design forbids', async () => {
 
 test('coaching taken away, the account stays: the class of the week says "Coach needed"', async () => {
   const c = await weekClass(both, [a]);
+  const choice = await chooseCoach(c, both);
   const p = await start(false, 'names-both');
   await finish(p.id, 'ok', { version: 1, classes: [{ key: 'c1', coach_id: both, students: [] }], short: [] });
   await t.db.query(`select set_config('clevermate.purge', 'on', false)`);
@@ -152,6 +156,7 @@ test('coaching taken away, the account stays: the class of the week says "Coach 
   await t.db.query(`select set_config('clevermate.purge', 'off', false)`);
   assert.equal(await one(`select count(*)::int from public.profiles where id = $1`, [both]), 1);
   assert.deepEqual(await t.service(`select coach_id from public.weekly_class_terms where class_id = $1`, [c]), [{ coach_id: null }]);
+  assert.equal(await one(`select coach_id from public.weekly_choices where id = $1`, [choice]), null);
   assert.equal(await one(`select count(*)::int from public.weekly_times where class_id = $1`, [c]), 1, 'the students stay');
   assert.equal(await one(`select count(*)::int from public.weekly_proposals where id = $1`, [p.id]), 0, 'a proposal that names them goes');
 });
@@ -159,8 +164,10 @@ test('coaching taken away, the account stays: the class of the week says "Coach 
 test('Force delete of a coach and of a student', async () => {
   const gone = await t.createAccount({ role: 'coach' });
   const c = await weekClass(gone, [a, b]);
+  const choice = await chooseCoach(c, gone);
   assert.equal((await one(`select public.account_force_delete($1, $2, $3)`, [owner, PIN, gone])).ok, true);
   assert.deepEqual(await t.service(`select coach_id from public.weekly_class_terms where class_id = $1`, [c]), [{ coach_id: null }]);
+  assert.equal(await one(`select coach_id from public.weekly_choices where id = $1`, [choice]), null);
   const withA = await start(false, 'names-a');
   await finish(withA.id, 'ok', { version: 1, classes: [], short: [{ student_id: a, reason: 'no_time' }] });
   const withB = await start(false, 'names-b');
