@@ -3,46 +3,54 @@
 **Cycle 12 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Bathri said yes on 2026-12-29: "all 18 accepted , and Build B also". Task K is done. **Open, in this order: task J** (monthly quota per batch type: all tests done 2026-12-29; **next is J7, the release: Bathri was asked for a yes, no answer yet**), **then task L** (build the Absolute Weekly Schedule). No release of either has a yes yet.
+**Where we are now.** Two tasks are open, in this order:
+1. **Task J, the release (start at J7).** Built and fully tested. **Bathri said yes to the release on 2026-12-29** (asked: update the live database and push to both GitHub copies; answer: "yes do that"). They cleared the chat at that moment, so nothing was released yet. Do not ask again.
+2. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). Start at L0. Design: `docs/features/17_absolute_weekly_schedule.md`.
 
-**Warning: until Bathri says yes to the release of task J (J7), do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
-release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
+**Warning:** local `main` holds task J. A push of `main` or `npm run db:migrate` releases it. Do that only in the order of J7, not by the way. Later the same holds for unfinished parts of task L: see L0.
 
 ---
 
-## 1. The prompt for a new session (always the same)
+## 1. The prompt for a new session
+
+It fits every session. Only its point 3, "MY YES", changes: each session brings it up to date before it stops (section 7, point 8).
 
 ```
 Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 1. READ. Read HANDOVER.md completely, then CLAUDE.md, then every file that the open task in HANDOVER.md
    tells you to read. I delete the old chats, so HANDOVER.md is your only memory. If this prompt and
-   HANDOVER.md do not agree, HANDOVER.md is right.
+   HANDOVER.md do not agree about the work, HANDOVER.md is right.
 
 2. PREPARE THE NEXT CYCLE. Right after reading, before any other work: raise the cycle number in
-   HANDOVER.md, add a line to its log with the step you start at, and commit it. Then the file is right
-   even if I delete this chat in the middle.
+   HANDOVER.md, add a line to its log with the step you start at, and commit it.
 
-3. WORK. Do the first open task in section 4 yourself. Start at its first step without a tick, follow the
-   steps in order, exactly as written, and leave none out. Follow the rules in section 2. Use the skills
-   and helper agents that the task names, each at the step that names it; I allow them. What I have
-   already decided is written in the files: do not ask me the same things again.
+3. MY YES for this session:
+   - Yes: release task J as step J7 of HANDOVER.md says (dry run first, then update the live database,
+     then push main to both GitHub copies, which updates the live site), and test it live (J8).
+     If the dry run shows anything that J7 does not expect, stop and ask me.
+   - Yes: build task L (Absolute Weekly Schedule with the heatmap drawer), from L0 on, on this computer.
+   - Not yet: putting any part of task L live, and turning it on for a real month. Ask me first.
 
-4. LIMITS. Do not start a task marked ON HOLD. For a task marked THINKING ONLY build nothing: no code, no
-   database, no settings, no live data, no push, until I say yes in this chat.
+4. WORK. Do the open tasks of section 4 in their order, each step exactly as written, and leave none out.
+   Follow the rules in section 2. Use the skills, the advisor and the helper agents that a step names;
+   I allow them. What I have already decided is in the files: do not ask me the same things again.
 
-5. TEST. If a task does change the app, test everything yourself in a real browser through the Playwright
-   MCP. Do not give me test steps. Ask me only for things that only I can do or decide.
+5. LIMITS. Do not start a task marked ON HOLD. For a task marked THINKING ONLY build nothing.
 
-6. SAVE AFTER EVERY STEP. Write what you found into the file the task names, tick the step in HANDOVER.md,
-   and commit. Never keep a finding only in the chat.
+6. TEST everything yourself, also in a real browser through the Playwright MCP, with made-up data first.
+   Do not give me test steps. Ask me only for things that only I can do or decide.
 
-7. STOP IN TIME. Before the chat gets too long, and at once when I write "stop": start nothing new, save
-   the half-finished step too, and update HANDOVER.md as its section 7 says: what is done, exactly where
-   you stopped, what comes next. Commit it. The next session must be able to go on from that file alone.
+7. SAVE AFTER EVERY STEP. Write what you did and found into the file the task names, tick the step in
+   HANDOVER.md, and commit. Never keep a finding only in the chat.
 
-8. AT THE END tell me in simple words: what is done, what you found, what is left, what you need from me.
-   Then give me the prompt for the next session: section 1 of HANDOVER.md, in one block that I can copy.
+8. STOP IN TIME. Before the chat gets too long, and at once when I write "stop": start nothing new, never
+   leave a release half done, save the half-finished step, and update HANDOVER.md as its section 7 says,
+   with the prompt for the next cycle. Commit it.
+
+9. AT THE END tell me in simple words: what is done, what you found, what is left, what you need from me,
+   and which model and effort the next step needs. Then give me the prompt of section 1 of HANDOVER.md
+   in one block that I can copy.
 ```
 
 ---
@@ -199,7 +207,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 
 ### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student. OPEN, first
 
-**Go on at J7** (needs a yes from Bathri). Bathri allowed it on 2026-12-29 (it is the base of task L). The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
+**Go on at J7** (the yes is given). Bathri allowed it on 2026-12-29 (it is the base of task L). The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
 
 **What Bathri asked for** ("batch" is read as **batch type**: Individual, Squad, Group and own ones)
 1. Settings: a switch. ON = one monthly quota for the whole academy. OFF = every batch type has its own monthly quota.
@@ -230,7 +238,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
      (Monthly classes, clear the number, then switch OFF). Use the stand-in (section 5).
 - [x] **J6 Small decision.** 2026-12-29: left as it is, noted in `docs/DECISIONS.md`. The task was: The engine's `reschedule_student_ids` option ignores the fixed number (`scheduler/app/engine/scheduler.py`, `kind == "reschedule"`). It was so before, and no page
   of the app sends it. Fix it only if it is simple and golden stays identical; otherwise leave it and note it in `docs/DECISIONS.md`.
-- [ ] **J7 Release. Ask Bathri for a yes first**, unless the prompt of the new session already says it. Order: `git fetch` checks of section 5 point 2 → `npm run db:migrate:dry` and read the report
+- [ ] **J7 Release. Bathri said yes on 2026-12-29.** Both copies were looked at that day: nobody else had pushed (`2e353dd`). If the dry run shows anything else than expected here, stop and ask. Order: `git fetch` checks of section 5 point 2 → `npm run db:migrate:dry` and read the report
   (expected: one new column, no student or batch type row changed) → `npm run db:migrate` → push `main` to both copies → `npm run engine:live`. The migration may go before the code: the old
   engine and the old pages work with it. Web and engine are in one commit, so the "push only the scheduler commit" step of section 5 is not needed here.
 - [ ] **J8 Live test after the release** with `zz_test_` records, then remove them: switch OFF, three different numbers, one student with an own number, tournaments off for one type, a
@@ -243,15 +251,31 @@ stays when the type changes, Attendance shows the same numbers. A second reviewe
 
 ### Task L (Bathri, 2026-12-29): build the Absolute Weekly Schedule. After task J
 
-**Read first, completely:** `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; the rules are 5.2 and 5.8, the accepted defaults 7.3, the order section 8. Everything stays behind a switch; the old way works until Bathri turns it on.
-**Skills:** `egm-draft` for L1 and `egm-lite` for small corrections (read their `SKILL.md`, see the table in task K). Each step: migration, server checks, page, audit row, security test (a coach is refused), docs, a test in a real browser with made-up data.
+**Read first, completely:** `docs/features/17_absolute_weekly_schedule.md` (what to build, with Bathri's own words and a checklist) and `docs/PLAN_absolute_weekly_schedule_2026-12-29.md` (rules 5.2 and 5.8, answers 7.1, accepted defaults 7.3, order 8, both design texts in the appendix).
+**Each step is done when:** migration (new file, next free number), checks on the server and in the database, page with loading / empty / error states, audit row, Undo where something changes, a security test (a coach is refused), docs, all suites green, golden snapshot identical, a look in a real browser with made-up data (1440, 768 and 390 wide, light and dark).
+**Skills:** L1 `egm-draft` (read its `SKILL.md`, see the table in task K), `design:accessibility-review` for the sample page; `advisor` before L2 and at the end of each step; `security-review` for L2 and L4; `code-review` before each release.
 
-- [ ] **L1. Design of the tables** (`docs/features/16_absolute_weekly_schedule.md`): weekly class, weekly time with ticks and from / to date, stored choices, the state a month was written from. Settle 5.8, points 1 to 3, before the first table. Code name `weekly_plan`, not "absolute".
-- [ ] **L2. The week, only to look at** (section 8, step 1): tables, the search "fixed weekly times only" for the whole academy, the page with grid, filters, totals and "49 / 50". Then tell Bathri the two numbers: how many real students get a complete fixed week, how many need a half time. Ask before the release.
-- [ ] **L3. The maker as a trial run** (step 2): four checks (5.8, point 4), merging, splitting and trimming off, compared with the old way, nothing saved.
-- [ ] **L4. The switch "Absolute schedule"** (step 3): Add class, Action Center, Change, Move student, Reschedule of students; the Day Planner first moves onto change sets; every lasting change writes the week; what hangs on Build gets its new place; halves when L2 shows somebody needs them.
-- [ ] **L5. The four attendance numbers** (step 4).
-- [ ] **L6. Turn it on for a real month:** only with a yes from Bathri. Removing old parts (step 5): only after two good months, with a yes of its own.
+- [ ] **L0. Work on a branch** `absolute-week`, made after the release of task J. Then `main` stays equal to the live site and a small fix can go live any time. Task L comes back to `main` only for a release.
+- [ ] **L1. Design.** (a) Finish the tables and functions in the 17 file: weekly class, weekly time with its weeks and from / to date, stored choices, from which state a month was written; settle 5.8, points 1 to 3, first. Code name `weekly_plan`, never "absolute". (b) Make **one sample page** (`docs/absolute_schedule_sample.html`, made-up data) of the heatmap drawer that can be clicked: filter by type, slots of 60, 90 and 120 minutes, numbers of cell / day / week / month, 49 / 50, details below, phone width.
+  Show it to Bathri and ask only: "Is the look right?" Go on with L2's tables while waiting.
+- [ ] **L2. The week, only to look at.** Tables; the search "fixed weekly times only" for the whole academy; the drawer with heatmap, filters, numbers, coverage and the details (without changing); the five 60-minute places of the engine. Then tell Bathri two numbers from the demo data: how many students get a complete fixed week, how many need a half time. Ask for a yes, then release.
+- [ ] **L3. The maker as a trial run:** the four checks (5.8, point 4), merging / splitting / trimming off, every case of 5.3 as a test, compared with the old way, nothing saved.
+- [ ] **L4. Changing it.** The changes below the heatmap (17 file, section 5); the switch "Absolute schedule" in Add class, Action Center, Change, Move student and Reschedule of students; the Day Planner first moves onto change sets; everything of 5.8, point 5 writes the week; what hangs on Build gets its new place; halves when L2 shows somebody needs them. This is the biggest step: cut it into L4a, L4b … here before starting.
+- [ ] **L5. The four attendance numbers** (rule 14).
+- [ ] **L6. Turn it on for a real month:** only with a yes from Bathri. Removing old parts (section 8, step 5) only after two good months, with a yes of its own.
+
+**Which model and effort** (Claude's recommendation, not measured; Bathri chooses with `/model` and `/effort`):
+
+| Step | Model | Effort | Size |
+|---|---|---|---|
+| J7, J8, J9 release and live test | Opus 5.6 | medium | small |
+| L0, L1 design and sample page | Opus 5.6 | high | medium |
+| L2 tables, search, heatmap | Opus 5.6 | high | large |
+| L3 the maker | Opus 5.6 | xhigh | large |
+| L4 changing and the switch | Opus 5.6 | high | very large, several sessions |
+| L5 attendance numbers | Opus 5.6 | medium | medium |
+| L6 turning it on | Opus 5.6 | high | small |
+| Small corrections, texts, running tests again | Sonnet 5.6 | medium | small |
 
 Mark each task `[x]` with the date and one line of result.
 
@@ -409,7 +433,7 @@ Run all tests. Ask me before you change the live database or push to main.
 5. Keep it short: when section 3 has more than about 15 rows, move the oldest to `docs/PROGRESS.md`; the same for test notes older than two cycles.
 6. Leftover `zz_test_` records on the live site: list them here, or write "none".
 7. Commit this file by name, but do not push it: a commit that changes only documents waits for the next release, because every push to the official copy restarts the live site, and a push of `main` now would also release task J (warning at the top).
-8. Give Bathri the prompt from section 1, exactly as it is there. Change it only when it no longer fits, and then in section 1 first.
+8. **Make the prompt of section 1 ready for the next cycle:** only its point 3, "MY YES", changes. Take out what is done, put in what Bathri allowed in this chat (only what they really wrote), and what still needs a yes. Then give Bathri the prompt exactly as it stands there, with the model and effort for the next step (table in task L).
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the student CMI1009 (`zz_test_One`, in Students → Deleted). The database keeps both because
 attendance records belong to them: four, all reversed, they count for nothing. Only a Force delete removes them. Also the account's seven class logs `zz_test_Class A`, `B`, `C` of 2026-12-28 and `zz_test_Scheduled 1` to `4` of
@@ -430,4 +454,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked and all ten answered, saved in the plan file (7.1); next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
 | 10 | 2026-12-29 | Task K, thinking only: K1 (what depends on publishing), K2 (the rest read, except a short list) and K3 (measured on made-up data) done and saved in the plan file. Stopped by Bathri before K4; next is K2b. The prompt in section 1 is new. No code changed, nothing pushed |
 | 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
-| 12 | 2026-12-29 | Task K, thinking only: started at step K11; Bathri accepted the 18 defaults and said yes to building; task L written, task J tested to the end (J5, J6 done), waiting for the yes to its release (J7). The left-out scope review done, plan file corrected (no "write it anyway", halves before the switch, step 1 only to look at), opinion given again with two separate questions A and B. No code changed, nothing pushed |
+| 12 | 2026-12-29 | Task K finished: last scope review, Bathri accepted the 18 defaults and said yes to building. Task J tested to the end (J5, J6): six outdated tests and one text corrected. Yes to its release given, **not released** because the chat was cleared. Heatmap drawer asked for and designed (`docs/features/17_absolute_weekly_schedule.md`), task L written, new prompt in section 1. Nothing pushed |

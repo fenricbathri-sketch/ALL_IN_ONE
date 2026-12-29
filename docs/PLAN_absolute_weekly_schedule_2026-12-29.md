@@ -2,7 +2,7 @@
 
 > **BUILDING ALLOWED by Bathri, 2026-12-29 (cycle 12):** "all 18 accepted , and Build B also". Task J goes first, then section 8 step by step (Task L in `HANDOVER.md`). Nothing of it is built yet. The opinion was given in cycle 11; Bathri accepted the 18 defaults (7.3). No code, setting, database or live record was changed, and no test of the app was run.
 > Read first: the words (start of section 3, and 5.1), the opinion (section 2), the rules (5.2) with the example month (5.3), the open questions (7.3), Bathri's own questions (12). Sections 3, 6 and 9 are the evidence.
-> The steps are in `HANDOVER.md`, section 4.
+> The steps are in `HANDOVER.md`, section 4. How it must look (heatmap drawer): `docs/features/17_absolute_weekly_schedule.md`.
 > **Bathri, 2026-12-29:** they are only developing the idea for now; it does not go straight into the Clevermate site. No month is published yet. They answered my ten doubts the same day: **section 7.1, final, do not ask them again.**
 
 Marks used here:
