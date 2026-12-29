@@ -420,6 +420,14 @@ The first three already think in weekly classes. With a stored week they can poi
 - **"Most classes a week" of a coach** (`docs/features/07`, H9 upgrade 9) is counted by the real calendar week. With ticks by the weekday a real week can be fuller than one week of the plan looks: see section 5, point 4.
 - `docs/OPEN_QUESTIONS.md` Q40 is about where the engine runs (hosting). Nothing to do with the week.
 
+**9. Two more facts found while preparing K6 (cycle 11).**
+- **A month with five Sundays takes a regular class away, often in the middle of the month.** All five tournaments stay, and one regular class more than usual is taken out of the week that has the most classes, the latest one first (`_fit_recurring_to_quota`, `engine/scheduler.py:320`; `trim_evenly`, `engine/tournaments.py:502`). So quota 12 becomes
+  5 + 7 and one fixed weekday has a hole. This is one more reason why the weeks of a month do not look alike.
+- **The word "batch" has two meanings, and one of them is followed by nobody.** People → Batches keeps a batch with name, ID, level, type, a fixed trainer, its days and times as free text (`weekly_slots`, e.g. "Mon 08:00 PM") and its students, one batch per student (`models/batch.py:13` to `:26`, `web/src/pages/BatchesPage.tsx:198`). The engine reads neither the
+  trainer nor the days when it makes a month (`master_batches`: "accepted for compatibility only", `engine/dynamic_scheduler.py:776`). The classes are made from the students alone. Vacant batches calls something else a batch: weekday + start + coach (point 4).
+  Text B wants the batch name and ID on each block, so the two must be brought together: section 7.3.
+- The first day of the week is a setting of the academy (`week_starts_on`, the standard is Monday; `engine/weeks.py`). Text B wants Sunday to Saturday: the new page follows the setting, and Bathri can set it to Sunday.
+
 ### 9.3 What the advisor said (step K4, cycle 11), and what I do with it
 
 | # | Advice | Followed? |
