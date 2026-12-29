@@ -274,6 +274,14 @@ export async function createUser(actor: Actor, body: any): Promise<ApiResponse> 
   );
 }
 
+/** Switches coaching on / off. A switch that was not saved is never reported as done: they would keep (or miss) the coach's pages. */
+async function setCoaching(id: string, status: 'active' | 'inactive') {
+  const { error } = await getAdmin().from('coach_profiles').update({ coach_status: status }).eq('user_id', id);
+  if (!error) return;
+  console.error('[coach] could not switch coaching:', error.code, error.message);
+  throw new HttpError(500, `The Coach part of the account could not be switched ${status === 'active' ? 'on' : 'off'}. Change the role again to finish.`, 'partial_save');
+}
+
 async function updateUser(actor: Actor, id: string, body: any): Promise<ApiResponse> {
   const target = await loadTarget(id);
   const wasCoaching = await coachActive(id);
@@ -377,10 +385,10 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
         const { error: cErr } = await admin.from('coach_profiles').insert({ user_id: id, coach_status: 'active', created_by: actor.id });
         if (cErr && !/duplicate|unique/i.test(cErr.message)) throw new HttpError(400, 'Could not add the Coach role.');
       } else if (existing.coach_status !== 'active') {
-        await admin.from('coach_profiles').update({ coach_status: 'active' }).eq('user_id', id);
+        await setCoaching(id, 'active');
       }
     } else if (existing?.coach_status === 'active') {
-      await admin.from('coach_profiles').update({ coach_status: 'inactive' }).eq('user_id', id);
+      await setCoaching(id, 'inactive');
     }
     const toCombo = comboOf(finalRole, wantCoach || finalRole === 'coach');
     const stoppedCoaching = existing?.coach_status === 'active' && !(wantCoach || finalRole === 'coach');

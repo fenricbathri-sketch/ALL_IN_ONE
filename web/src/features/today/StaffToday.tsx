@@ -247,9 +247,10 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
       ) : (
         <div className="flex flex-col gap-4">
           {/* ── KPI row ── */}
-          <KpiRow>
+          <KpiRow className={canApprove || isCoach ? undefined : 'xl:grid-cols-4'}>
             <StatTile label="Classes today" value={d.classes.length} icon={<CalendarClock className="w-3.5 h-3.5" />} hint={`${doneToday} done · ${d.classes.length - doneToday} to go`} to="/schedule/day" />
-            <StatTile label={canApprove ? 'Approvals waiting' : 'My requests waiting'} value={d.approvals.count} icon={<CheckSquare className="w-3.5 h-3.5" />} tone={d.approvals.count ? 'warning' : 'neutral'} hint={d.approvals.count === null ? 'Could not be read' : d.approvals.count ? 'Matching ones approve in one click' : 'All clear'} to={canApprove ? '/approvals' : '/more/requests'} />
+            {/* a plain Admin (not an approver, not a coach) has no requests of their own and approves none */}
+            {(canApprove || isCoach) && <StatTile label={canApprove ? 'Approvals waiting' : 'My requests waiting'} value={d.approvals.count} icon={<CheckSquare className="w-3.5 h-3.5" />} tone={d.approvals.count ? 'warning' : 'neutral'} hint={d.approvals.count === null ? 'Could not be read' : d.approvals.count ? (canApprove ? 'Matching ones approve in one click' : 'An approver reviews them') : 'All clear'} to={canApprove ? '/approvals' : '/more/requests'} />}
             <StatTile label="Not submitted" value={d.not_submitted ? d.not_submitted.length : null} icon={<AlertTriangle className="w-3.5 h-3.5" />} tone={d.not_submitted?.length ? 'critical' : 'neutral'} hint={d.not_submitted ? 'Ended over 2 hours ago' : 'Could not be read'} to={canApprove ? '/approvals?tab=direct' : undefined} />
             <StatTile label="Quota alerts" value={d.quota ? d.quota.low_count + d.quota.zero_count : null} icon={<GaugeIcon className="w-3.5 h-3.5" />} tone={d.quota?.zero_count ? 'critical' : d.quota?.low_count ? 'warning' : 'neutral'} hint={d.quota ? `${d.quota.zero_count} at 0 · ${d.quota.low_count} with 2 or fewer` : 'Could not be read'} to="/attendance" />
             {fees.state !== 'off' ? (
@@ -418,7 +419,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {fees.state !== 'off' && <ScheduleCard />}
 
-            <Card>
+            {(canApprove || isCoach) && <Card>
               <CardHeader icon={<CheckSquare className="w-4 h-4" />} title={canApprove ? 'Approvals waiting' : 'My requests waiting'} subtitle={canApprove ? undefined : 'An approver reviews them'} action={<Badge tone={d.approvals.count === null ? 'neutral' : d.approvals.count ? 'warning' : 'success'}>{d.approvals.count ?? '—'}</Badge>} />
               {d.approvals.count === null ? <p className="text-sm text-fg-muted">Could not be read just now.</p> : d.approvals.count === 0 ? <Done text={canApprove ? 'Nothing to approve' : 'Nothing waiting'} /> : !canApprove ? (
                 <>
@@ -438,7 +439,7 @@ export const StaffToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
                   </div>
                 </>
               )}
-            </Card>
+            </Card>}
 
             <Card>
               <CardHeader icon={<AlertTriangle className="w-4 h-4" />} title="Not submitted" subtitle="Ended over 2 hours ago, no request" action={<Badge tone={!d.not_submitted ? 'neutral' : d.not_submitted.length ? 'danger' : 'success'}>{d.not_submitted ? d.not_submitted.length : '—'}</Badge>} />
