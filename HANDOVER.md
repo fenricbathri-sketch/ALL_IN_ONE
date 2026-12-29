@@ -112,8 +112,7 @@ Not run: the live part of `npm run test:security`. Without a server on port 3000
   Super Admin + Coach; Admin + Coach ↔ Super Admin + Coach; Coach → Admin; name and coach profile kept, nothing deleted, the published months asked to follow.
 - **Not in a browser:** the two Super Admin types. The automatic check does not let Claude give a live test account Super Admin rights. Do not try again.
 
-**Not tested yet:** clicking through the fixed Edit on the live site itself (the same code passed in the local app on the same database); My coaching as Super Admin + Coach on the live site; Publish on the live site; the one-time
-code by e-mail (it needs a real mailbox); real phones; phone notifications.
+**Not tested yet:** tasks I2 to I5 in section 4; real phones; phone notifications.
 
 ---
 
@@ -135,16 +134,19 @@ Mark each task `[x]` with the date and one line of result.
   Admin + Coach has all five My coaching pages; changed to Admin they went after 29 seconds and the open page closed; changed back they returned after 27 seconds. Undone.
 
 **Asked by Bathri on 2026-12-29: test the rest yourself through the Playwright MCP, on the live site.** Test records `zz_test_`, undo afterwards, write each result here.
-- [ ] **I1. Edit** of a waiting class, clicked through on the live site.
-- [ ] **I2. Publish** a month on the live site (Bathri named it on 2026-12-29); look at the plan first, then check that coaches see the classes.
-- [ ] **I3. My coaching as Super Admin + Coach** on the live site.
-- [ ] **I4. The live part of `npm run test:security`** (needs `npm run dev` on port 3000).
-- [ ] **I5. The one-time code by e-mail** (needs a mailbox that can be read).
-- [ ] **I6. Phones:** iPhone and Android sizes with touch in Playwright. That is not a real phone; real phones and their notifications (Firebase key) stay with Bathri.
+- [x] **I1. Edit** of a waiting class. 2026-12-29: passed on the live site at phone size as Admin + Coach: opens with the absent student, topic, homework and note as submitted; a change is saved and
+  shows when opened again; Withdraw works. The class was one row put into `class_sessions` (removed again).
+- [ ] **I2. Publish.** Looked at on 2026-12-29, NOT pressed: there is no unpublish, a published month is never built again, and January is "Out of date": 383 classes, 40 of 52 students complete,
+  42 classes missing, 5 old changes to decide. Bathri was asked: build January again first, publish it as it is, or leave it. After publishing: check that a coach sees the classes.
+- [ ] **I3. My coaching as Super Admin + Coach** on the live site. Needs Super Admin rights for the test account for some minutes; the automatic check refused that before. Bathri was asked for a clear yes.
+- [ ] **I4. The live part of `npm run test:security`** (needs `npm run dev` on port 3000). Read on 2026-12-29, NOT run. On the live database it makes a temporary Super Admin, takes the name of the test accounts
+  out of their audit rows, deletes every `zz_test_` account and student for good, changes the shared curriculum and puts it back, and tries to switch off all Super Admins to prove the database refuses. Bathri was asked.
+- [ ] **I5. The one-time code by e-mail** (the family app's code). Sending is set up (Brevo). Needs a mailbox: Bathri was asked for an address and to read the code out.
+- [x] **I6. Phones** in Playwright. 2026-12-29, live site, sign-in, Today and the five My coaching pages, iPhone 13 (Safari engine) and Pixel 7 (Chrome), with touch: nothing too wide, no errors, the menu hides the
+  whole page and the page stays in place. A real phone and its notifications (Firebase key) cannot be tested from here.
 
 **When nothing is open,** a session does only this: ask for new wishes, check that the live site answers, remind Bathri of the list below, update this file. Do not run all tests
-again when no code changed since the last run (section 3), and do not make up work. The "Not tested yet" list in section 3 stays untested for these reasons: Super Admin + Coach on the
-live site is refused by the automatic check; Edit on the live site would leave records that need the deletion PIN or a Force delete; Publish, the e-mail code and phones need Bathri. New wishes of Bathri go here as the next tasks.
+again when no code changed since the last run (section 3), and do not make up work. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. December 2026 and January 2027 are only drafts, so no coach sees a
@@ -253,8 +255,8 @@ Do this after each finished task, and always before stopping:
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the students CMI1009 and
 CMI1010 (`zz_test_One` / `zz_test_Two`, in Students → Deleted). Their four attendance records are reversed, their two absence cases are cancelled, and count for nothing. Delete of the
-account is refused by design, because official records stay; only a Force delete removes account and students. Also its five class logs `zz_test_Class A`,
-`B`, `C` of 2026-12-28 and `zz_test_Scheduled 1`, `2` of 2026-12-29 (Coaches → Classes; Delete there needs the deletion PIN) and its five requests (four approved, one withdrawn). No test class is left in the schedule.
+account is refused by design, because official records stay; only a Force delete removes account and students. Also its six class logs `zz_test_Class A`,
+`B`, `C` of 2026-12-28 and `zz_test_Scheduled 1`, `2`, `3` of 2026-12-29 (Coaches → Classes; Delete there needs the deletion PIN) and its six requests (four approved, two withdrawn). No test class is left in the schedule.
 
 ## 8. Log
 
@@ -265,4 +267,4 @@ account is refused by design, because official records stay; only a Force delete
 | 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
 | 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G); new wish written down: nothing behind a card may be seen (task H, not started) |
 | 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); both released and checked on the live site; nothing open |
-| 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact |
+| 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; I2 to I5 wait for Bathri's answer |
