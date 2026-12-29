@@ -76,7 +76,7 @@ export const BatchTypesCard: React.FC<Props> = ({ draft, up, err, wizard, saved,
             <fieldset key={b.code} className="rounded-md border border-border p-3">
               <legend className="px-1 text-xs font-medium">
                 <span className="font-mono">{b.code}</span> {isNew && <Badge tone="primary">New</Badge>} {b.active === false && <Badge title="Not offered for new students, batches or classes. Old records keep it.">Hidden</Badge>}
-                <span className="ml-1 font-normal text-fg-muted">{batchSizeText(b)} {b.max_size === 1 ? 'student' : 'students'} · {defaultMonthlyQuota(draft, b.code).count} classes a month · tournaments {plays(b.code) ? 'on' : 'off'}</span>
+                <span className="ml-1 font-normal text-fg-muted">{batchSizeText(b)} {b.max_size === 1 ? 'student' : 'students'} · {defaultMonthlyQuota(draft, b.code).count} classes a month{draft.tournaments.enabled !== false && ` · tournaments ${plays(b.code) ? 'on' : 'off'}`}</span>
               </legend>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Field label="Name" error={err(`${at}.name`)}>

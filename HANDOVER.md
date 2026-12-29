@@ -3,7 +3,7 @@
 **Cycle 12 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Bathri said yes on 2026-12-29: "all 18 accepted , and Build B also". Task K is done. **Open, in this order: task J** (monthly quota per batch type: finish the tests at J5, then ask Bathri before the release J7), **then task L** (build the Absolute Weekly Schedule). No release of either has a yes yet.
+**Where we are now.** Bathri said yes on 2026-12-29: "all 18 accepted , and Build B also". Task K is done. **Open, in this order: task J** (monthly quota per batch type: all tests done 2026-12-29; **next is J7, the release: Bathri was asked for a yes, no answer yet**), **then task L** (build the Absolute Weekly Schedule). No release of either has a yes yet.
 
 **Warning: until Bathri says yes to the release of task J (J7), do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
 release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
@@ -79,7 +79,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 ## 3. What is done
 
 State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: this file, the tests `11d374f`,
-`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is not finished testing. Cycles 9 to 12 changed only documents.
+`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is fully tested but not released. Cycles 9 to 11 changed only documents; cycle 12 also five outdated tests and one text of task J.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -199,7 +199,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 
 ### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student. OPEN, first
 
-**Go on at J5.** Bathri allowed it on 2026-12-29 (it is the base of task L). The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
+**Go on at J7** (needs a yes from Bathri). Bathri allowed it on 2026-12-29 (it is the base of task L). The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
 
 **What Bathri asked for** ("batch" is read as **batch type**: Individual, Squad, Group and own ones)
 1. Settings: a switch. ON = one monthly quota for the whole academy. OFF = every batch type has its own monthly quota.
@@ -216,17 +216,17 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 - [x] **J3 Settings.** 2026-12-29. Switch and numbers in Settings → Academy configuration → Monthly classes; quota and Tournament eligible on each batch type; quota also on the
   Batches page and in the setup wizard. The tournament switch edits the same list as Tournaments → Batch types that play.
 - [x] **J4 Student form.** 2026-12-29. Fills itself, keeps a typed number when the type changes, "Use 8, the number of Group" goes back. Only a typed number is saved.
-- [ ] **J5 Finish the tests.** What is left, in this order:
+- [x] **J5 Finish the tests.** 2026-12-29: all done, all pass. What was asked, with the results:
   1. **Done 2026-12-29 (`f7e228c`), it was the cause named here.** `web/scripts/db/engineRules.test.ts`, the test "values saved before this step are taken over, once…" fails: its comparison has no `quota_scope: 'academy'`.
      Most likely it runs an older migration file again, like `dynamicConfig.test.ts` did: take the key out of the expected value there in the same way
      (look at `delete older.scheduling.quota_scope` in that file). Check first that this is really the cause; do not change the app for it.
   2. **Done 2026-12-29:** 537 tests; four more outdated comparisons in `levelsAndTypes.test.ts` and `slotWindows.test.ts` corrected (no fault of the app), those files pass again. The whole database suite again, **alone**, in three parts one after the other: `npx tsx --test --test-concurrency=2 --test-shard=1/3 scripts/db/*.test.ts`, then 2/3, 3/3. It was
      stopped. About 15 files "failed" because Node ran out of memory with the scheduler tests beside it ("Zone Allocation failed"), that is no fault of the app. Never run it beside pytest.
-  3. **Golden snapshot identical (2026-12-29); KPI gate and the other files started, look at the result or run them again.** The scheduler suite was stopped at about half, and golden snapshot and KPI gate had not finished: run `tests/test_golden_snapshot.py` and `tests/test_kpi_gate.py` first (golden must be identical;
+  3. **Done 2026-12-29: golden snapshot identical (4 passed), KPI gate 5 passed, all other files 1339 passed, 2 skipped** (two groups side by side, 15 minutes). The scheduler suite was stopped at about half, and golden snapshot and KPI gate had not finished: run `tests/test_golden_snapshot.py` and `tests/test_kpi_gate.py` first (golden must be identical;
      never record it again without Bathri), then the other files of `scheduler/tests` in three groups side by side. Failures seen until then: `test_action_center.py::test_plans_are_fast_enough`
      (too slow only because of the load, passes alone) and two in `test_dynamic_config.py` (fixed, the file passes: 21 passed, 1 skipped).
   4. **Done 2026-12-29: all pass** (77 security checks, 439 unit tests, contrast, build). `npm run lint`, `npx tsx scripts/security-offline.ts`, `npx tsx --test server/lib/*.test.ts` and `npm run build` once more: small changes were made after they last ran.
-  5. Not looked at in a browser yet: the Batches page (needs the engine), the setup wizard, the Batch types card at phone width, and the academy field that stays visible when its number is wrong
+  5. **Done 2026-12-29 in a real browser with made-up data:** all four work. A wrong academy number behind the switch is refused at Save and its field comes back with the message. One text fixed: the batch types no longer say "tournaments on" when the academy has no tournaments. The points were: the Batches page (needs the engine), the setup wizard, the Batch types card at phone width, and the academy field that stays visible when its number is wrong
      (Monthly classes, clear the number, then switch OFF). Use the stand-in (section 5).
 - [x] **J6 Small decision.** 2026-12-29: left as it is, noted in `docs/DECISIONS.md`. The task was: The engine's `reschedule_student_ids` option ignores the fixed number (`scheduler/app/engine/scheduler.py`, `kind == "reschedule"`). It was so before, and no page
   of the app sends it. Fix it only if it is simple and golden stays identical; otherwise leave it and note it in `docs/DECISIONS.md`.
@@ -362,6 +362,7 @@ new achievement.
 environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCHEDULER_URL` to a dead address. Stop everything you started afterwards. The whole `scripts/test-security.ts` runs against it in half a
 minute (`TEST_API_BASE`, a made-up `TEST_DELETE_PIN`): do that before a live run. Embedded selects (`a(b)`) must be answered too. With `TRUST_PROXY=1` and a different `X-Forwarded-For` for each request the request limit does not slow it down.
 Three checks fail there only because it has no file storage and no login blocking.
+- With `DISABLE_HMR=true` the local web server keeps old files: restart it after a change (then the Settings PIN is asked again).
 - The Playwright browser can be held by an older Claude session ("Browser is already in use"): ask Bathri before closing that Chrome window. The sign-in stays saved.
 
 ---
@@ -429,4 +430,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked and all ten answered, saved in the plan file (7.1); next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
 | 10 | 2026-12-29 | Task K, thinking only: K1 (what depends on publishing), K2 (the rest read, except a short list) and K3 (measured on made-up data) done and saved in the plan file. Stopped by Bathri before K4; next is K2b. The prompt in section 1 is new. No code changed, nothing pushed |
 | 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
-| 12 | 2026-12-29 | Task K, thinking only: started at step K11; Bathri accepted the 18 defaults and said yes to building; task L written, task J taken up again at J5. The left-out scope review done, plan file corrected (no "write it anyway", halves before the switch, step 1 only to look at), opinion given again with two separate questions A and B. No code changed, nothing pushed |
+| 12 | 2026-12-29 | Task K, thinking only: started at step K11; Bathri accepted the 18 defaults and said yes to building; task L written, task J tested to the end (J5, J6 done), waiting for the yes to its release (J7). The left-out scope review done, plan file corrected (no "write it anyway", halves before the switch, step 1 only to look at), opinion given again with two separate questions A and B. No code changed, nothing pushed |
