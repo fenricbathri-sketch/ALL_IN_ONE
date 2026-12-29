@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 3 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 4 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 It is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 ---
@@ -8,14 +8,17 @@ It is never deleted. Every session reads it first and updates it before it stops
 ## 1. The prompt for a new session (always the same)
 
 ```
-Read HANDOVER.md in the Clevermate folder completely, then CLAUDE.md. Do the tasks in
-HANDOVER.md section 4 yourself, in order, starting with the first one that is not done.
-Follow its rules in section 2. Test everything yourself; do not give me test steps to do.
-Ask me only for things that only I can do.
-After each finished task, update HANDOVER.md. Before you stop, or before the chat gets
-too long, bring HANDOVER.md fully up to date for the next session as section 7 says.
-At the end tell me in simple words: what is done, what you tested, what is left, and give
-me the prompt for the next session.
+Read HANDOVER.md in the Clevermate folder completely, then CLAUDE.md. HANDOVER.md is the only
+memory from the last session: I delete the chats.
+Do the tasks in HANDOVER.md section 4 yourself, in order, starting with the first one that is
+not ticked. Follow the steps written there exactly and leave none out. Follow the rules in section 2.
+Test everything yourself; do not give me test steps to do. Ask me only for things that only I can do.
+After each finished task, and always before you stop or the chat gets too long, update HANDOVER.md
+for the next cycle as its section 7 says: raise the cycle number, tick what is done, write exactly
+where you stopped and what comes next, add a line to the log, and commit it. The next session must
+be able to go on from that file alone.
+At the end tell me in simple words: what is done, what you tested, what is left, and give me the
+prompt for the next session.
 ```
 
 ---
@@ -47,7 +50,8 @@ me the prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-29: `main` = `398bce0` on both GitHub copies and on the live site. A later commit changes only this file and is not pushed yet.
+State on 2026-12-29: `main` = `398bce0` on both GitHub copies and on the live site. Local `main` is ahead with `e062ddb` (row 11) and documents:
+**not pushed, not live** (task G).
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -61,9 +65,10 @@ State on 2026-12-29: `main` = `398bce0` on both GitHub copies and on the live si
 | 8 | Those three texts fixed, with a test; migration `20261231255000_account_delete_message.sql` (a message only) | `80bb939` | live |
 | 9 | Finish class on a scheduled class tested on the live site as Admin + Coach (task E) | | done |
 | 10 | Bug found by it and fixed: **Edit** of a waiting class opened blank (absent student ticked again, homework, note and syllabus empty), and Submit saved that over the real one. It now opens with what was submitted; when that cannot be loaded, Submit is blocked. No migration | `c90869a`, `e205315` | live |
+| 11 | Workspace follows the account type (Bathri, 2026-12-29). It already did since row 6; two gaps closed: a coaching switch the database did not save was reported as done, and a plain Admin saw "My requests waiting" on Today with a link they may not open. No migration | `e062ddb` | **not pushed, not live** |
 
-**Tests of the last version (2026-12-29):** type check, build, 77 security checks, 427 unit tests, 526 database tests: all pass. One database test
-file (`timeprefs`) crashed inside Node itself while the parts ran side by side; alone it passes 5 of 5. The scheduler tests were not run, because no
+**Tests of the last version (2026-12-29):** type check, build, 77 security checks, 434 unit tests, 526 database tests: all pass on `e062ddb`. In an earlier
+run one database test file (`timeprefs`) crashed inside Node itself while the parts ran side by side; alone it passed 5 of 5. The scheduler tests were not run, because no
 scheduler file changed.
 
 **Tested on the live site on 2026-12-28, with `zz_test_` records:**
@@ -86,6 +91,14 @@ scheduler file changed.
 - The class was one row put straight into `class_sessions`, shaped as publishing writes it, because **no month is published** on the live site.
   Publishing itself was not tested there.
 
+**Tested on 2026-12-29, the workspace by account type:**
+- **In the browser** (the local app with the new code, the live database, account `zz_test_h8kf8`, its window left open): Admin + Coach has My coaching with
+  all five pages. Changed to Admin: the menu went by itself after 40 seconds, the open workspace page closed ("for accounts with the Coach role"), no "My requests waiting" on
+  Today. Changed back to Admin + Coach: the menu came back after 6 seconds, with the 5 old classes.
+- **By a permanent test** (`web/server/lib/accountTypes.test.ts`, the real route with a stand-in database): new accounts of all five types; Admin ↔ Admin + Coach; Super Admin ↔
+  Super Admin + Coach; Admin + Coach ↔ Super Admin + Coach; Coach → Admin; name and coach profile kept, nothing deleted, the published months asked to follow.
+- **Not in a browser:** the two Super Admin types. The automatic check does not let Claude give a live test account Super Admin rights. Do not try again.
+
 **Not tested yet:** clicking through the fixed Edit on the live site itself (the same code passed in the local app on the same database); My coaching as Super Admin + Coach on the live site; Publish on the live site; the one-time
 code by e-mail (it needs a real mailbox); real phones; phone notifications.
 
@@ -104,14 +117,24 @@ Mark each task `[x]` with the date and one line of result.
   + Coach passed in the in-memory database only (section 3). All undone.
 - [x] **F. Release the Edit fix.** 2026-12-29: pushed to both, live; the live page files are identical to the tested build, `/api/health` 200.
 
-Nothing is open. If Bathri has no new wish, say so and remind them of the list below.
+- [ ] **G. Workspace by account type: finish and release.** Bathri's rule: Coach, Admin + Coach and Super Admin + Coach have the workspace; a plain Admin or Super Admin does
+  not. Promoting gives it, downgrading takes it away. The name, past classes and past attendance stay; only the present and coming things change.
+  **Built, tested and committed as `e062ddb`; stopped here because Bathri asked to stop.** What is left, in this order:
+  1. Small text, `web/src/components/admin/AccountModals.tsx`, the yellow box of Change role: it says "Their classes, students and password are not changed" also for a
+     downgrade. When coaching stops, say instead that past classes and attendance stay and that coming classes will need a new coach (Action Center). Run lint, unit tests and build
+     (no database file is touched, so the database tests of `e062ddb` still count), commit.
+  2. Release: section 5, step 3 (check both remotes are behind, push both). No migration. If the push is refused, end the turn with that call so Bathri can allow it.
+  3. Live check: section 5, step 4. Then once on the live site with `zz_test_h8kf8`: Coaches → All coaches → Edit account → Active, Reset password, sign in in a separate
+     browser window, see My coaching; Change role to Admin → it goes; back to Admin + Coach (Admins tab) → it returns. Only these two types.
+  4. Undo: reset its password to a random one, set the account Inactive (it must end as Admin + Coach, inactive, as in section 7).
+  5. Put the last pushed commit and this work into section 6, tick G here, update sections 3, 7 and 8, commit.
 
-New wishes of Bathri go here as the next tasks.
+After G nothing is open. If Bathri has no new wish, say so and remind them of the list below. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. Both months are only drafts, so no coach sees a
   scheduled class in My classes and nobody can finish one. December is optional: few days are left, and its past classes would show as "Not submitted".
-- Run the sync text in the Multi-Branch project.
+- Run the sync text in the Multi-Branch project (after task G, so it is done once).
 - Have the phone app built there with `APP_API_SERVERS=CLEV=https://allinone-production-baff1c39.up.railway.app`.
 - Set `FAMILY_FCM_SERVICE_ACCOUNT` (Firebase, the same project as the app) for phone notifications.
 - Decide when "Families can sign in to the app" stays on.
@@ -149,6 +172,11 @@ new achievement.
 - Opening the Action Center board or Schedule → Changes runs the automatic repairs: a `student_added` of the last 72 hours can get classes. While test
   students are active, open a section directly instead: `/schedule/attention?section=absences`.
 - Undo a tested scheduled class in this order: cancel the absence case, remove the class row, then Reverse the attendance. Otherwise Reverse opens a new absence case.
+- The workspace menu, its pages and Finish class all follow one thing: the account's coach profile is `active`. "+ Coach" switches it on, a downgrade switches it off; the row is
+  never deleted. An open window follows by itself, usually within a minute.
+- A downgraded person leaves the Coaches → Current list and is found under Coaches → Admins.
+- The owner's own account cannot go through Change role. From the code (not tried): the owner can add coaching to it with Add Coach role in Coaches → Admins.
+- Before `npm run dev`: port 3000 must be free. Stopping the task leaves the Node server running; stop that process too.
 - In Finish class, a student's name opens the profile; the tick box marks absent.
 
 **Testing without live data:** `createTestDb()` in `web/scripts/db/harness.ts` makes an in-memory database with all migrations. A small local HTTP server
@@ -158,6 +186,8 @@ environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCH
 ---
 
 ## 6. Text for the Multi-Branch project
+
+**Not up to date until task G is done:** the workspace commit is missing in it.
 
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
@@ -204,3 +234,4 @@ account is refused by design, because official records stay; only a Force delete
 | 1 | 2026-12-28 | Family app merged and live, "No access" flash fixed, My coaching built and live, all tested off the live data |
 | 2 | 2026-12-28 | My coaching and the family app tested on the live site, three wrong texts fixed and live (`80bb939`) |
 | 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
+| 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G) |

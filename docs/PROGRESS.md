@@ -1,6 +1,12 @@
 # Progress
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
+## The workspace follows the account type · 2026-12-29 · see HANDOVER.md for the release
+
+- Owner: Coach, Admin + Coach and Super Admin + Coach have the workspace, a plain Admin / Super Admin does not; promoting gives it, downgrading takes it
+  away, and the past stays. True since My coaching; two gaps closed: a coaching switch that was not saved is now said (it was reported as done), and Today of a
+  plain Admin who approves nothing no longer shows "My requests waiting". Test: `web/server/lib/accountTypes.test.ts`.
+
 ## Edit of a waiting class opened blank · 2026-12-29 · see HANDOVER.md for the release
 
 - Found while testing Finish class on a scheduled class. **Edit** (My classes, a request still waiting) opened a fresh form: everyone ticked,
