@@ -53,7 +53,8 @@ prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd` (only this file is newer than the code). Local `main` has a few more commits of this file, not pushed.
+State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: only this file, the new test `11d374f` and the live
+security test `3c06bfd`, `358a1e6`. Nothing in them changes the app, so they can wait for the next release.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -73,7 +74,9 @@ State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub cop
 
 **Tests of the last version (`dd76f2d`), all run again on 2026-12-29 (cycle 6), all pass:** type check, 77 offline security checks, 438 unit tests, 526 database tests,
 1337 scheduler tests (2 skipped), contrast check. The live page files are identical to the tested build; `/api/health` 200 and the family address answers.
-Not run: the live part of `npm run test:security`. Without a server on port 3000 that command ends with an error; that is not a fault of the app.
+Since then (cycle 7) no app code changed. New: `scripts/db/lastSuperAdmin.test.ts` (3 database tests), pass; type check passes; the other suites were not run again.
+**The live part of `npm run test:security` ran on 2026-12-29: 316 passed, 0 failed**, 9 skipped because they need the deletion PIN (those pass on the stand-in of section 5 with a made-up PIN). Without a server on port 3000 that
+command ends with an error; that is not a fault of the app.
 
 **Tested on 2026-12-29, the boxes (task H), in a real browser with made-up data (section 5, "Testing without live data"):**
 - 18 boxes at 1440 wide in light, 12 at 390 in dark, 5 at 768, and one box in each of the other five looks: full colour, whole window covered, the page not reachable and not moving
@@ -99,8 +102,7 @@ Not run: the live part of `npm run test:security`. Without a server on port 3000
   "1 absent" and the coach's note; approved; the present student +1, the absent one 0 and one open case under Action Center → Absences; no button any
   more after the approval; Cancel of the case; Reverse.
 - **The fixed Edit:** the local app (`npm run dev`) with the same test records: opens as submitted, saves a change, and the blocked / Try again case.
-- **Super Admin + Coach:** the same path only in the in-memory database (a permanent test). Not on the live site: the automatic check refused to
-  give the test account Super Admin rights.
+- **Super Admin + Coach:** the same path in the in-memory database (a permanent test) and on the live site (task I3), without the approval.
 - The class was one row put straight into `class_sessions`, shaped as publishing writes it, because **no month is published** on the live site.
   Publishing itself was not tested there.
 
@@ -110,9 +112,9 @@ Not run: the live part of `npm run test:security`. Without a server on port 3000
   Today. Changed back to Admin + Coach: the menu came back after 6 seconds, with the 5 old classes.
 - **By a permanent test** (`web/server/lib/accountTypes.test.ts`, the real route with a stand-in database): new accounts of all five types; Admin ↔ Admin + Coach; Super Admin ↔
   Super Admin + Coach; Admin + Coach ↔ Super Admin + Coach; Coach → Admin; name and coach profile kept, nothing deleted, the published months asked to follow.
-- **Not in a browser:** the two Super Admin types. The automatic check did not let Claude give a live test account Super Admin rights. Bathri agreed to it on 2026-12-29: task I3.
+- **Super Admin + Coach** in a browser on the live site: task I3. Super Admin without Coach: Bathri's kind of account, used in every live test.
 
-**Not tested yet:** tasks I5, I3 and I4 in section 4; Publish on the live site (left to Bathri); real phones; phone notifications.
+**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications.
 
 ---
 
@@ -139,21 +141,18 @@ Mark each task `[x]` with the date and one line of result.
 - [x] **I6. Phones** in Playwright. 2026-12-29, live site, sign-in, Today and the five My coaching pages, iPhone 13 (Safari engine) and Pixel 7 (Chrome), with touch: nothing too wide, no errors, the menu hides the
   whole page and the page stays in place. A real phone and its notifications (Firebase key) cannot be tested from here.
 
-**Next, in this order. Bathri said yes to I5, I3 and I4 on 2026-12-29. I4 goes last, because it deletes every `zz_test_` account and student.**
+**Agreed by Bathri and done on 2026-12-29 (cycle 7):**
 - [x] **I5. The one-time code by e-mail** (family app). 2026-12-29, live site: the mail arrived, Bathri read the code out. A wrong code is refused (401), the right one signs in, the same one again is refused,
   `/me` works with the session and gives 401 without it. Undone: the address taken out, the test family deleted through its own deletion request (Delete now), sign-in off, the settings as they were (when_email, 30 days, 10 sign-ins, 2026-12).
 - [x] **I3. My coaching as Super Admin + Coach.** 2026-12-29, live site, `zz_test_h8kf8`, Super Admin rights for about 2.5 minutes: all five pages open without errors and show only its own classes, students and requests;
   Finish class with one absent, Edit opens as submitted and keeps a change, Withdraw. Undone at once: Admin + Coach again, inactive (its open window is locked out), class row removed, both students deleted again (52 current, 2 deleted).
-- [ ] **I4 (being prepared 2026-12-29; the offline test of the guard is new: `scripts/db/lastSuperAdmin.test.ts`, 3 of 3 pass). The live part of `npm run test:security`.** Bathri agreed to all it does on the live database: a temporary Super Admin, `zz_test_` accounts and students deleted for good, their names taken out of the audit rows,
-  the curriculum changed and put back, and one try to switch off all Super Admins to prove the database refuses.
-  **I4 RUNNING since 2026-12-29 14:55. If this line is still here: first look for an active `zz_test_super` (and any other new `zz_test_` account) in Coaches → Admins and switch it off, then `zz_test_stu…` students.**
-  Before: 54 student rows (52 current, 2 deleted), 20 accounts, 3 active Super Admins, 11 levels, 70 topics. Copy of the curriculum:
-  `C:\Users\Bathrinath\AppData\Local\Temp\claude\s\616804767510\scratchpad\curriculum-backup.json`. The old test account and two students have attendance records, so the database keeps them.
-  1. First make sure that protection is really there: find the last-Super-Admin guard in the migrations and run its offline database test. No guard or no test: do not run the live part, tell Bathri.
-  2. Write down before: number of students, accounts, active Super Admins, curriculum topics. The Settings lock must be off.
-  3. `npm run dev` (port 3000 must be free), then `npm run test:security`. The PIN checks are skipped without a PIN: that is fine.
-  4. After: the same numbers except the `zz_test_` records, no `zz_test_` left (accounts, students, curriculum), all Super Admins active, the live site works. Stop the server and its Node process.
-  5. Bring the list of leftover test records in section 7 up to date.
+- [x] **I4. The live part of `npm run test:security`.** 2026-12-29, two runs on the live database. The guard of the last Super Admin is switched on there, and has its own offline test now.
+  First run: 142 passed, 7 failed, then a crash, all from an outdated test and not from the app: it still added students from the browser (closed since 22 December), counted ten levels, and tried a fixed number as the "wrong"
+  PIN. **That number was the real deletion PIN** (list below). The test was repaired and proven on the in-memory stand-in; its cleanup now removes students one by one. Second run: 316 passed, 0 failed.
+  Afterwards: 3 active Super Admins, 20 accounts, 11 levels, 70 topics and all settings exactly as before; the student CMI1010 is gone for good with its two cancelled absence cases. The audit log and the engine's events have more rows
+  ("coach added" for test coaches that no longer exist; harmless, they may show under Schedule → Changes).
+
+**No task is open.** The next session does what "When nothing is open" says.
 
 **Not for Claude:** I2, publish January. Bathri said on 2026-12-29 to leave it. Do not press it; only remind (list below). Looked at that day: there is no unpublish, a published month is never built again, and January
 is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5 old changes to decide. Building it again before publishing is the advice.
@@ -162,13 +161,14 @@ is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5
 again when no code changed since the last run (section 3), and do not make up work. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
+- **Change the deletion PIN** (Settings → Page locks & PINs). It is a very easy number: the security test hit it by chance on 2026-12-29. Every coach can delete their own classes with it. Never write a PIN here.
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. December 2026 and January 2027 are only drafts, so no coach sees a
   scheduled class in My classes and nobody can finish one. December is optional: few days are left, and its past classes would show as "Not submitted".
 - Run the sync text (section 6) in the Multi-Branch project. It is up to date now.
 - Have the phone app built there with `APP_API_SERVERS=CLEV=https://allinone-production-baff1c39.up.railway.app`.
 - Set `FAMILY_FCM_SERVICE_ACCOUNT` (Firebase, the same project as the app) for phone notifications.
 - Decide when "Families can sign in to the app" stays on.
-- If they want the last test records gone: delete the five class logs with the deletion PIN, and Force delete the rest (list in section 7).
+- If they want the last test records gone: delete the seven class logs with the deletion PIN, and Force delete the rest (list in section 7).
 - Know that all four page locks (Contacts, Fees, Records, Settings) are switched off on the live site: every Admin opens these pages without
   a PIN. Fine for demo data; switch them on in Settings → Page locks & PINs before real data comes in.
 
@@ -222,7 +222,10 @@ new achievement.
 
 **Testing without live data:** `createTestDb()` in `web/scripts/db/harness.ts` makes an in-memory database with all migrations. A small local HTTP server
 (not in the repository: write it in a temporary folder) that answers Supabase's `/auth/v1/user`, `/rest/v1/rpc/*` and `/rest/v1/<table>` from it lets the real `server.ts` run against it. Set in the
-environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCHEDULER_URL` to a dead address. Stop everything you started afterwards.
+environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCHEDULER_URL` to a dead address. Stop everything you started afterwards. The whole `scripts/test-security.ts` runs against it in half a
+minute (`TEST_API_BASE`, a made-up `TEST_DELETE_PIN`): do that before a live run. Embedded selects (`a(b)`) must be answered too. With `TRUST_PROXY=1` and a different `X-Forwarded-For` for each request the request limit does not slow it down.
+Three checks fail there only because it has no file storage and no login blocking.
+- The Playwright browser can be held by an older Claude session ("Browser is already in use"): ask Bathri before closing that Chrome window. The sign-in stays saved.
 
 ---
 
@@ -266,10 +269,9 @@ Do this after each finished task, and always before stopping:
 7. Commit this file by name. A commit that changes only documents can wait for the next release, because every push to the official copy restarts the live site.
 8. Give Bathri the prompt from section 1.
 
-**Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the students CMI1009 and
-CMI1010 (`zz_test_One` / `zz_test_Two`, in Students → Deleted). Their four attendance records are reversed, their two absence cases are cancelled, and count for nothing. Delete of the
-account is refused by design, because official records stay; only a Force delete removes account and students. Also its six class logs `zz_test_Class A`,
-`B`, `C` of 2026-12-28 and `zz_test_Scheduled 1`, `2`, `3` of 2026-12-29 (Coaches → Classes; Delete there needs the deletion PIN) and its six requests (four approved, two withdrawn). No test class is left in the schedule.
+**Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the student CMI1009 (`zz_test_One`, in Students → Deleted). The database keeps both because
+attendance records belong to them: four, all reversed, they count for nothing. Only a Force delete removes them. Also the account's seven class logs `zz_test_Class A`, `B`, `C` of 2026-12-28 and `zz_test_Scheduled 1` to `4` of
+2026-12-29 (Coaches → Classes; Delete there needs the deletion PIN), its seven requests (four approved, three withdrawn), and one closed web deletion request `zz_test Parent` on the Mobile app page. No test class, no test family.
 
 ## 8. Log
 
@@ -281,3 +283,4 @@ account is refused by design, because official records stay; only a Force delete
 | 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G); new wish written down: nothing behind a card may be seen (task H, not started) |
 | 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); both released and checked on the live site; nothing open |
 | 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; Bathri said yes to I5, I3 and I4 (next session), and to leave I2 |
+| 7 | 2026-12-29 | I5 (e-mail code), I3 (Super Admin + Coach) and I4 (live security test) passed and undone. The security test was outdated: repaired (`3c06bfd`, `358a1e6`). Found: the deletion PIN is too easy. Nothing open |
