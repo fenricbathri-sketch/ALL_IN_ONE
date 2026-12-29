@@ -109,8 +109,8 @@ Mark each task `[x]` with the date and one line of result.
 New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
-- **Publish December (and January)** when the plan is right: Schedule → Month plans → Publish & lock. Both months are only drafts, so no coach sees a
-  scheduled class in My classes and nobody can finish one. Publishing locks the month, so it is their decision.
+- **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. Both months are only drafts, so no coach sees a
+  scheduled class in My classes and nobody can finish one. December is optional: few days are left, and its past classes would show as "Not submitted".
 - Run the sync text in the Multi-Branch project.
 - Have the phone app built there with `APP_API_SERVERS=CLEV=https://allinone-production-baff1c39.up.railway.app`.
 - Set `FAMILY_FCM_SERVICE_ACCOUNT` (Firebase, the same project as the app) for phone notifications.
