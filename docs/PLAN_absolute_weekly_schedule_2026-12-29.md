@@ -1,6 +1,6 @@
 # Absolute Weekly Schedule: checking the idea
 
-> **THINKING ONLY. Status 2026-12-29 (cycle 12).** Nothing is built. The opinion was given in cycle 11; Bathri's answer is still open (step K11). No code, setting, database or live record was changed, and no test of the app was run.
+> **THINKING ONLY. Status 2026-12-29 (cycle 12).** Nothing is built. The opinion was given in cycle 11; Bathri accepted the 18 defaults (7.3); "build or hold" is still open (step K11). No code, setting, database or live record was changed, and no test of the app was run.
 > Read first: the words (start of section 3, and 5.1), the opinion (section 2), the rules (5.2) with the example month (5.3), the open questions (7.3), Bathri's own questions (12). Sections 3, 6 and 9 are the evidence.
 > Building is **ON HOLD** until Bathri says yes in the chat. The steps that are left are in `HANDOVER.md`, section 4, **Task K**.
 > **Bathri, 2026-12-29:** they are only developing the idea for now; it does not go straight into the Clevermate site. No month is published yet. They answered my ten doubts the same day: **section 7.1, final, do not ask them again.**
@@ -463,7 +463,9 @@ by hand, at another time, with a warning and a reason (Q134, `docs/DECISIONS.md:
 
 It is written as rules in section 5.2 now, with an example month in 5.3.
 
-### 7.3 Still open: one list, each with my default
+### 7.3 One list, each with my default: ACCEPTED by Bathri
+
+**Bathri, 2026-12-29 (cycle 12): "18 is ok".** Read as: all 18 defaults are accepted (Bathri was told so in the chat and can still correct it). Do not ask them again. Building (answer B) is still open.
 
 One "yes" from Bathri accepts them all. Questions 1 to 6 change an earlier rule of theirs or have a price, so they should look at those. Of the others, 18 also changes a rule of today. 8, 11, 12, 13, 14 and 17 only follow from earlier answers: Bathri says something only when one is wrong. **"Yes" to this list is not a "yes, build it"**: two separate answers (section 11). (The numbers are new since cycle 11. In 9.1 and 9.2 they are adapted; older commits use the old ones.)
 
