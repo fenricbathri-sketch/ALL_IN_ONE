@@ -82,7 +82,7 @@ export const HoursCard: React.FC<SetupCard> = ({ draft, up, err }) => {
                 </Select>
               </Field>
               <Field label="Start times every (minutes)" className="w-44">
-                <Input type="number" min={15} max={120} placeholder={String(draft.slot_step_minutes)} value={w.slot_step_minutes ?? ''} onChange={(e) => edit(i, { slot_step_minutes: numOrEmpty(e.target.value) })} />
+                <Input type="number" min={15} max={180} placeholder={String(draft.slot_step_minutes)} value={w.slot_step_minutes ?? ''} onChange={(e) => edit(i, { slot_step_minutes: numOrEmpty(e.target.value) })} />
               </Field>
               <Toggle checked={w.active} onChange={(v) => edit(i, { active: v })} label={<span className="text-xs font-normal">In use</span>} />
               <Button size="sm" variant="ghost" icon={<X className="w-4 h-4" />} onClick={() => up((d) => void d.windows!.splice(i, 1))}>Remove</Button>
@@ -110,7 +110,7 @@ export const HoursCard: React.FC<SetupCard> = ({ draft, up, err }) => {
           <Input id="ac-mins" type="number" min={30} max={180} className="w-28" value={draft.class_minutes} onChange={(e) => up((d) => void (d.class_minutes = num(e.target.value)))} />
         </Field>
         <Field label="Start times every (minutes)" htmlFor="ac-step" error={err('slot_step_minutes')}>
-          <Input id="ac-step" type="number" min={15} max={120} className="w-28" value={draft.slot_step_minutes} onChange={(e) => up((d) => void (d.slot_step_minutes = num(e.target.value)))} />
+          <Input id="ac-step" type="number" min={15} max={180} className="w-28" value={draft.slot_step_minutes} onChange={(e) => up((d) => void (d.slot_step_minutes = num(e.target.value)))} />
         </Field>
       </div>
     </Card>

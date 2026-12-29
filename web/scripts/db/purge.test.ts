@@ -253,7 +253,7 @@ test('clear all: also holidays, curriculum and Action Center marks; accounts, co
     'public.app_secrets', 'public.page_locks', 'public.page_unlock_sessions', 'public.pin_attempts', 'public.force_pin_attempts', 'public.password_check_attempts',
     'public.pin_recovery_tokens', 'public.owner_pin_resets', 'public.recovery_contacts',
     // counters and bookkeeping: change counters, the next student number, the engine's forget list, the one new audit line
-    'public.live_counters', 'scheduler.data_version', 'public.student_id_counters', 'public.purged_identities', 'public.audit_logs',
+    'public.live_counters', 'public.weekly_plan_state', 'scheduler.data_version', 'public.student_id_counters', 'public.purged_identities', 'public.audit_logs',
   ]);
   const tables = (await t.db.query<any>(`select table_schema || '.' || table_name as t from information_schema.tables
     where table_schema in ('public', 'scheduler') and table_type = 'BASE TABLE' order by 1`)).rows.map((x: any) => x.t as string);

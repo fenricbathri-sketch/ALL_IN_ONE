@@ -283,7 +283,7 @@ test('every account change moves the accounts counter that open screens poll (li
   // sessions: a re-published month (class sessions, rosters, quotas) reloads Today / My schedule (20261231100000, Part A4)
   assert.deepEqual(keys, ['accounts_version', 'attendance_version', 'audit_version', 'class_logs_version', 'coach_attendance_version',
                           'config_version', 'curriculum_version', 'fees_version', 'records_version', 'schedule_version', 'sessions_version',
-                          'students_version']);
+                          'students_version', 'weekly_plan_version']);
   await assert.rejects(t.as(x, `select * from public.live_counters`), /permission denied/);
 });
 
