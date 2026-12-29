@@ -94,7 +94,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 ## 3. What is done
 
-State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` change only documents. The branch `absolute-week` has the first code of task L since 2026-12-30: `40f1732` (migration `20261231257000`, **not live**) and the commit "class length" after it; nothing of it is pushed.
+State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` change only documents. The branch `absolute-week` has the first code of task L since 2026-12-30: `40f1732` (migration `20261231257000`, **not live**) and `611c6b3` (class length in the engine); nothing of it is pushed. **Tests on this branch, 2026-12-30:** types, offline security 77, unit 439, all 83 database test files (97 + 452 tests), golden snapshot identical, 48 affected engine test files (875 passed, 1 skipped). Not run: the other engine test files, KPI gate, contrast, build, live security test (all of them belong to L2h).
 
 | # | Work | Commit | State |
 |---|---|---|---|
