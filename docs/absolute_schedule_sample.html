@@ -30,15 +30,19 @@ table.h{border-collapse:separate;border-spacing:3px;width:100%;min-width:660px;f
 .cell .s{display:flex;gap:2px;height:18px;width:100%}.cell .s i{flex:1;font-style:normal;font-size:11px;line-height:18px;text-align:center;font-weight:600;color:var(--fg)}
 .cell.empty{border-style:dashed}.cell.empty .n{color:var(--fg2);font-weight:400}.cell[aria-pressed=true]{outline:3px solid var(--fg);outline-offset:0;z-index:1}.cell.mark{box-shadow:inset 0 0 0 3px var(--accent)}
 .cell .tail{position:absolute;top:0;left:20%;right:20%;height:4px;border-radius:0 0 3px 3px;background:var(--line2)}
-.closed{height:52px;border-radius:7px;background:repeating-linear-gradient(135deg,var(--muted) 0 5px,transparent 5px 10px)}
+.closed{position:relative;overflow:hidden;height:52px;border-radius:7px;background:repeating-linear-gradient(135deg,var(--muted) 0 5px,transparent 5px 10px)}
 .legend{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;color:var(--fg2);font-size:13px;margin:8px 0 18px}.ramp{display:inline-flex;gap:2px;vertical-align:middle}.ramp i{width:18px;height:12px;border-radius:3px;border:1px solid var(--line)}
 .out{font-size:11px;color:var(--warn);display:block;font-weight:500}
 .det{border-top:1px solid var(--line);padding-top:14px;scroll-margin-top:12px}.cls{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:10px 12px;margin-top:10px}.cls>div:first-child{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.cls small,.q{color:var(--fg2);font-size:13px}
-.st{display:grid;grid-template-columns:minmax(140px,1.4fr) minmax(110px,1fr) 90px auto;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--line);margin-top:7px}.st .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.st.offr{opacity:.75}
+.st{display:grid;grid-template-columns:minmax(140px,1.4fr) minmax(110px,1fr) 90px auto;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--line);margin-top:7px}.st .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.st.offr{color:var(--fg2)}.tail.in{display:inline-block;width:20px;height:4px;border-radius:3px;background:var(--line2);vertical-align:middle}
 .sw{border:1px solid var(--line2);border-radius:999px;background:var(--muted);min-height:32px;padding:0 10px;min-width:58px;font-weight:600;font-size:13px}.sw[aria-checked=true]{background:var(--accent);color:var(--accent-fg);border-color:transparent}
 .miss{color:var(--bad);font-weight:600}.ok{color:var(--good)}
 .box{background:var(--muted);border-radius:10px;padding:12px;margin-top:10px}.box p{margin:4px 0}.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--fg);color:var(--white);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;max-width:94vw;z-index:9}.toast button{background:none;border:0;color:inherit;text-decoration:underline;font-weight:600}
-@media(max-width:640px){.drawer{padding:12px 12px 60px;border:0}.st{grid-template-columns:1fr auto}.st .acts{grid-column:1/-1;justify-content:flex-start}table.h{border-spacing:2px;min-width:560px}.h td{min-width:56px}.hint{display:block!important}.btn,.chip,select,.sw{min-height:40px}}
+@media(max-width:640px){.drawer{padding:12px 12px 60px;border:0}.st{grid-template-columns:1fr auto}.st .acts{grid-column:1/-1;justify-content:flex-start}table.h{border-spacing:2px;min-width:560px}.h td{min-width:54px}.h tbody th button{padding:7px 4px}.out{white-space:normal;max-width:64px;line-height:1.2}.hint{display:block!important}.btn,.chip,select,.sw,input[type=search]{min-height:44px}}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.h .tl{text-align:left;padding-left:6px}.dot.in{display:inline-block}.closed.small{display:inline-block;width:18px;height:12px;border-radius:3px;vertical-align:middle}
+.wm{position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:var(--bad);color:var(--white);font-size:11px;font-weight:700;line-height:16px;text-align:center}.wm.in{position:static;display:inline-block}
+#view{position:relative}#view summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center}#view summary::-webkit-details-marker{display:none}.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;background:var(--white);border:1px solid var(--line2);border-radius:10px;padding:12px;display:grid;gap:10px;width:260px;box-shadow:0 8px 24px rgb(0 0 0/.18)}.menu .f{color:var(--fg)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0}.btn:disabled{opacity:.5;cursor:default}
 .hint{display:none;color:var(--fg2);font-size:13px;margin:4px 0}
 @media(prefers-reduced-motion:no-preference){.cell,.btn,.chip{transition:background .12s}}
 </style>
@@ -46,120 +50,280 @@ table.h{border-collapse:separate;border-spacing:3px;width:100%;min-width:660px;f
 <body>
 <div class="note"><b>Sample page.</b> All names and numbers are made up. Nothing is saved.
   <label class="f" style="color:inherit">Try an academy with classes of <select id="len"><option value="60">1 hour</option><option value="90" selected>1 hour 30</option><option value="120">2 hours</option><option value="mix">Individual 1 hour, others 2 hours</option></select></label>
+  <label class="f" style="color:inherit">Week starts on <select id="first"><option value="0">Sunday</option><option value="1">Monday</option></select></label>
   <button class="btn" id="theme">Dark</button></div>
 <main class="drawer" aria-label="Absolute Schedule">
   <header><div><h1>Absolute Schedule</h1><div class="q">The fixed week. It repeats every week and every month.</div></div><span class="sp"></span><button class="btn" aria-label="Close" onclick="toast('In the app this closes the drawer.')">Close</button></header>
-  <div class="nums" id="nums" aria-live="polite"></div>
+  <div class="nums" id="nums"></div>
   <div class="bar" id="types" role="group" aria-label="Batch type"></div>
   <div class="bar"><label class="f">Coach <select id="coach"></select></label><label class="f">Level <select id="level"></select></label>
     <label class="f">Colour shows <select id="show"><option value="classes">classes</option><option value="students">students</option><option value="seats">free seats</option></select></label>
-    <label class="f">Row <select id="row"><option value="0">as the academy</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30</option><option value="120">2 hours</option></select></label>
-    <input type="search" id="find" placeholder="Find a student" aria-label="Find a student" list="names"><datalist id="names"></datalist></div>
+    <input type="search" id="find" placeholder="Find a student" aria-label="Find a student" list="names"><datalist id="names"></datalist>
+    <details id="view"><summary class="btn">View</summary><div class="menu">
+      <label class="f">Rows <select id="row"><option value="0">as the academy</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30</option><option value="120">2 hours</option></select></label>
+      <label class="f"><input type="checkbox" id="hide"> Hide empty rows</label><label class="f"><input type="checkbox" id="h24"> 24 hours</label>
+      <label class="f"><input type="checkbox" id="numw" checked> Week numbers at the side</label><label class="f"><input type="checkbox" id="numm" checked> Month numbers below</label></div></details></div>
   <p class="hint">Move the table sideways to see all days.</p>
   <div class="wrap"><table class="h" id="heat"></table></div>
   <div class="legend" id="legend"></div>
-  <section class="det" id="det" aria-live="polite" tabindex="-1"></section>
+  <p class="sr" id="said" role="status"></p>
+  <section class="det" id="det" aria-label="Details"></section>
 </main>
 <script>
-const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],D3=DAYS.map(d=>d.slice(0,3));
+/* ---- the made-up academy ---- */
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const TYPES=[{c:'I',n:'Individual',max:1,q:8,v:1},{c:'S',n:'Squad',max:4,q:12,v:2},{c:'G',n:'Group',max:8,q:12,v:3},{c:'C',n:'Camp',max:12,q:4,v:4}];
-const COACH=['Coach Ada','Coach Ben','Coach Cleo','Coach Dan','Coach Eva','Coach Finn'],ORD=['1st','2nd','3rd','4th'];
-const $=s=>document.querySelector(s),T=c=>TYPES.find(t=>t.c===c),bits=w=>[1,2,4,8].filter(b=>w&b).length;
-const hm=m=>{const h=Math.floor(m/60),x=m%60;return (h%12||12)+':'+String(x).padStart(2,'0')+' '+(h<12?'AM':'PM')};
-let LEN='90',classes=[],students=[],hist=[],sel=null,filter=new Set(),marked=null,box=null;
+const COACH=['Coach Ada','Coach Ben','Coach Cleo','Coach Dan','Coach Eva','Coach Finn'],ORD=['1st','2nd','3rd','4th'],W4=[1,2,4,8];
+const $=s=>document.querySelector(s),T=c=>TYPES.find(t=>t.c===c),bits=w=>W4.filter(b=>w&b).length;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let LEN='90',FIRST=0,H24=false,HIDE=false,NUMW=true,NUMM=true;
+let classes=[],students=[],hist=[],sel=null,filter=new Set(),marked=null,box=null,focusCell=null;
+const hm=m=>{const h=Math.floor(m/60),x=String(m%60).padStart(2,'0');return H24?String(h).padStart(2,'0')+':'+x:(h%12||12)+':'+x+' '+(h<12?'AM':'PM')};
+const order=()=>DAYS.map((_,i)=>(i+FIRST)%7);
 const minutes=t=>LEN==='mix'?(t==='I'?60:120):+LEN;
 const step=()=>LEN==='mix'?60:+LEN;
-/* open times: Monday to Friday 5 to 9:30 PM, Saturday from 9 AM too, Sunday mornings for tournaments */
-const open=d=>d===0?[[540,900]]:d===6?[[540,720],[1020,1290]]:[[1020,1290]];
-const starts=(d,len=step())=>open(d).flatMap(([a,b])=>{const r=[];for(let t=a;t+Math.min(len,step())<=b;t+=step())r.push(t);return r});
-function build(){let seed=7;const rnd=n=>{seed=(seed*16807)%2147483647;return seed%n};
-  classes=[];students=[];let id=1;const names='Asha Bela Chris Dina Eli Fara Gus Hana Ivo Jaya Kai Lena Milo Nina Omar Pia Quin Rosa Sam Tara Uma Vik Wren Xena Yusuf Zoe'.split(' ');
-  for(let i=0;i<50;i++){const c=i<9?'I':i<27?'S':i<45?'G':'C';const lv=c==='I'?1+rnd(9):c==='S'?1+Math.floor((i-9)/4)*2:c==='G'?2+Math.floor((i-27)/8)*3:3;students.push({id:'S'+(101+i),n:names[i%26]+' '+'ABCDEFGH'[Math.floor(i/26)*3+rnd(3)]+'.',c,lv,q:i===13?10:T(c).q})}
-  const wk=[1,2,3,4,5,6];
-  const cls=(c,d,t,lv,coach,kind)=>{const k={id:'W'+String(id++).padStart(3,'0'),c,d,t,m:kind?60:minutes(c),lv,coach,kind:kind||'regular',st:[]};classes.push(k);return k};
-  const free=(d,t,m,co)=>!classes.some(k=>k.d===d&&k.coach===co&&k.t<t+m&&t<k.t+k.m);
-  const place=(group,times,c,g)=>{let co=COACH[g%6],n=0;for(let a=0;n<times&&a<80;a++){const d=wk[(g*2+n*2+Math.floor(a/8))%6],ss=starts(d).filter(t=>open(d).some(([x,y])=>t>=x&&t+minutes(c)<=y));if(!ss.length)continue;const t=ss[(g+a)%ss.length];if(a>30)co=COACH[(g+a)%6];
-      if(!free(d,t,minutes(c),co)||group.some(s=>classes.some(k=>k.d===d&&k.st.some(x=>x.id===s.id))))continue;const k=cls(c,d,t,group[0].lv,co);group.forEach(s=>{if(s.q===10&&n===times-1)k.st.push({id:s.id,w:5,on:true});else k.st.push({id:s.id,w:15,on:true})});n++}};
-  const plays=s=>s.lv>=3&&s.c!=='I'&&s.c!=='C';
-  students.filter(s=>s.c==='I').forEach((s,i)=>place([s],i===4?1:2,'I',i));
-  for(let i=9,g=0;i<27;i+=4,g++){const gr=students.slice(i,Math.min(27,i+4));place(gr,plays(gr[0])?2:3,'S',g+2)}
-  for(let i=27,g=0;i<45;i+=8,g++){const gr=students.slice(i,Math.min(45,i+8));place(gr,plays(gr[0])?2:3,'G',g+4)}
-  place(students.slice(45),1,'C',3);
-  const pl=students.filter(plays),mid=Math.ceil(pl.length/2);[pl.slice(0,mid),pl.slice(mid)].forEach((p,i)=>['S','G'].forEach(c=>{const m=p.filter(s=>s.c===c);if(!m.length)return;const k=cls(c,0,540+i*60,m[0].lv,'chosen each Sunday','tournament');m.forEach(s=>k.st.push({id:s.id,w:15,on:true}))}));
-  hist=[];sel=null;marked=null;box=null;filter=new Set()}
-const S=id=>students.find(s=>s.id===id),active=k=>k.st.filter(x=>x.on);
-const has=id=>classes.reduce((n,k)=>n+active(k).filter(x=>x.id===id).reduce((a,x)=>a+bits(x.w),0),0);
-const runs=k=>bits(active(k).reduce((w,x)=>w|x.w,0));
-const vis=()=>classes.filter(k=>active(k).length&&(!filter.size||filter.has(k.c))&&(!$('#coach').value||k.coach===$('#coach').value)&&(!$('#level').value||k.lv===+$('#level').value));
-const most=k=>Math.max(...[1,2,4,8].map(b=>active(k).filter(x=>x.w&b).length));
+/* open: Monday to Friday 5 to 9:30 PM, Saturday also 9 AM to noon, Sunday 9 to noon only for tournaments */
+const windows=d=>d===0?[[540,720]]:d===6?[[540,720],[1020,1290]]:[[1020,1290]];
+/* start times of a weekday where a class of this length still fits */
+const starts=(d,len)=>d===0?[]:windows(d).flatMap(([a,b])=>{const r=[];for(let t=a;t+len<=b;t+=step())r.push(t);return r});
+
+function build(){
+  let seed=7;const rnd=n=>{seed=(seed*16807)%2147483647;return seed%n};
+  classes=[];students=[];
+  const names='Asha Bela Chris Dina Eli Fara Gus Hana Ivo Jaya Kai Lena Milo Nina Omar Pia Quin Rosa Sam Tara Uma Vik Wren Xena Yusuf Zoe'.split(' ');
+  for(let i=0;i<50;i++){
+    const c=i<9?'I':i<27?'S':i<45?'G':'C';
+    const lv=c==='I'?1+rnd(9):c==='S'?1+Math.floor((i-9)/4)*2:c==='G'?2+Math.floor((i-27)/8)*3:3;
+    students.push({id:'S'+(101+i),n:names[i%26]+' '+'ABCDEFGH'[Math.floor(i/26)*3+rnd(3)]+'.',c,lv,q:i===13?10:T(c).q});
+  }
+  const plays=s=>s.lv>=3&&(s.c==='S'||s.c==='G');
+  const place=(group,times,g)=>{
+    const c=group[0].c,m=minutes(c);
+    for(let n=0,a=0;n<times&&a<120;a++){
+      const d=1+(g+n*2+a)%6,ss=starts(d,m),t=ss[(g+a)%ss.length],co=COACH[(g+Math.floor(a/6))%6];
+      if(t==null||!coachFree(co,d,t,m)||group.some(s=>sameDay(s.id,d)))continue;
+      classes.push({id:newId(),c,d,t,m,lv:group[0].lv,coach:co,kind:'regular',st:group.map(s=>({id:s.id,w:s.q===10&&n===times-1?5:15,on:true}))});n++;
+    }
+  };
+  students.slice(0,9).forEach((s,i)=>place([s],i===4?1:2,i));                         /* one student is one class short */
+  for(let i=9,g=0;i<27;i+=4,g++){const x=students.slice(i,Math.min(27,i+4));place(x,plays(x[0])?2:3,g+2)}
+  for(let i=27,g=0;i<45;i+=8,g++){const x=students.slice(i,Math.min(45,i+8));place(x,plays(x[0])?2:3,g+3)}
+  place(students.slice(45),1,5);
+  const pl=students.filter(plays),mid=Math.ceil(pl.length/2);
+  [pl.slice(0,mid),pl.slice(mid)].forEach((p,i)=>['S','G'].forEach(c=>{const m=p.filter(s=>s.c===c);
+    if(m.length)classes.push({id:newId(),c,d:0,t:540+i*60,m:60,lv:m[0].lv,coach:'chosen each Sunday',kind:'tournament',st:m.map(s=>({id:s.id,w:15,on:true}))})}));
+  const early=classes.find(k=>k.st[0].id==='S102');early.t=930;                       /* a class before the opening time */
+  classes.find(k=>k.st[0].id==='S108').coach='';                                      /* a class whose coach left */
+  hist=[];sel=null;marked=null;box=null;filter=new Set();focusCell=null;
+}
+
+/* ---- what the numbers mean ---- */
+const newId=()=>'W'+String(classes.length+1).padStart(3,'0');
+const S=id=>students.find(s=>s.id===id),K=id=>classes.find(k=>k.id===id);
+const active=k=>k.st.filter(x=>x.on);
+const coachFree=(co,d,t,m,not)=>!classes.some(k=>k!==not&&k.d===d&&k.coach===co&&k.st.some(x=>x.on)&&k.t<t+m&&t<k.t+k.m);
+const sameDay=(id,d,not)=>classes.some(k=>k!==not&&k.d===d&&active(k).some(x=>x.id===id));
+/* weeks of a student; a time that needs a coach does not count as covered */
+const has=(id,all)=>classes.reduce((n,k)=>n+(k.coach||all?active(k).filter(x=>x.id===id).reduce((a,x)=>a+bits(x.w),0):0),0);
+const inWeek=(k,b)=>active(k).filter(x=>x.w&b).length,most=k=>Math.max(...W4.map(b=>inWeek(k,b)));
+const runs=k=>W4.filter(b=>inWeek(k,b)).length;
 const seats=k=>k.kind==='tournament'?0:Math.max(0,T(k.c).max-most(k));
-function rows(){const v=+$('#row').value;let r=new Set();if(!v)for(let d=0;d<7;d++)starts(d).forEach(t=>r.add(t));else [[540,900],[1020,1290]].forEach(([a,b])=>{for(let t=a;t<b;t+=v)r.add(t)});
-  if(!v)classes.filter(k=>k.kind==='tournament').forEach(k=>r.add(k.t));return [...r].sort((a,b)=>a-b)}
-const rowOf=(k,R)=>{let i=-1;R.forEach((t,j)=>{if(t<=k.t)i=j});return i};
-const val=k=>{const m=$('#show').value;return m==='classes'?1:m==='students'?active(k).length:seats(k)};
+const match=k=>(!filter.size||filter.has(k.c))&&(!$('#coach').value||(k.coach||'needed')===$('#coach').value)&&(!$('#level').value||k.lv===+$('#level').value);
+const unit=()=>$('#show').value;
+const val=k=>unit()==='students'?active(k).length:unit()==='seats'?seats(k):1;
+const monthVal=k=>unit()==='students'?active(k).reduce((n,x)=>n+bits(x.w),0):unit()==='seats'?(k.kind==='tournament'?0:W4.reduce((n,b)=>n+(inWeek(k,b)?Math.max(0,T(k.c).max-inWeek(k,b)):0),0)):runs(k);
+const sum=(a,f=val)=>a.reduce((n,k)=>n+f(k),0);
+
+/* ---- rows: from the settings; a class no row reaches gets a row of its own ---- */
+function rows(){
+  const v=+$('#row').value,len=v||step(),set=new Set();
+  for(let d=0;d<7;d++)if(v)windows(d).forEach(([a,b])=>{for(let t=a;t<b;t+=v)set.add(t)});
+    else starts(d,Math.min(minutes('I'),minutes('S'))).forEach(t=>set.add(t));
+  if(!v)classes.filter(k=>k.kind==='tournament').forEach(k=>set.add(k.t));
+  const base=[...set].sort((a,b)=>a-b).map((t,i,r)=>({t,end:Math.min(r[i+1]??1440,t+len)}));
+  const own=[...new Set(classes.filter(k=>k.st.length&&!base.some(r=>r.t<=k.t&&k.t<r.end)).map(k=>k.t))].map(t=>({t,end:t+1,out:true}));
+  return [...base,...own].sort((a,b)=>a.t-b.t);
+}
+const inRow=(k,r)=>r.t<=k.t&&k.t<r.end;
 const tint=(v,n,max)=>`color-mix(in oklab,var(--t${v}) ${Math.round(14+46*Math.min(1,n/Math.max(1,max)))}%,var(--white))`;
+
+/* ---- drawing ---- */
 function draw(){
-  const V=vis(),R=rows(),shown=TYPES.filter(t=>!filter.size||filter.has(t.c)),who=students.filter(s=>!filter.size||filter.has(s.c)),bad=who.filter(s=>has(s.id)!==s.q);
-  const sum=a=>a.reduce((n,k)=>n+val(k),0),mon=a=>a.reduce((n,k)=>n+runs(k),0);
-  $('#nums').innerHTML=`<div><b>${who.length-bad.length} / ${who.length}</b> <span>students covered</span> ${bad.length?`<button class="btn link miss" onclick="pick({k:'bad'})">${bad.length} not covered</button>`:'<span class="ok">all covered</span>'}</div><div><b>${V.length}</b> <span>classes a week</span></div><div><b>${mon(V)}</b> <span>classes a month</span></div>`;
-  $('#types').innerHTML=`<button class="chip" aria-pressed="${!filter.size}" onclick="flt('')">All</button>`+TYPES.map(t=>`<button class="chip" style="--c:var(--t${t.v})" aria-pressed="${filter.has(t.c)}" onclick="flt('${t.c}')"><span class="dot"></span>${t.n}</button>`).join('');
-  const cells={};V.forEach(k=>{const i=rowOf(k,R);(cells[i+'_'+k.d]??=[]).push(k)});
-  const maxOne=Math.max(1,...Object.values(cells).flatMap(a=>shown.map(t=>sum(a.filter(k=>k.c===t.c)))));
-  const unit=$('#show').value==='classes'?'classes':$('#show').value==='students'?'students':'free seats';
-  let h=`<thead><tr><th style="text-align:left;padding-left:6px">Time</th>${DAYS.map((d,i)=>`<th scope="col"><button aria-pressed="${sel?.k==='day'&&sel.d===i}" onclick="pick({k:'day',d:${i}})" title="All classes of ${d}">${D3[i]}</button></th>`).join('')}<th scope="col">Week</th></tr></thead><tbody>`;
-  R.forEach((t,i)=>{const line=V.filter(k=>rowOf(k,R)===i);h+=`<tr><th scope="row"><button aria-pressed="${sel?.k==='row'&&sel.r===i}" onclick="pick({k:'row',r:${i}})">${hm(t)}</button></th>`;
-    for(let d=0;d<7;d++){const a=cells[i+'_'+d]||[],isOpen=open(d).some(([x,y])=>t>=x-1&&t<y);
-      const tail=V.some(k=>k.d===d&&rowOf(k,R)<i&&k.t+k.m>t);
-      if(!a.length&&!isOpen){h+=`<td><div class="closed" title="Closed"><span style="position:absolute;clip-path:inset(50%)">closed</span></div></td>`;continue}
-      const by=shown.map(ty=>({ty,n:sum(a.filter(k=>k.c===ty.c))})).filter(x=>a.some(k=>k.c===x.ty.c)),n=sum(a),mk=marked&&a.some(k=>active(k).some(x=>x.id===marked));
-      const lab=`${DAYS[d]} ${hm(t)}: ${n} ${unit}${by.length>1?' ('+by.map(x=>x.ty.n+' '+x.n).join(', ')+')':''}`;
-      h+=`<td><button class="cell ${a.length?'':'empty'} ${mk?'mark':''}" data-g="${i}_${d}" aria-label="${lab}" title="${lab}" aria-pressed="${sel?.k==='cell'&&sel.r===i&&sel.d===d}" onclick="pick({k:'cell',r:${i},d:${d}})" style="${by.length===1?'background:'+tint(by[0].ty.v,by[0].n,maxOne):''}">${tail?'<span class="tail" title="A longer class is still running"></span>':''}<span class="n">${a.length?n:'·'}</span>${by.length>1?`<span class="s">${by.map(x=>`<i style="background:${tint(x.ty.v,x.n,maxOne)}">${x.ty.c}${x.n}</i>`).join('')}</span>`:a.length&&shown.length>1?`<span class="s"><i>${by[0].ty.c}${by[0].n}</i></span>`:''}</button></td>`}
-    h+=`<td class="sum"><b>${sum(line)}</b></td></tr>`});
-  h+=`</tbody><tfoot><tr><th scope="row">Day, week</th>${DAYS.map((_,d)=>`<td><b>${sum(V.filter(k=>k.d===d))}</b></td>`).join('')}<td><b>${sum(V)}</b></td></tr><tr><th scope="row">Day, month</th>${DAYS.map((_,d)=>`<td>${mon(V.filter(k=>k.d===d))}</td>`).join('')}<td><b>${mon(V)}</b></td></tr></tfoot>`;
+  const keep=document.activeElement?.dataset?.f;
+  const M=classes.filter(match),V=M.filter(k=>active(k).length),all=rows(),R=HIDE?all.filter(r=>V.some(k=>inRow(k,r))):all;
+  const shown=TYPES.filter(t=>!filter.size||filter.has(t.c)),who=students.filter(s=>!filter.size||filter.has(s.c)),bad=who.filter(s=>has(s.id)!==s.q);
+  $('#nums').innerHTML=`<div><b>${who.length-bad.length} / ${who.length}</b> <span>students covered</span> ${bad.length?`<button class="btn link miss" data-f="bad" onclick="pick({k:'bad'})">${bad.length} not covered</button>`:'<span class="ok">all covered</span>'}</div><div><b>${V.length}</b> <span>classes a week</span></div><div><b>${sum(V,runs)}</b> <span>classes a month</span></div>`;
+  $('#types').innerHTML=`<button class="chip" data-f="t" aria-pressed="${!filter.size}" onclick="flt('')">All</button>`+TYPES.map(t=>`<button class="chip" data-f="t${t.c}" style="--c:var(--t${t.v})" aria-pressed="${filter.has(t.c)}" onclick="flt('${t.c}')"><span class="dot"></span>${t.n}</button>`).join('');
+  const at=(r,d)=>V.filter(k=>k.d===d&&inRow(k,r)),name={classes:'classes',students:'students',seats:'free seats'}[unit()],O=order();
+  const maxOne=Math.max(1,...R.flatMap(r=>O.flatMap(d=>shown.map(t=>sum(at(r,d).filter(k=>k.c===t.c))))));
+  let h=`<caption class="sr">Fixed week, ${name}. Arrow keys move between the boxes, Enter shows the details below.</caption><thead><tr><th scope="col" class="tl">Time</th>${O.map(d=>`<th scope="col"><button data-f="d${d}" aria-pressed="${sel?.k==='day'&&sel.d===d}" aria-label="${DAYS[d]}, all classes" onclick="pick({k:'day',d:${d}})">${DAYS[d].slice(0,3)}</button></th>`).join('')}${NUMW?'<th scope="col">Week</th>':''}</tr></thead><tbody>`;
+  const cellsThere=[];
+  R.forEach((r,i)=>{
+    const line=V.filter(k=>inRow(k,r));
+    h+=`<tr><th scope="row"><button data-f="r${r.t}" aria-pressed="${sel?.k==='row'&&sel.t===r.t}" aria-label="${hm(r.t)}, all days" onclick="pick({k:'row',t:${r.t}})">${hm(r.t)}${r.out?'<span class="out">outside opening hours</span>':''}</button></th>`;
+    O.forEach((d,j)=>{
+      const a=at(r,d),open=!r.out&&windows(d).some(([x,y])=>r.t<y&&r.end>x);
+      if(!a.length&&!open){h+=`<td><div class="closed"><span class="sr">closed</span></div></td>`;return}
+      const by=shown.map(ty=>({ty,l:a.filter(k=>k.c===ty.c)})).filter(x=>x.l.length).map(x=>({ty:x.ty,n:sum(x.l)})),n=sum(a);
+      const mk=marked&&a.some(k=>active(k).some(x=>x.id===marked)),warn=a.some(k=>!k.coach),tail=V.some(k=>k.d===d&&k.t<r.t&&!inRow(k,r)&&k.t+k.m>r.t);
+      const lab=`${DAYS[d]} ${hm(r.t)}: ${a.length?n+' '+name:'open, no class'}${by.length?' ('+by.map(x=>x.ty.n+' '+x.n).join(', ')+')':''}${warn?', coach needed':''}${tail?', an earlier class is still running':''}${mk?', '+S(marked).n+' is here':''}`;
+      const key=r.t+'_'+d;cellsThere.push(key);
+      h+=`<td><button class="cell ${a.length?'':'empty'} ${mk?'mark':''}" data-g="${i}_${j}" data-f="c${key}" data-key="${key}" tabindex="-1" aria-label="${esc(lab)}" title="${esc(lab)}" aria-pressed="${sel?.k==='cell'&&sel.t===r.t&&sel.d===d}" onclick="pick({k:'cell',t:${r.t},d:${d}})" style="${by.length===1?'background:'+tint(by[0].ty.v,by[0].n,maxOne):''}">${tail?'<span class="tail"></span>':''}${warn?'<span class="wm" aria-hidden="true">!</span>':''}<span class="n">${a.length?n:'·'}</span>${by.length>1?`<span class="s">${by.map(x=>`<i style="background:${tint(x.ty.v,x.n,maxOne)}">${x.ty.c}${x.n}</i>`).join('')}</span>`:by.length&&shown.length>1?`<span class="s"><i>${by[0].ty.c}${by[0].n}</i></span>`:''}</button></td>`;
+    });
+    h+=(NUMW?`<td class="sum"><b>${sum(line)}</b></td>`:'')+'</tr>';
+  });
+  if(!R.length)h+=`<tr><td colspan="9" class="q" style="padding:16px">No class fits this filter.</td></tr>`;
+  h+='</tbody>';
+  const foot=(label,f)=>`<tr><th scope="row">${label}</th>${O.map(d=>`<td><b>${sum(V.filter(k=>k.d===d),f)}</b></td>`).join('')}${NUMW?`<td><b>${sum(V,f)}</b></td>`:''}</tr>`;
+  h+=`<tfoot>${foot('Day, week',val)}${NUMM?foot('Day, month',monthVal):''}</tfoot>`;
   $('#heat').innerHTML=h;
-  $('#legend').innerHTML=`<span>${unit[0].toUpperCase()+unit.slice(1)}: few <span class="ramp">${[0.05,.35,.7,1].map(x=>`<i style="background:${tint((shown[0]||TYPES[0]).v,x,1)}"></i>`).join('')}</span> many</span>${shown.map(t=>`<span style="--c:var(--t${t.v})"><span class="dot" style="display:inline-block"></span> ${t.c} = ${t.n}</span>`).join('')}<span><span style="display:inline-block;width:18px;height:12px;vertical-align:middle" class="closed"></span> closed</span><span>· open, no class</span>`;
-  details(R,V)}
-const wtxt=w=>w===15?'every week':[0,1,2,3].filter(i=>w&(1<<i)).map(i=>ORD[i]).join(' and ');
-function stRow(k,x){const s=S(x.id),n=has(s.id);return `<div class="st ${x.on?'':'offr'}"><div><button class="btn link" onclick="findS('${s.id}')">${esc(s.n)}</button> <span class="q">${s.id}</span></div><div>${DAYS[k.d].slice(0,3)}, ${wtxt(x.w)}</div><div class="${n===s.q?'':'miss'}">${n} of ${s.q}</div><div class="acts"><button class="sw" role="switch" aria-checked="${x.on}" aria-label="${esc(s.n)}, ${DAYS[k.d]} ${hm(k.t)}" onclick="onoff('${k.id}','${s.id}')">${x.on?'ON':'OFF'}</button><button class="btn" onclick="ask('move','${k.id}','${s.id}')">Move</button><button class="btn bad" onclick="ask('del','${k.id}','${s.id}')">Delete</button></div></div>${box&&box.k===k.id&&box.s===s.id?boxHtml(k,s,x):''}`}
-function card(k){const t=T(k.c);return `<div class="cls" style="--c:var(--t${t.v})"><div><h3>${t.n}${k.kind==='tournament'?' tournament':''}</h3><small>${k.id}</small><small>${DAYS[k.d]} ${hm(k.t)} to ${hm(k.t+k.m)}</small><small>${esc(k.coach)}</small><small>Level ${k.lv}</small><small>${k.kind==='tournament'?active(k).length+' players':`${most(k)} of ${t.max} seats taken`}</small></div>${k.st.map(x=>stRow(k,x)).join('')}</div>`}
-function details(R,V){const e=$('#det');if(!sel){e.innerHTML='<h2>Details</h2><p class="q">Choose a box, a day, a time or a student. The details show here, and you can change them here.</p>';return}
+  if(!cellsThere.includes(focusCell))focusCell=cellsThere[0];
+  const f=$(`[data-key="${focusCell}"]`);if(f)f.tabIndex=0;
+  $('#legend').innerHTML=`<span>${name[0].toUpperCase()+name.slice(1)}: few <span class="ramp">${[.05,.35,.7,1].map(x=>`<i style="background:${tint((shown[0]||TYPES[0]).v,x,1)}"></i>`).join('')}</span> many</span>${shown.map(t=>`<span style="--c:var(--t${t.v})"><span class="dot in"></span> ${t.c} = ${t.n}</span>`).join('')}<span><span class="closed small"></span> closed</span><span>· open, no class</span><span><b class="wm in">!</b> coach needed</span><span><span class="tail in"></span> earlier class still running</span>`;
+  details(R,M);
+  if(keep)document.querySelector(`[data-f="${CSS.escape(keep)}"]`)?.focus({preventScroll:true});
+}
+const wtxt=w=>w===15?'every week':ORD.filter((_,i)=>w&W4[i]).join(', ').replace(/, ([^,]*)$/,' and $1');
+const countHtml=s=>{const n=has(s.id);return `<span class="${n===s.q?'':'miss'}">${n} of ${s.q}</span>`};
+function stRow(k,x){
+  const s=S(x.id),p=`'${k.id}','${s.id}'`,who=`${esc(s.n)}, ${DAYS[k.d]} ${hm(k.t)}`,b=(w,t,c='')=>`<button class="btn ${c}" data-f="${w}${k.id}${s.id}" aria-label="${t}: ${who}" onclick="ask('${w}',${p})">${t}</button>`;
+  return `<div class="st ${x.on?'':'offr'}"><div><button class="btn link" data-f="n${k.id}${s.id}" onclick="findS('${s.id}')">${esc(s.n)}</button> <span class="q">${s.id}</span></div><div>${wtxt(x.w)}</div><div>${countHtml(s)}</div><div class="acts"><button class="sw" role="switch" data-f="o${k.id}${s.id}" aria-checked="${x.on}" aria-label="${who}" onclick="onoff(${p})">${x.on?'ON':'OFF'}</button>${x.on?b('weeks','Weeks')+b('move','Move'):''}${b('del','Delete','bad')}</div></div>${box&&box.k===k.id&&box.s===s.id?boxHtml(k,s,x):''}`;
+}
+function card(k){
+  const t=T(k.c),tour=k.kind==='tournament';
+  return `<div class="cls" style="--c:var(--t${t.v})"><div><h3>${t.n}${tour?' tournament':''}</h3><small>${k.id}</small><small>${DAYS[k.d]} ${hm(k.t)} to ${hm(k.t+k.m)}</small><small class="${k.coach?'':'miss'}">${k.coach?esc(k.coach):'Coach needed'}</small><small>Level ${k.lv}</small><small>${tour?active(k).length+' players':`${most(k)} of ${t.max} seats taken`}</small><span class="sp"></span>${tour?'':`<button class="btn" data-f="coach${k.id}" onclick="ask('coach','${k.id}')">${k.coach?'Change coach':'Choose a coach'}</button>`}</div>${box?.w==='coach'&&box.k===k.id?coachHtml(k):''}${k.st.map(x=>stRow(k,x)).join('')}</div>`;
+}
+function details(R,M){
+  const e=$('#det'),row=R.find(r=>r.t===sel?.t);
+  if(!sel||(['cell','row'].includes(sel.k)&&!row)){e.innerHTML='<h2>Details</h2><p class="q">Choose a box, a day, a time or a student. The details show here, and you can change them here.</p>';return}
   let list=[],head='';
-  if(sel.k==='cell'){list=V.filter(k=>k.d===sel.d&&rowOf(k,R)===sel.r);head=`${DAYS[sel.d]} ${hm(R[sel.r]??0)}`}
-  if(sel.k==='day'){list=V.filter(k=>k.d===sel.d);head=DAYS[sel.d]}
-  if(sel.k==='row'){list=V.filter(k=>rowOf(k,R)===sel.r);head=hm(R[sel.r]??0)+', all days'}
-  if(sel.k==='stu'){const s=S(sel.s);list=classes.filter(k=>k.st.some(x=>x.id===s.id));head=`${s.n}, ${T(s.c).n}, Level ${s.lv}: ${has(s.id)} of ${s.q} classes a month`}
-  if(sel.k==='bad'){const b=students.filter(s=>(!filter.size||filter.has(s.c))&&has(s.id)!==s.q);e.innerHTML=`<h2>Not covered</h2>${b.map(s=>`<div class="cls" style="--c:var(--t${T(s.c).v})"><div><h3>${esc(s.n)}</h3><small>${s.id} · ${T(s.c).n} · Level ${s.lv}</small><small class="miss">${has(s.id)} of ${s.q}, ${s.q-has(s.id)>0?s.q-has(s.id)+' missing':has(s.id)-s.q+' too many'}</small></div><p class="q">Best free time: ${best(s)}</p><div class="bar" style="margin:0"><button class="btn p" onclick="take('${s.id}')">Put into the fixed week</button><button class="btn" onclick="findS('${s.id}')">Show this student's week</button></div></div>`).join('')||'<p class="ok">Everybody is covered.</p>'}`;return}
-  list.sort((a,b)=>a.d-b.d||a.t-b.t);const n=list.reduce((a,k)=>a+active(k).length,0);
-  e.innerHTML=`<div class="bar"><h2>${esc(head)}</h2><span class="q">${list.length} ${list.length===1?'class':'classes'}${sel.k==='stu'?'':` · ${n} students · ${list.reduce((a,k)=>a+seats(k),0)} free seats`}</span><span class="sp"></span>${sel.k==='cell'?`<button class="btn p" onclick="ask('add')">Add class</button>`:''}</div>${box?.w==='add'?addHtml():''}${list.map(card).join('')||'<p class="q">No class here yet.</p>'}`}
-/* made-up "today": 10 January 2027 */
-function dates(d,w,from=10){const r=[];for(let m=0;m<1;m++){let c=0;for(let x=1;x<=31;x++)if(new Date(2027,0,x).getDay()===d){c++;if(c<5&&(w&(1<<(c-1)))&&x>=from)r.push(x)}}return r}
-const say=(d,w)=>{const a=dates(d,w);return a.length?a.join(', ')+' January':'none left in January'};
-function spots(s){return DAYS.flatMap((_,d)=>d===0?[]:starts(d).filter(t=>open(d).some(([x,y])=>t>=x&&t+minutes(s.c)<=y)).map(t=>({d,t}))).filter(o=>!classes.some(k=>k.d===o.d&&active(k).some(x=>x.id===s.id)))
-  .map(o=>{const j=classes.find(k=>k.c===s.c&&k.kind==='regular'&&k.d===o.d&&k.t===o.t&&Math.abs(k.lv-s.lv)<=1&&seats(k)>0);const co=j?j.coach:COACH.find(c=>!classes.some(k=>k.d===o.d&&k.coach===c&&k.t<o.t+minutes(s.c)&&o.t<k.t+k.m));return co?{...o,j,co}:null}).filter(Boolean)}
+  if(sel.k==='cell'){list=M.filter(k=>k.d===sel.d&&inRow(k,row));head=`${DAYS[sel.d]} ${hm(row.t)}`}
+  if(sel.k==='day'){list=M.filter(k=>k.d===sel.d);head=DAYS[sel.d]}
+  if(sel.k==='row'){list=M.filter(k=>inRow(k,row));head=hm(row.t)+', all days'}
+  if(sel.k==='stu'){const s=S(sel.s);list=classes.filter(k=>k.st.some(x=>x.id===s.id));head=`${s.n}, ${T(s.c).n}, Level ${s.lv}`}
+  if(sel.k==='bad'){
+    const b=students.filter(s=>(!filter.size||filter.has(s.c))&&has(s.id)!==s.q);
+    e.innerHTML=`<h2>Not covered</h2>${b.map(s=>{const n=has(s.id),noCoach=has(s.id,1)!==n;return `<div class="cls" style="--c:var(--t${T(s.c).v})"><div><h3>${esc(s.n)}</h3><small>${s.id}, ${T(s.c).n}, Level ${s.lv}</small><small class="miss">${n} of ${s.q}, ${n<s.q?s.q-n+' missing':n-s.q+' too many'}${noCoach?', a class needs a coach':''}</small></div>${noCoach?'':`<p class="q">Best free time: ${best(s)}</p>`}<div class="bar" style="margin:0">${noCoach?'':`<button class="btn p" data-f="take${s.id}" onclick="take('${s.id}')">Put into the fixed week</button>`}<button class="btn" data-f="week${s.id}" onclick="findS('${s.id}')">Show this student's week</button></div></div>`}).join('')||'<p class="ok">Everybody is covered.</p>'}`;return;
+  }
+  list=list.filter(k=>k.st.length).sort((a,b)=>order().indexOf(a.d)-order().indexOf(b.d)||a.t-b.t);
+  const on=list.filter(k=>active(k).length),ids=new Set(on.flatMap(k=>active(k).map(x=>x.id)));
+  e.innerHTML=`<div class="bar"><h2>${esc(head)}</h2><span class="q">${sel.k==='stu'?`${countHtml(S(sel.s))} classes a month`:`${on.length} ${on.length===1?'class':'classes'}, ${ids.size} ${ids.size===1?'student':'students'}, ${on.reduce((a,k)=>a+seats(k),0)} free seats`}</span><span class="sp"></span>${sel.k==='cell'?`<button class="btn p" data-f="add" onclick="ask('add')">Add class</button>`:''}</div>${box?.w==='add'?addHtml(row):''}${list.map(card).join('')||'<p class="q">No class here yet.</p>'}`;
+}
+
+/* ---- dates; "today" is the made-up 10 January 2027 ---- */
+function dates(d,w){const r=[];let c=0;for(let x=1;x<=31;x++)if(new Date(2027,0,x).getDay()===d){c++;if(c<5&&w&W4[c-1]&&x>=10)r.push(x)}return r}
+const say=(d,w)=>{const a=dates(d,w);return a.length?a.join(', ')+' January':'no date left in January'};
+
+/* ---- changing ---- */
+function spots(s,not){
+  const m=minutes(s.c);
+  return order().flatMap(d=>starts(d,m).map(t=>({d,t}))).filter(o=>!sameDay(s.id,o.d,not)).map(o=>{
+    const j=classes.find(k=>k!==not&&k.c===s.c&&k.kind==='regular'&&k.d===o.d&&k.t===o.t&&active(k).length&&Math.abs(k.lv-s.lv)<=1&&seats(k)>0&&k.coach);
+    const co=j?j.coach:COACH.find(c=>coachFree(c,o.d,o.t,m));return co?{...o,j,co}:null}).filter(Boolean);
+}
 const best=s=>{const o=spots(s)[0];return o?`${DAYS[o.d]} ${hm(o.t)}, ${o.co}`:'none, ask for another day'};
-function boxHtml(k,s,x){if(box.w==='del')return `<div class="box"><p><b>${DAYS[k.d]} ${hm(k.t)} stops for ${esc(s.n)}.</b></p><p>Falls away: ${say(k.d,x.w)}, then every week.</p><p class="q">Classes already held stay.</p><button class="btn p" onclick="doDel('${k.id}','${s.id}')">Delete</button> <button class="btn" onclick="box=null;draw()">Keep</button></div>`;
-  const o=spots(s);if(!o.length)return `<div class="box"><p>No other free time.</p><button class="btn" onclick="box=null;draw()">Close</button></div>`;const i=box.i||0;return `<div class="box"><p><b>Move ${esc(s.n)} to another fixed time</b></p><label class="f">New time <select id="mv" onchange="box.i=+this.value;draw()">${o.map((a,j)=>`<option value="${j}" ${j===i?'selected':''}>${DAYS[a.d]} ${hm(a.t)}, ${a.co}${a.j?' (joins '+a.j.id+')':' (new class)'}</option>`).join('')}</select></label><p>${DAYS[k.d]} stops: ${say(k.d,x.w)} fall away.</p><p>${DAYS[o[i].d]} starts: ${say(o[i].d,x.w)}, then every week.</p><button class="btn p" onclick="doMove('${k.id}','${s.id}',${i})">Save</button> <button class="btn" onclick="box=null;draw()">Cancel</button></div>`}
-const addHtml=()=>`<div class="box"><p><b>Add a class</b></p><label class="f">Student <select id="as">${students.map(s=>`<option value="${s.id}" ${s.id===box.s?'selected':''}>${esc(s.n)} ${s.id}, ${T(s.c).n}</option>`).join('')}</select></label><p><button class="sw" role="switch" aria-checked="${!!box.abs}" aria-label="Absolute schedule" onclick="box.s=$('#as').value;box.abs=!box.abs;draw()">${box.abs?'ON':'OFF'}</button> <b>Absolute schedule</b> <span class="q">${box.abs?'Every week from now on':'Only this date, like a compensation class'}</span></p><button class="btn p" onclick="doAdd()">Save</button> <button class="btn" onclick="box=null;draw()">Cancel</button></div>`;
-const snap=()=>hist.push(JSON.stringify(classes));
-function undo(){classes=JSON.parse(hist.pop());box=null;draw();toast('Taken back.')}
-function toast(t,u){document.querySelector('.toast')?.remove();const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.innerHTML=`<span>${t}</span>${u?'<button onclick="undo()">Undo</button>':''}`;document.body.append(e);clearTimeout(toast.t);toast.t=setTimeout(()=>e.remove(),7000)}
-const K=id=>classes.find(k=>k.id===id);
-function onoff(k,s){const c=K(k),x=c.st.find(y=>y.id===s);if(!x.on&&has(s)+bits(x.w)>S(s).q)return toast('The week of this student is full. In the app you are asked which time this one replaces.');if(!x.on&&c.kind==='regular'&&!seats(c))return toast('This place is taken now.');snap();x.on=!x.on;draw();toast(`${S(s).n}: ${DAYS[c.d]} ${hm(c.t)} is ${x.on?'ON again':'OFF, the seat is free'}.`,1)}
-function ask(w,k,s){box={w,k,s};draw()}
-function doDel(k,s){snap();const c=K(k);c.st=c.st.filter(x=>x.id!==s);box=null;draw();toast(`${S(s).n}: ${DAYS[c.d]} is deleted.`,1)}
-function put(s,o,w){let c=o.j;if(!c){c={id:'W'+String(classes.length+1).padStart(3,'0'),c:s.c,d:o.d,t:o.t,m:minutes(s.c),lv:s.lv,coach:o.co,kind:'regular',st:[]};classes.push(c)}else c=K(o.j.id);c.st.push({id:s.id,w,on:true})}
-function doMove(k,s,i){const o=spots(S(s))[i];snap();const c=K(k),x=c.st.find(y=>y.id===s);c.st=c.st.filter(y=>y!==x);put(S(s),o,x.w);box=null;draw();toast(`${S(s).n}: ${DAYS[c.d]} stops. ${DAYS[o.d]} ${hm(o.t)}: ${say(o.d,x.w)}, then every week.`,1)}
-function take(id){const s=S(id),o=spots(s)[0];if(!o)return toast('No free time.');snap();const miss=s.q-has(id);put(s,o,[0,1,5,7,15][Math.min(4,miss)]);draw();toast(`${s.n}: ${DAYS[o.d]} ${hm(o.t)}, every week from now on.`,1)}
-function doAdd(){const s=S($('#as').value),R=rows(),t=R[sel.r];if(!box.abs){box=null;draw();return toast(`One single class for ${s.n} on ${DAYS[sel.d]} ${hm(t)}. The fixed week does not change.`)}if(has(s.id)>=s.q)return toast(`${s.n} already has ${has(s.id)} of ${s.q}. In the app you are asked which time this one replaces.`);const o=spots(s).find(a=>a.d===sel.d&&a.t===t);if(!o)return toast('This does not fit: no coach is free, or the student has a class that day.');snap();put(s,o,15);box=null;draw();toast(`${s.n}: ${DAYS[o.d]} ${hm(t)}, every week from now on.`,1)}
-function flt(c){if(!c)filter.clear();else filter.has(c)?filter.delete(c):filter.add(c);if(filter.size===TYPES.length)filter.clear();draw()}
-function pick(s){sel=s;box=null;if(s.k!=='stu')marked=null;draw();const d=$('#det');if(d.getBoundingClientRect().top>innerHeight*.8)d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+const cancel=`<button class="btn" data-f="cancel" onclick="box=null;draw()">Cancel</button>`;
+function boxHtml(k,s,x){
+  const at=`${DAYS[k.d]} ${hm(k.t)}`;
+  if(box.w==='del')return `<div class="box"><p><b>${at} stops for ${esc(s.n)}.</b></p><p>Falls away: ${say(k.d,x.w)}, then every week.</p><p class="q">Classes already held stay.</p><button class="btn p" data-f="save" onclick="doDel('${k.id}','${s.id}')">Delete</button> ${cancel}</div>`;
+  if(box.w==='weeks'){const w=box.v??x.w;return `<div class="box"><p><b>In which weeks does ${esc(s.n)} come on ${DAYS[k.d]}?</b></p><div class="bar">${ORD.map((o,i)=>`<label class="chip"><input type="checkbox" data-f="wk${i}" ${w&W4[i]?'checked':''} onchange="box.v=${w}^${W4[i]};draw()"> ${o} ${DAYS[k.d]}</label>`).join('')}</div><p>${w?`${DAYS[k.d]}: ${say(k.d,w)}, then ${wtxt(w)}${w===15?'':' of each month'}.`:'Choose at least one week.'} Together ${has(s.id,1)-bits(x.w)+bits(w)} of ${s.q} classes a month.</p><button class="btn p" data-f="save" ${w?'':'disabled'} onclick="doWeeks('${k.id}','${s.id}',${w})">Save</button> ${cancel}</div>`}
+  const o=spots(s,k).filter(a=>!(a.d===k.d&&a.t===k.t));if(!o.length)return `<div class="box"><p>No other free time.</p>${cancel}</div>`;
+  const i=Math.min(box.i||0,o.length-1);
+  return `<div class="box"><p><b>Move ${esc(s.n)} to another fixed time</b></p><label class="f">New time <select data-f="mv" onchange="box.i=+this.value;draw()">${o.map((a,j)=>`<option value="${j}" ${j===i?'selected':''}>${DAYS[a.d]} ${hm(a.t)}, ${a.co}${a.j?' (joins '+a.j.id+')':' (new class)'}</option>`).join('')}</select></label><p>${at} stops: ${say(k.d,x.w)} fall away.</p><p>${DAYS[o[i].d]} ${hm(o[i].t)} starts: ${say(o[i].d,x.w)}, then ${wtxt(x.w)}.</p><button class="btn p" data-f="save" onclick="doMove('${k.id}','${s.id}',${i})">Save</button> ${cancel}</div>`;
+}
+function coachHtml(k){
+  const o=COACH.filter(c=>c!==k.coach&&coachFree(c,k.d,k.t,k.m,k));
+  if(!o.length)return `<div class="box"><p>No other coach is free at this time.</p>${cancel}</div>`;
+  return `<div class="box"><p><b>Another coach for ${DAYS[k.d]} ${hm(k.t)}</b></p><label class="f">Coach <select id="co" data-f="co">${o.map(c=>`<option>${c}</option>`).join('')}</select></label><p>Counts for ${say(k.d,15)}, then every week. The students and the time stay.</p><button class="btn p" data-f="save" onclick="doCoach('${k.id}')">Save</button> ${cancel}</div>`;
+}
+/* the start time that a class added in this box gets */
+const addStart=(s,r)=>starts(sel.d,minutes(s.c)).find(t=>t>=r.t&&t<r.end);
+function addHtml(r){
+  const s=S(box.s||students.find(x=>has(x.id,1)<x.q)?.id||students[0].id);box.s=s.id;
+  const t=addStart(s,r),own=classes.filter(k=>active(k).some(x=>x.id===s.id)&&k.kind==='regular'),full=box.abs&&has(s.id,1)>=s.q;
+  if(full&&!own.some(k=>k.id===box.rep))box.rep=own[0]?.id;
+  return `<div class="box"><p><b>Add a class on ${DAYS[sel.d]} ${hm(t??r.t)}</b></p><label class="f">Student <select data-f="as" onchange="box.s=this.value;box.rep=null;draw()">${students.map(x=>`<option value="${x.id}" ${x===s?'selected':''}>${esc(x.n)} ${x.id}, ${T(x.c).n}, ${has(x.id)} of ${x.q}</option>`).join('')}</select></label>
+  <p><button class="sw" role="switch" data-f="abs" aria-checked="${!!box.abs}" aria-label="Absolute schedule" onclick="box.abs=!box.abs;draw()">${box.abs?'ON':'OFF'}</button> <b>Absolute schedule</b> <span class="q">${box.abs?'Every week from now on':'Only one date, like a compensation class'}</span></p>
+  ${full&&own.length?`<p><label class="f">The week is full (${has(s.id,1)} of ${s.q}). Which time does it replace? <select data-f="rep" onchange="box.rep=this.value;draw()">${own.map(k=>`<option value="${k.id}" ${k.id===box.rep?'selected':''}>${DAYS[k.d]} ${hm(k.t)}</option>`).join('')}</select></label></p>`:''}
+  <p class="miss" role="alert">${esc(box.err||'')}</p><button class="btn p" data-f="save" onclick="doAdd()">Save</button> ${cancel}</div>`;
+}
+const snap=()=>{hist.push(JSON.stringify(classes))};
+function undo(){if(!hist.length)return;classes=JSON.parse(hist.pop());box=null;draw();toast('Taken back.')}
+function toast(t,u){document.querySelector('.toast')?.remove();const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');document.body.append(e);e.innerHTML=`<span>${esc(t)}</span>${u?'<button onclick="undo()">Undo</button>':''}`;clearTimeout(toast.t);toast.t=setTimeout(()=>e.remove(),10000)}
+function done(t){box=null;draw();toast(t,1)}
+function ask(w,k,s){box={w,k,s};draw();($('#det .box select')||$('#det .box input')||$('#det .box button'))?.focus({preventScroll:true})}
+/* why a place cannot be taken; empty = it can */
+function blocked(k,s,w){
+  if(has(s.id,1)+bits(w)>s.q)return 'The week of this student is full. Switch off or delete another time first.';
+  if(sameDay(s.id,k.d,k))return `${s.n} already has a class on ${DAYS[k.d]}.`;
+  if(k.kind==='regular'&&W4.some(b=>w&b&&inWeek(k,b)>=T(k.c).max))return 'This place is taken now.';
+  if(k.kind==='regular'&&k.coach&&!active(k).length&&!coachFree(k.coach,k.d,k.t,k.m,k))return `${k.coach} has another class at this time now.`;
+  return '';
+}
+function onoff(k,s){
+  const c=K(k),x=c.st.find(y=>y.id===s);
+  if(!x.on){const why=blocked(c,S(s),x.w);if(why)return toast(why)}
+  snap();x.on=!x.on;done(`${S(s).n}: ${DAYS[c.d]} ${hm(c.t)} is ${x.on?'ON again':'OFF, the seat is free'}.`);
+}
+function doDel(k,s){snap();const c=K(k);c.st=c.st.filter(x=>x.id!==s);done(`${S(s).n}: ${DAYS[c.d]} ${hm(c.t)} is deleted.`)}
+function doWeeks(k,s,w){
+  const c=K(k),x=c.st.find(y=>y.id===s),st=S(s),old=x.w;x.on=false;const why=blocked(c,st,w);x.on=true;if(why)return toast(why);
+  snap();x.w=w;done(`${st.n}: ${DAYS[c.d]} ${wtxt(w)}${old===w?' as before':''}.`);
+}
+function doCoach(k){const c=K(k),co=$('#co').value;snap();c.coach=co;done(`${DAYS[c.d]} ${hm(c.t)}: ${co}, ${say(c.d,15)}, then every week.`)}
+function put(s,o,w){
+  let c=o.j&&K(o.j.id);
+  if(!c){c={id:newId(),c:s.c,d:o.d,t:o.t,m:minutes(s.c),lv:s.lv,coach:o.co,kind:'regular',st:[]};classes.push(c)}
+  c.st=c.st.filter(x=>x.id!==s.id);c.st.push({id:s.id,w,on:true});
+}
+function doMove(k,s,i){
+  const c=K(k),o=spots(S(s),c).filter(a=>!(a.d===c.d&&a.t===c.t))[i];snap();
+  const x=c.st.find(y=>y.id===s);c.st=c.st.filter(y=>y!==x);put(S(s),o,x.w);
+  done(`${S(s).n}: ${DAYS[c.d]} stops. ${DAYS[o.d]} ${hm(o.t)}: ${say(o.d,x.w)}, then ${wtxt(x.w)}.`);
+}
+function take(id){const s=S(id),o=spots(s)[0];if(!o)return toast('No free time. Ask for another day.');snap();const n=Math.min(4,s.q-has(id,1)),w=[0,1,5,7,15][n];put(s,o,w);done(`${s.n}: ${DAYS[o.d]} ${hm(o.t)}, ${wtxt(w)} from now on.`)}
+function doAdd(){
+  const s=S(box.s),r=rows().find(x=>x.t===sel.t),t=addStart(s,r),fail=m=>{box.err=m;draw()};
+  if(t==null)return fail(`A class of ${minutes(s.c)} minutes cannot start here.`);
+  if(!box.abs){if(sameDay(s.id,sel.d))return fail(`${s.n} already has a class on ${DAYS[sel.d]}.`);box=null;draw();return toast(`One single class for ${s.n} on ${DAYS[sel.d]} ${hm(t)}. The fixed week does not change.`)}
+  const rep=has(s.id,1)>=s.q?K(box.rep):null;
+  if(has(s.id,1)>=s.q&&!rep)return fail('The week is full, and no time can be replaced.');
+  const o=spots(s,rep).find(a=>a.d===sel.d&&a.t===t);
+  if(!o)return fail(sameDay(s.id,sel.d,rep)?`${s.n} already has a class on ${DAYS[sel.d]}.`:'No coach is free at this time.');
+  snap();let w=[0,1,5,7,15][Math.min(4,s.q-has(s.id,1))];
+  if(rep){w=rep.st.find(x=>x.id===s.id).w;rep.st=rep.st.filter(x=>x.id!==s.id)}
+  put(s,o,w);done(`${s.n}: ${rep?DAYS[rep.d]+' stops. ':''}${DAYS[o.d]} ${hm(t)}: ${say(o.d,w)}, then ${wtxt(w)}.`);
+}
+
+/* ---- choosing ---- */
+function flt(c){if(!c)filter.clear();else filter.has(c)?filter.delete(c):filter.add(c);if(filter.size===TYPES.length)filter.clear();box=null;draw()}
+function pick(s){
+  sel=s;box=null;if(s.k!=='stu')marked=null;if(s.k==='cell')focusCell=s.t+'_'+s.d;draw();
+  const d=$('#det');$('#said').textContent='Details below: '+(d.querySelector('h2')?.textContent||'');
+  if(d.getBoundingClientRect().top>innerHeight*.75)d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+}
 function findS(id){marked=id;pick({k:'stu',s:id})}
-function init(){build();$('#coach').innerHTML='<option value="">all</option>'+COACH.map(c=>`<option>${c}</option>`).join('');$('#level').innerHTML='<option value="">all</option>'+[...new Set(students.map(s=>s.lv))].sort((a,b)=>a-b).map(l=>`<option>${l}</option>`).join('');$('#names').innerHTML=students.map(s=>`<option value="${s.n} ${s.id}">`).join('');draw()}
-$('#len').onchange=e=>{LEN=e.target.value;init()};['#coach','#level','#show','#row'].forEach(q=>$(q).onchange=()=>{sel=sel&&['cell','row'].includes(sel.k)?null:sel;draw()});
-$('#find').oninput=e=>{const m=e.target.value.match(/S\d{3}$/);if(m&&S(m[0]))findS(m[0])};
-$('#theme').onclick=e=>{const d=document.documentElement;const on=d.dataset.theme==='dark';d.dataset.theme=on?'':'dark';e.target.textContent=on?'Dark':'Light'};
-$('#heat').addEventListener('keydown',e=>{const g=e.target.dataset?.g;const m={ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]}[e.key];if(!g||!m)return;let[r,d]=g.split('_').map(Number);for(let i=0;i<12;i++){r+=m[0];d+=m[1];const n=document.querySelector(`[data-g="${r}_${d}"]`);if(n){n.focus();e.preventDefault();return}}});
+function init(){
+  build();
+  $('#coach').innerHTML='<option value="">all</option>'+COACH.map(c=>`<option>${c}</option>`).join('')+'<option value="needed">coach needed</option>';
+  $('#level').innerHTML='<option value="">all</option>'+[...new Set(students.map(s=>s.lv))].sort((a,b)=>a-b).map(l=>`<option>${l}</option>`).join('');
+  $('#names').innerHTML=students.map(s=>`<option value="${esc(s.n)} ${s.id}">`).join('');draw();
+}
+$('#len').onchange=e=>{LEN=e.target.value;init()};
+$('#first').onchange=e=>{FIRST=+e.target.value;draw()};
+['#coach','#level','#show'].forEach(q=>$(q).onchange=()=>{box=null;draw()});
+$('#row').onchange=()=>{if(['cell','row'].includes(sel?.k))sel=null;box=null;draw()};
+$('#h24').onchange=e=>{H24=e.target.checked;draw()};$('#hide').onchange=e=>{HIDE=e.target.checked;draw()};
+$('#numw').onchange=e=>{NUMW=e.target.checked;draw()};$('#numm').onchange=e=>{NUMM=e.target.checked;draw()};
+$('#find').oninput=e=>{const m=e.target.value.match(/S\d{3}$/);if(m&&S(m[0]))findS(m[0]);else if(!e.target.value&&marked){marked=null;sel=null;draw()}};
+$('#theme').onclick=e=>{const d=document.documentElement,on=d.dataset.theme==='dark';d.dataset.theme=on?'':'dark';e.target.textContent=on?'Dark':'Light'};
+$('#heat').addEventListener('keydown',e=>{
+  const g=e.target.dataset?.g,m={ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]}[e.key];if(!g||!m)return;e.preventDefault();
+  let[r,d]=g.split('_').map(Number);
+  for(let i=0;i<60;i++){r+=m[0];d+=m[1];if(r<0||d<0||d>6||r>59)return;const n=$(`[data-g="${r}_${d}"]`);if(n){e.target.tabIndex=-1;n.tabIndex=0;focusCell=n.dataset.key;n.focus();return}}
+});
+document.addEventListener('click',e=>{const v=$('#view');if(v.open&&!v.contains(e.target))v.open=false});
+$('#view').addEventListener('keydown',e=>{if(e.key==='Escape'){$('#view').open=false;$('#view summary').focus()}});
 init();
 </script>
 </body>
