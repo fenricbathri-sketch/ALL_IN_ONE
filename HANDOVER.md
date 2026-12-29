@@ -142,14 +142,9 @@ Mark each task `[x]` with the date and one line of result.
 **Next, in this order. Bathri said yes to I5, I3 and I4 on 2026-12-29. I4 goes last, because it deletes every `zz_test_` account and student.**
 - [x] **I5. The one-time code by e-mail** (family app). 2026-12-29, live site: the mail arrived, Bathri read the code out. A wrong code is refused (401), the right one signs in, the same one again is refused,
   `/me` works with the session and gives 401 without it. Undone: the address taken out, the test family deleted through its own deletion request (Delete now), sign-in off, the settings as they were (when_email, 30 days, 10 sign-ins, 2026-12).
-- [ ] **I3 (STARTED 2026-12-29; do step 4 first if this is still open: `zz_test_One` is active). My coaching as Super Admin + Coach** on the live site. Bathri agreed that `zz_test_h8kf8` gets Super Admin rights for some minutes.
-  1. As the signed-in Super Admin, in Playwright: Coaches → Admins: Reset password and Activate `zz_test_h8kf8`, then Change role to Super Admin + Coach. If the automatic check refuses, stop this task, go on with I4 and
-     tell Bathri; no other way round.
-  2. Sign in as the test account in a separate window (`browser_tabs` new, with `isolatedContext`), so Bathri's own sign-in stays. Look at the five pages: `/my-classes`, `/workspace`, `/my-students`, `/more/schedule`, `/more/requests`.
-  3. Restore `zz_test_One` and `zz_test_Two` (Students → Deleted). Put one class for today into `class_sessions` with both in `class_session_students`: `session_key` `zz_test_i3`, 06:00 to 07:00, `kind` regular, `source` scheduler, `status`
-     scheduled, the test account as coach. Finish it with one absent, Edit it (opens as submitted), then Withdraw. Only its own classes, students and requests may show in My coaching.
-  4. At once afterwards: role back to Admin + Coach, Deactivate, the class row removed, both students deleted again. Do this also when a step failed.
-- [ ] **I4. The live part of `npm run test:security`.** Bathri agreed to all it does on the live database: a temporary Super Admin, `zz_test_` accounts and students deleted for good, their names taken out of the audit rows,
+- [x] **I3. My coaching as Super Admin + Coach.** 2026-12-29, live site, `zz_test_h8kf8`, Super Admin rights for about 2.5 minutes: all five pages open without errors and show only its own classes, students and requests;
+  Finish class with one absent, Edit opens as submitted and keeps a change, Withdraw. Undone at once: Admin + Coach again, inactive (its open window is locked out), class row removed, both students deleted again (52 current, 2 deleted).
+- [ ] **I4 (being prepared 2026-12-29; the offline test of the guard is new: `scripts/db/lastSuperAdmin.test.ts`, 3 of 3 pass). The live part of `npm run test:security`.** Bathri agreed to all it does on the live database: a temporary Super Admin, `zz_test_` accounts and students deleted for good, their names taken out of the audit rows,
   the curriculum changed and put back, and one try to switch off all Super Admins to prove the database refuses.
   1. First make sure that protection is really there: find the last-Super-Admin guard in the migrations and run its offline database test. No guard or no test: do not run the live part, tell Bathri.
   2. Write down before: number of students, accounts, active Super Admins, curriculum topics. The Settings lock must be off.
