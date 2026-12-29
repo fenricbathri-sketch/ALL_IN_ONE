@@ -65,7 +65,9 @@ test('values saved before this step are taken over, once; a name or value the en
       'an engine of before this step still reads them in the old shape');
     await own.service(`update scheduler.active_metadata set value = '{"objective_weights": {"joins_batch": 5}}' where key = 'engine_settings'`);
     await own.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, MIGRATION), 'utf8'));
-    assert.deepEqual(await cfg(own), c, 'a second run changes nothing');
+    const older: any = structuredClone(c);
+    delete older.scheduling.quota_scope;                 // (that older file's reader does not know it: 20261231256000)
+    assert.deepEqual(await cfg(own), older, 'a second run changes nothing');
   } finally {
     await own.close();
   }
