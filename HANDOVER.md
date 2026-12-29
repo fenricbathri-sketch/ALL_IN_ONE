@@ -3,7 +3,7 @@
 **Cycle 11 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY). K1 to K4 are done, K6 is written except for the results of K5. **Start at K5.** Nothing was built. Bathri answered my ten doubts on 2026-12-29: the answers are final and are in the plan file, section 7.1. ON HOLD: **task J** (monthly quota per batch type, built, not released).
+**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY). K1 to K10 are done: the opinion was given to Bathri on 2026-12-29. **Next is K11: wait for Bathri's answer.** Nothing was built. Bathri answered my ten doubts on 2026-12-29: the answers are final and are in the plan file, section 7.1. ON HOLD: **task J** (monthly quota per batch type, built, not released).
 
 **Warning: while task J is ON HOLD, do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
 release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
@@ -149,7 +149,7 @@ command ends with an error; that is not a fault of the app.
 
 ### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule. THINKING ONLY
 
-**Start here, at K5.** Building it is **ON HOLD** until Bathri says yes in the chat. Bathri, 2026-12-29: they are only developing the idea now, it does not go straight into the Clevermate site.
+**Start here, at K11.** Building it is **ON HOLD** until Bathri says yes in the chat. Bathri, 2026-12-29: they are only developing the idea now, it does not go straight into the Clevermate site.
 
 **What Bathri asked:** read their two design texts, compare them with today's scheduler, check the logic and tell them an opinion. In their words: "just think and check. same dont build anything until
 get my permission to build."
@@ -175,19 +175,19 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
   Write the answer in short form into the plan file (new section 9.2), also where I do not follow it and why.
 - [x] **K5. Research outside.** 2026-12-29, plan file section 10; the report with all sources: `docs/research/reports/Fixed weekly lessons per month.md` (the notes are deleted). Nothing found speaks against the idea and no default had to change. A music school in Singapore has Bathri's own rule for the 5th week; about as many schools teach in it for the same fee.
   Made sharper by it: seats are counted for each of the 4 weeks, a cancelled date must not come back, families see dates instead of a rule.
-- [ ] **K6. Finish the plan file.** (cycle 11: written and saved: sections 2, 3.2, 3.6, 3.7 point 5, 3.9, 4, 5, 7.3, 8, 11, 12. Left: work in the results of K5, then tick.) The task was: first bring the findings of 9.1 and 9.2 into sections 2, 4 and 5 and make 7.3 one list (16 to 23 are new; leave out what the ten answers already decide). The final opinion in section 2; the exact rules of the new way in simple words, proven on one example month (quota 12; quota 10 with a 0.50; a joiner on the 15th; a holiday with and without a 5th weekday;
+- [x] **K6. Finish the plan file.** 2026-12-29: done, also a third measurement in 3.9 (with 100 and 70 students instead of 130: 75 % and 83 % have a complete fixed week with one coach). The task was: first bring the findings of 9.1 and 9.2 into sections 2, 4 and 5 and make 7.3 one list (16 to 23 are new; leave out what the ten answers already decide). The final opinion in section 2; the exact rules of the new way in simple words, proven on one example month (quota 12; quota 10 with a 0.50; a joiner on the 15th; a holiday with and without a 5th weekday;
   a change on the 10th; the four attendance numbers); every [not checked] answered or clearly left open; and the points Bathri listed answered one by one under their own headings: "What I Need From You Right Now" (text A, 3 points)
   and "What to Verify & Report Back" (text B, 3 points).
-- [ ] **K7. Review the plan file** with `egm-review` (how to use it: the table below): target = the plan file, step = `uninterrupted`, context = `docs/reference/MAP_scheduler_engine.md` (give all three, then it asks nothing). It has no implementation plan, so stage 9 is left out. Work the findings in as `egm-resolve` describes. The reports are working papers: delete them afterwards, do not
+- [x] **K7. Review the plan file** 2026-12-29: six reviewers (scope, contradictions, comprehension, design, structure, style), no blocker, all important points worked in: new section 5.8, rules 1, 4, 5, 7, 10, 11, 13, section 8 (steps 2 and 3 go live together). Bathri asked to finish fast, so the stages ran at the same time and the second scope review at the end was left out. The task was: with `egm-review` (how to use it: the table below): target = the plan file, step = `uninterrupted`, context = `docs/reference/MAP_scheduler_engine.md` (give all three, then it asks nothing). It has no implementation plan, so stage 9 is left out. Work the findings in as `egm-resolve` describes. The reports are working papers: delete them afterwards, do not
   commit them.
-- [ ] **K8. One picture** with `archify` (type workflow): today's way and the new way, from "a student joins" to "the next month". Save it as `docs/absolute_weekly_schedule.html`, open it in the browser and look at it before giving it to Bathri.
-- [ ] **K9. Commit, then ask the `advisor` again** and correct what it finds.
-- [ ] **K10. Give Bathri the opinion** in the chat, in simple words, exactly as section 11 of the plan file says. Then stop and wait for the answer.
+- [x] **K8. One picture** 2026-12-29: `docs/absolute_weekly_schedule.html`, looked at. The task was: with `archify` (type workflow): today's way and the new way, from "a student joins" to "the next month". Save it as `docs/absolute_weekly_schedule.html`, open it in the browser and look at it before giving it to Bathri.
+- [x] **K9.** 2026-12-29: done. **Commit, then ask the `advisor` again** and correct what it finds.
+- [x] **K10. Give Bathri the opinion** (given 2026-12-29, six questions to look at and twelve small ones, plan file 7.3) in the chat, in simple words, exactly as section 11 of the plan file says. Then stop and wait for the answer.
 - [ ] **K11. After the answer:** write it into section 7 of the plan file. Only after a clear "yes, build it" put the decisions into `docs/DECISIONS.md` (date, decision, why) and write the building steps here as task L (from section 8 of the plan
   file; task J comes first). Otherwise tick task K and write "building ON HOLD".
   If there is no answer from Bathri in this chat (the old chat was deleted), give the opinion again from section 11 of the plan file and ask.
 
-**The skills Bathri named for this task** (the same list again in cycles 10 and 11). Used in cycle 11: `advisor` (K4), `deep-research` (K5), the questions of `egm-brainstorm` (K6). If one is missing in a new session, skip that step and say so in the answer.
+**The skills Bathri named for this task** (the same list again in cycles 10 and 11). Used in cycle 11: `advisor` (K4), `deep-research` (K5), the questions of `egm-brainstorm` (K6), `egm-review` and `egm-resolve` (K7), `archify` (K8). If one is missing in a new session, skip that step and say so in the answer.
 
 | Named | What to do |
 |---|---|
@@ -420,4 +420,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 8 | 2026-12-29 | Monthly quota per batch type, tournament switch per type and own number per student built and mostly tested (task J, J1 to J4); stopped by Bathri in J5; not released |
 | 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked and all ten answered, saved in the plan file (7.1); next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
 | 10 | 2026-12-29 | Task K, thinking only: K1 (what depends on publishing), K2 (the rest read, except a short list) and K3 (measured on made-up data) done and saved in the plan file. Stopped by Bathri before K4; next is K2b. The prompt in section 1 is new. No code changed, nothing pushed |
-| 11 | 2026-12-29 | Task K, thinking only: started at step K2b |
+| 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
