@@ -1,7 +1,7 @@
 # Absolute Weekly Schedule: checking the idea
 
-> **THINKING ONLY. Status 2026-12-29 (cycle 10): not finished.** Nothing is built. No code, setting, database or live record was changed, and no test of the app was run.
-> Done: K1 (section 3.7), K3 (section 3.8), K2 except the short list in section 9.2. Next: K2b, then K4. The new findings are in 9.1; **what they change in the design is only proposed there** and goes into sections 2, 5 and 7.3 after K4.
+> **THINKING ONLY. Status 2026-12-29 (cycle 11): not finished.** Nothing is built. No code, setting, database or live record was changed, and no test of the app was run.
+> Done: K1 (section 3.7), K3 (section 3.8), K2 and K2b (section 9.1). Next: K4. The new findings are in 9.1; **what they change in the design is only proposed there** and goes into sections 2, 5 and 7.3 after K4.
 > Building is **ON HOLD** until Bathri says yes in the chat. The steps that are left are in `HANDOVER.md`, section 4, **Task K**.
 > The opinion in section 2 is a first one. It becomes final only after those steps.
 > **Bathri, 2026-12-29:** they are only developing the idea for now; it does not go straight into the Clevermate site. No month is published yet. They answered my ten doubts the same day: **section 7.1, final, do not ask them again.**
@@ -203,7 +203,8 @@ One Build each with Engine v2 on the two made-up academies of `scheduler/bench/s
    when the 1st is a Tuesday, the first Sunday is already in the second calendar week, so a Sunday with 0.50 would run once instead of twice (Bathri said yes to this, answer 1). Bathri must know: a weekly time gives 48 classes a year; about 4 weeks a year have none.
 2. **Store four ticks (1st, 2nd, 3rd, 4th of that weekday), not only the weight.** The weight is then just the number of ticks divided by 4. "2 Wednesdays + 2 Thursdays alternating" needs Wednesday in 1 + 3 and Thursday in 2 + 4; a weight of 0.50 alone cannot say that.
 3. **0.50 = the 1st and 3rd; when the batch is full on those, the 2nd and 4th** (Bathri, answer 1).
-4. **Check seats, coach time and coach limits for each of the 4 weeks**, not once for "the week". Then two students with 0.50 (weeks 1 + 3 and 2 + 4) can share one seat or one coach hour.
+4. **Check seats, coach time and coach limits for each of the 4 weeks**, not once for "the week". For seats and coach clashes this is exact, because the 1st Wednesday is the same date for everybody. Only a coach's "most classes a week" must be checked on the real calendar: when a month starts on a Thursday, the 1st Wednesday (7) and the 2nd Thursday (8) are in the same week,
+   so a student with Wednesday 1 + 3 and Thursday 2 + 4 has both days in one week and none in the next. Then two students with 0.50 (weeks 1 + 3 and 2 + 4) can share one seat or one coach hour.
 5. **Store the weekly class with its students**, not loose rows per student: weekday, start, coach, batch type, weeks; each student in it with their own weeks and dates.
 6. **"Valid from" and "valid to" dates behind ON / OFF.** A change counts from its day on, in the same month too (Bathri, answer 4). Past dates never change. OFF frees the seat at once (answer 5); ON checks seat and coach again.
 7. **Absolute ON for a student whose week is full** must ask which weekly time it replaces. Otherwise the quota is broken or the class is silently dropped.
@@ -299,8 +300,8 @@ Show these as one short list Bathri can accept with one "yes" (step K10).
 | 18 | **An extra tournament** made by an Admin (not one of the fixed Sundays). Today: attended = counted, but uses no class of the month; missed = shown as absent, owes nothing (Q128, Q133) | Attended counts with the compensation classes (text B: "extra/makeup classes attended"); missed is not Absent. The 12 do not change |
 | 19 | **Preference changes "from next month"** start with the Build of that month today | They start on the 1st by themselves. A weekly time that no longer fits goes to Action Center |
 | 20 | **Small classes are merged by the Build** today, without asking | Only as a proposal; nothing in the weekly schedule moves by itself |
-| 21 | **A student on a break.** Today the seat is free on the break days, and the old weekly time is tried first when they come back | The same: the weekly times are kept as "paused", the seat is free, on return they are switched on again if there is room, else Action Center |
-| 22 | **How many compensation classes?** Text B says any number; today one request has 1 to 10 (`20261214000000_compensation_requests.sql:71`) | Keep 10 for one request; several requests are possible [the server's check was not read] |
+| 21 | **A student on a break.** Today the seat is free on the break days, and the old weekly time is tried first when they come back | The same: the weekly times are kept as "paused", the seat is free, on return a card in Action Center offers the old times first and an Admin confirms with one click, as today |
+| 22 | **How many compensation classes?** Text B says any number; today one request has 1 to 10 (`20261214000000_compensation_requests.sql:71`) | Keep 10 for one request; several requests for one student in one month are already allowed (section 9.1, point 8) |
 | 23 | **The first weekly schedule** can also come from the Excel start, which today writes one month with dates | The Excel start fills the weekly schedule; a time that is there only once in the file becomes a question |
 
 ---
@@ -331,7 +332,7 @@ Each step can be released alone and switched back.
 **Read in cycle 10, in part:** `effective_schedule_service.py` (105 to 760), `web/server/routes/schedule.ts` (60 to 470), `studentLifecycle.ts` (1 to 330), `sessions.ts` (routes, 1 to 190), `events.py` (353 to 372, 455 to 556), `action_center.py` and `engine_v2/action_center.py` (heads, the list, the summary),
 the heads of all other files in the table below, and every place in them that names a week, a weekday or the mark.
 
-**The questions of step K2.** The answers are in 9.1, what is still open in 9.2.
+**The questions of step K2.** The answers are in 9.1.
 
 | Files | Question |
 |---|---|
@@ -405,12 +406,19 @@ The first three already think in weekly classes. With a stored week they can poi
 | Follow and Mixed (2026-12-17, lines 736 and 737; 2026-12-29) | fall away with the old way |
 | Stay as they are: one class a day for a student (Q134 lets an Admin add a second one with a reason), every Sunday is a tournament (line 864), any coach with the fewest classes runs it (line 879), a past day only with a reason (Q135, line 897), a break takes out the classes on its days (Q74, Q75), at most 3 engine moves a month (Q69), coach lists count only for new students | no change |
 
-### 9.2 Still not read (step K2b, small)
-
-- `docs/features/07_engine_v2.md`: only the headings; `docs/features/06_student_lifecycle_and_fide.md`: only the lines about the week. Look only for rules about a fixed weekly time.
-- `docs/DECISIONS.md` lines 818 to 870: only searched. `docs/OPEN_QUESTIONS.md` Q40: not found by searching; look it up by hand.
-- `web/server/routes/compensationRequests.ts`: may one student have several requests in one month (question 22)?
-- `web/server/routes/studentLifecycle.ts` from line 330 (what Convert, Break and Student left do with the classes).
+**8. The short rest (step K2b, cycle 11).**
+- **Convert, level change, preferred times, return from a break, Reactivate** (`web/server/routes/studentLifecycle.ts:345`, `:645`): all take the student out from a date on and then place them with a plan **for one month**, as a change set made by `planOps`, which has no mark. So none of them reaches
+  the next month by itself. In the new way each of them must change the weekly schedule first; the month follows. When no plan is chosen, a card waits in Action Center today ("Conversion pending", "Resume: reassign"); that stays.
+- **Break:** the batch seat is free at once and the week is kept as the "paused schedule" (`student_break_recorded`; `docs/features/06` C3), nothing comes back by itself. Default 21 of section 7.3 says the times come back when there is room; **today an Admin always confirms it** (06, "No auto-resume"; Q68). Default 21 is corrected.
+- **Student left:** out of every later class from the leaving date on, nothing is deleted. In the new way: "valid to" = the leaving date.
+- **Several compensation requests for one student in one month are allowed** (no unique index in `20261214000000_compensation_requests.sql:86`, no check in `compensation_request_create` or `web/server/routes/compensationRequests.ts:304`). So "any number" of text B works already: 10 in one request, as many requests as needed, only for this month or later.
+- **A class of today** may not be moved or taken away once it has started or attendance is in (DB-04, 2026-12-23, compensation classes). The maker of section 3.7 needs the same guard: "from today on" is not enough, it must leave every class that has started or has attendance.
+- **"Existing" means "published" today** (2026-12-21: a student who is new in a month that is not published is planned afresh). Without publishing the word needs a new meaning: existing = is in the weekly schedule.
+- **A coach who is deleted or stops** (2026-12-21): the class keeps day, time and students and says "Coach needed". The weekly class must do the same; this fits default 11.
+- **A student's own number and start date count at once**, from the running month on (2026-12-21). So a changed number is one more event that starts the maker, and a higher number makes the week incomplete (49 / 50).
+- **Every class has a kind**, Regular or Tournament (2026-12-23, `docs/features/15_class_kind.md`), and regular classes on Sunday are only possible when the academy's switch is ON. The weekly class must store its kind.
+- **"Most classes a week" of a coach** (`docs/features/07`, H9 upgrade 9) is counted by the real calendar week. With ticks by the weekday a real week can be fuller than one week of the plan looks: see section 5, point 4.
+- `docs/OPEN_QUESTIONS.md` Q40 is about where the engine runs (hosting). Nothing to do with the week.
 
 ---
 
