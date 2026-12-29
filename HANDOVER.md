@@ -79,7 +79,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 ## 3. What is done
 
 State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: this file, the tests `11d374f`,
-`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is not finished testing and is ON HOLD. Cycles 9 and 10 changed only documents.
+`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is not finished testing and is ON HOLD. Cycles 9, 10 and 11 changed only documents.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -167,11 +167,11 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 - [x] **K1. What depends on publishing today?** 2026-12-29, plan file section 3.7. The classes that coaches, families and Attendance see are made in one place only, by publishing (`web/server/core/publish.ts`), and about a dozen screens need them. A re-publish never writes later changes
   into the locked month, so the next month forgets them. The chain can stay; what must be new: one maker that writes this month and the next from the week, never a date before today, with a fixed key for each class, and a nightly run (there is no timer today). Six things hang on Build itself.
 - [x] **K2. Read the rest.** 2026-12-29, plan file section 9.1 (seven answers with file and line) and section 6 (who uses each part that could go). Most important: **what an Admin solves in Action Center is forgotten by the next month's Build**; "Same routine" there already looks for a weekly time, the
-  other two plan kinds do not; the switch belongs into the change sets; fees never use the quota; **conflict: a Squad or Group student may have only 2 or 3 classes a month with a second coach, but one weekly class is 4**. Eight new questions with a default: section 7.3, numbers 16 to 23.
+  other two plan kinds do not; the switch belongs into the change sets; fees never use the quota; **conflict: a Squad or Group student may have only 2 or 3 classes a month with a second coach, but one weekly class is 4**. Eight new questions with a default: section 7.3 (numbers 16 to 23 then; since cycle 11 the list is one, 1 to 18).
 - [x] **K3. One number.** 2026-12-29, plan file section 3.8, made-up data: 78 of 1542 classes (5 %) were away from the student's usual time and they touch 47 of 130 students; with a published month before, almost everything repeats. How many students lack enough free days: not measured (the made-up students always have enough).
 - [x] **K2b. The short rest.** 2026-12-29, plan file section 9.1, point 8. Several compensation requests a month are allowed already; Convert, level, preferred times and return from a break also place for one month only; a class that has started or has attendance must stay; the week by weekday can put both alternating days into one real week.
 - [x] **K4. Ask the `advisor`** 2026-12-29: answered, plan file section 9.2; all points followed. The direction stays; six rules had gaps, two defaults were wrong (joiner, new student). The task was: before the opinion is changed. It takes no text and sees only the current chat: so read the whole plan file in this chat first, then write these questions into the chat, then call it: (a) Are the three causes of the "random" days right, in this order? (b) Is the maker without publishing
-  (3.7, points 4 to 6) complete, what is missing? (c) The second coach (7.3, question 16): is the default good? (d) The defaults 16 to 23. (e) **Is there a smaller way** that gives Bathri the same, for example the existing mark `permanent` on every change plus months that publish themselves, instead of a new stored week?
+  (3.7, points 4 to 6) complete, what is missing? (c) The second coach (7.3, question 16, now 1): is the default good? (d) The defaults 16 to 23 (old numbers). (e) **Is there a smaller way** that gives Bathri the same, for example the existing mark `permanent` on every change plus months that publish themselves, instead of a new stored week?
   Write the answer in short form into the plan file (new section 9.2), also where I do not follow it and why.
 - [ ] **K5. Research outside** (cycle 11: running; when `docs/research/reports/` has no report, start this step again, the notes alone are not the result) with the skill `anthropic-skills:deep-research` (Bathri named it twice). The three topics are in section 10 of the plan file; general words only, never the name of the app, the academy or Bathri. Use `docs/research/`
   as its working folder. Put the useful points with their sources into the plan file, keep the report, delete the notes.
@@ -187,7 +187,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
   file; task J comes first). Otherwise tick task K and write "building ON HOLD".
   If there is no answer from Bathri in this chat (the old chat was deleted), give the opinion again from section 11 of the plan file and ask.
 
-**The skills Bathri named for this task** (the same list again in cycle 10). None was used so far: they come in K4 to K8. If one is missing in a new session, skip that step and say so in the answer.
+**The skills Bathri named for this task** (the same list again in cycles 10 and 11). Used in cycle 11: `advisor` (K4), `deep-research` (K5), the questions of `egm-brainstorm` (K6). If one is missing in a new session, skip that step and say so in the answer.
 
 | Named | What to do |
 |---|---|
