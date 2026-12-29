@@ -217,7 +217,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
   Batches page and in the setup wizard. The tournament switch edits the same list as Tournaments → Batch types that play.
 - [x] **J4 Student form.** 2026-12-29. Fills itself, keeps a typed number when the type changes, "Use 8, the number of Group" goes back. Only a typed number is saved.
 - [ ] **J5 Finish the tests.** What is left, in this order:
-  1. `web/scripts/db/engineRules.test.ts`, the test "values saved before this step are taken over, once…" fails: its comparison has no `quota_scope: 'academy'`.
+  1. **Done 2026-12-29 (`f7e228c`), it was the cause named here.** `web/scripts/db/engineRules.test.ts`, the test "values saved before this step are taken over, once…" fails: its comparison has no `quota_scope: 'academy'`.
      Most likely it runs an older migration file again, like `dynamicConfig.test.ts` did: take the key out of the expected value there in the same way
      (look at `delete older.scheduling.quota_scope` in that file). Check first that this is really the cause; do not change the app for it.
   2. The whole database suite again, **alone**, in three parts one after the other: `npx tsx --test --test-concurrency=2 --test-shard=1/3 scripts/db/*.test.ts`, then 2/3, 3/3. It was
@@ -228,7 +228,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
   4. `npm run lint`, `npx tsx scripts/security-offline.ts`, `npx tsx --test server/lib/*.test.ts` and `npm run build` once more: small changes were made after they last ran.
   5. Not looked at in a browser yet: the Batches page (needs the engine), the setup wizard, the Batch types card at phone width, and the academy field that stays visible when its number is wrong
      (Monthly classes, clear the number, then switch OFF). Use the stand-in (section 5).
-- [ ] **J6 Small decision, no hurry.** The engine's `reschedule_student_ids` option ignores the fixed number (`scheduler/app/engine/scheduler.py`, `kind == "reschedule"`). It was so before, and no page
+- [x] **J6 Small decision.** 2026-12-29: left as it is, noted in `docs/DECISIONS.md`. The task was: The engine's `reschedule_student_ids` option ignores the fixed number (`scheduler/app/engine/scheduler.py`, `kind == "reschedule"`). It was so before, and no page
   of the app sends it. Fix it only if it is simple and golden stays identical; otherwise leave it and note it in `docs/DECISIONS.md`.
 - [ ] **J7 Release. Ask Bathri for a yes first**, unless the prompt of the new session already says it. Order: `git fetch` checks of section 5 point 2 → `npm run db:migrate:dry` and read the report
   (expected: one new column, no student or batch type row changed) → `npm run db:migrate` → push `main` to both copies → `npm run engine:live`. The migration may go before the code: the old
