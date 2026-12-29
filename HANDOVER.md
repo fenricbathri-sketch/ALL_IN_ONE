@@ -3,7 +3,7 @@
 **Cycle 12 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY). K1 to K10 are done: the opinion was given to Bathri on 2026-12-29. **Next is K11: wait for Bathri's answer** to two separate things: are the 18 defaults (plan file 7.3) right, and build it or keep it on hold (task J would have to go live first). Nothing was built. Bathri answered my ten doubts on 2026-12-29: the answers are final and are in the plan file, section 7.1. ON HOLD: **task J** (monthly quota per batch type, built, not released).
+**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY). K1 to K10 are done: the opinion was given to Bathri on 2026-12-29 in cycle 11 and again in cycle 12. **Next is K11: wait for Bathri's answer** to two separate things: **A** = are the 18 defaults (plan file 7.3) right, **B** = build it or keep it on hold (task J would have to go live first). Nothing was built. Bathri answered my ten doubts on 2026-12-29: the answers are final and are in the plan file, section 7.1. ON HOLD: **task J** (monthly quota per batch type, built, not released).
 
 **Warning: while task J is ON HOLD, do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
 release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
@@ -79,7 +79,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 ## 3. What is done
 
 State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: this file, the tests `11d374f`,
-`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is not finished testing and is ON HOLD. Cycles 9, 10 and 11 changed only documents.
+`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database, is not finished testing and is ON HOLD. Cycles 9 to 12 changed only documents.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -178,7 +178,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 - [x] **K6. Finish the plan file.** 2026-12-29: done, also a third measurement in 3.9 (with 100 and 70 students instead of 130: 75 % and 83 % have a complete fixed week with one coach). The task was: first bring the findings of 9.1 and 9.2 into sections 2, 4 and 5 and make 7.3 one list (16 to 23 are new; leave out what the ten answers already decide). The final opinion in section 2; the exact rules of the new way in simple words, proven on one example month (quota 12; quota 10 with a 0.50; a joiner on the 15th; a holiday with and without a 5th weekday;
   a change on the 10th; the four attendance numbers); every [not checked] answered or clearly left open; and the points Bathri listed answered one by one under their own headings: "What I Need From You Right Now" (text A, 3 points)
   and "What to Verify & Report Back" (text B, 3 points).
-- [x] **K7. Review the plan file** 2026-12-29: six reviewers (scope, contradictions, comprehension, design, structure, style), no blocker, all important points worked in: new section 5.8, rules 1, 4, 5, 7, 10, 11, 13, section 8 (steps 2 and 3 go live together). Bathri asked to finish fast, so the stages ran at the same time and the second scope review at the end was left out. The task was: with `egm-review` (how to use it: the table below): target = the plan file, step = `uninterrupted`, context = `docs/reference/MAP_scheduler_engine.md` (give all three, then it asks nothing). It has no implementation plan, so stage 9 is left out. Work the findings in as `egm-resolve` describes. The reports are working papers: delete them afterwards, do not
+- [x] **K7. Review the plan file** 2026-12-29: six reviewers (scope, contradictions, comprehension, design, structure, style), no blocker, all important points worked in: new section 5.8, rules 1, 4, 5, 7, 10, 11, 13, section 8 (steps 2 and 3 go live together). Bathri asked to finish fast, so the stages ran at the same time and the second scope review at the end was left out (done in cycle 12). The task was: with `egm-review` (how to use it: the table below): target = the plan file, step = `uninterrupted`, context = `docs/reference/MAP_scheduler_engine.md` (give all three, then it asks nothing). It has no implementation plan, so stage 9 is left out. Work the findings in as `egm-resolve` describes. The reports are working papers: delete them afterwards, do not
   commit them.
 - [x] **K8. One picture** 2026-12-29: `docs/absolute_weekly_schedule.html`, looked at. The task was: with `archify` (type workflow): today's way and the new way, from "a student joins" to "the next month". Save it as `docs/absolute_weekly_schedule.html`, open it in the browser and look at it before giving it to Bathri.
 - [x] **K9.** 2026-12-29: done. **Commit, then ask the `advisor` again** and correct what it finds.
@@ -186,6 +186,8 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 - [ ] **K11. After the answer:** write it into section 7 of the plan file. Only after a clear "yes, build it" put the decisions into `docs/DECISIONS.md` (date, decision, why) and write the building steps here as task L (from section 8 of the plan
   file; task J comes first). Otherwise tick task K and write "building ON HOLD".
   If there is no answer from Bathri in this chat (the old chat was deleted), give the opinion again from section 11 of the plan file and ask.
+  **A bare "yes" counts for A (the defaults) only, never for B (building).** The usual prompt with the skill list, or "finish it properly", is no answer either.
+  Cycle 12: no answer yet, opinion given again. Before that the scope review left out in K7 was done and worked in, and the calendar numbers were worked out again (plan file 9.3). All skills of the table below are used up: do not start more reviews or research.
 
 **The skills Bathri named for this task** (the same list again in cycles 10 and 11). Used in cycle 11: `advisor` (K4), `deep-research` (K5), the questions of `egm-brainstorm` (K6), `egm-review` and `egm-resolve` (K7), `archify` (K8). If one is missing in a new session, skip that step and say so in the answer.
 
@@ -421,4 +423,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked and all ten answered, saved in the plan file (7.1); next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
 | 10 | 2026-12-29 | Task K, thinking only: K1 (what depends on publishing), K2 (the rest read, except a short list) and K3 (measured on made-up data) done and saved in the plan file. Stopped by Bathri before K4; next is K2b. The prompt in section 1 is new. No code changed, nothing pushed |
 | 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
-| 12 | 2026-12-29 | Task K, thinking only: started at step K11 |
+| 12 | 2026-12-29 | Task K, thinking only: started at step K11; no answer from Bathri yet. The left-out scope review done, plan file corrected (no "write it anyway", halves before the switch, step 1 only to look at), opinion given again with two separate questions A and B. No code changed, nothing pushed |
