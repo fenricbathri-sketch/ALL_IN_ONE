@@ -1,9 +1,8 @@
 # Absolute Weekly Schedule: checking the idea
 
-> **THINKING ONLY. Status 2026-12-29 (cycle 11): not finished.** Nothing is built. No code, setting, database or live record was changed, and no test of the app was run.
-> Done: K1 (section 3.7), K3 (section 3.8), K2 and K2b (section 9.1), K4 (section 9.3). Next: K5. The new findings are in 9.1; **what they change in the design is only proposed there** and goes into sections 2, 5 and 7.3 after K4.
+> **THINKING ONLY. Status 2026-12-29 (cycle 11).** Nothing is built. No code, setting, database or live record was changed, and no test of the app was run.
+> Read first: the opinion (section 2), the rules (5.2) with the example month (5.3), the open questions (7.3), Bathri's own questions (12). Sections 3, 6 and 9 are the evidence.
 > Building is **ON HOLD** until Bathri says yes in the chat. The steps that are left are in `HANDOVER.md`, section 4, **Task K**.
-> The opinion in section 2 is a first one. It becomes final only after those steps.
 > **Bathri, 2026-12-29:** they are only developing the idea for now; it does not go straight into the Clevermate site. No month is published yet. They answered my ten doubts the same day: **section 7.1, final, do not ask them again.**
 
 Marks used here:
@@ -25,17 +24,28 @@ The task is: read the whole scheduler, compare it with the two texts, check the 
 
 ---
 
-## 2. Opinion so far
+## 2. My opinion (final, step K6)
 
-1. **The idea is good and fits this app.** [idea, from section 3]
-2. **It is less new than it looks.** The engine already works out a weekly routine, but it does not store it: it guesses it again from the last published month. The main change is to store the
-   week as a real record and make every month a copy of it.
-3. **The month stays only for counting** (quota, attendance, %). **Build, check and publish go away:** every month follows the weekly schedule by itself (Bathri, answer 9). This is the biggest technical change, because today
-   the classes that coaches see are made only when a month is published (step K1). (Fees do not use the quota: section 9.1, point 6.)
-4. **It goes by the weekday** (Bathri): the 1st, 2nd, 3rd and 4th Tuesday of the month, not date numbers (section 5, point 1).
-5. **No odd dates any more.** A student without a complete week stays at 49 / 50 until an Admin has asked them for another day and set it (Bathri, answer 7). This will happen: on 2026-12-20 the 13 short students of January
-   (demo data) were all short because their own free days were too few (`docs/DECISIONS.md`).
-6. **Task J goes first** (monthly quota per batch type, on hold): its quota order and its hard limit are the base of this plan.
+**Yes. The idea is right and it fits this app. I would build it, the "middle way": the app stores the week, and the week writes the months. The rest of the machine stays.** It is a new source for the existing engine, not a new engine.
+
+**Why it is right**
+1. Families, students and coaches live by the week, and the engine already does too: its solver, the waiting lists, vacant batches and "Better places" work with weekly times (section 9.1, point 4). Only one thing is missing: a place where the week is kept. Today it is guessed again for every month (3.1).
+2. It works for most students. With made-up data, 95 of 100 students who play on Sunday get a complete fixed week (3.9).
+3. A change is made once. Today, what an Admin solves in Action Center is unknown to the next month (3.3).
+
+**What Bathri should know before saying yes**
+1. **Some students will show as "not covered".** Those who need three weekday times are the hard ones: in a very busy made-up academy about every third of them at the start (3.9). Today odd dates hide this. An Admin then asks for another day (answer 7), allows a second coach (7.3, question 1), or gives the student their own smaller monthly number.
+2. **The 5th weekday helps only in about 1 of 3 cases** (29 of 84 in a year). When it is there, a class lost by a holiday goes there by itself. When not, an Admin finds a day, as today.
+3. **A weekly time gives 48 classes a year.** About 4 weeks in a year have none, always at the end of a month. Families should hear this at the start.
+4. **Nobody looks at a month before it starts any more.** So the check must happen when the week is saved, and when the app could not write a month, the page Today must say so.
+
+**The strongest argument against it.** Today 126 of 130 made-up students get all their classes, because the engine may use any date. With fixed times only, 89 to 107 of them do at the start. If "everybody has 12 classes" counts more than "always the same time", today's way is better. I still agree with Bathri's choice (answer 7): a family can plan with
+a fixed time, and a missing time is visible and can be solved once, for good. But the choice should be made with this number in mind.
+
+**Is there a smaller way?** Yes, but it is not enough. The mark `permanent` on every change, plus months that publish themselves, would repair most of "the next month forgets it". It cannot keep a class every second week, "Tuesday OFF", two students sharing one seat, or a true 49 / 50, because the week would still be guessed. Its first half needs no building at all: as soon as one
+month is published, the next Build repeats its times (measured in 3.8). When to publish is Bathri's decision.
+
+**Order:** Task J goes live first (monthly quota per batch type): its quota order and its hard limit are the base of this plan. Then section 8, step by step, each step behind a switch.
 
 ---
 
@@ -51,16 +61,23 @@ The task is: read the whole scheduler, compare it with the two texts, check the 
 5. Sunday tournaments, then cut to the quota (`_fit_recurring_to_quota`, `engine/scheduler.py:320`).
 6. Place new students and missing classes with the solver (`engine_v2/solver/`), then check everything.
 
-### 3.2 Why the days look random: three separate causes
+### 3.2 Why the days look random: five causes
 
+**From one month to the next**
 1. **No month is published on the live site** (December 2026 and January 2027 are only drafts). Then there is no month to read a week from, so **every Build places every student as new**.
    [code: `_latest_locked_source`, `engine/reference_scheduler.py:78`; state of the live site from `HANDOVER.md`]
 2. **Most changes made after the Build are forgotten, also those made before publishing** (publishing only sets a mark on the run, `storage/database.py:1284`; the saved classes stay as built). The week is read from the month "as locked, without later changes"; only changes with the mark `permanent` are added (`routine_overrides`, `:102`). A student who
-   joined after publishing is not in that month, so the next month places them as new again. [code] **Checked in K1: a re-publish does not change this.** It reads the month from the engine and writes only to
-   Clevermate's own tables; the locked month in the engine stays as it was (section 3.7, point 3).
-3. **Inside one month, "most classes" wins over "same weekly time".** The solver first finds a real weekly routine (weekday, start, coach: `engine_v2/solver/model.py`, `cpsat.py`). Then `engine_v2/solver/place.py` puts missing
+   joined after publishing is not in that month, so the next month places them as new again. [code] A re-publish does not change this: it reads the month from the engine and writes only to Clevermate's own tables (section 3.7, point 3).
+
+**Inside one month**
+
+3. **"Most classes" wins over "same weekly time".** The solver first finds a real weekly routine (weekday, start, coach: `engine_v2/solver/model.py`, `cpsat.py`). Then `engine_v2/solver/place.py` puts missing
    classes on other free dates (`_fill` `:678`, `_sweep` `:723`, `_rescue` `:800`), and a second answer made date by date (`_dated_answer`, `:557`) is taken when it places more classes. `_score` (`:472`) counts classes and
-   fairness, not regular times. [code; measured once with made-up data: 5 % of the classes, section 3.8]
+   fairness, not regular times. [code; measured with made-up data in 3.8: 5 % of the classes, but about every third student has one]
+4. **Action Center picks days one by one.** "Best fit", "Finish soonest" and the single dates may use a different day every week; only "Same routine" looks for a weekly time (section 9.1, point 2). [code]
+5. **A 5th Sunday takes a regular class away**, often in the middle of the month (section 9.1, point 9). [code]
+
+Text A complains first about different days "across weeks", so about 3, 4 and 5. Which cause weighs most on the live data was not measured.
 
 Also: **a class every second week cannot be kept today.** Two dates in a month count as "every week", one date counts as nothing. [code, step 2 of 3.1]
 
@@ -109,8 +126,11 @@ The owner's rule behind the mark is Q87 (2026-11-24): "once a student gets the s
 |---|---|---|
 | Where the week comes from | guessed from the last published month | stored; only people change it |
 | New student in a running month | that month only | goes into the week, stays |
+| What an Admin solves in Action Center | that month only | "every week from now on" or "only this date" |
 | First goal | most classes | same weekly time |
-| Fifth Tuesday | cut away by the quota | free; used only when a class was lost (holiday, change in the month) |
+| Fifth Tuesday | cut away by the quota | free; used only when a class was lost |
+| Fifth Sunday | the tournament counts, a regular class falls away | free, like every 5th weekday (7.3, question 2) |
+| A class every second week | not possible | possible (ticks) |
 | A new month | Build, check, Publish | comes by itself from the week; the solver only helps to make the week |
 | Not enough room | odd dates | shown as 49 / 50 |
 
@@ -148,14 +168,17 @@ by hand, with a warning and a reason (`engine/rule_engine.py:525`; Bathri, Q135,
 But a re-publish always writes the **whole** month, past days too, and cancels every class the engine no longer names (`20261202010000_publish_only_changes.sql:87`). That is safe only because the saved month is frozen.
 **With a stored week this guard falls away:** when Tuesday becomes Wednesday on the 10th, making the month again from the week would also move the 3rd. So the new maker must never write a date before today by itself. An Admin's own correction of a past day stays possible.
 
-**5. What must make the classes instead** [idea]. Not much new is needed, because the whole chain behind `publishMonth` can stay:
-- One maker: weekly schedule + one-time changes + holidays, breaks, tournaments → the classes of this month and the next one, **from today on**. The overlay for one-time changes exists already (`_build_effective_schedule`,
-  `engine/effective_schedule_service.py:198`): only its base changes, from the saved month to the classes made from the week.
-- It runs when the weekly schedule or a one-time change is saved (the queue of `resync.ts` stays, only the condition "locked" goes) and once every night, so a new month appears by itself.
-- **There is no daily timer today.** The one in the database was switched off (`20261124010000_step4_people_rules.sql:9`), the web server has none, and both services sleep when nobody uses them (`docs/perf/OPTIMIZATION_REPORT_2026-12-14.md:12`), so a timer inside the server would not be
-  reliable. Needed: a timer in the database or at Railway, and as a second guard the check "are both months there?" when the first page of a day opens.
-- Every class keeps one fixed key: weekly class + date. Attendance, absences, coach attendance and Undo all hang on `session_key`, and a one-time change looks for its class by this id first; a new key would cut them off.
-- The month's numbers (`seed_monthly_quotas`) come from the same run. Without a row the app already shows the student's own number (end of `attendance_quota_rows`, `20261231256000_monthly_quota_scope.sql`).
+**5. What must make the classes instead** [idea]. Only one new part, called **the maker** here. Everything behind it can stay:
+- **What it does:** it takes the weekly schedule, the holidays, the breaks, the joining and leaving dates and the tournaments, and writes the engine's **saved month** (`absolute_baselines`), the same record a Build writes today. Then the old chain runs unchanged: one-time changes on top (`_build_effective_schedule`,
+  `engine/effective_schedule_service.py:198`), `publishMonth`, `class_sessions`. So Day Planner, Action Center and the rule checks, which read the engine's month, always see the same month as coaches and families.
+- **What it never touches:** a date before today, a class that has started, a class with attendance in it (also attendance that still waits for approval). It writes only the rest of the month.
+- **The month counts as published as soon as it is written.** So everything that asks for the state of a month (point 2) keeps working, and nothing has to be torn out at the start.
+- **When it runs:** after a change of the week, of a student's dates or number, of a holiday or a break (the queue of `resync.ts` stays, only the condition "locked" goes), and once every night, so the month after next month appears in time.
+- **There is no daily timer today.** The one in the database was switched off (`20261124010000_step4_people_rules.sql:9`), the web server has none, and both services sleep when nobody uses them (`docs/perf/OPTIMIZATION_REPORT_2026-12-14.md:12`). Needed: a timer in the database or at Railway that **calls** the maker (it lives in the web server and
+  the engine, the database cannot run it alone). As a second guard the first page opened on a day asks "are both months there?". Because two months are always there, one missed night does no harm.
+- **Every class keeps one fixed key: weekly class + date.** Attendance, absences, coach attendance and Undo all hang on `session_key`, and a one-time change looks for its class by this id first; a new key would cut them off. It also makes a second run harmless: the same class is written again, not twice.
+- **A one-time change whose class is gone** needs a clear rule. Today an added or removed student is then set aside without a word (`unmatched_changes`, `engine/effective_schedule_service.py:563`), and a moved class is made again from the change itself (`:465` to `:470`). In the new way it becomes a card in Action Center (section 5.2, rule 12).
+- **The month's numbers** (`seed_monthly_quotas`) come from the same run. Without a row the app already shows the student's own number (end of `attendance_quota_rows`, `20261231256000_monthly_quota_scope.sql`).
 
 **6. What hangs on Build, not on publishing.** Each of these needs a new place when Build goes:
 - Preference changes "from next month" start with the Build of that month (`student_preferences_due`, called only in `web/server/routes/schedule.ts:373`).
@@ -172,8 +195,8 @@ One Build each with Engine v2 on the two made-up academies of `scheduler/bench/s
 | Nothing published before (130 students, quota 12, January 2027) | 126 of 130 | **78 of 1542 (5 %), and they touch 47 of 130 students (36 %)** |
 | January published, February 2027 built (95 students, quota 12) | 95 of 95 | 0 of 1140. Of the 888 classes of last month's students, 16 (2 %) are at a time they did not have in January |
 
-- What it says: cause 3 of section 3.2 (odd dates inside one month) is real but small, about 1 class in 20, and it touches about every third student. When a month was published before, almost everything repeats. So on the live site **cause 1 (nothing is published) and cause 2 (changes are
-  forgotten) probably weigh more** than cause 3. [idea; the live data was not measured]
+- What it says: cause 3 of section 3.2 (odd dates inside one month) is about 1 class in 20, and it touches about every third student. The share is probably too low: the made-up students always have 3 free weekdays and there were no tournaments. When a month was published before, almost everything repeats
+  (causes 1 and 2 of section 3.2 are gone then). The live data was not measured.
 - What it does not say: February 2027 has exactly 28 days, which is the easiest month there is. And the second question of K3 (how many students cannot get a complete fixed week from their own free days) is **not measured**: the made-up students always have at least 3 free weekdays, so
   the answer 0 means nothing. The only real hint stays 2026-12-20: 13 students of January were short because of their own free days (section 2, point 5).
 - Not needed again. The script was in the temporary folder and is not kept.
@@ -200,33 +223,110 @@ the test program only, and a simple search for one more fixed weekly time took t
 | Point | Verdict | Why |
 |---|---|---|
 | A1 One fixed week, repeated | fits | The engine already works it out; it must be stored |
-| A2 Stop at the quota | fits | Built in Task J, not live. Counted by weekday it is only a safety check |
-| A3 Page "Absolute Schedule" | fits, new | No table for a weekly plan in `web/supabase/migrations`. `web/src/features/schedule/WeekView.tsx` and `PersonSchedule.tsx` exist; what can be used again: section 9.1, point 3 |
+| A2 Stop at the quota | fits | Built in Task J, not live. The first 12 dates of a month are always the 1st to 4th of each weekday, because every 4th one is on the 28th or earlier and every 5th one on the 29th or later. So text A ("stop") and text B ("4 weeks") say the same. In a month with a change the stop needs one more rule (5.2, rule 5) |
+| A3 Page "Absolute Schedule" | fits, new | No table for a weekly plan in `web/supabase/migrations`. What can be used again: section 9.1, point 3 |
 | A4 Permanent change, Absolute ON / OFF | fits, half there | Sections 3.3 and 3.4. ON must **replace** a time when the week is already full. A change counts in the same month (answer 4) |
-| A5 Weightage | fits with a correction | Store **which weeks**, not only the weight (section 5, point 2) |
-| B1 7 days × 4 | fits with a correction | Counted by weekday, as Bathri explained. A February of 28 days has no free days for make-ups |
+| A5 Weightage | fits with a correction | Store **which weeks**, not only the weight. "2 Wednesdays + 2 Thursdays alternating" needs Wednesday in 1 + 3 and Thursday in 2 + 4; a weight of 0.50 alone cannot say that |
+| B1 7 days × 4 | fits with a correction | Counted by weekday, as Bathri explained. The free days at the end of a month are 0 to 3, and only in 1 of 3 cases the weekday one needs |
 | B2 Multiple of 4 + rest | right for 1 to 28 | 29 to 31 cannot be done with one class a day in 4 weeks. Students without the Sunday tournament: at most 24. Settings allow 1 to 31 |
 | B3 Four attendance numbers | decided (answer 10) | Changes two things of today: tournaments in Present / Absent, and Q94 |
-| B4 Weekly view, coverage 49 / 50, filters, live totals | fits, new | Monthly total = the sum of the weeks each class runs, not always × 4 |
+| B4 Weekly view, coverage 49 / 50, filters, live totals | fits, new | The monthly total is the sum of the weeks in which each class runs, not always × 4. The batch name and ID on a block need the rule of 7.3, question 16 |
 
 ---
 
-## 5. Corrections the design needs [idea]
+## 5. The rules of the new way
 
-1. **Count by the weekday. Corrected by Bathri on 2026-12-29:** the weekly schedule is Sunday to Saturday and "it's all about day". When the 1st is a Tuesday, the fresh month starts from that Tuesday, and the quota ends inside the month. So a weekly time runs on the
-   1st, 2nd, 3rd and 4th Tuesday of the month (the same for each weekday), and a 5th one stays free. **Do not say or show "Week 1 = days 1 to 7": Bathri rejected that.** For the weights, "week 1 and week 3" must mean the 1st and 3rd of that weekday, not calendar weeks:
-   when the 1st is a Tuesday, the first Sunday is already in the second calendar week, so a Sunday with 0.50 would run once instead of twice (Bathri said yes to this, answer 1). Bathri must know: a weekly time gives 48 classes a year; about 4 weeks a year have none.
-2. **Store four ticks (1st, 2nd, 3rd, 4th of that weekday), not only the weight.** The weight is then just the number of ticks divided by 4. "2 Wednesdays + 2 Thursdays alternating" needs Wednesday in 1 + 3 and Thursday in 2 + 4; a weight of 0.50 alone cannot say that.
-3. **0.50 = the 1st and 3rd; when the batch is full on those, the 2nd and 4th** (Bathri, answer 1).
-4. **Check seats, coach time and coach limits for each of the 4 weeks**, not once for "the week". For seats and coach clashes this is exact, because the 1st Wednesday is the same date for everybody. Only a coach's "most classes a week" must be checked on the real calendar: when a month starts on a Thursday, the 1st Wednesday (7) and the 2nd Thursday (8) are in the same week,
-   so a student with Wednesday 1 + 3 and Thursday 2 + 4 has both days in one week and none in the next. Then two students with 0.50 (weeks 1 + 3 and 2 + 4) can share one seat or one coach hour.
-5. **Store the weekly class with its students**, not loose rows per student: weekday, start, coach, batch type, weeks; each student in it with their own weeks and dates.
-6. **"Valid from" and "valid to" dates behind ON / OFF.** A change counts from its day on, in the same month too (Bathri, answer 4). Past dates never change. OFF frees the seat at once (answer 5); ON checks seat and coach again.
-7. **Absolute ON for a student whose week is full** must ask which weekly time it replaces. Otherwise the quota is broken or the class is silently dropped.
-8. **Another name in the code.** "absolute" already means something else there: `origin="absolute"`, `load_absolute_source`, the table `absolute_baselines`, `absolute_schedule_derived_coaches`. The page may be called Absolute Schedule; the code should say, for
-   example, `weekly_plan`.
-9. **One-time changes stay as they are today:** exceptions on top of a month, with Undo. The week is not touched.
-10. **The check moves to the moment of saving.** Without publishing nobody looks at a month before it starts. So seat, coach, "one class a day" and the quota must be checked when the weekly schedule is saved. What does not fit is not saved, or shows in Action Center.
+The numbers in [ ] show where a rule comes from: A and B are the texts, "answer" is section 7.1, "question" is a default of section 7.3 that Bathri has not accepted yet.
+
+### 5.1 The words
+
+- **Weekly class:** a class that repeats. It has a weekday, a start, a coach, a level, a batch type, a kind (Regular or Tournament) and its students.
+- **Weekly time:** the place of one student in one weekly class.
+- **Ticks:** in which weeks the student comes: the 1st, 2nd, 3rd and 4th of that weekday in the month. The **weight** is the number of ticks divided by 4: 1, 0.75, 0.50 or 0.25.
+- **Monthly number:** the quota: the student's own number, else the number of the batch type, else the number of the academy (Task J).
+- **Covered:** all ticks of a student together are exactly the monthly number. 12 = 4 + 4 + 4. 10 = 4 + 4 + 2. "49 / 50" counts these students; a student on a break is not counted.
+- **Lost class:** a weekly class that cannot take place on its date: a holiday, or the coach is away and there is no substitute.
+- **"Every week from now on" and "Only this date":** the two choices for a change. In text A they are Absolute ON and OFF. Better words are needed, because ON / OFF already means something else beside a weekly time (OFF = this time stops). The page may still be called Absolute Schedule.
+
+### 5.2 The rules
+
+1. **Only people change the week.** The app proposes. It never moves a weekly time by itself. [A1; questions 10, 11]
+2. **A month is the week, written on dates.** Each weekly time runs on its ticked dates. The 5th of a weekday stays free. [answers 1, 9]
+3. **Never more than the monthly number.** The ticks of a student cannot be more than the monthly number. When the week is full, the app asks which time the new one replaces. [A2]
+4. **A lost class goes to another date of the same weekly time in the same month,** where the student does not come yet and a seat is free: first the 5th one; with a weight under 1 also one of the other weeks. The app does this by itself. When there is no such date, Action Center shows it and an Admin gives another day. [answer 2]
+5. **A change "every week from now on" counts from its day on, in the same month.** What is done at the old time stays. Then the next dates of the new time follow, also a 5th one, until the student has as many as before. One too many: the last one falls away. One too few: Action Center. [answer 4]
+6. **Who joins during a month** gets the ticked dates from the start date on, no 5th one, and the full week from the next month. The monthly number of that month is what was left (6 of 6). The same for a break and for leaving. [answer 3; question 4]
+7. **OFF frees the seat at once,** for this student only, from that day on. ON again only when the place is still free. [answers 5, 6]
+8. **"Only this date" never changes the week.** A weekly class that is moved to another date stays the same class: Present or Absent, not Compensation.
+9. **The past stays.** The app never changes a date before today, a class that has started, or a class with attendance. An Admin may still correct a past class by hand, with a reason, as today (Q135).
+10. **The check comes when somebody saves.** For each ticked week: a free seat; the coach is free, at work and inside the limits; the student is free and has no other class that day; level and batch type fit. What does not fit is not saved, and the reason is shown.
+11. **This month and the next one are always there.** After every change and every night the app writes what is missing. When that fails, the page Today says so.
+12. **One-time changes stay when their weekly class changes later,** if they still fit. If not, they show in Action Center. Nothing disappears without a word. [question 17]
+13. **The Sunday tournament is a weekly time with a fixed start.** The coach is chosen again for each Sunday: the one with the fewest classes. [answer 8; for the 5th Sunday question 2]
+14. **Four numbers show the month,** each against the monthly number: **Present** (weekly classes attended, tournaments too), **Absent** (weekly classes missed; stays, also after a compensation class), **Compensation** (extra classes attended, only the number), **Overall** (Present + Compensation; may be above 100 %). [answer 10]
+   A holiday class without a new date is neither Present nor Absent, and the monthly number stays 12 (Bathri, 2026-11-17).
+
+### 5.3 One month as an example: January 2027
+
+"Example Student", monthly number 12: Tuesday 7 PM, Saturday 7 PM, Sunday tournament 11 AM. January 2027 starts on a Friday; it has five Fridays, Saturdays and Sundays. The dates were worked out with a small calendar program, not with the app.
+
+| Case | Tuesday | Saturday | Sunday | Together |
+|---|---|---|---|---|
+| The normal month | 5, 12, 19, 26 | 2, 9, 16, 23 | 3, 10, 17, 24 | **12 of 12**; Saturday 30 and Sunday 31 are free |
+| Monthly number 10, Saturday with 0.50 | 5, 12, 19, 26 | 2, 16 | 3, 10, 17, 24 | **10 of 10** |
+| Joins on Friday the 15th | 19, 26 | 16, 23 | 17, 24 | **6 of 6**; from February 12 |
+| Saturday the 9th is a holiday | 5, 12, 19, 26 | 2, 16, 23, **30** | 3, 10, 17, 24 | **12 of 12**, by itself |
+| Tuesday the 26th is a holiday (Republic Day) | 5, 12, 19 | 2, 9, 16, 23 | 3, 10, 17, 24 | **11 of 12**: January has no 5th Tuesday. Action Center; an Admin can give, for example, Sunday the 31st |
+| On the 10th Tuesday becomes Wednesday, every week | 5, then **Wednesday** 13, 20, 27 | 2, 9, 16, 23 | 3, 10, 17, 24 | **12 of 12** |
+| Break from the 10th to the 20th | 5, 26 | 2, 9, 23 | 3, 24 | **7 of 7** (today: 8, by the share of days) |
+
+Two more changes in the same month, to show rule 5:
+- **One too many:** on the 10th Friday becomes Tuesday. Friday 1 and 8 are done, then Tuesday 12 and 19. Tuesday 26 would be the fifth, it falls away.
+- **One too few:** on the 12th, before the class, Tuesday becomes Monday. Tuesday 5 is done, then Monday 18 and 25. That is 3, and January has no 5th Monday. Action Center shows one missing class.
+
+**The four numbers at the end of the month:**
+
+| Case | Present | Absent | Compensation | Overall |
+|---|---|---|---|---|
+| Bathri's example (answer 10): 4 attended, 8 missed, 10 compensation classes | 4 / 12 = 33 % | 8 / 12 = 67 % | 10 | 14 / 12 = 117 % |
+| Text B: 4 tournaments attended, 8 regular classes missed, 6 compensation classes | 4 / 12 = 33 % | 8 / 12 = 67 % | 6 | 10 / 12 = 83 % |
+| The student who joined on the 15th, one class missed | 5 / 6 = 83 % | 1 / 6 = 17 % | 0 | 5 / 6 = 83 % |
+
+### 5.4 How often the special cases come
+
+Worked out on the calendar for all months of 28 years; no data of the app was used.
+
+| Case | How often |
+|---|---|
+| A weekday has a 5th date in a month | 29 of 84 in a year (35 %); each weekday in 4 or 5 months of a year |
+| A change in the middle of a month (every pair of weekdays, every day) | right by itself 64 %; one too many, the last falls away 18 %; one too few, the 5th one repairs it 13 %; one too few, Action Center 5 %. Never more than one |
+| Two halves on two days (one day in 1 + 3, the other in 2 + 4) fall into the same real week | neighbours such as Wednesday and Thursday: 1 month in 7. Days far apart such as Tuesday and Saturday: 4 months in 7 |
+| A joiner gets more or fewer classes than with today's rule of full weeks | the same 44 %, more 35 %, fewer 21 % |
+
+The third line follows from counting by the weekday (answer 1). The number of classes in the month is always right; only the rhythm is then "two in one week, none in the next". For two halves the app should propose neighbouring days first.
+
+### 5.5 What the design must have
+
+1. **The weekly class with its students is stored,** not loose rows per student: rule 5.1, with from-date and to-date for every weekly time. Then one can also see later how the week looked on a day in the past.
+2. **Seats, coach and limits are checked for each of the 4 weeks**, not once for "the week". For seats and clashes this is exact, because the 1st Wednesday is the same date for everybody. So two students with 0.50 (1 + 3 and 2 + 4) can share one seat or one coach hour. Only a coach's "most classes a week" must be checked on the real calendar (5.4, third line).
+3. **Another name in the code.** "absolute" already means something else there: `origin="absolute"`, `load_absolute_source`, the table `absolute_baselines`, `absolute_schedule_derived_coaches`. The page may be called Absolute Schedule; the code should say, for example, `weekly_plan`.
+4. **The switch belongs into the change sets** (section 9.1, point 1), so the week, the dates, the audit row and Undo go together. Undo of a weekly change gives the old time back from today on; it never changes a past class.
+5. **Say what happened.** After saving, the message names the dates that changed, for example "Tuesday 7 PM stops. Wednesday 7 PM: 13, 20 and 27 January, then every week". This also shows a wrong choice at once.
+
+### 5.6 Checked from other sides
+
+The questions come from the skill `egm-brainstorm`, which Bathri named.
+
+| Question | Answer |
+|---|---|
+| Is it needed, or does something smaller do? | Needed for "every week from now on", halves and 49 / 50. The smaller way repairs only the forgetting (section 2) |
+| What does it cost to run? | No month build by the solver any more. After a change two months are written instead of one, in the background. The night run wakes both servers once [not measured] |
+| Is it easy to use? | One choice in words for each change, one page, one number. The risk is the wrong choice. Against it: section 5.5, point 5, and Undo |
+| How does old data move? | History stays as it is. The first week is a proposal an Admin checks (question 7). Paused schedules of breaks, booked waiting-list offers and the changes with the mark `permanent` are read into the week once |
+| Is there a way back? | Yes. The months the maker wrote count as published, so the old Build would repeat their times |
+| Does one see when something goes wrong? | Today shows "written until 28 February, last run 2:10", or a red card. Every change of the week has an audit row |
+| What will be hard to keep up later? | Two ways side by side. So the old one goes after two good months (section 6). And two words with two meanings: "absolute" (5.5) and "batch" (question 16) |
+| Which conflict does the idea accept? | "The same time every week" against "12 classes in every month". It is solved in this order: the 5th weekday, another seat, a person |
 
 ---
 
@@ -247,6 +347,7 @@ Callers looked up in K2 (2026-12-29).
 | The older engine's placer (`engine/dynamic_scheduler.py`) | one engine | `engine/scheduler.py:670`; the fallback and the second answer of the new engine (`engine_v2/solver/place.py:324`, `:567`); bench and many tests. **`PlacementState` in the same file must stay**, the new solver is built on it |
 | `engine_v2/horizon.py` (classes a student was short go first next month) | 4 weeks always give the quota | off by default. `engine/scheduler.py:647`; the panel "Months ahead" (`engine_v2/api.py:464`, `web/src/features/schedule/CapacityPanel.tsx:490`); `bench/horizon_h9.py`, `test_h9_horizon.py`, golden snapshot |
 | Merging small classes by itself (`engine/consolidate.py`) | nothing may move silently in a stored week | the three places in 3.7, point 6. As a proposal it stays useful ("Better places", `engine_v2/reoptimise.py`, does this already) |
+| Days, times and trainer of a batch as typed text (`weekly_slots`, `fixed_trainer`) | they come from the weekly schedule (question 16) | People → Batches (`web/src/pages/BatchesPage.tsx:198`), the Excel upload (`ingestion/excel_parser.py:340`), deleting a coach (`storage/database.py:802`), Force delete (`storage/forget.py:77`). The engine does not read them |
 | Quota by "usual weekdays"; timetable styles build / follow / mixed (`engine/timetable_style.py`) | one way only | `engine/scheduler.py`, `validator.py`, `consolidate.py`, `engine_v2/waiting.py`, `reoptimise.py`; Settings (`academySetup/RulesCards.tsx:105`), setup wizard (`web/src/pages/SetupPage.tsx:241`), tests |
 
 **Keep:** the rule book (`engine_v2/rules`), coach checks, the solver's weekly routine (it makes the proposal for the week), tournaments, make-ups, holidays, breaks, hand-over, changes with Undo, attendance, Action Center,
@@ -276,48 +377,40 @@ vacant batches, waiting lists.
 Also decided earlier, not to ask again: two classes on one day for a student must never happen (Bathri, 2026-12-20, `docs/DECISIONS.md`). This holds for the engine and for the weekly schedule. Since 2026-12-24 an Admin may add a second one
 by hand, at another time, with a warning and a reason (Q134, `docs/DECISIONS.md:889`).
 
-### 7.2 What follows from the answers [idea]
+### 7.2 What follows from the answers
 
-1. **How a month is filled:** the 1st to 4th of each fixed weekday. When one is lost (a holiday, or a change in the middle of the month), the 5th one is used. If the quota still cannot be reached inside the month, Action Center shows the student.
-   Example: the month starts on a Wednesday, and on the 10th Tuesday becomes Wednesday. Tuesday 7 is done; Wednesday 15, 22 and 29 (the 5th) follow: 4 in total.
-2. **The check moves to the moment of saving** (section 5, point 10).
-3. **Past dates never change.** Today a published month is locked; in the new way the date does that.
-4. **The classes for the coaches must be made without publishing** (step K1).
+It is written as rules in section 5.2 now, with an example month in 5.3.
 
-### 7.3 Still open, with a suggested default
+### 7.3 Still open: one list, each with my default
 
-Show these as one short list Bathri can accept with one "yes" (step K10).
+One "yes" from Bathri accepts them all. Questions 1 to 6 change an earlier rule of theirs or have a price, so they should look at those. The others are small. (The numbers are new since cycle 11. In 9.1 and 9.3 they are adapted; older commits use the old ones.)
 
-| # | Question | Default |
-|---|---|---|
-| 1 | Where does the first weekly schedule come from? | The solver proposes it for the whole academy; an Admin checks it once before it is switched on |
-| 2 | How far ahead are the months there? | This month and the next one, always |
-| 3 | A joiner: a 5th weekday, and the % of the first month? | Every fixed day that is left, also a 5th one, never above the quota. The % is against the classes they could get (6 / 6), not against 12 |
-| 4 | A class moved to the 5th Tuesday because of a holiday: Absolute or Compensation? | Absolute: it is the same class on another date |
-| 5 | A class cancelled by the academy that has no new date? | It shows as Holiday, not Absent, and stays in Action Center until it has a date |
-| 6 | Absolute ON for a student whose week is already full? | The app asks which weekly time it replaces |
-| 7 | 0.25 and 0.75? | As text B: the 1st; the 1st, 2nd and 3rd. When full, another free one |
-| 8 | On which days are compensation classes? | Any day with a free seat; the app offers the free days at the end of the month first |
-| 9 | Highest quota? | 28; 24 for students who do not play on Sunday; a clear message above that |
-| 10 | Level or batch type changes and a weekly time no longer fits? | It goes to Action Center as "needs a new time"; nothing moves silently |
-| 11 | A coach leaves or gets new hours? | A new coach is proposed for the weekly class, the Admin confirms. A few days away stays a one-time cover |
-| 12 | A missed compensation class? A class without attendance yet? | Its own small number, not Absent. No attendance yet shows as "waiting" |
-| 13 | Quota 4 for a student who plays on Sunday? | Only the 4 tournaments, as today |
-| 14 | Who may change the weekly schedule? | Admin and Super Admin. Coaches see only their own classes |
-| 15 | There is a rule that can keep a coach out of tournaments (`TOURNAMENT_COACH`, `engine_v2/rules/families.py:539`). Bathri said "no restrictions" | Keep the setting, but off for every coach. The list comes from the academy's settings (`clevermate_config.py:237`); how it is filled on the live site was not looked at |
+| # | Question | Default | Why, or the price |
+|---|---|---|---|
+| **1** | **A second coach for a whole weekly time?** Today a Squad student may have at most 2 classes a month with a second coach, a Group student 3 (Bathri, 2026-12-20; `engine/coach_load.py:37`, `:40`). One whole weekly time is 4 | The app looks for one coach first. When only a second coach makes the week complete, Action Center shows that as a ready proposal and an Admin confirms it with one click. Small times (0.50 for Squad, up to 0.75 for Group) are inside the old rule and need no click. Never a third coach. Sundays do not count, as today | With made-up data 18 of 130 more students get a complete week this way (3.9). The old rule was made against changing substitutes; a fixed second coach on a fixed day is not that |
+| **2** | **The 5th Sunday.** Every Sunday is a tournament (Bathri, 2026-12-23), but the 5th weekday of a month is free. January 2027 has five Sundays | On a 5th Sunday only students who lost a class play, and those an Admin adds; for the second group it counts as Compensation. Nobody goes above the monthly number by itself | Today the 5th tournament counts and a regular class falls away (9.1, point 9) |
+| **3** | **A new student: by itself or with a click?** Today the engine places them by itself (Q90), but only for the running month | By itself, at once, when a complete week with one coach fits, with Undo. Otherwise the student is "not covered" and Action Center shows the best proposal | Fits "no need for check" (answer 9). The place stays for good, so the message must name it |
+| **4** | **Joining early in a month.** Who joins on 3 January with Tuesday, Saturday, Sunday gets 11, although Saturday 30 would be free | Only the ticked days that are left, no 5th one. The first month then counts 11 of 11 | The same simple rule for everybody (answer 3). Today the rule of full weeks would give 12 here |
+| **5** | **A class on the 5th date for one student alone?** After a holiday the whole batch comes on that date. After a change of one student it would be a class for one | First a free seat in another class of that day that fits. If there is none, the class runs for one student when the coach is free. Else Action Center | It can cost a coach hour for one student |
+| **6** | **An extra tournament** made by an Admin, not one of the fixed Sundays | Attended counts as Compensation. Missed is not Absent. The monthly number does not change | A change: today a missed one is shown as absent (Q128, Q133) |
+| 7 | Where does the first weekly schedule come from? | The app proposes it for the whole academy, an Admin checks it once and switches it on. The Excel start fills the same page; a time that is only once in the file becomes a question | |
+| 8 | How far ahead are the months there? | This month and the next one, always | |
+| 9 | What is preset, "every week" or "only this date"? | Nothing: the Admin chooses each time. Only on the card "no complete week" it is "every week", and for absences and compensation "only this date" | A preset would be clicked away without reading |
+| 10 | A weekly time no longer fits (new level, new batch type, new preferred times, coach leaves or has new hours) | It stays, is marked "needs a new time" or "Coach needed", and Action Center shows a proposal. Preferred times "from next month" start on the 1st | Nothing moves by itself. A coach who is away for some days: a substitute for those dates, as today |
+| 11 | Small classes: today the Build merges them without asking | Only as a proposal | |
+| 12 | A student on a break | The weekly times are kept as "paused", the seats are free. On return Action Center offers the old times first and an Admin confirms with one click | As today (Q68) |
+| 13 | Who may change the week? | Admin and Super Admin. Coaches and families see only their own classes | |
+| 14 | The highest monthly number? | 28; for students without the Sunday tournament 24. A clear message above that | One class a day, 4 weeks |
+| 15 | Compensation classes: on which days, and what if one is missed? | Any day with a free seat. Lost classes have the first right to the free days at the end of the month. A missed one is a small number of its own, not Absent. A class without attendance yet shows as "waiting" | |
+| 16 | People → Batches has its own days, times and trainer, typed by hand, and the engine reads none of them (9.1, point 9) | The batch shows days, times and coach from the weekly schedule; they are not typed there any more. Name, ID and sizes stay. A weekly class shows the batch most of its students are in | Two places for the same thing would soon disagree |
+| 17 | A one-time change on a weekly class that later stops or moves | It stays when it still fits, else it shows in Action Center | |
 
-**New in K2 (2026-12-29), found in the code; proposals until K4.** Put them into the same list for Bathri in K6.
-
-| # | Question | Default |
-|---|---|---|
-| 16 | **A second coach.** Today a Squad student may have at most 2 classes a month with a second coach, a Group student 3 (Bathri, 2026-12-20; `engine/coach_load.py:37`, `:40`). One weekly class with a second coach is already 4. So a full weekly time with another coach breaks this rule | All weekday classes of a Squad or Group student are with one coach. When that does not work, the app shows it and the Admin may allow a second coach for one weekly time. Never a third. Sunday tournaments do not count, as today |
-| 17 | **A new student.** Today the engine places them by itself, without a click (Bathri, Q90), but only for the running month | The app proposes the full week, an Admin confirms it with one click, because it stays for good. Until then the student is "not covered" |
-| 18 | **An extra tournament** made by an Admin (not one of the fixed Sundays). Today: attended = counted, but uses no class of the month; missed = shown as absent, owes nothing (Q128, Q133) | Attended counts with the compensation classes (text B: "extra/makeup classes attended"); missed is not Absent. The 12 do not change |
-| 19 | **Preference changes "from next month"** start with the Build of that month today | They start on the 1st by themselves. A weekly time that no longer fits goes to Action Center |
-| 20 | **Small classes are merged by the Build** today, without asking | Only as a proposal; nothing in the weekly schedule moves by itself |
-| 21 | **A student on a break.** Today the seat is free on the break days, and the old weekly time is tried first when they come back | The same: the weekly times are kept as "paused", the seat is free, on return a card in Action Center offers the old times first and an Admin confirms with one click, as today |
-| 22 | **How many compensation classes?** Text B says any number; today one request has 1 to 10 (`20261214000000_compensation_requests.sql:71`) | Keep 10 for one request; several requests for one student in one month are already allowed (section 9.1, point 8) |
-| 23 | **The first weekly schedule** can also come from the Excel start, which today writes one month with dates | The Excel start fills the weekly schedule; a time that is there only once in the file becomes a question |
+**Already decided, not asked again** (so Bathri sees that nothing was forgotten):
+- 0.25 = the 1st; 0.75 = the 1st, 2nd and 3rd; when full, other ones (text B).
+- A holiday class that gets another date is the same class, so Present or Absent, not Compensation (Q82 and Q84, `docs/DECISIONS.md:425`). Without a new date it is "Holiday", never Absent (`:384`), waits in Action Center, and the monthly number stays (`:134`).
+- A student with the number 4 who plays on Sunday has only the 4 tournaments (Task J).
+- Any coach may run a tournament (answer 8). The setting that can keep a coach out (`TOURNAMENT_COACH`, `engine_v2/rules/families.py:539`; the list comes from `clevermate_config.py:237`) stays empty. Whether somebody is on it on the live site was not looked at.
+- Any number of compensation classes: 10 in one request, several requests in one month are possible today (9.1, point 8).
 
 ---
 
@@ -325,14 +418,14 @@ Show these as one short list Bathri can accept with one "yes" (step K10).
 
 Bathri, 2026-12-29: this does not go straight into the Clevermate site.
 
-0. Task J goes live.
-1. The week is stored (classes, students, the four ticks, valid from / to) and shown on its page, with ON / OFF for one student and the check at saving.
-2. The months are made from the week by itself, without publishing. Behind a switch, so the old way keeps working; both are compared on the same month.
-3. Absolute ON / OFF in Action Center, Add class and Change / Reschedule. New students go into the week first.
-4. The four attendance numbers.
-5. After two good months: remove the old parts of section 6. ON / OFF for a whole batch comes after that.
+0. **Task J goes live.**
+1. **The week is stored and shown.** The weekly classes, the ticks, from-date and to-date, the check at saving; the page with the grid, the filters, the live totals and "49 / 50"; the app's proposal for the first week. The months are still made the old way, so nothing can break.
+2. **The maker** (section 3.7, point 5) writes the months from the week, behind a switch in Settings. First only for a month nobody uses yet, side by side with a Build of the same month: who is complete, which times differ.
+3. **"Every week" or "only this date"** in Action Center, Add class, Change and Reschedule. Before that the Day Planner's direct way of saving moves into the change sets (9.1, point 1). New students, Convert, a new level, preferred times and the return from a break change the week first.
+4. **The four attendance numbers.**
+5. **After two good months** the old parts of section 6 go. OFF for a whole batch comes after that (answer 6).
 
-Each step can be released alone and switched back.
+Each step can be released alone and switched off again.
 
 ---
 
@@ -403,7 +496,7 @@ The first three already think in weekly classes. With a stored week they can poi
 **5. Seats, coach limits, make-ups.**
 - `engine/coach_capacity.py` answers "may this coach take this class at this time?" for one date. It can be asked once for each of the 4 weeks. It also already tells two weekly classes of one coach at the same time apart (`weekly_tracks`, `:253`).
 - `engine/coach_load.py` counts how full a coach is by the month (`:1` to `:25`). For the week: number of weekly classes × ticks.
-- **Conflict found:** the limit for a second coach is counted by the month (2 for Squad, 3 for Group), one weekly class is 4. See 7.3, question 16.
+- **Conflict found:** the limit for a second coach is counted by the month (2 for Squad, 3 for Group), one weekly class is 4. See 7.3, question 1.
 - Make-ups (`engine/compensation.py`, `compensation_request.py`) look for free seats date by date and may go into the next month. They need no weekly schedule and can stay as they are.
 - `engine/effective_schedule_service.py` puts the one-time changes on top of the saved month, first by class id, then by date + time + coach. That is why the fixed key (3.7, point 5) matters.
 
@@ -416,23 +509,23 @@ The first three already think in weekly classes. With a stored week they can poi
 | N5 and Q87 (2026-11-24, line 454): only marked changes reach the next month; Q95 (line 514): a suggested fill stays, an override is for this month | replaced by the switch: Absolute ON or OFF |
 | A joiner gets only full weeks (2026-12-21, line 822) | replaced by answer 3: every fixed day that is left |
 | Attendance % without tournaments and without make-ups of an absence (Q82, Q84, line 425); requested make-ups bring their own allowance (Q94, lines 502 and 517) | replaced by answer 10 for the four numbers |
-| New students are placed by themselves (Q90, lines 462 and 472) | open: 7.3, question 17 |
-| At most one second coach, 2 or 3 classes a month (2026-12-20, lines 775 to 784) | open: 7.3, question 16 |
+| New students are placed by themselves (Q90, lines 462 and 472) | open: 7.3, question 3 |
+| At most one second coach, 2 or 3 classes a month (2026-12-20, lines 775 to 784) | open: 7.3, question 1 |
 | Follow and Mixed (2026-12-17, lines 736 and 737; 2026-12-29) | fall away with the old way |
 | Stay as they are: one class a day for a student (Q134 lets an Admin add a second one with a reason), every Sunday is a tournament (line 864), any coach with the fewest classes runs it (line 879), a past day only with a reason (Q135, line 897), a break takes out the classes on its days (Q74, Q75), at most 3 engine moves a month (Q69), coach lists count only for new students | no change |
 
 **8. The short rest (step K2b, cycle 11).**
 - **Convert, level change, preferred times, return from a break, Reactivate** (`web/server/routes/studentLifecycle.ts:345`, `:645`): all take the student out from a date on and then place them with a plan **for one month**, as a change set made by `planOps`, which has no mark. So none of them reaches
   the next month by itself. In the new way each of them must change the weekly schedule first; the month follows. When no plan is chosen, a card waits in Action Center today ("Conversion pending", "Resume: reassign"); that stays.
-- **Break:** the batch seat is free at once and the week is kept as the "paused schedule" (`student_break_recorded`; `docs/features/06` C3), nothing comes back by itself. Default 21 of section 7.3 says the times come back when there is room; **today an Admin always confirms it** (06, "No auto-resume"; Q68). Default 21 is corrected.
+- **Break:** the batch seat is free at once and the week is kept as the "paused schedule" (`student_break_recorded`; `docs/features/06` C3), nothing comes back by itself. **An Admin always confirms the return today** (06, "No auto-resume"; Q68), and so does question 12 of section 7.3.
 - **Student left:** out of every later class from the leaving date on, nothing is deleted. In the new way: "valid to" = the leaving date.
 - **Several compensation requests for one student in one month are allowed** (no unique index in `20261214000000_compensation_requests.sql:86`, no check in `compensation_request_create` or `web/server/routes/compensationRequests.ts:304`). So "any number" of text B works already: 10 in one request, as many requests as needed, only for this month or later.
 - **A class of today** may not be moved or taken away once it has started or attendance is in (DB-04, 2026-12-23, compensation classes). The maker of section 3.7 needs the same guard: "from today on" is not enough, it must leave every class that has started or has attendance.
 - **"Existing" means "published" today** (2026-12-21: a student who is new in a month that is not published is planned afresh). Without publishing the word needs a new meaning: existing = is in the weekly schedule.
-- **A coach who is deleted or stops** (2026-12-21): the class keeps day, time and students and says "Coach needed". The weekly class must do the same; this fits default 11.
+- **A coach who is deleted or stops** (2026-12-21): the class keeps day, time and students and says "Coach needed". The weekly class must do the same; this is question 10 of section 7.3.
 - **A student's own number and start date count at once**, from the running month on (2026-12-21). So a changed number is one more event that starts the maker, and a higher number makes the week incomplete (49 / 50).
 - **Every class has a kind**, Regular or Tournament (2026-12-23, `docs/features/15_class_kind.md`), and regular classes on Sunday are only possible when the academy's switch is ON. The weekly class must store its kind.
-- **"Most classes a week" of a coach** (`docs/features/07`, H9 upgrade 9) is counted by the real calendar week. With ticks by the weekday a real week can be fuller than one week of the plan looks: see section 5, point 4.
+- **"Most classes a week" of a coach** (`docs/features/07`, H9 upgrade 9) is counted by the real calendar week. With ticks by the weekday a real week can be fuller than one week of the plan looks: see section 5.4 and 5.5, point 2.
 - `docs/OPEN_QUESTIONS.md` Q40 is about where the engine runs (hosting). Nothing to do with the week.
 
 **9. Two more facts found while preparing K6 (cycle 11).**
@@ -440,26 +533,26 @@ The first three already think in weekly classes. With a stored week they can poi
   5 + 7 and one fixed weekday has a hole. This is one more reason why the weeks of a month do not look alike.
 - **The word "batch" has two meanings, and one of them is followed by nobody.** People → Batches keeps a batch with name, ID, level, type, a fixed trainer, its days and times as free text (`weekly_slots`, e.g. "Mon 08:00 PM") and its students, one batch per student (`models/batch.py:13` to `:26`, `web/src/pages/BatchesPage.tsx:198`). The engine reads neither the
   trainer nor the days when it makes a month (`master_batches`: "accepted for compatibility only", `engine/dynamic_scheduler.py:776`). The classes are made from the students alone. Vacant batches calls something else a batch: weekday + start + coach (point 4).
-  Text B wants the batch name and ID on each block, so the two must be brought together: section 7.3.
+  Text B wants the batch name and ID on each block, so the two must be brought together: section 7.3, question 16.
 - The first day of the week is a setting of the academy (`week_starts_on`, the standard is Monday; `engine/weeks.py`). Text B wants Sunday to Saturday: the new page follows the setting, and Bathri can set it to Sunday.
 
 ### 9.3 What the advisor said (step K4, cycle 11), and what I do with it
 
 | # | Advice | Followed? |
 |---|---|---|
-| a | The causes are right, but sort them by what one sees: **from month to month** = 1 and 2; **inside one month** = 3 and a new **4: Action Center's "Best fit", "Finish soonest" and single dates** (9.1, point 2). Text A complains first about different days across weeks, so about 3 and 4. The 5 % is probably too low (made-up students always had 3 free weekdays, tournaments off) | yes: 3.2 |
+| a | The causes are right, but sort them by what one sees: **from month to month** = 1 and 2; **inside one month** = 3 and a new **4: Action Center's "Best fit", "Finish soonest" and single dates** (9.1, point 2). Text A complains first about different days across weeks, so about 3 and 4. The 5 % is probably too low (made-up students always had 3 free weekdays, tournaments off) | yes: 3.2. A fifth cause was found later (five Sundays) |
 | b1 | The quota stop is more than a safety check. The month starts on a Wednesday, on the 10th Wednesday becomes Tuesday: Wed 1, 8 and Tue 14, 21, 28 = 5 for one weekly time. Say which date falls away | yes. Calendar checked. Rule: every weekly time gives at most 4 × its weight in a month; the last date falls away |
-| b2 | The 5th Sunday: "every Sunday is a tournament" against "the 5th weekday stays free". January 2027 has five Sundays | yes: new question |
-| b3 | The class on a 5th weekday may be for one student alone and costs a coach hour. First join another fitting class, then open one, else Action Center | yes: new question |
-| b4 | Compensation classes on the last days of the month compete with lost classes for the same dates: lost classes first | yes: question 8 |
-| b5 | One-time changes on a weekly class that changes or goes OFF later need a rule: keep them when they still fit, else Action Center, never drop them silently | yes: new question |
+| b2 | The 5th Sunday: "every Sunday is a tournament" against "the 5th weekday stays free". January 2027 has five Sundays | yes: question 2 |
+| b3 | The class on a 5th weekday may be for one student alone and costs a coach hour. First join another fitting class, then open one, else Action Center | yes: question 5 |
+| b4 | Compensation classes on the last days of the month compete with lost classes for the same dates: lost classes first | yes: question 15 |
+| b5 | One-time changes on a weekly class that changes or goes OFF later need a rule: keep them when they still fit, else Action Center, never drop them silently | yes: rule 12, question 17 |
 | b6 | The maker must fill the engine's month too, not only `class_sessions`: Day Planner, Action Center and the rule checks read the engine's month | yes: 3.7, point 5 |
 | b7 | With two months always there, one missed night does no harm. A timer in the database cannot run the maker by itself (it lives in the web server and the engine), it must call them. A failed run must be visible, because nobody checks months any more | yes: 3.7, point 5 |
-| c | Second coach: keep the default, correct the reason. A 0.50 time is 2 classes (allowed for Squad), 0.75 is 3 (allowed for Group); only a full weekly time breaks the limit. Keep Bathri's numbers as the automatic limit, an Admin may allow a full one with a reason. The price: more students are shown as not covered | yes: question 16 |
-| d3 | The joiner: "also a 5th one" is against answer 3 (6 classes) and the rule of the 5th weekday. Joining on 15 January 2027 with Tuesday, Saturday, Sunday: 8 with the 5th dates, 6 without | yes. Calendar checked: question 3 |
-| d17 | One click for every new student overturns Q90 without need. When a complete week fits, place it by itself, with Undo; a card only when it does not fit | yes: question 17 |
-| d18, d22 | 18 is a change from today, say so. 22 is no question any more | yes |
-| e | The smaller way (the mark `permanent` on everything + months that publish themselves) repairs most of causes 1 and 2, but cannot hold weights, "Tuesday OFF", shared 0.50 seats or a true 49 / 50, because the week is still guessed. **Best is the middle way: store the week and only replace the place where the engine gets it from** (`derive_recurring_patterns`, `routine_overrides`). Putting it on the dates, the one-time changes, `publishMonth` and the queue stay. A new input, not a new engine | yes: section 2 |
+| c | Second coach: keep the default, correct the reason. A 0.50 time is 2 classes (allowed for Squad), 0.75 is 3 (allowed for Group); only a full weekly time breaks the limit. Keep Bathri's numbers as the automatic limit, an Admin may allow a full one with a reason. The price: more students are shown as not covered | yes: question 1. After the measurement in 3.9 the app also prepares the proposal, so it is one click |
+| d3 | The joiner: "also a 5th one" is against answer 3 (6 classes) and the rule of the 5th weekday. Joining on 15 January 2027 with Tuesday, Saturday, Sunday: 8 with the 5th dates, 6 without | yes. Calendar checked: rule 6, question 4 |
+| d17 | One click for every new student overturns Q90 without need. When a complete week fits, place it by itself, with Undo; a card only when it does not fit | yes: question 3 |
+| d18, d22 | The extra tournament is a change from today, say so. The number of compensation classes is no question any more | yes: question 6; the other one is out |
+| e | The smaller way (the mark `permanent` on everything + months that publish themselves) repairs most of causes 1 and 2, but cannot hold weights, "Tuesday OFF", shared 0.50 seats or a true 49 / 50, because the week is still guessed. **Best is the middle way: store the week and only change where the engine gets it from** (`derive_recurring_patterns`, `routine_overrides`). Putting it on the dates, the one-time changes, `publishMonth` and the queue stay. A new input, not a new engine | yes: section 2 |
 
 Also from it: as soon as one month is published, cause 1 is gone without building anything.
 
@@ -478,12 +571,61 @@ Use general words only. Never put the name of the app, the academy or Bathri int
 
 In the chat, in simple words, short:
 1. The verdict in one or two sentences.
-2. Why the days look random today (the causes of section 3.2 that are still true after K1).
+2. Why the days look random today (the five causes of section 3.2).
 3. What fits, and what must be corrected, with one small example each.
-4. What could be removed later, and what stays.
-5. The rules as Bathri decided them (section 7.1) with one example month, then the open defaults (section 7.3) as one list for a single "yes".
-6. Which of the named skills were used, and which do not exist or were left out, in one or two lines.
-7. "Nothing was built. I wait for your yes."
+4. The price in numbers (section 3.9): who gets a complete fixed week and who does not at the start.
+5. What could be removed later, and what stays.
+6. The rules as Bathri decided them (section 7.1) with the example month (5.3), then the open list of section 7.3 for a single "yes": the six they should look at first, then the small ones.
+7. Which of the named skills were used, and which do not exist or were left out, in one or two lines.
+8. "Nothing was built. I wait for your yes."
+
+---
+
+## 12. Bathri's own questions, answered one by one
+
+### "What I Need From You Right Now" (text A)
+
+**1. Architecture Fit: does it fit cleanly with the scheduler, batches, coaches and Action Center?**
+Yes, with one new part (the maker, 3.7 point 5) and one new store (the week).
+- **Scheduler:** the solver already looks for weekly times; it makes the proposal for the week. It no longer makes every month.
+- **Batches:** the weekly class becomes the truth. Today's batch record has days and a trainer that nobody follows (question 16).
+- **Coaches:** all checks (hours, clashes, limits, leave) exist for one date and can be asked for each of the 4 weeks (9.1, point 5). Only the rule for the second coach needs a decision (question 1).
+- **Action Center:** stays the place for everything that does not fit. New are the card "no complete week" and the choice "every week" or "only this date".
+
+**2. Edge Cases & Conflicts**
+
+| Edge case | Answer |
+|---|---|
+| Weeks for 0.50 / 0.75 / 0.25 across months | By the weekday: 1st + 3rd, 1st to 3rd, 1st; when full, other ones. Starts afresh each month, so nothing shifts from month to month. Two halves can fall into one real week (5.4) |
+| Joining in the middle of a month | Rule 6 |
+| Holidays | Rule 4. The 5th weekday helps in 1 of 3 cases |
+| Seats when a time is 0.50 | A seat is taken only in its ticked weeks; two halves can share it (5.5, point 2) |
+| Coach conflicts | Checked for each ticked week when somebody saves (rule 10). A coach who leaves: question 10 |
+| Moving the existing schedules | Question 7. Old months stay as history |
+| Found on the way | the month of a change can have one class too many or too few (rule 5); the 5th Sunday (question 2); a second coach (question 1); one-time changes on a class that moves (rule 12); a class for one student (question 5) |
+
+**3. Refinements: cleaner ways, without overcomplicating it**
+- Store the week and change only where the engine gets it from (section 2).
+- Four ticks instead of a weight. The weight is then only shown.
+- Two choices in words instead of a second ON / OFF.
+- One rule for joining, breaks and leaving: the ticked days that are left.
+- No "Week 1 to 4" on the screen; say "1st and 3rd Wednesday".
+
+### "What to Verify & Report Back" (text B)
+
+**1. Logic Verification: do the 7-day week, "multiple of 4 + weight" and the attendance split hold up?**
+- **7-day week × 4:** yes, counted by the weekday. Every month has each weekday at least 4 times.
+- **Multiple of 4 + rest:** yes, for every number from 1 to 28 (5.3 shows 12 and 10). Above that it cannot work with one class a day.
+- **Attendance split:** yes, as Bathri corrected it in answer 10. Two things of today change: tournaments count in Present and Absent, and compensation classes no longer raise the monthly number.
+- **"Month-End Buffer":** half true. The free days are there in every month but a February of 28 days, but only sometimes on the weekday one needs (5.4).
+
+**2. Comparison with the current scheduler, and what becomes redundant**
+- The comparison is in 3.6, the measured difference in 3.9.
+- What can go later is in section 6, with everybody who still uses it: the Build and its drafts, publishing by hand, the three places that guess the week, the cutting to the quota, the odd dates of the solver, the older engine's placer, "Months ahead", the silent merging, and the timetable styles.
+- **Nothing is safe to remove now,** only after two good months on the new way.
+
+**3. Edge cases to decide together**
+Section 7.3: six that Bathri should look at, eleven small ones, each with a default.
 
 ---
 
