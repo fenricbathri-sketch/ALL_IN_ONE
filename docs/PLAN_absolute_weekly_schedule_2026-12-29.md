@@ -178,6 +178,21 @@ One Build each with Engine v2 on the two made-up academies of `scheduler/bench/s
   the answer 0 means nothing. The only real hint stays 2026-12-20: 13 students of January were short because of their own free days (section 2, point 5).
 - Not needed again. The script was in the temporary folder and is not kept.
 
+### 3.9 What happens when only fixed times are allowed (measured in cycle 11), made-up data only
+
+The same made-up academy as the first row of 3.8 (130 students, 14 coaches, very busy on purpose, January 2027). "Fixed week" = every weekly time of the student is there 4 times at the same weekday and start. The solver ran as it is; the three functions that put classes on odd dates were switched off inside
+the test program only, and a simple search for one more fixed weekly time took their place. No file of the app was changed.
+
+| | Today (odd dates allowed) | Fixed times only, one coach | Fixed times only, a second coach may take a whole weekly time |
+|---|---|---|---|
+| **3 weekday times** each (quota 12, no Sunday tournament) | 126 of 130 complete, but only **75** have a fixed week | **89** of 130 (68 %) | **107** of 130 (82 %) |
+| **2 weekday times** each (quota 12, where 4 are Sunday tournaments) | 130 of 130 complete, but only **96** have a fixed week | **123** of 130 (95 %) | **124** of 130 (95 %) |
+
+- **Good news:** also today most students would fit into a fixed week, and more of them get one when the program looks for it (75 becomes 89 to 107; 96 becomes 123). For a student who plays on Sunday it works almost always.
+- **The price:** students who need three weekday times (Levels 1 and 2, or not free on Sunday) are harder. In a very busy academy about every third of them starts as "not covered". Today the odd dates hide this.
+- **The second coach matters a lot here:** 18 more students are covered when one other coach may take a whole weekly time. This is question 1 of section 7.3.
+- What it does not say: the made-up students always have at least 3 free weekdays, a real academy may have less; my search was a simple one, a better one may find more; six times more time for the solver changed nothing. In the second row the Sundays were not built, the students simply needed 8 classes.
+
 ---
 
 ## 4. The two texts, point by point
