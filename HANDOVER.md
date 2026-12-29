@@ -117,6 +117,38 @@ Mark each task `[x]` with the date and one line of result.
   + Coach passed in the in-memory database only (section 3). All undone.
 - [x] **F. Release the Edit fix.** 2026-12-29: pushed to both, live; the live page files are identical to the tested build, `/api/health` 200.
 
+- [ ] **H. Nothing behind a card may be seen (do this one first; task G, step 2 then releases both together).**
+  **What Bathri saw (2026-12-29):** they used "Forgot" (mail / PIN); a card came up in the middle of the screen, and the page behind was visible through and around it, also
+  while moving the card or page from top to bottom. **What Bathri wants:** whatever opens above the screen (a card, a PIN or passcode box, a mail box, a form, a confirmation, a side panel,
+  the search, the phone menu), nothing of the page behind can be seen: not through it, not around it, not while scrolling. It must be so everywhere, and break nothing.
+  **Read in the code, not tried yet:**
+  - The layer behind a card is see-through: `--cm-overlay` in `web/src/styles/tokens.css` (light, line 150: 45% dark; dark mode, line 318: 60% dark), used as `bg-overlay`. The cards
+    themselves are `bg-surface`; check in every look that this is a full colour.
+  - Nothing stops the page behind from scrolling while a card is open (no scroll lock anywhere in `web/src`).
+  - The boxes: `Modal` and `Drawer` in `web/src/components/ui/Modal.tsx` (most of the app); with their own layer: `components/admin/AccountModals.tsx`, `components/BatchModal.tsx`,
+    `components/HistorySearchModal.tsx`, `features/search/GlobalSearch.tsx`, `features/schedule/DispatchDialog.tsx`, the phone menu in `app/AppShell.tsx`. Small pop-ups that belong to a button
+    (`ClassMarkers.tsx`, menus, tooltips, toasts) stay small, but must have a full colour. `TopicPicker.tsx` line 295 uses `bg-overlay` only as a hover colour: give it another token.
+  - "Forgot" places: `components/ui/LockedScreen.tsx` ("Forgot PIN?"), `features/settings/OwnerPinForgot.tsx`, `pages/PinResetPage.tsx`, the sign-in page.
+  - `Modal` and `Drawer` are drawn inside the page, not in `document.body`: inside a parent with `transform`, `filter` or `backdrop-filter` a `fixed` box covers only that parent. Check it.
+  **Steps, in this order:**
+  1. **See it first.** Find the exact "Forgot" card of Bathri and take a picture before any change. If it turns out to be the browser's own box (password manager), say so: the app cannot
+     change that one. Search all of `web/src` for other boxes (`fixed inset-0`, `role="dialog"`, `aria-modal`, `createPortal`, `window.confirm`, `window.prompt`) and make the full list.
+  2. **Fix it in one place, not page by page:** one shared backdrop that every box above uses, with a full, not see-through colour from a new token (light, dark and every look). No blur or
+     lighter shade instead: Bathri wants nothing visible. Draw the boxes in `document.body` if step 1 shows they can be cut off by a parent.
+  3. **Lock the page behind** while any box is open: it does not scroll by wheel, touch or keyboard, and it returns to the same place after closing. With two boxes open (a student panel over a
+     form) the lock stays until the last one closes, and only the top one is seen. No jump of the page when the scroll bar goes. Long cards still scroll inside.
+  4. **Keep what works:** Escape closes only the top box, a click outside closes where it did before, the focus goes in and comes back, typed text is not lost, z-order, toasts stay readable
+     above the box, printing. Phone: the card with the keyboard open, the safe area.
+  5. **Test and verify with the Playwright MCP** (real browser, before and after pictures). Sizes 1440×900, 768×1024 and 390×844; light, dark and the other looks. At least: the "Forgot" card,
+     a page's PIN box, Settings PIN, add / edit student, student panel over a form, Finish class, Change role, a delete confirmation, New class, Dispatch, search (Ctrl K), the phone menu.
+     For each: a picture; the backdrop's computed colour has alpha 1 and opacity 1; it covers the whole window; `document.elementFromPoint` at the four corners and the edges gives the
+     box or its backdrop, never the page; after wheel and touch scrolling the page behind has not moved; after closing it is at the same place and scrolls again; no new console errors.
+     Never send a real mail or save a changed PIN in this test: open the card, look, close it. Changing or printing a PIN is not allowed (section 2). If the Playwright browser says "already in
+     use", do not stop a browser you did not start: use its isolated tab, else the chrome-devtools MCP, and say so. Off the live data: the stand-in backend; the local app uses the live database.
+  6. Add a permanent test that fails when a box brings its own see-through layer or does not use the shared backdrop. Run lint, `npm run check:contrast`, security, unit tests and build
+     (database tests are not needed if no database file changed). Note it in `docs/DECISIONS.md` and `docs/PROGRESS.md`, commit by name, tick H. Then go on with task G.
+  7. After the release in task G: look at the "Forgot" card, one form and the phone menu once more on the live site.
+
 - [ ] **G. Workspace by account type: finish and release.** Bathri's rule: Coach, Admin + Coach and Super Admin + Coach have the workspace; a plain Admin or Super Admin does
   not. Promoting gives it, downgrading takes it away. The name, past classes and past attendance stay; only the present and coming things change.
   **Built, tested and committed as `e062ddb`; stopped here because Bathri asked to stop.** What is left, in this order:
@@ -129,12 +161,12 @@ Mark each task `[x]` with the date and one line of result.
   4. Undo: reset its password to a random one, set the account Inactive (it must end as Admin + Coach, inactive, as in section 7).
   5. Put the last pushed commit and this work into section 6, tick G here, update sections 3, 7 and 8, commit.
 
-After G nothing is open. If Bathri has no new wish, say so and remind them of the list below. New wishes of Bathri go here as the next tasks.
+After H and G nothing is open. If Bathri has no new wish, say so and remind them of the list below. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. Both months are only drafts, so no coach sees a
   scheduled class in My classes and nobody can finish one. December is optional: few days are left, and its past classes would show as "Not submitted".
-- Run the sync text in the Multi-Branch project (after task G, so it is done once).
+- Run the sync text in the Multi-Branch project (after tasks H and G, so it is done once).
 - Have the phone app built there with `APP_API_SERVERS=CLEV=https://allinone-production-baff1c39.up.railway.app`.
 - Set `FAMILY_FCM_SERVICE_ACCOUNT` (Firebase, the same project as the app) for phone notifications.
 - Decide when "Families can sign in to the app" stays on.
@@ -187,7 +219,7 @@ environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCH
 
 ## 6. Text for the Multi-Branch project
 
-**Not up to date until task G is done:** the workspace commit is missing in it.
+**Not up to date until tasks H and G are done:** the workspace commit and the card commit are missing in it.
 
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
@@ -234,4 +266,4 @@ account is refused by design, because official records stay; only a Force delete
 | 1 | 2026-12-28 | Family app merged and live, "No access" flash fixed, My coaching built and live, all tested off the live data |
 | 2 | 2026-12-28 | My coaching and the family app tested on the live site, three wrong texts fixed and live (`80bb939`) |
 | 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
-| 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G) |
+| 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G); new wish written down: nothing behind a card may be seen (task H, not started) |
