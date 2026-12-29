@@ -12,7 +12,8 @@ Read HANDOVER.md in the Clevermate folder completely, then CLAUDE.md. HANDOVER.m
 memory from the last session: I delete the chats.
 Do the tasks in HANDOVER.md section 4 yourself, in order, starting with the first one that is
 not ticked. Follow the steps written there exactly and leave none out. Follow the rules in section 2.
-Test everything yourself; do not give me test steps to do. Ask me only for things that only I can do.
+Test everything yourself, in a real browser through the Playwright MCP; do not give me test steps to do.
+Ask me only for things that only I can do.
 After each finished task, and always before you stop or the chat gets too long, update HANDOVER.md
 for the next cycle as its section 7 says: raise the cycle number, tick what is done, write exactly
 where you stopped and what comes next, add a line to the log, and commit it. The next session must
@@ -133,7 +134,15 @@ Mark each task `[x]` with the date and one line of result.
 - [x] **G. Workspace by account type.** 2026-12-29: text corrected, released to both, live files identical to the tested build, `/api/health` 200. On the live site with `zz_test_h8kf8`:
   Admin + Coach has all five My coaching pages; changed to Admin they went after 29 seconds and the open page closed; changed back they returned after 27 seconds. Undone.
 
-**Nothing is open.** Then a session does only this: ask for new wishes, check that the live site answers, remind Bathri of the list below, update this file. Do not run all tests
+**Asked by Bathri on 2026-12-29: test the rest yourself through the Playwright MCP, on the live site.** Test records `zz_test_`, undo afterwards, write each result here.
+- [ ] **I1. Edit** of a waiting class, clicked through on the live site.
+- [ ] **I2. Publish** a month on the live site (Bathri named it on 2026-12-29); look at the plan first, then check that coaches see the classes.
+- [ ] **I3. My coaching as Super Admin + Coach** on the live site.
+- [ ] **I4. The live part of `npm run test:security`** (needs `npm run dev` on port 3000).
+- [ ] **I5. The one-time code by e-mail** (needs a mailbox that can be read).
+- [ ] **I6. Phones:** iPhone and Android sizes with touch in Playwright. That is not a real phone; real phones and their notifications (Firebase key) stay with Bathri.
+
+**When nothing is open,** a session does only this: ask for new wishes, check that the live site answers, remind Bathri of the list below, update this file. Do not run all tests
 again when no code changed since the last run (section 3), and do not make up work. The "Not tested yet" list in section 3 stays untested for these reasons: Super Admin + Coach on the
 live site is refused by the automatic check; Edit on the live site would leave records that need the deletion PIN or a Force delete; Publish, the e-mail code and phones need Bathri. New wishes of Bathri go here as the next tasks.
 
