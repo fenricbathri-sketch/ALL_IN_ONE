@@ -69,7 +69,7 @@ test('an academy with its own hours keeps them: a closed day with a morning, mor
   try {
     const now = await cfg(own);
     const { engine_rules, ...known } = withoutWindows(now);              // (the engine rules came one migration later)
-    const { move_classes_of_closed_days, ...scheduling } = known.scheduling;
+    const { move_classes_of_closed_days, quota_scope, ...scheduling } = known.scheduling;   // (both came later)
     known.batch_types = known.batch_types.map(({ cover_max_classes, ...b }: any) => b);   // (same coach per type, 20261231239000)
     // (class kind, 20261231250000, came later: the Sunday pairs, no limits, one version)
     const { updated_at: was, ...expected } = classKindMigration(structuredClone(had));

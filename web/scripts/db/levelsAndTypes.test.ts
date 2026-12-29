@@ -67,6 +67,7 @@ test('Clevermate: the engine gets the same rows, and new students the same IDs, 
     for (const v of ['students', 'engine_join_history', 'engine_waiting_list']) assert.deepEqual(plain(now[v]), plain(had[v]), v);
     const { windows, engine_rules, coach_breaks, updated_at, ...config } = JSON.parse(now.clevermate_config[0].config);       // (these came later: step 4, and the recorded breaks, 20261231243000)
     delete config.scheduling.move_classes_of_closed_days;
+    delete config.scheduling.quota_scope;                                                              // (monthly quota per type, 20261231256000)
     for (const b of config.batch_types) delete b.cover_max_classes;                                    // (same coach per type, 20261231239000)
     const { updated_at: was, ...hadConfig } = classKindMigration(JSON.parse(had.clevermate_config[0].config));   // (class kind, 20261231250000: its time)
     assert.deepEqual(config, hadConfig);
@@ -131,9 +132,10 @@ test('a student of a new type and level: ID, classes a month, the engine, class,
   const s = (await t.service(`select id, student_code, batch_type, level from public.students where full_name = 'Test Pair One'`))[0];
   assert.deepEqual([s.student_code, s.batch_type, s.level], ['DUO12001', 'P', 12]);
   const row = await engineRow('DUO12001');
-  assert.deepEqual([row.batch_type, row.student_level, row.required_classes, row.data.batch_type, row.data.batch, row.data.required_classes], ['P', 'Level 12', 8, 'P', 'P', 8]);
+  assert.deepEqual([row.batch_type, row.student_level, row.required_classes, row.data.batch_type, row.data.batch, row.data.required_classes], ['P', 'Level 12', 12, 'P', 'P', 12],
+    'one number for the whole academy: Pair’s own 8 is kept, not used (monthlyQuotaScope.test.ts has the other choice)');
   await addStudent('Test Pod One', { level: 11, batch_type: 'POD' });
-  assert.equal((await engineRow('CMPOD11001')).required_classes, 12, 'a type without its own number uses the academy’s');
+  assert.equal((await engineRow('CMPOD11001')).required_classes, 12);
   // the engine's own way in (Excel upload), with any spelling
   await t.service(`insert into scheduler.students (student_id, student_name, student_level, batch_type, region_timezone, required_classes, data_json)
                    values ('ZZPOD1', 'Test Pod Two', 'Level 12', 'Pod', 'IST', 12, '{}')`);
