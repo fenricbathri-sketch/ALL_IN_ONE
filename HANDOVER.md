@@ -4,7 +4,7 @@
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** Two tasks are open, in this order:
-1. **Task J, the release (start at J7).** Built and fully tested. **Bathri said yes to the release on 2026-12-29** (asked: update the live database and push to both GitHub copies; answer: "yes do that"). They cleared the chat at that moment, so nothing was released yet. Do not ask again.
+1. **Task J: released on 2026-12-29 (J7 done), go on at J8, the live test.** Built and fully tested. **Bathri said yes to the release on 2026-12-29** (asked: update the live database and push to both GitHub copies; answer: "yes do that"). They cleared the chat at that moment, so nothing was released yet. Do not ask again.
 2. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). Start at L0. **Everything about it is in `ABSOLUTE_WEEKLY_SCHEDULE.md`.**
 
 **Warning:** local `main` holds task J. A push of `main` or `npm run db:migrate` releases it. Do that only in the order of J7, not by the way. Later the same holds for unfinished parts of task L: see L0 in `ABSOLUTE_WEEKLY_SCHEDULE.md`.
@@ -243,7 +243,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
      (Monthly classes, clear the number, then switch OFF). Use the stand-in (section 5).
 - [x] **J6 Small decision.** 2026-12-29: left as it is, noted in `docs/DECISIONS.md`. The task was: The engine's `reschedule_student_ids` option ignores the fixed number (`scheduler/app/engine/scheduler.py`, `kind == "reschedule"`). It was so before, and no page
   of the app sends it. Fix it only if it is simple and golden stays identical; otherwise leave it and note it in `docs/DECISIONS.md`.
-- [ ] **J7 Release. Bathri said yes on 2026-12-29.** Both copies were looked at that day: nobody else had pushed (`2e353dd`). If the dry run shows anything else than expected here, stop and ask. Order: `git fetch` checks of section 5 point 2 → `npm run db:migrate:dry` and read the report
+- [x] **J7 Release.** 2026-12-29, cycle 13: dry run as expected (one new column, no row changed), migration `20261231256000` applied, `79f54c5` pushed to both copies, live page file identical to the build, `/api/health` 200, engine live on `79f54c5`. The task was: Both copies were looked at that day: nobody else had pushed (`2e353dd`). If the dry run shows anything else than expected here, stop and ask. Order: `git fetch` checks of section 5 point 2 → `npm run db:migrate:dry` and read the report
   (expected: one new column, no student or batch type row changed) → `npm run db:migrate` → push `main` to both copies → `npm run engine:live`. The migration may go before the code: the old
   engine and the old pages work with it. Web and engine are in one commit, so the "push only the scheduler commit" step of section 5 is not needed here.
 - [ ] **J8 Live test after the release** with `zz_test_` records, then remove them: switch OFF, three different numbers, one student with an own number, tournaments off for one type, a
