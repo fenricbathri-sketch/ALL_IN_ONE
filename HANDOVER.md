@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 6 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 7 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 ---
@@ -140,14 +140,9 @@ Mark each task `[x]` with the date and one line of result.
   whole page and the page stays in place. A real phone and its notifications (Firebase key) cannot be tested from here.
 
 **Next, in this order. Bathri said yes to I5, I3 and I4 on 2026-12-29. I4 goes last, because it deletes every `zz_test_` account and student.**
-- [ ] **I5. The one-time code by e-mail** (family app). The address is in Bathri's prompt, never in this file. Sending is set up (Brevo; Settings → Page locks & PINs → E-mail sending).
-  1. Playwright on the live site, signed in as Super Admin. If it is not signed in, ask Bathri to sign in in that window.
-  2. Students → Deleted: Restore `zz_test_One`. Mobile app page: make a family `zz_test_Family` with this student and the address as sign-in e-mail; "One-time code" must be on ("when_email"). Write down how the
-     settings were, then switch "Families can sign in to the app" on. Make the family code.
-  3. Ask Bathri to be ready. Then `POST /api/family/v1/auth/start` with `family_code`: the answer must be `next: "otp"` with a masked address. The code has 6 digits and lives 10 minutes: ask Bathri to read it out.
-  4. `POST /api/family/v1/auth/verify` with `challenge_id` and `otp`: first a wrong code (refused), then the right one (a session), then the same one again (refused). `GET /me` with the session works.
-  5. Undo: family off, the settings as they were, the address taken out of the family, `zz_test_One` deleted again. No mail came: ask about spam, read the server's answer, look at the sender in Brevo.
-- [ ] **I3. My coaching as Super Admin + Coach** on the live site. Bathri agreed that `zz_test_h8kf8` gets Super Admin rights for some minutes.
+- [x] **I5. The one-time code by e-mail** (family app). 2026-12-29, live site: the mail arrived, Bathri read the code out. A wrong code is refused (401), the right one signs in, the same one again is refused,
+  `/me` works with the session and gives 401 without it. Undone: the address taken out, the test family deleted through its own deletion request (Delete now), sign-in off, the settings as they were (when_email, 30 days, 10 sign-ins, 2026-12).
+- [ ] **I3 (STARTED 2026-12-29; do step 4 first if this is still open: `zz_test_One` is active). My coaching as Super Admin + Coach** on the live site. Bathri agreed that `zz_test_h8kf8` gets Super Admin rights for some minutes.
   1. As the signed-in Super Admin, in Playwright: Coaches → Admins: Reset password and Activate `zz_test_h8kf8`, then Change role to Super Admin + Coach. If the automatic check refuses, stop this task, go on with I4 and
      tell Bathri; no other way round.
   2. Sign in as the test account in a separate window (`browser_tabs` new, with `isolatedContext`), so Bathri's own sign-in stays. Look at the five pages: `/my-classes`, `/workspace`, `/my-students`, `/more/schedule`, `/more/requests`.
