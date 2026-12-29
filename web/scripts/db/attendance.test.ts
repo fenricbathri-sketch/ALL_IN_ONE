@@ -264,6 +264,25 @@ test('Finish class works for Admin + Coach and Super Admin + Coach (their own cl
   assert.equal((await rpc('finish_class', [superCoach, null, own, `{${s3}}`, log])).error, 'not_authorized');
 });
 
+test('a Super Admin + Coach finishes a scheduled class with one absent, edits it, approves it: one counted, one absence case', async () => {
+  const boss = await t.createAccount({ role: 'super_admin', coach: true });
+  // one class row, as publishing writes it (publishing here would cancel the other tests' classes)
+  const sess = (await t.service(`insert into public.class_sessions (session_key, class_date, start_time, end_time, coach_id, coach_name, batch_label, kind, source, status)
+    values ('S-BOSS', $1, '06:00', '07:00', $2, 'Boss', 'B9', 'regular', 'scheduler', 'scheduled') returning id`, [TODAY, boss]))[0].id;
+  await t.service(`insert into public.class_session_students (session_id, student_id) values ($1, $2), ($1, $3)`, [sess, s1, s2]);
+  const finish = (log: object) => rpc('finish_class', [boss, sess, null, `{${s1}}`, JSON.stringify(log)]);
+  const first = await finish({ homework: 'h1', notes: 'n1' });
+  const edit = await finish({ homework: 'h2', notes: 'n1' });
+  assert.deepEqual([first.ok, edit.ok, edit.replaced], [true, true, true], JSON.stringify([first, edit]));
+  assert.deepEqual([edit.request_id, edit.class_log_id], [first.request_id, first.class_log_id], 'an edit keeps the request and its class log');
+  assert.equal((await t.service(`select homework from public.batches where id = $1`, [first.class_log_id]))[0].homework, 'h2');
+  const r = await rpc('attendance_review', [boss, first.request_id, `{${s1}}`, '[]', null]);
+  assert.deepEqual([r.ok, r.status], [true, 'approved'], JSON.stringify(r));
+  assert.deepEqual((await t.service(`select student_id from public.attendance_records where session_key = 'S-BOSS' and status = 'active'`)).map((x: any) => x.student_id), [s1]);
+  assert.deepEqual((await t.service(`select student_id, status from public.absence_cases where session_key = 'S-BOSS'`)).map((x: any) => [x.student_id, x.status]), [[s2, 'open']]);
+  await assert.rejects(finish({}), /already reviewed/, 'a reviewed class cannot be edited');
+});
+
 test('an account whose attendance was all reversed is still kept, and the refusal says so (live test 2026-12-28)', async () => {
   const gone = await t.createAccount({ role: 'coach', username: 'reversed_coach' });
   assert.equal((await rpc('attendance_direct', [admin, `{${s2}}`, null, JSON.stringify({ date: TODAY, start_time: '06:15' }), 'extra'])).added, 1);
