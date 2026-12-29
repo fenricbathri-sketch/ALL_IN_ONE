@@ -220,12 +220,12 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
   1. **Done 2026-12-29 (`f7e228c`), it was the cause named here.** `web/scripts/db/engineRules.test.ts`, the test "values saved before this step are taken over, once…" fails: its comparison has no `quota_scope: 'academy'`.
      Most likely it runs an older migration file again, like `dynamicConfig.test.ts` did: take the key out of the expected value there in the same way
      (look at `delete older.scheduling.quota_scope` in that file). Check first that this is really the cause; do not change the app for it.
-  2. The whole database suite again, **alone**, in three parts one after the other: `npx tsx --test --test-concurrency=2 --test-shard=1/3 scripts/db/*.test.ts`, then 2/3, 3/3. It was
+  2. **Done 2026-12-29:** 537 tests; four more outdated comparisons in `levelsAndTypes.test.ts` and `slotWindows.test.ts` corrected (no fault of the app), those files pass again. The whole database suite again, **alone**, in three parts one after the other: `npx tsx --test --test-concurrency=2 --test-shard=1/3 scripts/db/*.test.ts`, then 2/3, 3/3. It was
      stopped. About 15 files "failed" because Node ran out of memory with the scheduler tests beside it ("Zone Allocation failed"), that is no fault of the app. Never run it beside pytest.
-  3. The scheduler suite was stopped at about half, and golden snapshot and KPI gate had not finished: run `tests/test_golden_snapshot.py` and `tests/test_kpi_gate.py` first (golden must be identical;
+  3. **Golden snapshot identical (2026-12-29); KPI gate and the other files started, look at the result or run them again.** The scheduler suite was stopped at about half, and golden snapshot and KPI gate had not finished: run `tests/test_golden_snapshot.py` and `tests/test_kpi_gate.py` first (golden must be identical;
      never record it again without Bathri), then the other files of `scheduler/tests` in three groups side by side. Failures seen until then: `test_action_center.py::test_plans_are_fast_enough`
      (too slow only because of the load, passes alone) and two in `test_dynamic_config.py` (fixed, the file passes: 21 passed, 1 skipped).
-  4. `npm run lint`, `npx tsx scripts/security-offline.ts`, `npx tsx --test server/lib/*.test.ts` and `npm run build` once more: small changes were made after they last ran.
+  4. **Done 2026-12-29: all pass** (77 security checks, 439 unit tests, contrast, build). `npm run lint`, `npx tsx scripts/security-offline.ts`, `npx tsx --test server/lib/*.test.ts` and `npm run build` once more: small changes were made after they last ran.
   5. Not looked at in a browser yet: the Batches page (needs the engine), the setup wizard, the Batch types card at phone width, and the academy field that stays visible when its number is wrong
      (Monthly classes, clear the number, then switch OFF). Use the stand-in (section 5).
 - [x] **J6 Small decision.** 2026-12-29: left as it is, noted in `docs/DECISIONS.md`. The task was: The engine's `reschedule_student_ids` option ignores the fixed number (`scheduler/app/engine/scheduler.py`, `kind == "reschedule"`). It was so before, and no page
