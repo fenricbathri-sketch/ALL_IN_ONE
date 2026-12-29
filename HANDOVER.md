@@ -4,7 +4,9 @@
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** Task J is released and tested on the live site (2026-12-29, cycle 13). One task is open:
-1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). Start at L0. **Everything about it is in `ABSOLUTE_WEEKLY_SCHEDULE.md`.**
+1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). L0 is done, L1 is half done. **Go on at "L1 (b), what is left" in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; everything about the task is in that file.**
+
+**The newest version of this file is on the branch `absolute-week`** (the folder stands on it: check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
 **Warning:** task L is built on the branch `absolute-week`, never on `main`. A push of `main` or `npm run db:migrate` from that branch would release it: neither without a new yes from Bathri.
 
@@ -18,19 +20,19 @@ It fits every session. Only its first line (model and effort) and its point 3, "
 MODEL AND EFFORT I set for this session: Opus 5.6, high. If you are not running on it, tell me first.
 Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
-1. READ. Read HANDOVER.md completely, then CLAUDE.md, then every file that the open task in HANDOVER.md
-   tells you to read (for the Absolute Weekly Schedule: ABSOLUTE_WEEKLY_SCHEDULE.md). I delete the old chats, so HANDOVER.md is your only memory. If this prompt and
-   HANDOVER.md do not agree about the work, HANDOVER.md is right.
+1. READ. Stay on the git branch absolute-week. Read HANDOVER.md completely, then CLAUDE.md, then
+   ABSOLUTE_WEEKLY_SCHEDULE.md and every file it names. I delete the old chats, so these files are your
+   only memory. If this prompt and HANDOVER.md do not agree about the work, HANDOVER.md is right.
 
 2. PREPARE THE NEXT CYCLE. Right after reading, before any other work: raise the cycle number in
    HANDOVER.md, add a line to its log with the step you start at, and commit it.
 
 3. MY YES for this session:
-   - Yes: release task J as step J7 of HANDOVER.md says (dry run first, then update the live database,
-     then push main to both GitHub copies, which updates the live site), and test it live (J8).
-     If the dry run shows anything that J7 does not expect, stop and ask me.
-   - Yes: build task L (Absolute Weekly Schedule with the heatmap drawer), from L0 on, on this computer.
-   - Not yet: putting any part of task L live, and turning it on for a real month. Ask me first.
+   - Yes: go on building task L (Absolute Weekly Schedule with the heatmap drawer) on this computer,
+     on the branch absolute-week, from the first point that is not ticked in ABSOLUTE_WEEKLY_SCHEDULE.md.
+   - Task J (monthly quota) is live and tested. Do not do it again.
+   - Not yet: putting any part of task L live (no push of it, no db:migrate on the live database), and
+     turning it on for a real month. Ask me first.
 
 4. WORK. Do the open tasks of section 4 in their order, each step exactly as written, and leave none out.
    Follow the rules in section 2. Use the skills, the advisor and the helper agents that a step names;
@@ -49,8 +51,9 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
    HANDOVER.md, and commit. Never keep a finding only in the chat.
 
 9. STOP IN TIME. Before the chat gets too long, and at once when I write "stop": start nothing new, never
-   leave a release half done, save the half-finished step, and update HANDOVER.md as its section 7 says,
-   with the prompt for the next cycle. Commit it.
+   leave a release half done, save the half-finished step with everything that is still missing in it, and
+   update HANDOVER.md as its section 7 says. Rewrite the prompt in its section 1 for the next cycle
+   (model and effort, my yes, the step to start at). Commit it.
 
 10. AT THE END tell me in simple words: what is done, what you found, what is left, what you need from me,
    and which model and effort the next step needs. Then give me the prompt of section 1 of HANDOVER.md
@@ -90,7 +93,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 ## 3. What is done
 
-State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` change only documents.
+State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` and on the branch `absolute-week` change only documents (no app code of task L exists yet).
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -259,7 +262,7 @@ stays when the type changes, Attendance shows the same numbers. A second reviewe
 
 **It has its own file: `ABSOLUTE_WEEKLY_SCHEDULE.md`** (in this folder). Read it completely; the steps L0 to L6, what is ticked, the connection with Action Center, "everything updates everywhere" and the models are there. Here only the next step is named.
 
-- [ ] **Next step of task L: L0**, then L1.
+- [ ] **Next step of task L: L1 (b), what is left** (look at the sample page, correct it, show it to Bathri), then L2a.
 
 Mark each task `[x]` with the date and one line of result.
 
@@ -355,6 +358,8 @@ new achievement.
 - "New class" in the Day Planner reaches the coaches only in a **published** month. In a draft month there are no `class_sessions` at all.
 - Opening the Action Center board or Schedule → Changes runs the automatic repairs: a `student_added` of the last 72 hours can get classes. While test
   students are active, open a section directly instead: `/schedule/attention?section=absences`.
+- Testing on the live site without touching sign-in tokens: let the page do its own requests and read the answers with `page.on('response')` in Playwright. A read-only picture of all tables (rows and a checksum for each) before and after a test shows at once what was left behind.
+- To build a month as a test, take one that does not exist yet, never January. No button removes one draft month afterwards.
 - Undo a tested scheduled class in this order: cancel the absence case, remove the class row, then Reverse the attendance. Otherwise Reverse opens a new absence case.
 - The workspace menu, its pages and Finish class all follow one thing: the account's coach profile is `active`. "+ Coach" switches it on, a downgrade switches it off; the row is
   never deleted. An open window follows by itself, usually within a minute.
@@ -442,4 +447,4 @@ The app has no button that removes one draft month; it is only a draft and may b
 | 10 | 2026-12-29 | Task K, thinking only: K1 (what depends on publishing), K2 (the rest read, except a short list) and K3 (measured on made-up data) done and saved in the plan file. Stopped by Bathri before K4; next is K2b. The prompt in section 1 is new. No code changed, nothing pushed |
 | 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
 | 12 | 2026-12-29 | Task K finished: last scope review, Bathri accepted the 18 defaults and said yes to building. Task J tested to the end (J5, J6): five outdated tests and one text corrected. Yes to its release given, **not released** because the chat was cleared. Heatmap drawer asked for and designed (`docs/features/17_absolute_weekly_schedule.md`), task L written into its own file `ABSOLUTE_WEEKLY_SCHEDULE.md` (Action Center, the month as the check, everything updates everywhere), new prompt in section 1. Nothing pushed |
-| 13 | 2026-12-29 | Started at step J7 (release of task J), then J8, J9 and task L from L0 |
+| 13 | 2026-12-29 | Task J released and tested on the live site (J7 to J9). Task L: branch `absolute-week` made (L0), tables, keys, routes and row rules designed (L1 a), sample page written but not looked at (L1 b). Stopped by Bathri there |

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Absolute Schedule · sample with made-up data</title>
+<style>
+:root{--white:#fff;--bg:#f7f7f8;--muted:#efeff1;--line:#e0e0e4;--line2:#c9c9d0;--fg:#1c1c20;--fg2:#56565f;--accent:#2f4a86;--accent-fg:#fff;--warn:#8a5a00;--warnbg:#fdf3dc;--bad:#a3242b;--badbg:#fdecec;--good:#0a6b2c;
+--t1:#257de0;--t2:#f47230;--t3:#00b894;--t4:#f2a600;--t5:#ee7fac;--t6:#008a17;--back:#e6e6ea;--font:"Figtree Variable",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+:root[data-theme=dark]{--white:#1b1b1f;--bg:#131316;--muted:#26262b;--line:#34343b;--line2:#4a4a54;--fg:#f2f2f5;--fg2:#b4b4bf;--accent:#9db4ea;--accent-fg:#14161c;--warn:#f0c065;--warnbg:#3a2d10;--bad:#ff9b9b;--badbg:#42191b;--good:#7fd89a;
+--t1:#338ced;--t2:#e76624;--t3:#00a888;--t4:#d28e05;--t5:#e24d8b;--t6:#0aac23;--back:#0b0b0d}
+*{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--fg);font:14px/1.45 var(--font)}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.note{padding:8px 16px;background:var(--warnbg);color:var(--warn);font-size:13px;display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center}
+.drawer{margin-left:auto;max-width:1180px;min-height:calc(100vh - 44px);background:var(--white);border-left:1px solid var(--line);padding:16px 20px 60px}
+header{display:flex;gap:12px;align-items:flex-start}h1{font-size:20px;line-height:1.2;margin:0}h2{font-size:16px;margin:0}h3{font-size:14px;margin:0}
+.sp{flex:1}.btn{border:1px solid var(--line2);background:var(--white);border-radius:8px;padding:6px 12px;min-height:36px}.btn:hover{background:var(--muted)}.btn.p{background:var(--accent);color:var(--accent-fg);border-color:transparent}.btn.link{border:0;background:none;text-decoration:underline;padding:4px;min-height:0;color:var(--accent)}.btn.bad{color:var(--bad)}
+.nums{display:flex;gap:6px 28px;flex-wrap:wrap;margin:14px 0 12px;align-items:baseline}.nums b{font-size:20px;font-variant-numeric:tabular-nums}.nums span{color:var(--fg2)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.chip{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--line2);background:var(--white);border-radius:999px;padding:5px 12px;min-height:36px}.chip[aria-pressed=true]{border-color:var(--fg);background:var(--muted);font-weight:600}.dot{width:11px;height:11px;border-radius:3px;background:var(--c)}
+select,input[type=search]{border:1px solid var(--line2);background:var(--white);border-radius:8px;padding:6px 10px;min-height:36px;max-width:100%}label.f{display:inline-flex;gap:6px;align-items:center;color:var(--fg2)}
+.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table.h{border-collapse:separate;border-spacing:3px;width:100%;min-width:660px;font-variant-numeric:tabular-nums}
+.h th{font-weight:600;color:var(--fg2);font-size:13px;padding:0}.h th button{border:0;background:none;width:100%;padding:7px 6px;border-radius:6px;font-weight:600}.h th button:hover,.h th button[aria-pressed=true]{background:var(--muted);color:var(--fg)}
+.h tbody th,.h tfoot th{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--white);z-index:1}.h tbody th button{text-align:left}
+.h td{padding:0;height:52px;min-width:70px}.h tfoot td,.h td.sum{height:34px;text-align:center;color:var(--fg2)}.h tfoot th{padding:0 6px}.h td.sum b,.h tfoot b{color:var(--fg)}
+.cell{position:relative;width:100%;height:52px;border:1px solid var(--line);border-radius:7px;background:var(--white);padding:0;display:flex;flex-direction:column;overflow:hidden}
+.cell .n{flex:1;display:flex;align-items:center;justify-content:center;font-weight:650;font-size:16px}
+.cell .s{display:flex;gap:2px;height:18px;width:100%}.cell .s i{flex:1;font-style:normal;font-size:11px;line-height:18px;text-align:center;font-weight:600;color:var(--fg)}
+.cell.empty{border-style:dashed}.cell.empty .n{color:var(--fg2);font-weight:400}.cell[aria-pressed=true]{outline:3px solid var(--fg);outline-offset:0;z-index:1}.cell.mark{box-shadow:inset 0 0 0 3px var(--accent)}
+.cell .tail{position:absolute;top:0;left:20%;right:20%;height:4px;border-radius:0 0 3px 3px;background:var(--line2)}
+.closed{height:52px;border-radius:7px;background:repeating-linear-gradient(135deg,var(--muted) 0 5px,transparent 5px 10px)}
+.legend{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;color:var(--fg2);font-size:13px;margin:8px 0 18px}.ramp{display:inline-flex;gap:2px;vertical-align:middle}.ramp i{width:18px;height:12px;border-radius:3px;border:1px solid var(--line)}
+.out{font-size:11px;color:var(--warn);display:block;font-weight:500}
+.det{border-top:1px solid var(--line);padding-top:14px;scroll-margin-top:12px}.cls{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:10px 12px;margin-top:10px}.cls>div:first-child{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.cls small,.q{color:var(--fg2);font-size:13px}
+.st{display:grid;grid-template-columns:minmax(140px,1.4fr) minmax(110px,1fr) 90px auto;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--line);margin-top:7px}.st .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.st.offr{opacity:.75}
+.sw{border:1px solid var(--line2);border-radius:999px;background:var(--muted);min-height:32px;padding:0 10px;min-width:58px;font-weight:600;font-size:13px}.sw[aria-checked=true]{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+.miss{color:var(--bad);font-weight:600}.ok{color:var(--good)}
+.box{background:var(--muted);border-radius:10px;padding:12px;margin-top:10px}.box p{margin:4px 0}.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--fg);color:var(--white);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;max-width:94vw;z-index:9}.toast button{background:none;border:0;color:inherit;text-decoration:underline;font-weight:600}
+@media(max-width:640px){.drawer{padding:12px 12px 60px;border:0}.st{grid-template-columns:1fr auto}.st .acts{grid-column:1/-1;justify-content:flex-start}table.h{border-spacing:2px;min-width:560px}.h td{min-width:56px}.hint{display:block!important}.btn,.chip,select,.sw{min-height:40px}}
+.hint{display:none;color:var(--fg2);font-size:13px;margin:4px 0}
+@media(prefers-reduced-motion:no-preference){.cell,.btn,.chip{transition:background .12s}}
+</style>
+</head>
+<body>
+<div class="note"><b>Sample page.</b> All names and numbers are made up. Nothing is saved.
+  <label class="f" style="color:inherit">Try an academy with classes of <select id="len"><option value="60">1 hour</option><option value="90" selected>1 hour 30</option><option value="120">2 hours</option><option value="mix">Individual 1 hour, others 2 hours</option></select></label>
+  <button class="btn" id="theme">Dark</button></div>
+<main class="drawer" aria-label="Absolute Schedule">
+  <header><div><h1>Absolute Schedule</h1><div class="q">The fixed week. It repeats every week and every month.</div></div><span class="sp"></span><button class="btn" aria-label="Close" onclick="toast('In the app this closes the drawer.')">Close</button></header>
+  <div class="nums" id="nums" aria-live="polite"></div>
+  <div class="bar" id="types" role="group" aria-label="Batch type"></div>
+  <div class="bar"><label class="f">Coach <select id="coach"></select></label><label class="f">Level <select id="level"></select></label>
+    <label class="f">Colour shows <select id="show"><option value="classes">classes</option><option value="students">students</option><option value="seats">free seats</option></select></label>
+    <label class="f">Row <select id="row"><option value="0">as the academy</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30</option><option value="120">2 hours</option></select></label>
+    <input type="search" id="find" placeholder="Find a student" aria-label="Find a student" list="names"><datalist id="names"></datalist></div>
+  <p class="hint">Move the table sideways to see all days.</p>
+  <div class="wrap"><table class="h" id="heat"></table></div>
+  <div class="legend" id="legend"></div>
+  <section class="det" id="det" aria-live="polite" tabindex="-1"></section>
+</main>
+<script>
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],D3=DAYS.map(d=>d.slice(0,3));
+const TYPES=[{c:'I',n:'Individual',max:1,q:8,v:1},{c:'S',n:'Squad',max:4,q:12,v:2},{c:'G',n:'Group',max:8,q:12,v:3},{c:'C',n:'Camp',max:12,q:4,v:4}];
+const COACH=['Coach Ada','Coach Ben','Coach Cleo','Coach Dan','Coach Eva','Coach Finn'],ORD=['1st','2nd','3rd','4th'];
+const $=s=>document.querySelector(s),T=c=>TYPES.find(t=>t.c===c),bits=w=>[1,2,4,8].filter(b=>w&b).length;
+const hm=m=>{const h=Math.floor(m/60),x=m%60;return (h%12||12)+':'+String(x).padStart(2,'0')+' '+(h<12?'AM':'PM')};
+let LEN='90',classes=[],students=[],hist=[],sel=null,filter=new Set(),marked=null,box=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const minutes=t=>LEN==='mix'?(t==='I'?60:120):+LEN;
+const step=()=>LEN==='mix'?60:+LEN;
+/* open times: Monday to Friday 5 to 9:30 PM, Saturday from 9 AM too, Sunday mornings for tournaments */
+const open=d=>d===0?[[540,900]]:d===6?[[540,720],[1020,1290]]:[[1020,1290]];
+const starts=(d,len=step())=>open(d).flatMap(([a,b])=>{const r=[];for(let t=a;t+Math.min(len,step())<=b;t+=step())r.push(t);return r});
+function build(){let seed=7;const rnd=n=>{seed=(seed*16807)%2147483647;return seed%n};
+  classes=[];students=[];let id=1;const names='Asha Bela Chris Dina Eli Fara Gus Hana Ivo Jaya Kai Lena Milo Nina Omar Pia Quin Rosa Sam Tara Uma Vik Wren Xena Yusuf Zoe'.split(' ');
+  for(let i=0;i<50;i++){const c=i<9?'I':i<27?'S':i<45?'G':'C';const lv=c==='I'?1+rnd(9):c==='S'?1+Math.floor((i-9)/4)*2:c==='G'?2+Math.floor((i-27)/8)*3:3;students.push({id:'S'+(101+i),n:names[i%26]+' '+'ABCDEFGH'[Math.floor(i/26)*3+rnd(3)]+'.',c,lv,q:i===13?10:T(c).q})}
+  const wk=[1,2,3,4,5,6];
+  const cls=(c,d,t,lv,coach,kind)=>{const k={id:'W'+String(id++).padStart(3,'0'),c,d,t,m:kind?60:minutes(c),lv,coach,kind:kind||'regular',st:[]};classes.push(k);return k};
+  const free=(d,t,m,co)=>!classes.some(k=>k.d===d&&k.coach===co&&k.t<t+m&&t<k.t+k.m);
+  const place=(group,times,c,g)=>{let co=COACH[g%6],n=0;for(let a=0;n<times&&a<80;a++){const d=wk[(g*2+n*2+Math.floor(a/8))%6],ss=starts(d).filter(t=>open(d).some(([x,y])=>t>=x&&t+minutes(c)<=y));if(!ss.length)continue;const t=ss[(g+a)%ss.length];if(a>30)co=COACH[(g+a)%6];
+      if(!free(d,t,minutes(c),co)||group.some(s=>classes.some(k=>k.d===d&&k.st.some(x=>x.id===s.id))))continue;const k=cls(c,d,t,group[0].lv,co);group.forEach(s=>{if(s.q===10&&n===times-1)k.st.push({id:s.id,w:5,on:true});else k.st.push({id:s.id,w:15,on:true})});n++}};
+  const plays=s=>s.lv>=3&&s.c!=='I'&&s.c!=='C';
+  students.filter(s=>s.c==='I').forEach((s,i)=>place([s],i===4?1:2,'I',i));
+  for(let i=9,g=0;i<27;i+=4,g++){const gr=students.slice(i,Math.min(27,i+4));place(gr,plays(gr[0])?2:3,'S',g+2)}
+  for(let i=27,g=0;i<45;i+=8,g++){const gr=students.slice(i,Math.min(45,i+8));place(gr,plays(gr[0])?2:3,'G',g+4)}
+  place(students.slice(45),1,'C',3);
+  const pl=students.filter(plays),mid=Math.ceil(pl.length/2);[pl.slice(0,mid),pl.slice(mid)].forEach((p,i)=>['S','G'].forEach(c=>{const m=p.filter(s=>s.c===c);if(!m.length)return;const k=cls(c,0,540+i*60,m[0].lv,'chosen each Sunday','tournament');m.forEach(s=>k.st.push({id:s.id,w:15,on:true}))}));
+  hist=[];sel=null;marked=null;box=null;filter=new Set()}
+const S=id=>students.find(s=>s.id===id),active=k=>k.st.filter(x=>x.on);
+const has=id=>classes.reduce((n,k)=>n+active(k).filter(x=>x.id===id).reduce((a,x)=>a+bits(x.w),0),0);
+const runs=k=>bits(active(k).reduce((w,x)=>w|x.w,0));
+const vis=()=>classes.filter(k=>active(k).length&&(!filter.size||filter.has(k.c))&&(!$('#coach').value||k.coach===$('#coach').value)&&(!$('#level').value||k.lv===+$('#level').value));
+const most=k=>Math.max(...[1,2,4,8].map(b=>active(k).filter(x=>x.w&b).length));
+const seats=k=>k.kind==='tournament'?0:Math.max(0,T(k.c).max-most(k));
+function rows(){const v=+$('#row').value;let r=new Set();if(!v)for(let d=0;d<7;d++)starts(d).forEach(t=>r.add(t));else [[540,900],[1020,1290]].forEach(([a,b])=>{for(let t=a;t<b;t+=v)r.add(t)});
+  if(!v)classes.filter(k=>k.kind==='tournament').forEach(k=>r.add(k.t));return [...r].sort((a,b)=>a-b)}
+const rowOf=(k,R)=>{let i=-1;R.forEach((t,j)=>{if(t<=k.t)i=j});return i};
+const val=k=>{const m=$('#show').value;return m==='classes'?1:m==='students'?active(k).length:seats(k)};
+const tint=(v,n,max)=>`color-mix(in oklab,var(--t${v}) ${Math.round(14+46*Math.min(1,n/Math.max(1,max)))}%,var(--white))`;
+function draw(){
+  const V=vis(),R=rows(),shown=TYPES.filter(t=>!filter.size||filter.has(t.c)),who=students.filter(s=>!filter.size||filter.has(s.c)),bad=who.filter(s=>has(s.id)!==s.q);
+  const sum=a=>a.reduce((n,k)=>n+val(k),0),mon=a=>a.reduce((n,k)=>n+runs(k),0);
+  $('#nums').innerHTML=`<div><b>${who.length-bad.length} / ${who.length}</b> <span>students covered</span> ${bad.length?`<button class="btn link miss" onclick="pick({k:'bad'})">${bad.length} not covered</button>`:'<span class="ok">all covered</span>'}</div><div><b>${V.length}</b> <span>classes a week</span></div><div><b>${mon(V)}</b> <span>classes a month</span></div>`;
+  $('#types').innerHTML=`<button class="chip" aria-pressed="${!filter.size}" onclick="flt('')">All</button>`+TYPES.map(t=>`<button class="chip" style="--c:var(--t${t.v})" aria-pressed="${filter.has(t.c)}" onclick="flt('${t.c}')"><span class="dot"></span>${t.n}</button>`).join('');
+  const cells={};V.forEach(k=>{const i=rowOf(k,R);(cells[i+'_'+k.d]??=[]).push(k)});
+  const maxOne=Math.max(1,...Object.values(cells).flatMap(a=>shown.map(t=>sum(a.filter(k=>k.c===t.c)))));
+  const unit=$('#show').value==='classes'?'classes':$('#show').value==='students'?'students':'free seats';
+  let h=`<thead><tr><th style="text-align:left;padding-left:6px">Time</th>${DAYS.map((d,i)=>`<th scope="col"><button aria-pressed="${sel?.k==='day'&&sel.d===i}" onclick="pick({k:'day',d:${i}})" title="All classes of ${d}">${D3[i]}</button></th>`).join('')}<th scope="col">Week</th></tr></thead><tbody>`;
+  R.forEach((t,i)=>{const line=V.filter(k=>rowOf(k,R)===i);h+=`<tr><th scope="row"><button aria-pressed="${sel?.k==='row'&&sel.r===i}" onclick="pick({k:'row',r:${i}})">${hm(t)}</button></th>`;
+    for(let d=0;d<7;d++){const a=cells[i+'_'+d]||[],isOpen=open(d).some(([x,y])=>t>=x-1&&t<y);
+      const tail=V.some(k=>k.d===d&&rowOf(k,R)<i&&k.t+k.m>t);
+      if(!a.length&&!isOpen){h+=`<td><div class="closed" title="Closed"><span style="position:absolute;clip-path:inset(50%)">closed</span></div></td>`;continue}
+      const by=shown.map(ty=>({ty,n:sum(a.filter(k=>k.c===ty.c))})).filter(x=>a.some(k=>k.c===x.ty.c)),n=sum(a),mk=marked&&a.some(k=>active(k).some(x=>x.id===marked));
+      const lab=`${DAYS[d]} ${hm(t)}: ${n} ${unit}${by.length>1?' ('+by.map(x=>x.ty.n+' '+x.n).join(', ')+')':''}`;
+      h+=`<td><button class="cell ${a.length?'':'empty'} ${mk?'mark':''}" data-g="${i}_${d}" aria-label="${lab}" title="${lab}" aria-pressed="${sel?.k==='cell'&&sel.r===i&&sel.d===d}" onclick="pick({k:'cell',r:${i},d:${d}})" style="${by.length===1?'background:'+tint(by[0].ty.v,by[0].n,maxOne):''}">${tail?'<span class="tail" title="A longer class is still running"></span>':''}<span class="n">${a.length?n:'·'}</span>${by.length>1?`<span class="s">${by.map(x=>`<i style="background:${tint(x.ty.v,x.n,maxOne)}">${x.ty.c}${x.n}</i>`).join('')}</span>`:a.length&&shown.length>1?`<span class="s"><i>${by[0].ty.c}${by[0].n}</i></span>`:''}</button></td>`}
+    h+=`<td class="sum"><b>${sum(line)}</b></td></tr>`});
+  h+=`</tbody><tfoot><tr><th scope="row">Day, week</th>${DAYS.map((_,d)=>`<td><b>${sum(V.filter(k=>k.d===d))}</b></td>`).join('')}<td><b>${sum(V)}</b></td></tr><tr><th scope="row">Day, month</th>${DAYS.map((_,d)=>`<td>${mon(V.filter(k=>k.d===d))}</td>`).join('')}<td><b>${mon(V)}</b></td></tr></tfoot>`;
+  $('#heat').innerHTML=h;
+  $('#legend').innerHTML=`<span>${unit[0].toUpperCase()+unit.slice(1)}: few <span class="ramp">${[0.05,.35,.7,1].map(x=>`<i style="background:${tint((shown[0]||TYPES[0]).v,x,1)}"></i>`).join('')}</span> many</span>${shown.map(t=>`<span style="--c:var(--t${t.v})"><span class="dot" style="display:inline-block"></span> ${t.c} = ${t.n}</span>`).join('')}<span><span style="display:inline-block;width:18px;height:12px;vertical-align:middle" class="closed"></span> closed</span><span>· open, no class</span>`;
+  details(R,V)}
+const wtxt=w=>w===15?'every week':[0,1,2,3].filter(i=>w&(1<<i)).map(i=>ORD[i]).join(' and ');
+function stRow(k,x){const s=S(x.id),n=has(s.id);return `<div class="st ${x.on?'':'offr'}"><div><button class="btn link" onclick="findS('${s.id}')">${esc(s.n)}</button> <span class="q">${s.id}</span></div><div>${DAYS[k.d].slice(0,3)}, ${wtxt(x.w)}</div><div class="${n===s.q?'':'miss'}">${n} of ${s.q}</div><div class="acts"><button class="sw" role="switch" aria-checked="${x.on}" aria-label="${esc(s.n)}, ${DAYS[k.d]} ${hm(k.t)}" onclick="onoff('${k.id}','${s.id}')">${x.on?'ON':'OFF'}</button><button class="btn" onclick="ask('move','${k.id}','${s.id}')">Move</button><button class="btn bad" onclick="ask('del','${k.id}','${s.id}')">Delete</button></div></div>${box&&box.k===k.id&&box.s===s.id?boxHtml(k,s,x):''}`}
+function card(k){const t=T(k.c);return `<div class="cls" style="--c:var(--t${t.v})"><div><h3>${t.n}${k.kind==='tournament'?' tournament':''}</h3><small>${k.id}</small><small>${DAYS[k.d]} ${hm(k.t)} to ${hm(k.t+k.m)}</small><small>${esc(k.coach)}</small><small>Level ${k.lv}</small><small>${k.kind==='tournament'?active(k).length+' players':`${most(k)} of ${t.max} seats taken`}</small></div>${k.st.map(x=>stRow(k,x)).join('')}</div>`}
+function details(R,V){const e=$('#det');if(!sel){e.innerHTML='<h2>Details</h2><p class="q">Choose a box, a day, a time or a student. The details show here, and you can change them here.</p>';return}
+  let list=[],head='';
+  if(sel.k==='cell'){list=V.filter(k=>k.d===sel.d&&rowOf(k,R)===sel.r);head=`${DAYS[sel.d]} ${hm(R[sel.r]??0)}`}
+  if(sel.k==='day'){list=V.filter(k=>k.d===sel.d);head=DAYS[sel.d]}
+  if(sel.k==='row'){list=V.filter(k=>rowOf(k,R)===sel.r);head=hm(R[sel.r]??0)+', all days'}
+  if(sel.k==='stu'){const s=S(sel.s);list=classes.filter(k=>k.st.some(x=>x.id===s.id));head=`${s.n}, ${T(s.c).n}, Level ${s.lv}: ${has(s.id)} of ${s.q} classes a month`}
+  if(sel.k==='bad'){const b=students.filter(s=>(!filter.size||filter.has(s.c))&&has(s.id)!==s.q);e.innerHTML=`<h2>Not covered</h2>${b.map(s=>`<div class="cls" style="--c:var(--t${T(s.c).v})"><div><h3>${esc(s.n)}</h3><small>${s.id} · ${T(s.c).n} · Level ${s.lv}</small><small class="miss">${has(s.id)} of ${s.q}, ${s.q-has(s.id)>0?s.q-has(s.id)+' missing':has(s.id)-s.q+' too many'}</small></div><p class="q">Best free time: ${best(s)}</p><div class="bar" style="margin:0"><button class="btn p" onclick="take('${s.id}')">Put into the fixed week</button><button class="btn" onclick="findS('${s.id}')">Show this student's week</button></div></div>`).join('')||'<p class="ok">Everybody is covered.</p>'}`;return}
+  list.sort((a,b)=>a.d-b.d||a.t-b.t);const n=list.reduce((a,k)=>a+active(k).length,0);
+  e.innerHTML=`<div class="bar"><h2>${esc(head)}</h2><span class="q">${list.length} ${list.length===1?'class':'classes'}${sel.k==='stu'?'':` · ${n} students · ${list.reduce((a,k)=>a+seats(k),0)} free seats`}</span><span class="sp"></span>${sel.k==='cell'?`<button class="btn p" onclick="ask('add')">Add class</button>`:''}</div>${box?.w==='add'?addHtml():''}${list.map(card).join('')||'<p class="q">No class here yet.</p>'}`}
+/* made-up "today": 10 January 2027 */
+function dates(d,w,from=10){const r=[];for(let m=0;m<1;m++){let c=0;for(let x=1;x<=31;x++)if(new Date(2027,0,x).getDay()===d){c++;if(c<5&&(w&(1<<(c-1)))&&x>=from)r.push(x)}}return r}
+const say=(d,w)=>{const a=dates(d,w);return a.length?a.join(', ')+' January':'none left in January'};
+function spots(s){return DAYS.flatMap((_,d)=>d===0?[]:starts(d).filter(t=>open(d).some(([x,y])=>t>=x&&t+minutes(s.c)<=y)).map(t=>({d,t}))).filter(o=>!classes.some(k=>k.d===o.d&&active(k).some(x=>x.id===s.id)))
+  .map(o=>{const j=classes.find(k=>k.c===s.c&&k.kind==='regular'&&k.d===o.d&&k.t===o.t&&Math.abs(k.lv-s.lv)<=1&&seats(k)>0);const co=j?j.coach:COACH.find(c=>!classes.some(k=>k.d===o.d&&k.coach===c&&k.t<o.t+minutes(s.c)&&o.t<k.t+k.m));return co?{...o,j,co}:null}).filter(Boolean)}
+const best=s=>{const o=spots(s)[0];return o?`${DAYS[o.d]} ${hm(o.t)}, ${o.co}`:'none, ask for another day'};
+function boxHtml(k,s,x){if(box.w==='del')return `<div class="box"><p><b>${DAYS[k.d]} ${hm(k.t)} stops for ${esc(s.n)}.</b></p><p>Falls away: ${say(k.d,x.w)}, then every week.</p><p class="q">Classes already held stay.</p><button class="btn p" onclick="doDel('${k.id}','${s.id}')">Delete</button> <button class="btn" onclick="box=null;draw()">Keep</button></div>`;
+  const o=spots(s);if(!o.length)return `<div class="box"><p>No other free time.</p><button class="btn" onclick="box=null;draw()">Close</button></div>`;const i=box.i||0;return `<div class="box"><p><b>Move ${esc(s.n)} to another fixed time</b></p><label class="f">New time <select id="mv" onchange="box.i=+this.value;draw()">${o.map((a,j)=>`<option value="${j}" ${j===i?'selected':''}>${DAYS[a.d]} ${hm(a.t)}, ${a.co}${a.j?' (joins '+a.j.id+')':' (new class)'}</option>`).join('')}</select></label><p>${DAYS[k.d]} stops: ${say(k.d,x.w)} fall away.</p><p>${DAYS[o[i].d]} starts: ${say(o[i].d,x.w)}, then every week.</p><button class="btn p" onclick="doMove('${k.id}','${s.id}',${i})">Save</button> <button class="btn" onclick="box=null;draw()">Cancel</button></div>`}
+const addHtml=()=>`<div class="box"><p><b>Add a class</b></p><label class="f">Student <select id="as">${students.map(s=>`<option value="${s.id}" ${s.id===box.s?'selected':''}>${esc(s.n)} ${s.id}, ${T(s.c).n}</option>`).join('')}</select></label><p><button class="sw" role="switch" aria-checked="${!!box.abs}" aria-label="Absolute schedule" onclick="box.s=$('#as').value;box.abs=!box.abs;draw()">${box.abs?'ON':'OFF'}</button> <b>Absolute schedule</b> <span class="q">${box.abs?'Every week from now on':'Only this date, like a compensation class'}</span></p><button class="btn p" onclick="doAdd()">Save</button> <button class="btn" onclick="box=null;draw()">Cancel</button></div>`;
+const snap=()=>hist.push(JSON.stringify(classes));
+function undo(){classes=JSON.parse(hist.pop());box=null;draw();toast('Taken back.')}
+function toast(t,u){document.querySelector('.toast')?.remove();const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.innerHTML=`<span>${t}</span>${u?'<button onclick="undo()">Undo</button>':''}`;document.body.append(e);clearTimeout(toast.t);toast.t=setTimeout(()=>e.remove(),7000)}
+const K=id=>classes.find(k=>k.id===id);
+function onoff(k,s){const c=K(k),x=c.st.find(y=>y.id===s);if(!x.on&&has(s)+bits(x.w)>S(s).q)return toast('The week of this student is full. In the app you are asked which time this one replaces.');if(!x.on&&c.kind==='regular'&&!seats(c))return toast('This place is taken now.');snap();x.on=!x.on;draw();toast(`${S(s).n}: ${DAYS[c.d]} ${hm(c.t)} is ${x.on?'ON again':'OFF, the seat is free'}.`,1)}
+function ask(w,k,s){box={w,k,s};draw()}
+function doDel(k,s){snap();const c=K(k);c.st=c.st.filter(x=>x.id!==s);box=null;draw();toast(`${S(s).n}: ${DAYS[c.d]} is deleted.`,1)}
+function put(s,o,w){let c=o.j;if(!c){c={id:'W'+String(classes.length+1).padStart(3,'0'),c:s.c,d:o.d,t:o.t,m:minutes(s.c),lv:s.lv,coach:o.co,kind:'regular',st:[]};classes.push(c)}else c=K(o.j.id);c.st.push({id:s.id,w,on:true})}
+function doMove(k,s,i){const o=spots(S(s))[i];snap();const c=K(k),x=c.st.find(y=>y.id===s);c.st=c.st.filter(y=>y!==x);put(S(s),o,x.w);box=null;draw();toast(`${S(s).n}: ${DAYS[c.d]} stops. ${DAYS[o.d]} ${hm(o.t)}: ${say(o.d,x.w)}, then every week.`,1)}
+function take(id){const s=S(id),o=spots(s)[0];if(!o)return toast('No free time.');snap();const miss=s.q-has(id);put(s,o,[0,1,5,7,15][Math.min(4,miss)]);draw();toast(`${s.n}: ${DAYS[o.d]} ${hm(o.t)}, every week from now on.`,1)}
+function doAdd(){const s=S($('#as').value),R=rows(),t=R[sel.r];if(!box.abs){box=null;draw();return toast(`One single class for ${s.n} on ${DAYS[sel.d]} ${hm(t)}. The fixed week does not change.`)}if(has(s.id)>=s.q)return toast(`${s.n} already has ${has(s.id)} of ${s.q}. In the app you are asked which time this one replaces.`);const o=spots(s).find(a=>a.d===sel.d&&a.t===t);if(!o)return toast('This does not fit: no coach is free, or the student has a class that day.');snap();put(s,o,15);box=null;draw();toast(`${s.n}: ${DAYS[o.d]} ${hm(t)}, every week from now on.`,1)}
+function flt(c){if(!c)filter.clear();else filter.has(c)?filter.delete(c):filter.add(c);if(filter.size===TYPES.length)filter.clear();draw()}
+function pick(s){sel=s;box=null;if(s.k!=='stu')marked=null;draw();const d=$('#det');if(d.getBoundingClientRect().top>innerHeight*.8)d.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function findS(id){marked=id;pick({k:'stu',s:id})}
+function init(){build();$('#coach').innerHTML='<option value="">all</option>'+COACH.map(c=>`<option>${c}</option>`).join('');$('#level').innerHTML='<option value="">all</option>'+[...new Set(students.map(s=>s.lv))].sort((a,b)=>a-b).map(l=>`<option>${l}</option>`).join('');$('#names').innerHTML=students.map(s=>`<option value="${s.n} ${s.id}">`).join('');draw()}
+$('#len').onchange=e=>{LEN=e.target.value;init()};['#coach','#level','#show','#row'].forEach(q=>$(q).onchange=()=>{sel=sel&&['cell','row'].includes(sel.k)?null:sel;draw()});
+$('#find').oninput=e=>{const m=e.target.value.match(/S\d{3}$/);if(m&&S(m[0]))findS(m[0])};
+$('#theme').onclick=e=>{const d=document.documentElement;const on=d.dataset.theme==='dark';d.dataset.theme=on?'':'dark';e.target.textContent=on?'Dark':'Light'};
+$('#heat').addEventListener('keydown',e=>{const g=e.target.dataset?.g;const m={ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]}[e.key];if(!g||!m)return;let[r,d]=g.split('_').map(Number);for(let i=0;i<12;i++){r+=m[0];d+=m[1];const n=document.querySelector(`[data-g="${r}_${d}"]`);if(n){n.focus();e.preventDefault();return}}});
+init();
+</script>
+</body>
+</html>
