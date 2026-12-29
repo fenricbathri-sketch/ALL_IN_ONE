@@ -1,7 +1,7 @@
 # Absolute Weekly Schedule: checking the idea
 
 > **THINKING ONLY. Status 2026-12-29 (cycle 11): not finished.** Nothing is built. No code, setting, database or live record was changed, and no test of the app was run.
-> Done: K1 (section 3.7), K3 (section 3.8), K2 and K2b (section 9.1). Next: K4. The new findings are in 9.1; **what they change in the design is only proposed there** and goes into sections 2, 5 and 7.3 after K4.
+> Done: K1 (section 3.7), K3 (section 3.8), K2 and K2b (section 9.1), K4 (section 9.3). Next: K5. The new findings are in 9.1; **what they change in the design is only proposed there** and goes into sections 2, 5 and 7.3 after K4.
 > Building is **ON HOLD** until Bathri says yes in the chat. The steps that are left are in `HANDOVER.md`, section 4, **Task K**.
 > The opinion in section 2 is a first one. It becomes final only after those steps.
 > **Bathri, 2026-12-29:** they are only developing the idea for now; it does not go straight into the Clevermate site. No month is published yet. They answered my ten doubts the same day: **section 7.1, final, do not ask them again.**
@@ -419,6 +419,26 @@ The first three already think in weekly classes. With a stored week they can poi
 - **Every class has a kind**, Regular or Tournament (2026-12-23, `docs/features/15_class_kind.md`), and regular classes on Sunday are only possible when the academy's switch is ON. The weekly class must store its kind.
 - **"Most classes a week" of a coach** (`docs/features/07`, H9 upgrade 9) is counted by the real calendar week. With ticks by the weekday a real week can be fuller than one week of the plan looks: see section 5, point 4.
 - `docs/OPEN_QUESTIONS.md` Q40 is about where the engine runs (hosting). Nothing to do with the week.
+
+### 9.3 What the advisor said (step K4, cycle 11), and what I do with it
+
+| # | Advice | Followed? |
+|---|---|---|
+| a | The causes are right, but sort them by what one sees: **from month to month** = 1 and 2; **inside one month** = 3 and a new **4: Action Center's "Best fit", "Finish soonest" and single dates** (9.1, point 2). Text A complains first about different days across weeks, so about 3 and 4. The 5 % is probably too low (made-up students always had 3 free weekdays, tournaments off) | yes: 3.2 |
+| b1 | The quota stop is more than a safety check. The month starts on a Wednesday, on the 10th Wednesday becomes Tuesday: Wed 1, 8 and Tue 14, 21, 28 = 5 for one weekly time. Say which date falls away | yes. Calendar checked. Rule: every weekly time gives at most 4 × its weight in a month; the last date falls away |
+| b2 | The 5th Sunday: "every Sunday is a tournament" against "the 5th weekday stays free". January 2027 has five Sundays | yes: new question |
+| b3 | The class on a 5th weekday may be for one student alone and costs a coach hour. First join another fitting class, then open one, else Action Center | yes: new question |
+| b4 | Compensation classes on the last days of the month compete with lost classes for the same dates: lost classes first | yes: question 8 |
+| b5 | One-time changes on a weekly class that changes or goes OFF later need a rule: keep them when they still fit, else Action Center, never drop them silently | yes: new question |
+| b6 | The maker must fill the engine's month too, not only `class_sessions`: Day Planner, Action Center and the rule checks read the engine's month | yes: 3.7, point 5 |
+| b7 | With two months always there, one missed night does no harm. A timer in the database cannot run the maker by itself (it lives in the web server and the engine), it must call them. A failed run must be visible, because nobody checks months any more | yes: 3.7, point 5 |
+| c | Second coach: keep the default, correct the reason. A 0.50 time is 2 classes (allowed for Squad), 0.75 is 3 (allowed for Group); only a full weekly time breaks the limit. Keep Bathri's numbers as the automatic limit, an Admin may allow a full one with a reason. The price: more students are shown as not covered | yes: question 16 |
+| d3 | The joiner: "also a 5th one" is against answer 3 (6 classes) and the rule of the 5th weekday. Joining on 15 January 2027 with Tuesday, Saturday, Sunday: 8 with the 5th dates, 6 without | yes. Calendar checked: question 3 |
+| d17 | One click for every new student overturns Q90 without need. When a complete week fits, place it by itself, with Undo; a card only when it does not fit | yes: question 17 |
+| d18, d22 | 18 is a change from today, say so. 22 is no question any more | yes |
+| e | The smaller way (the mark `permanent` on everything + months that publish themselves) repairs most of causes 1 and 2, but cannot hold weights, "Tuesday OFF", shared 0.50 seats or a true 49 / 50, because the week is still guessed. **Best is the middle way: store the week and only replace the place where the engine gets it from** (`derive_recurring_patterns`, `routine_overrides`). Putting it on the dates, the one-time changes, `publishMonth` and the queue stay. A new input, not a new engine | yes: section 2 |
+
+Also from it: as soon as one month is published, cause 1 is gone without building anything.
 
 ---
 

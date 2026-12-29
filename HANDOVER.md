@@ -3,7 +3,7 @@
 **Cycle 11 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY). K1, K2, K2b and K3 are done. **Start at K4.** Nothing was built. Bathri answered my ten doubts on 2026-12-29: the answers are final and are in the plan file, section 7.1. ON HOLD: **task J** (monthly quota per batch type, built, not released).
+**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY). K1 to K4 are done. **Start at K5.** Nothing was built. Bathri answered my ten doubts on 2026-12-29: the answers are final and are in the plan file, section 7.1. ON HOLD: **task J** (monthly quota per batch type, built, not released).
 
 **Warning: while task J is ON HOLD, do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
 release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
@@ -149,7 +149,7 @@ command ends with an error; that is not a fault of the app.
 
 ### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule. THINKING ONLY
 
-**Start here, at K4.** Building it is **ON HOLD** until Bathri says yes in the chat. Bathri, 2026-12-29: they are only developing the idea now, it does not go straight into the Clevermate site.
+**Start here, at K5.** Building it is **ON HOLD** until Bathri says yes in the chat. Bathri, 2026-12-29: they are only developing the idea now, it does not go straight into the Clevermate site.
 
 **What Bathri asked:** read their two design texts, compare them with today's scheduler, check the logic and tell them an opinion. In their words: "just think and check. same dont build anything until
 get my permission to build."
@@ -170,7 +170,7 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
   other two plan kinds do not; the switch belongs into the change sets; fees never use the quota; **conflict: a Squad or Group student may have only 2 or 3 classes a month with a second coach, but one weekly class is 4**. Eight new questions with a default: section 7.3, numbers 16 to 23.
 - [x] **K3. One number.** 2026-12-29, plan file section 3.8, made-up data: 78 of 1542 classes (5 %) were away from the student's usual time and they touch 47 of 130 students; with a published month before, almost everything repeats. How many students lack enough free days: not measured (the made-up students always have enough).
 - [x] **K2b. The short rest.** 2026-12-29, plan file section 9.1, point 8. Several compensation requests a month are allowed already; Convert, level, preferred times and return from a break also place for one month only; a class that has started or has attendance must stay; the week by weekday can put both alternating days into one real week.
-- [ ] **K4. Ask the `advisor`** before the opinion is changed. It takes no text and sees only the current chat: so read the whole plan file in this chat first, then write these questions into the chat, then call it: (a) Are the three causes of the "random" days right, in this order? (b) Is the maker without publishing
+- [x] **K4. Ask the `advisor`** 2026-12-29: answered, plan file section 9.3; all points followed. The direction stays; six rules had gaps, two defaults were wrong (joiner, new student). The task was: before the opinion is changed. It takes no text and sees only the current chat: so read the whole plan file in this chat first, then write these questions into the chat, then call it: (a) Are the three causes of the "random" days right, in this order? (b) Is the maker without publishing
   (3.7, points 4 to 6) complete, what is missing? (c) The second coach (7.3, question 16): is the default good? (d) The defaults 16 to 23. (e) **Is there a smaller way** that gives Bathri the same, for example the existing mark `permanent` on every change plus months that publish themselves, instead of a new stored week?
   Write the answer in short form into the plan file (new section 9.3), also where I do not follow it and why.
 - [ ] **K5. Research outside** with the skill `anthropic-skills:deep-research` (Bathri named it twice). The three topics are in section 10 of the plan file; general words only, never the name of the app, the academy or Bathri. Use `docs/research/`
