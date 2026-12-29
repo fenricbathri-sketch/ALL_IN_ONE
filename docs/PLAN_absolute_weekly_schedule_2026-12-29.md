@@ -35,6 +35,7 @@ The task is: read the whole scheduler, compare it with the two texts, check the 
 
 **What Bathri should know before saying yes**
 1. **Some students will show as "not covered".** Those who need three weekday times are the hard ones: in a very busy made-up academy about every third of them at the start (3.9). Today odd dates hide this. An Admin then asks for another day (answer 7), allows a second coach (7.3, question 1), or gives the student their own smaller monthly number.
+   The only number from the live demo data: on 2026-12-20 13 students of January were short because their own free days were too few.
 2. **The 5th weekday helps only in about 1 of 3 cases** (29 of 84 in a year). When it is there, a class lost by a holiday goes there by itself. When not, an Admin finds a day, as today.
 3. **A weekly time gives 48 classes a year.** About 4 weeks in a year have none, always at the end of a month. Families should hear this at the start.
 4. **Nobody looks at a month before it starts any more.** So the check must happen when the week is saved, and when the app could not write a month, the page Today must say so.
@@ -94,10 +95,9 @@ Also: **a class every second week cannot be kept today.** Two dates in a month c
 | Level changed; new coach added | no | `engine_v2/events.py:555`, `:733` |
 | Coach away for some days | no, and that is right | `engine_v2/events.py:671` |
 | Add class, Change, Reschedule, Move student by hand | no | in `web/server` and `web/src` the mark is used only for vacant batches |
+| **Action Center: a plan used there, a single class added there, the plans of the student changes** | **no** | `engine_v2/action_center.py:507`; `web/server/routes/absences.ts:296`; `planOps`, `web/server/routes/studentLifecycle.ts:200` |
 
-**Checked in K1 and K2: every "no" stays true**, and the mark is made nowhere else (the word `permanent` searched in `scheduler/app`, `web/server`, `web/src`). **The most important "no" was missing in the table: Action Center itself.** A plan used there
-(`engine_v2/action_center.py:507`), a single class added there (`web/server/routes/absences.ts:296`) and the plans of the student changes (`planOps`, `web/server/routes/studentLifecycle.ts:200`) never get the mark. What an Admin solves in Action Center in one month is
-unknown to the Build of the next month.
+The mark is made nowhere else (the word `permanent` searched in `scheduler/app`, `web/server`, `web/src`). The last line is the most important one: what an Admin solves in Action Center in one month is unknown to the Build of the next month.
 
 The owner's rule behind the mark is Q87 (2026-11-24): "once a student gets the schedule, that schedule is permanent". Text A's "Absolute" switch is the same idea, for every change.
 
@@ -173,7 +173,7 @@ But a re-publish always writes the **whole** month, past days too, and cancels e
   `engine/effective_schedule_service.py:198`), `publishMonth`, `class_sessions`. So Day Planner, Action Center and the rule checks, which read the engine's month, always see the same month as coaches and families.
 - **What it never touches:** a date before today, a class that has started, a class with attendance in it (also attendance that still waits for approval). It writes only the rest of the month.
 - **The month counts as published as soon as it is written.** So everything that asks for the state of a month (point 2) keeps working, and nothing has to be torn out at the start.
-- **When it runs:** after a change of the week, of a student's dates or number, of a holiday or a break (the queue of `resync.ts` stays, only the condition "locked" goes), and once every night, so the month after next month appears in time.
+- **When it runs:** after a change of the week, of a student's dates or number, of a holiday or a break (the queue of `resync.ts` stays, only the condition "locked" goes), and once every night, so a new month appears in time.
 - **There is no daily timer today.** The one in the database was switched off (`20261124010000_step4_people_rules.sql:9`), the web server has none, and both services sleep when nobody uses them (`docs/perf/OPTIMIZATION_REPORT_2026-12-14.md:12`). Needed: a timer in the database or at Railway that **calls** the maker (it lives in the web server and
   the engine, the database cannot run it alone). As a second guard the first page opened on a day asks "are both months there?". Because two months are always there, one missed night does no harm.
 - **Every class keeps one fixed key: weekly class + date.** Attendance, absences, coach attendance and Undo all hang on `session_key`, and a one-time change looks for its class by this id first; a new key would cut them off. It also makes a second run harmless: the same class is written again, not twice.
@@ -198,7 +198,7 @@ One Build each with Engine v2 on the two made-up academies of `scheduler/bench/s
 - What it says: cause 3 of section 3.2 (odd dates inside one month) is about 1 class in 20, and it touches about every third student. The share is probably too low: the made-up students always have 3 free weekdays and there were no tournaments. When a month was published before, almost everything repeats
   (causes 1 and 2 of section 3.2 are gone then). The live data was not measured.
 - What it does not say: February 2027 has exactly 28 days, which is the easiest month there is. And the second question of K3 (how many students cannot get a complete fixed week from their own free days) is **not measured**: the made-up students always have at least 3 free weekdays, so
-  the answer 0 means nothing. The only real hint stays 2026-12-20: 13 students of January were short because of their own free days (section 2, point 5).
+  the answer 0 means nothing. The only real hint stays 2026-12-20: 13 students of January (demo data) were short because their own free days were too few (`docs/DECISIONS.md`).
 - Not needed again. The script was in the temporary folder and is not kept.
 
 ### 3.9 What happens when only fixed times are allowed (measured in cycle 11), made-up data only
