@@ -118,19 +118,25 @@ Code name `weekly_plan`, because "absolute" already means the saved month of the
 
 | Table | One row is | Columns that matter |
 |---|---|---|
-| `weekly_classes` | a class that repeats | `id`, `batch_type`, `kind` (`regular`, `tournament`), `batch_id` (People → Batches, may be empty), `source` (`proposal`, `excel`, `person`, `app`), `revision` |
-| `weekly_class_terms` | how it runs in a period | `class_id`, `weekday`, `start_time`, `minutes` (30 to 180), `coach_id` (empty = "Coach needed"; always empty for a tournament), `level_from`, `level_to`, `valid_from`, `valid_to` (last day, empty = no end) |
-| `weekly_times` | one student's place | `class_id`, `student_id`, `weeks` (1 to 15: 1st = 1, 2nd = 2, 3rd = 4, 4th = 8, added up), `valid_from`, `valid_to`, `ended_as` (`off`, `paused`, `moved`, `left`, `deleted`), `previous_id` |
-| `weekly_choices` | a decision the maker took once | `class_id`, `class_date`, `what` (`tournament_coach`, `other_date`), `coach_id`, `new_date`, `new_start`, `reason`, `withdrawn_at` |
-| `weekly_months` | a month that was written | `month`, `plan_revision`, `written_at`, `state` (`ok`, `failed`), `message`, `report` |
-| `weekly_proposals` | one search for the whole academy | `made_at`, `input_hash`, `plan` (classes and students), `summary` (the numbers), `accepted_at` |
+| `weekly_classes` | a class that repeats | `id`, `kind` (`regular`, `tournament`), `batch_type` (always there for a regular class; **empty for a tournament**, because one tournament holds students of several types, `engine/tournaments.py:470`), `batch_id` (text, `scheduler.batches`, may be empty, no foreign key: that table belongs to the engine), `source` (`proposal`, `excel`, `person`, `app`), `revision` |
+| `weekly_class_terms` | how it runs in a period | `class_id`, `weekday`, `start_time`, `minutes` (30 to 180), `coach_id` (empty = "Coach needed" **for a regular class only**; a tournament has none here and is never "Coach needed"), `level_from`, `level_to`, `valid_from`, `valid_to` (last day, empty = no end) |
+| `weekly_times` | one student's place | `class_id`, `student_id`, `weeks` (1 to 15: 1st = 1, 2nd = 2, 3rd = 4, 4th = 8, added up), `valid_from`, `valid_to`, `ended_as` (`off`, `paused`, `moved`, `weeks`, `left`, `deleted`), `previous_id` |
+| `weekly_choices` | a decision the maker took once | `class_id`, `class_date`, `what` (`tournament_coach`, `other_date`, `student_date`), `student_id` (only for `student_date`: one student, for example into another class on the 5th date or in a week without a tick), `coach_id`, `target_class_id`, `new_date`, `new_start`, `reason`, `withdrawn_at` |
+| `weekly_months` | a month that was written | `month`, `plan_revision`, `written_at`, `state` (`ok`, `failed`), `message`, `report` (only counts, never a student: the problems themselves are cards in Action Center) |
+| `weekly_proposals` | one search for the whole academy | `made_at`, `input_hash`, `state` (`ok`, `failed`), `message`, `plan` (classes and students, **only ids, never a name**), `summary` (the numbers), `accepted_at`. A proposal is one JSON value, not rows: nobody changes a part of it, and L6 turns the accepted one into rows. Only the newest ten are kept |
 | `weekly_plan_state` | one row only | `mode` (`proposal`, `on`), `on_from`, `revision` |
 
 **Rules the database keeps itself**
-- One open term for each class, one open place for each student in a class (unique indexes on rows without an end). Terms of one class never overlap (checked in the function that writes them; the row of the class is locked first).
-- The weeks of one student are never more than the monthly number, `app_private.monthly_count` (rule 3). Seats are counted **for each of the 4 weeks**, never by adding weights.
-- `revision` of the class and of the plan go up with every change. A change carries the revision it was based on; when it is older: "The week has changed, look again" (409), nothing is saved.
-- Every writing function writes the audit row in the same transaction and moves the `schedule` counter.
+- **Nothing overlaps, checked for the days of the period,** not only for rows without an end (a row may end on 31 January while the next one starts on 1 February): the terms of one class; the places of one student in one class; a student's classes on one weekday (one class a day). Checked by the writing function under locks, always in this order: students (sorted by id), then classes (sorted by id). A unique index alone cannot do this.
+- **A change on the day a row starts** (or before it starts) empties that row: `valid_to = valid_from - 1`. So `valid_to >= valid_from - 1` is the check of the table, an empty row is history only, and everything that reads by date leaves it out by itself.
+- The weeks of one student are never more than the monthly number, `app_private.monthly_count` (rule 3), **checked only when the week is written.** When the number goes down later (12 becomes 8), the week stays as it is and shows "12 of 8". Seats are counted **for each of the 4 weeks**, never by adding weights.
+- **Two people:** a change carries the `revision` of each **class** it touches, and the student's row is locked. Older revision: "The week has changed, look again" (409), nothing is saved. The revision of the whole plan is never compared, so two Admins with different students and classes do not stop each other (plan 5.7); it only tells the maker that something changed.
+- Every writing function writes the audit row in the same transaction and moves the counters: `weekly_plan` always (new, one row in `live_counters`, one key in `live_version()`; the same one system), and the schedule's own `scheduler.data_version` only when the real week changes (L4). **A proposal moves only `weekly_plan`:** the schedule's version makes the engine drop all its caches.
+
+**When something is deleted**
+- *Force delete of a student:* their `weekly_times` and `weekly_choices` go, and every proposal that names them (it is worked out again). *Of a coach, also when only the coaching goes and the account stays:* the class stays, its `coach_id` becomes empty ("Coach needed"); proposals that name the coach go.
+- *Clear all data:* all of these tables are emptied, and the one row of `weekly_plan_state` goes back to `proposal`.
+- The bodies of these functions are taken from the database after **all** migrations (`pg_get_functiondef`), never copied from an older file: later files changed them.
 
 **Why terms and not a new class for every change.** The key of a date is `wk:<class id>:<date>`. When only the coach or the start changes, the key stays, so leave notices, absences and one-time changes for that date stay attached. When the weekday changes, the dates are others, so the keys are others by themselves.
 
@@ -159,10 +165,14 @@ Code name `weekly_plan`, because "absolute" already means the saved month of the
                                                                        problems ──► Action Center
 ```
 
-- **The engine reads** the week through one view, `scheduler.weekly_plan` (only to read), like its other settings.
+- **The engine reads** the week through one view, `scheduler.weekly_plan` (only to read), like its other settings. Its login may call no function in `app_private`, so the view uses none.
+- **Which days the search plans:** a made-up period of 28 days, 4 of each weekday, starting on the academy's first day of the week, **without** holidays, leave, breaks, past days or a 5th weekday: they belong to a month, not to the week. Students on a break, not started before the end of the next month, or who left are not in it. Tournaments first (each eligible student one Sunday time = 4), then the regular classes for the rest of the number.
+- **How it searches:** `build_month_model` and `solve_month_model` (`engine_v2/solver/`) already give each student whole weekly times (weekday, start, coach). The search reads that answer and never calls `place.py`, which puts classes on odd dates; so today's Build is not touched. In 28 neutral days one weekly time is exactly 4 classes.
+- **A number that is no multiple of 4** (10 = 4 + 4 + 2): the last time takes a whole seat and is stored with fewer weeks (1st and 3rd; 1st; 1st to 3rd). It can never overfill a class. How many students need this is only counting: monthly number without the tournaments, not divisible by 4.
+- **Second coach:** a second run, only for the students who are still short, tells which whole time with one other coach would complete them. It is stored as "possible with a second coach", never as part of the week.
 - **The search** is a job of the engine (`/api/weekly-plan/search`, the same queue as a Build). It saves nothing in the engine; the server stores the answer as a proposal.
 - **The numbers** (cell, day, row, week, month, 49 / 50) are worked out by one file, `web/shared/weeklyPlan.ts`, used by the page and by the tests. The engine returns only classes and students.
-- **A proposal that is no longer up to date** (another student, level, quota, coach, setting: `input_hash`) is shown with that sentence, and is searched again by itself when an Admin opens the drawer.
+- **A proposal that is no longer up to date** is shown with that sentence, and is searched again by itself when an Admin opens the drawer. `input_hash` is made from the real inputs only (students: number, level, type, times, state; coaches: state, hours, levels; the settings the search reads), never from a version number. **One search at a time; for the same `input_hash` never a second automatic one, also not after a failure** (then the page shows the message and "Search again"). Otherwise the drawer, which follows the counter, would start the search again and again.
 
 | Route | Who | What |
 |---|---|---|
@@ -179,7 +189,10 @@ Code name `weekly_plan`, because "absolute" already means the saved month of the
 4. A class longer than its row shows a thin tail in the next rows. The tail is no number and is not counted.
 5. A cell is *closed* (hatched) when no window of that weekday covers the row, *empty* when it is open without a class.
 6. Month number of a class = how many of the four weeks at least one of its students comes. A tournament counts the same way.
-7. **Covered:** the weeks of a student's places, without those marked "needs a new time" or "Coach needed", add up exactly to the monthly number. Students on a break are left out of both numbers. A student with more than the number is not covered either ("14 of 12").
+   **Tournaments and the type filter:** a tournament is one class for all types. It is counted once when at least one student of a chosen type plays, and its students are counted by their own type. Its strip has a neutral colour and the letter T, not the colour of a type.
+7. **Covered:** the weeks of a student's places, without those marked "needs a new time" or "Coach needed", add up exactly to the monthly number. Students on a break are left out of both numbers. A student with more than the number is not covered either ("14 of 12"). A tournament has no coach here and still counts.
+8. **Weekdays:** 0 = Monday in the tables, 0 = Sunday in JavaScript. They are turned into each other in one place only, `web/shared/weeklyPlan.ts`.
+9. "Covered" is worked out in that one file too, also for the server (Today, Action Center). The database only checks the upper limit when it writes; the engine does not work it out at all.
 
 ## 12. What is left open by this design, on purpose
 
