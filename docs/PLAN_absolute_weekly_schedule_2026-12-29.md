@@ -1,6 +1,7 @@
 # Absolute Weekly Schedule: checking the idea
 
-> **THINKING ONLY. Status 2026-12-29: not finished.** Nothing is built. No code, setting, database or live record was changed, and no test was run.
+> **THINKING ONLY. Status 2026-12-29 (cycle 10): not finished.** Nothing is built. No code, setting, database or live record was changed, and no test of the app was run.
+> Done: K1 (section 3.7), K3 (section 3.8), K2 except the short list in section 9.2. Next: K2b, then K4. The new findings are in 9.1; **what they change in the design is only proposed there** and goes into sections 2, 5 and 7.3 after K4.
 > Building is **ON HOLD** until Bathri says yes in the chat. The steps that are left are in `HANDOVER.md`, section 4, **Task K**.
 > The opinion in section 2 is a first one. It becomes final only after those steps.
 > **Bathri, 2026-12-29:** they are only developing the idea for now; it does not go straight into the Clevermate site. No month is published yet. They answered my ten doubts the same day: **section 7.1, final, do not ask them again.**
@@ -30,7 +31,7 @@ The task is: read the whole scheduler, compare it with the two texts, check the 
 2. **It is less new than it looks.** The engine already works out a weekly routine, but it does not store it: it guesses it again from the last published month. The main change is to store the
    week as a real record and make every month a copy of it.
 3. **The month stays only for counting** (quota, attendance, %). **Build, check and publish go away:** every month follows the weekly schedule by itself (Bathri, answer 9). This is the biggest technical change, because today
-   the classes that coaches see are made only when a month is published (step K1). (Fees: [not checked].)
+   the classes that coaches see are made only when a month is published (step K1). (Fees do not use the quota: section 9.1, point 6.)
 4. **It goes by the weekday** (Bathri): the 1st, 2nd, 3rd and 4th Tuesday of the month, not date numbers (section 5, point 1).
 5. **No odd dates any more.** A student without a complete week stays at 49 / 50 until an Admin has asked them for another day and set it (Bathri, answer 7). This will happen: on 2026-12-20 the 13 short students of January
    (demo data) were all short because their own free days were too few (`docs/DECISIONS.md`).
@@ -54,12 +55,12 @@ The task is: read the whole scheduler, compare it with the two texts, check the 
 
 1. **No month is published on the live site** (December 2026 and January 2027 are only drafts). Then there is no month to read a week from, so **every Build places every student as new**.
    [code: `_latest_locked_source`, `engine/reference_scheduler.py:78`; state of the live site from `HANDOVER.md`]
-2. **After publishing, most changes are forgotten.** The week is read from the month "as locked, without later changes"; only changes with the mark `permanent` are added (`routine_overrides`, `:102`). A student who
-   joined after publishing is not in that month, so the next month places them as new again. [code] **One thing can weaken this: [not checked] whether a re-publish (`web/server/core/resync.ts`) writes the later
-   changes into the locked month. Check this first (step K1).**
+2. **Most changes made after the Build are forgotten, also those made before publishing** (publishing only sets a mark on the run, `storage/database.py:1284`; the saved classes stay as built). The week is read from the month "as locked, without later changes"; only changes with the mark `permanent` are added (`routine_overrides`, `:102`). A student who
+   joined after publishing is not in that month, so the next month places them as new again. [code] **Checked in K1: a re-publish does not change this.** It reads the month from the engine and writes only to
+   Clevermate's own tables; the locked month in the engine stays as it was (section 3.7, point 3).
 3. **Inside one month, "most classes" wins over "same weekly time".** The solver first finds a real weekly routine (weekday, start, coach: `engine_v2/solver/model.py`, `cpsat.py`). Then `engine_v2/solver/place.py` puts missing
    classes on other free dates (`_fill` `:678`, `_sweep` `:723`, `_rescue` `:800`), and a second answer made date by date (`_dated_answer`, `:557`) is taken when it places more classes. `_score` (`:472`) counts classes and
-   fairness, not regular times. [code; how often it happens is not measured]
+   fairness, not regular times. [code; measured once with made-up data: 5 % of the classes, section 3.8]
 
 Also: **a class every second week cannot be kept today.** Two dates in a month count as "every week", one date counts as nothing. [code, step 2 of 3.1]
 
@@ -76,6 +77,10 @@ Also: **a class every second week cannot be kept today.** Two dates in a month c
 | Level changed; new coach added | no | `engine_v2/events.py:555`, `:733` |
 | Coach away for some days | no, and that is right | `engine_v2/events.py:671` |
 | Add class, Change, Reschedule, Move student by hand | no | in `web/server` and `web/src` the mark is used only for vacant batches |
+
+**Checked in K1 and K2: every "no" stays true**, and the mark is made nowhere else (the word `permanent` searched in `scheduler/app`, `web/server`, `web/src`). **The most important "no" was missing in the table: Action Center itself.** A plan used there
+(`engine_v2/action_center.py:507`), a single class added there (`web/server/routes/absences.ts:296`) and the plans of the student changes (`planOps`, `web/server/routes/studentLifecycle.ts:200`) never get the mark. What an Admin solves in Action Center in one month is
+unknown to the Build of the next month.
 
 The owner's rule behind the mark is Q87 (2026-11-24): "once a student gets the schedule, that schedule is permanent". Text A's "Absolute" switch is the same idea, for every change.
 
@@ -109,6 +114,70 @@ The owner's rule behind the mark is Q87 (2026-11-24): "once a student gets the s
 | A new month | Build, check, Publish | comes by itself from the week; the solver only helps to make the week |
 | Not enough room | odd dates | shown as 49 / 50 |
 
+### 3.7 What depends on publishing today (step K1) [code]
+
+**1. Who makes the classes.** One path only. `publishNow` (`web/server/routes/schedule.ts:285`) locks the month in the engine, then `publishMonth` (`web/server/core/publish.ts:18`) reads the whole month from the engine
+(`/api/effective-schedule/{month}`, `:21`) and writes four things: the classes and their students (`publish_class_sessions`, `:43`), classes cancelled by a holiday (`:48`), the month's numbers (`seed_monthly_quotas`, `:54`) and the coach attendance rows (`:58`).
+After a later change the same `publishMonth` runs again in the background (`web/server/core/resync.ts:106`), but **only for months whose state is `locked`** (`schedule_resync_request`, `20261129000000_resync_queue_lifecycle_keys.sql:33`). A draft month has no row in `class_sessions` at all.
+
+**2. Who needs them.** Without rows in `class_sessions` these stay empty or refuse:
+
+| Reader | Where |
+|---|---|
+| My classes, My schedule, calendar file, a student's classes | `web/server/routes/sessions.ts:95` |
+| Finish class, approving, direct attendance | `attendance_submit`, `attendance_direct`, `finish_class` (look the class up by its id) |
+| Absences: a student is "absent" only against the class's own list | `absence_detect` (`20261231248000_attendance_class_date_eligibility.sql:200`) |
+| Attendance numbers and %, "My students" | `attendance_quota_rows`, `student_month_json` (`20261231256000_monthly_quota_scope.sql:391`, `:461`); `web/server/routes/attendance.ts:84` |
+| Coach attendance | `coach_attendance_sync` (latest: `20261231190000_dynamic_levels_and_types.sql:734`) |
+| Family app: next class, attendance, tournament alerts | `20261231254000_family_app.sql:424`, `:435`, `:2174` |
+| Tournaments page; Today counts; coach profile; coach priority check; taking coaching away | `web/server/routes/tournaments.ts:92`; `admin_dashboard_stats`; `coachProfile.ts:80`; `coachPriority.ts:57`; `accounts.ts:111` |
+| The week that is kept for a student on a break | `student_weekly_pattern` (`20261127000000_student_lifecycle.sql:1198`): **a third place that guesses the week**, from the last published month |
+
+These ask for the month's *state* instead: Build and Unlock (`web/server/routes/schedule.ts`), adding a tournament (`tournaments.ts:31`, the month must be built), the engine's source for the next month (`_latest_locked_source`), the rule `PUBLISHED_MONTH`
+(`engine_v2/rules/families.py:543`; its list `_locked_months`, `engine_v2/api.py:78`, in fact takes every month with an active plan, also drafts), Month plans, Month health, Month-end and the Excel start.
+The Day Planner, Action Center and the timetables do **not** need publishing: they read the engine's month, also a draft.
+
+**3. The older question: does a re-publish write later changes into the locked month? No.** `publishMonth` only reads from the engine. The saved month (`absolute_baselines`) is written only by a Build (`main.py:1426`), by a plan that is activated
+(`routers/month_plans.py:125`), by the Excel start (`routers/excel_start.py:93`; in "add" mode also in a published month) and by a Force delete (`storage/forget.py:166`). So cause 2 of section 3.2 is true.
+- One way by hand exists: Month plans → "Save effective schedule as new version" → Activate. It leaves out every class with the ⓒ mark (`routers/month_plans.py:372`), so moved, edited and repaired classes are missing in it. It is no real way out. [read, not tried]
+- **Found on the way, not part of this task:** nothing refuses "Activate" for a published month: not the engine (`routers/month_plans.py:125`), not the server (`web/server/routes/schedule.ts:162` looks only at blocking errors), and the page shows the button
+  (`web/src/features/schedule/MonthPlans.tsx:175`). "Use" of a saved version is refused there. [read, not tried] It goes away with publishing; until then tell Bathri and change nothing without their yes.
+
+**4. How past dates stay unchanged today.** The saved month is frozen; the engine never plans or changes a past day (`PAST_CLASS`, `engine_v2/rules/families.py:546`); a student who leaves keeps the classes before that day. An Admin may still correct a class on a past day
+by hand, with a warning and a reason (`engine/rule_engine.py:525`; Bathri, Q135, 2026-12-24).
+But a re-publish always writes the **whole** month, past days too, and cancels every class the engine no longer names (`20261202010000_publish_only_changes.sql:87`). That is safe only because the saved month is frozen.
+**With a stored week this guard falls away:** when Tuesday becomes Wednesday on the 10th, making the month again from the week would also move the 3rd. So the new maker must never write a date before today by itself. An Admin's own correction of a past day stays possible.
+
+**5. What must make the classes instead** [idea]. Not much new is needed, because the whole chain behind `publishMonth` can stay:
+- One maker: weekly schedule + one-time changes + holidays, breaks, tournaments → the classes of this month and the next one, **from today on**. The overlay for one-time changes exists already (`_build_effective_schedule`,
+  `engine/effective_schedule_service.py:198`): only its base changes, from the saved month to the classes made from the week.
+- It runs when the weekly schedule or a one-time change is saved (the queue of `resync.ts` stays, only the condition "locked" goes) and once every night, so a new month appears by itself.
+- **There is no daily timer today.** The one in the database was switched off (`20261124010000_step4_people_rules.sql:9`), the web server has none, and both services sleep when nobody uses them (`docs/perf/OPTIMIZATION_REPORT_2026-12-14.md:12`), so a timer inside the server would not be
+  reliable. Needed: a timer in the database or at Railway, and as a second guard the check "are both months there?" when the first page of a day opens.
+- Every class keeps one fixed key: weekly class + date. Attendance, absences, coach attendance and Undo all hang on `session_key`, and a one-time change looks for its class by this id first; a new key would cut them off.
+- The month's numbers (`seed_monthly_quotas`) come from the same run. Without a row the app already shows the student's own number (end of `attendance_quota_rows`, `20261231256000_monthly_quota_scope.sql`).
+
+**6. What hangs on Build, not on publishing.** Each of these needs a new place when Build goes:
+- Preference changes "from next month" start with the Build of that month (`student_preferences_due`, called only in `web/server/routes/schedule.ts:373`).
+- The check for clashing changes after a Build (`web/server/routes/schedule.ts:344`), and the choice Straight / Mixed.
+- Small classes are merged by itself during a Build (`engine/consolidate.py`, called in `engine/scheduler.py:464`, `:476` and `engine_v2/solver/place.py:546`).
+- The Build summary on Today and Month health, the last two steps of the Month-end page (`web/src/pages/MonthEndPage.tsx:48`, `:49`), the Excel start (it writes a month, not a week).
+
+### 3.8 Measured once (step K3), made-up data only
+
+One Build each with Engine v2 on the two made-up academies of `scheduler/bench/schedule_quality.py`. "Away from the usual time" = a class at a weekday and start that the student has fewer than three times in that month (tournaments are off in both academies; the coach is not looked at).
+
+| Made-up academy | Students complete | Classes away from the usual time |
+|---|---|---|
+| Nothing published before (130 students, quota 12, January 2027) | 126 of 130 | **78 of 1542 (5 %), and they touch 47 of 130 students (36 %)** |
+| January published, February 2027 built (95 students, quota 12) | 95 of 95 | 0 of 1140. Of the 888 classes of last month's students, 16 (2 %) are at a time they did not have in January |
+
+- What it says: cause 3 of section 3.2 (odd dates inside one month) is real but small, about 1 class in 20, and it touches about every third student. When a month was published before, almost everything repeats. So on the live site **cause 1 (nothing is published) and cause 2 (changes are
+  forgotten) probably weigh more** than cause 3. [idea; the live data was not measured]
+- What it does not say: February 2027 has exactly 28 days, which is the easiest month there is. And the second question of K3 (how many students cannot get a complete fixed week from their own free days) is **not measured**: the made-up students always have at least 3 free weekdays, so
+  the answer 0 means nothing. The only real hint stays 2026-12-20: 13 students of January were short because of their own free days (section 2, point 5).
+- Not needed again. The script was in the temporary folder and is not kept.
+
 ---
 
 ## 4. The two texts, point by point
@@ -117,7 +186,7 @@ The owner's rule behind the mark is Q87 (2026-11-24): "once a student gets the s
 |---|---|---|
 | A1 One fixed week, repeated | fits | The engine already works it out; it must be stored |
 | A2 Stop at the quota | fits | Built in Task J, not live. Counted by weekday it is only a safety check |
-| A3 Page "Absolute Schedule" | fits, new | No table for a weekly plan in `web/supabase/migrations`. `web/src/features/schedule/WeekView.tsx` and `PersonSchedule.tsx` exist; [not checked] what can be used again |
+| A3 Page "Absolute Schedule" | fits, new | No table for a weekly plan in `web/supabase/migrations`. `web/src/features/schedule/WeekView.tsx` and `PersonSchedule.tsx` exist; what can be used again: section 9.1, point 3 |
 | A4 Permanent change, Absolute ON / OFF | fits, half there | Sections 3.3 and 3.4. ON must **replace** a time when the week is already full. A change counts in the same month (answer 4) |
 | A5 Weightage | fits with a correction | Store **which weeks**, not only the weight (section 5, point 2) |
 | B1 7 days × 4 | fits with a correction | Counted by weekday, as Bathri explained. A February of 28 days has no free days for make-ups |
@@ -149,16 +218,20 @@ The owner's rule behind the mark is Q87 (2026-11-24): "once a student gets the s
 
 **Nothing is safe to remove now.** Only after two good months on the new way, and only after the callers are checked (step K2).
 
-| Part | Why it could go | Check first |
+Callers looked up in K2 (2026-12-29).
+
+| Part | Why it could go | Who uses it, what to do first |
 |---|---|---|
-| Build, drafts, month plans, Publish & lock, "Out of date", the re-publish in the background (`web/server/core/resync.ts`; in `web/src/features/schedule/`: `BuildScheduleDialog.tsx`, `MonthPlans.tsx`, `rebuild.ts`, `ResyncNotice.tsx`) | every month follows the week by itself (answer 9) | everything that reads "published" or "locked" (step K1) |
-| Guessing the week: `derive_recurring_patterns`, `MIN_RECURRING_OCCURRENCES`, `routine_overrides` | the week is stored | used in `engine/dynamic_scheduler.py`, `engine/scheduler.py`, `engine/validator.py`, `engine_v2/events.py`, `scheduler/bench/schedule_quality.py`, `scheduler/tests/test_absolute_v3_rules.py`, `test_excel_sunday.py` |
-| A second guesser: `compute_recurring_patterns` (`engine/baseline_service.py:606`) | the same | its callers [not checked] |
-| Cutting to the quota: `_fit_recurring_to_quota` | the week gives the exact number | holidays, breaks, joiners |
-| Odd dates in `engine_v2/solver/place.py`: `_fill`, `_sweep`, `_rescue`, `_dated_answer` | fixed times only | the same solver places new students in a running month (`neighbourhood_solve`) and maybe make-ups |
-| The older engine's placer `engine/dynamic_scheduler.py` | one engine | also used for the second answer of the new engine |
-| `engine_v2/horizon.py` (classes owed to the next month) | 4 weeks always give the quota | not read yet |
-| Quota by "usual weekdays"; timetable styles build / follow / mixed | one way only | settings, setup wizard, tests |
+| Build, drafts, month plans, Publish & lock, "Out of date", the condition "locked" in the background queue (`web/server/core/resync.ts`; in `web/src/features/schedule/`: `BuildScheduleDialog.tsx`, `MonthPlans.tsx`, `rebuild.ts`, `ResyncNotice.tsx`) | every month follows the week by itself (answer 9) | everything in 3.7: the readers (point 2) and what hangs on Build (point 6). The queue itself stays |
+| Guessing the week, engine: `derive_recurring_patterns`, `MIN_RECURRING_OCCURRENCES`, `routine_overrides` | the week is stored | `engine/scheduler.py:512`, `:866`, `:999`; `engine/reference_scheduler.py:351`, `:484`; `engine/validator.py:61`; `engine_v2/events.py:459` (a student who comes back); tests `test_absolute_v3_rules.py`, `test_excel_sunday.py`. (`dynamic_scheduler.py:805`, `events.py:110` and `bench/schedule_quality.py` read only the month, not the guess) |
+| Guessing the week, second place: `compute_recurring_patterns` (`engine/baseline_service.py:606`) | the same | only `generate_next_month_draft` (`:656`), the button "Generate from previous month" (`routers/month_plans.py:342`), and `test_excel_sunday.py` |
+| Guessing the week, third place: `student_weekly_pattern` in the database (`20261127000000_student_lifecycle.sql:1198`) | the same | the kept week of a break and of Student left (`20261129010000_lifecycle_joining_date.sql:51`): read it from the stored week |
+| Cutting to the quota: `_fit_recurring_to_quota` | the week gives the exact number | only `engine/scheduler.py:584`, `:590` |
+| Odd dates in `engine_v2/solver/place.py`: `_fill`, `_sweep`, `_rescue`, `_dated_answer` | fixed times only | called only inside `place.py`. But the whole solver also runs for a new, returning or changed student and a new coach (`engine_v2/events.py:346`), Action Center's joint plan (`engine_v2/action_center.py:125`) and the what-if pages (`engine_v2/capacity.py:143`, `engine_v2/smallest.py:44`). Safer than removing: a switch "weekly times only" |
+| The older engine's placer (`engine/dynamic_scheduler.py`) | one engine | `engine/scheduler.py:670`; the fallback and the second answer of the new engine (`engine_v2/solver/place.py:324`, `:567`); bench and many tests. **`PlacementState` in the same file must stay**, the new solver is built on it |
+| `engine_v2/horizon.py` (classes a student was short go first next month) | 4 weeks always give the quota | off by default. `engine/scheduler.py:647`; the panel "Months ahead" (`engine_v2/api.py:464`, `web/src/features/schedule/CapacityPanel.tsx:490`); `bench/horizon_h9.py`, `test_h9_horizon.py`, golden snapshot |
+| Merging small classes by itself (`engine/consolidate.py`) | nothing may move silently in a stored week | the three places in 3.7, point 6. As a proposal it stays useful ("Better places", `engine_v2/reoptimise.py`, does this already) |
+| Quota by "usual weekdays"; timetable styles build / follow / mixed (`engine/timetable_style.py`) | one way only | `engine/scheduler.py`, `validator.py`, `consolidate.py`, `engine_v2/waiting.py`, `reoptimise.py`; Settings (`academySetup/RulesCards.tsx:105`), setup wizard (`web/src/pages/SetupPage.tsx:241`), tests |
 
 **Keep:** the rule book (`engine_v2/rules`), coach checks, the solver's weekly routine (it makes the proposal for the week), tournaments, make-ups, holidays, breaks, hand-over, changes with Undo, attendance, Action Center,
 vacant batches, waiting lists.
@@ -184,7 +257,8 @@ vacant batches, waiting lists.
 | 9 | Does a new month come by itself, or is it checked and published? | "nope, it just simply follow the absolute week schedule. no need for check and publish" | No Build, no draft, no publish. Every month comes by itself from the weekly schedule |
 | 10 | 4 present, 8 absent, 10 compensation classes attended | "absent % and number shows as per the 8 against the 12 and present is also a 4/12 and compensation is just 10. the overall present is 14 /12 and need tpo show the % for that month" | Present 4 / 12 (33 %), Absent 8 / 12 (67 %), Compensation 10 (only the number), Overall Present 14 / 12 (117 %). It may go above 100 %. Tournaments count as Present / Absent (text B). Compensation does not raise the 12: replaces Q94 for these numbers |
 
-Also decided earlier, not to ask again: two classes on one day for a student must never happen (Bathri, 2026-12-20, `docs/DECISIONS.md`).
+Also decided earlier, not to ask again: two classes on one day for a student must never happen (Bathri, 2026-12-20, `docs/DECISIONS.md`). This holds for the engine and for the weekly schedule. Since 2026-12-24 an Admin may add a second one
+by hand, at another time, with a warning and a reason (Q134, `docs/DECISIONS.md:889`).
 
 ### 7.2 What follows from the answers [idea]
 
@@ -214,7 +288,20 @@ Show these as one short list Bathri can accept with one "yes" (step K10).
 | 12 | A missed compensation class? A class without attendance yet? | Its own small number, not Absent. No attendance yet shows as "waiting" |
 | 13 | Quota 4 for a student who plays on Sunday? | Only the 4 tournaments, as today |
 | 14 | Who may change the weekly schedule? | Admin and Super Admin. Coaches see only their own classes |
-| 15 | There is a rule that can keep a coach out of tournaments (`TOURNAMENT_COACH`, `engine_v2/rules/families.py:539`). Bathri said "no restrictions" | Keep the setting, but off for every coach. [not checked] how it is set today |
+| 15 | There is a rule that can keep a coach out of tournaments (`TOURNAMENT_COACH`, `engine_v2/rules/families.py:539`). Bathri said "no restrictions" | Keep the setting, but off for every coach. The list comes from the academy's settings (`clevermate_config.py:237`); how it is filled on the live site was not looked at |
+
+**New in K2 (2026-12-29), found in the code; proposals until K4.** Put them into the same list for Bathri in K6.
+
+| # | Question | Default |
+|---|---|---|
+| 16 | **A second coach.** Today a Squad student may have at most 2 classes a month with a second coach, a Group student 3 (Bathri, 2026-12-20; `engine/coach_load.py:37`, `:40`). One weekly class with a second coach is already 4. So a full weekly time with another coach breaks this rule | All weekday classes of a Squad or Group student are with one coach. When that does not work, the app shows it and the Admin may allow a second coach for one weekly time. Never a third. Sunday tournaments do not count, as today |
+| 17 | **A new student.** Today the engine places them by itself, without a click (Bathri, Q90), but only for the running month | The app proposes the full week, an Admin confirms it with one click, because it stays for good. Until then the student is "not covered" |
+| 18 | **An extra tournament** made by an Admin (not one of the fixed Sundays). Today: attended = counted, but uses no class of the month; missed = shown as absent, owes nothing (Q128, Q133) | Attended counts with the compensation classes (text B: "extra/makeup classes attended"); missed is not Absent. The 12 do not change |
+| 19 | **Preference changes "from next month"** start with the Build of that month today | They start on the 1st by themselves. A weekly time that no longer fits goes to Action Center |
+| 20 | **Small classes are merged by the Build** today, without asking | Only as a proposal; nothing in the weekly schedule moves by itself |
+| 21 | **A student on a break.** Today the seat is free on the break days, and the old weekly time is tried first when they come back | The same: the weekly times are kept as "paused", the seat is free, on return they are switched on again if there is room, else Action Center |
+| 22 | **How many compensation classes?** Text B says any number; today one request has 1 to 10 (`20261214000000_compensation_requests.sql:71`) | Keep 10 for one request; several requests are possible [the server's check was not read] |
+| 23 | **The first weekly schedule** can also come from the Excel start, which today writes one month with dates | The Excel start fills the weekly schedule; a time that is there only once in the file becomes a question |
 
 ---
 
@@ -240,7 +327,11 @@ Each step can be released alone and switched back.
 
 **Read in part:** `engine/scheduler.py` (lines 1 to 720), `routers/clevermate.py` (455 to 575), the attendance functions of `20261231256000_monthly_quota_scope.sql`, the start of `docs/features/07`; `docs/DECISIONS.md` and `docs/OPEN_QUESTIONS.md` only searched.
 
-**Left to read (step K2).** Write the answer to each question here, under this list:
+**Read in cycle 10, completely:** `web/server/lib/sessions.ts`, `web/server/core/publish.ts`, `resync.ts`, `changeSets.ts`; the publish and queue migrations (`20261202010000`, `20261129000000` part 1); `docs/features/14` section 2.7.
+**Read in cycle 10, in part:** `effective_schedule_service.py` (105 to 760), `web/server/routes/schedule.ts` (60 to 470), `studentLifecycle.ts` (1 to 330), `sessions.ts` (routes, 1 to 190), `events.py` (353 to 372, 455 to 556), `action_center.py` and `engine_v2/action_center.py` (heads, the list, the summary),
+the heads of all other files in the table below, and every place in them that names a week, a weekday or the mark.
+
+**The questions of step K2.** The answers are in 9.1, what is still open in 9.2.
 
 | Files | Question |
 |---|---|
@@ -252,6 +343,74 @@ Each step can be released alone and switched back.
 | `engine/coach_capacity.py`, `coach_load.py`, `consolidate.py`, `compensation.py`, `compensation_request.py`, `effective_schedule_service.py` | Seats and coach limits per week; make-ups |
 | Fees in `web/` (search for the quota) | Do fees use the quota or the number of classes? |
 | `docs/DECISIONS.md` of 2026-12-17, 2026-12-21, 2026-12-24, 2026-12-29; `docs/OPEN_QUESTIONS.md` Q40, Q74 to Q87; `docs/features/06`, `07` (rest), `14` section 2.7 | Which earlier decisions would change? |
+
+### 9.1 The answers (K2, 2026-12-29) [code, unless marked]
+
+**1. How is a change saved, and where would the Absolute switch go in?** Two ways exist today:
+- **Change sets** (`web/server/core/changeSets.ts`): preview (`:127`, the engine checks without saving) → apply (`:151`, the engine saves all or nothing) → the app's own records in one database transaction (`bookkeep`, `:199`) → the queue → Undo (`:235`). Used by Reschedule, moving one student, a single class from
+  Action Center, student changes, waiting lists, vacant batches, compensation, holidays, tournaments, handover. An operation may carry any extra field (`EngineOp`, `:41`), so the mark passes through already.
+- **Directly to the engine**, class by class, without a change set: the Day Planner's editor and the remove / drag dialog (`saveChange`, `web/src/features/schedule/changes.ts:189`, through the proxy in `web/server/routes/schedule.ts`).
+- So the switch belongs into the change set: ON writes the weekly schedule in `bookkeep`, in the same transaction, and Undo takes both back. The Day Planner's direct way should first move onto change sets; otherwise the switch must be built twice.
+
+**2. How does Action Center choose days for a new student? Can "49 / 50 covered" become a case?**
+- It counts the month, not the week: a card "missing 4 of 12 classes in January" (`_missing_item`, `action_center.py:188`).
+- It offers three kinds of plan (`engine/option_builder.py`, head of the file): **"Same routine" already looks for a weekly time** (weekday + start + coach); **"Best fit" and "Finish soonest" may take a different day every week**; on top, up to 15 single dates per card (`engine_v2/action_center.py:410`). The
+  recommended fix comes from one joint plan for everybody who is short (`:109`). These, not only the Build, are where different days come from in a running month.
+- A new student in a running month is placed from tomorrow on by the same solver (`_place`, `engine_v2/events.py:538`).
+- "49 / 50" fits: one new kind of card ("no complete week") beside the causes in `engine_v2/action_center.py:50`, and one new number in `_summary` (`action_center.py:532`). In the new way only "Same routine" stays for the week; the other two are for compensation classes.
+
+**3. Which screens get the switch, which can be used again?** (all in `web/src/features/schedule/`)
+
+| Screen | What it does today | In the new way |
+|---|---|---|
+| `ClassEditor.tsx` | new class, edit, add student | gets the switch |
+| `MoveStudentDialog.tsx` | one student into another class | gets the switch |
+| `RescheduleDialog.tsx` | a whole class to another day, or students into another class | the switch only for "students into another class"; the whole batch comes later (answer 6) |
+| `ChangeDialog.tsx` | remove a student, drag and drop | gets the switch (OFF for one weekday) |
+| `actionCenter/SingleClassDialog.tsx`, `FixPreview.tsx`, `OptionSets.tsx` | the fixes of Action Center | get the switch |
+| `WeekView.tsx` (86 lines, only to look at) | coaches × the 7 dates of one real week | the frame helps little: text B wants weekdays × times of the day |
+| `actionCenter/WeekDrawer.tsx` (83 lines) | one student's or coach's week: classes, free times, free seats (`action_center.py:912`, `:952`) | **the best start** for the drawer |
+| `PersonSchedule.tsx`, `timetables.ts` | one person's month; the list of all students' timetables | stay for the month; the list is the model for "all students" |
+
+**4. Which engine files read or change the weekly time?**
+
+| File | The week in it |
+|---|---|
+| `engine_v2/waiting.py` | works by weekday and start; a booked offer or swap changes the week for good (`:349`, `:492`) |
+| `engine_v2/vacancies.py` | a "vacant batch" **is** a weekly class (weekday + start + coach, `:110`); a suggested fill is for good, an override only this month (`:430`) |
+| `engine_v2/reoptimise.py` | moves one weekly time for good (`:93`), at most 3 a month and one student once in 3 months (Q69) |
+| `engine_v2/reschedule.py`, `handover.py` | one class on one date; never the week |
+| `engine_v2/horizon.py` | only compares the weeks of months (`:97`) and lets short students go first |
+
+The first three already think in weekly classes. With a stored week they can point to the record instead of finding the class again on every date.
+
+**5. Seats, coach limits, make-ups.**
+- `engine/coach_capacity.py` answers "may this coach take this class at this time?" for one date. It can be asked once for each of the 4 weeks. It also already tells two weekly classes of one coach at the same time apart (`weekly_tracks`, `:253`).
+- `engine/coach_load.py` counts how full a coach is by the month (`:1` to `:25`). For the week: number of weekly classes × ticks.
+- **Conflict found:** the limit for a second coach is counted by the month (2 for Squad, 3 for Group), one weekly class is 4. See 7.3, question 16.
+- Make-ups (`engine/compensation.py`, `compensation_request.py`) look for free seats date by date and may go into the next month. They need no weekly schedule and can stay as they are.
+- `engine/effective_schedule_service.py` puts the one-time changes on top of the saved month, first by class id, then by date + time + coach. That is why the fixed key (3.7, point 5) matters.
+
+**6. Fees: no.** A fee is an amount per student and month (`20261120000000_fees.sql:12`, `:81`, `:101`). Neither the quota nor the number of classes is used. Nothing changes there.
+
+**7. Which earlier decisions would change?** (`docs/DECISIONS.md`, line numbers of 2026-12-29)
+
+| Decision | With the new way |
+|---|---|
+| N5 and Q87 (2026-11-24, line 454): only marked changes reach the next month; Q95 (line 514): a suggested fill stays, an override is for this month | replaced by the switch: Absolute ON or OFF |
+| A joiner gets only full weeks (2026-12-21, line 822) | replaced by answer 3: every fixed day that is left |
+| Attendance % without tournaments and without make-ups of an absence (Q82, Q84, line 425); requested make-ups bring their own allowance (Q94, lines 502 and 517) | replaced by answer 10 for the four numbers |
+| New students are placed by themselves (Q90, lines 462 and 472) | open: 7.3, question 17 |
+| At most one second coach, 2 or 3 classes a month (2026-12-20, lines 775 to 784) | open: 7.3, question 16 |
+| Follow and Mixed (2026-12-17, lines 736 and 737; 2026-12-29) | fall away with the old way |
+| Stay as they are: one class a day for a student (Q134 lets an Admin add a second one with a reason), every Sunday is a tournament (line 864), any coach with the fewest classes runs it (line 879), a past day only with a reason (Q135, line 897), a break takes out the classes on its days (Q74, Q75), at most 3 engine moves a month (Q69), coach lists count only for new students | no change |
+
+### 9.2 Still not read (step K2b, small)
+
+- `docs/features/07_engine_v2.md`: only the headings; `docs/features/06_student_lifecycle_and_fide.md`: only the lines about the week. Look only for rules about a fixed weekly time.
+- `docs/DECISIONS.md` lines 818 to 870: only searched. `docs/OPEN_QUESTIONS.md` Q40: not found by searching; look it up by hand.
+- `web/server/routes/compensationRequests.ts`: may one student have several requests in one month (question 22)?
+- `web/server/routes/studentLifecycle.ts` from line 330 (what Convert, Break and Student left do with the classes).
 
 ---
 
