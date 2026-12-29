@@ -8,7 +8,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Wand2 } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Spinner, Tabs } from '../components/ui';
 import { ApiError } from '../lib/api';
-import { AcademyConfig, batchSizeText, openingText, WEEKDAYS_SHORT } from '../../shared/academyConfig';
+import { AcademyConfig, batchSizeText, defaultMonthlyQuota, openingText, WEEKDAYS_SHORT } from '../../shared/academyConfig';
 import { configFromTemplate, TEMPLATES } from '../../shared/academyTemplates';
 import { ConfigPreview, getSetupState, loadAcademyConfig, saveAcademyConfig, saveAcademySetup } from '../features/academy/api';
 import { LockGate } from '../features/locks/LockGate';
@@ -214,7 +214,8 @@ const Summary: React.FC<{ draft: AcademyConfig; idStart: string | null }> = ({ d
     ['Opening hours', <ul>{WEEKDAYS_SHORT.map((d, i) => <li key={d}>{d}: {openingText(draft, i) || 'day off'}</li>)}</ul>],
     ['Coaches', c?.one_class_at_a_time === false
       ? `Up to ${c.max_parallel_classes} classes at the same time${c.max_students_at_once ? `, ${c.max_students_at_once} students together` : ''}` : 'One class at a time'],
-    ['Classes', draft.scheduling.quota_mode === 'fixed' ? `${draft.scheduling.monthly_quota} a month for each student` : 'On the student’s usual weekdays, as many as the month has'],
+    ['Classes', draft.scheduling.quota_mode === 'fixed' ? (draft.scheduling.quota_scope === 'batch_type'
+      ? `A month: ${draft.batch_types.filter((b) => b.active !== false).map((b) => `${b.name} ${defaultMonthlyQuota(draft, b.code).count}`).join(', ')}` : `${draft.scheduling.monthly_quota} a month for each student`) : 'On the student’s usual weekdays, as many as the month has'],
     ['Timetable', STYLES[draft.timetable?.style ?? 'build']],
     ['Tournaments', t.enabled === false ? 'None' : t.sunday_enabled === false ? 'Only those you add yourself' : t.mode === 'automatic' ? 'Every Sunday, planned by the engine' : 'On Sunday, planned by you'],
   ];

@@ -200,7 +200,7 @@ export const CHECKS: Check[] = [
     sql: `select coalesce(st.student_code, st.id::text) || ' · ' || s.month || ' · ' || count(*) || ' planned, quota ' || coalesce(max(q.quota), max(st.monthly_classes), max(bt.monthly_quota), max(cfg.monthly_quota)) as row
           from public.class_session_students x join ${LIVE} on s.id = x.session_id and s.status = 'scheduled'
           join public.students st on st.id = x.student_id
-          left join public.academy_batch_types bt on bt.code = st.batch_type
+          left join public.academy_batch_types bt on bt.code = st.batch_type and (select quota_scope from public.academy_settings where id = 1) = 'batch_type'
           cross join (select monthly_quota from public.academy_settings where id = 1) cfg
           left join public.monthly_quotas q on q.student_id = x.student_id and q.month = s.month
           where x.compensation is null
@@ -240,7 +240,7 @@ export const CHECKS: Check[] = [
                                           where cs.session_key = a.session_key and css.compensation ->> 'kind' = 'request')) as extra
                 from public.attendance_records a where a.status = 'active' group by a.student_id, a.month) m
           join public.students st on st.id = m.student_id
-          left join public.academy_batch_types bt on bt.code = st.batch_type
+          left join public.academy_batch_types bt on bt.code = st.batch_type and (select quota_scope from public.academy_settings where id = 1) = 'batch_type'
           cross join (select monthly_quota from public.academy_settings where id = 1) cfg
           left join public.monthly_quotas q on q.student_id = m.student_id and q.month = m.month
           where m.done > coalesce(q.quota, st.monthly_classes, bt.monthly_quota, cfg.monthly_quota) + m.extra

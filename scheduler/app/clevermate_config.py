@@ -117,7 +117,11 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
     labels: Dict[str, str] = {}
     spellings: Dict[str, str] = {}
     codes: Dict[str, str] = {}              # the academy's code -> the engine's
+    # One number for the whole academy: the batch types' numbers are kept in Settings and not used (missing = a database without the choice)
+    one_number = cm["scheduling"].get("quota_scope") == "academy"
     for b in cm["batch_types"] or STANDARD["batch_types"]:
+        if one_number:
+            b = {**b, "monthly_quota": None}
         code = codes[b["code"]] = engine_code(b)
         (batch_types if b.get("active", True) else hidden_types)[code] = BatchConfig(
             symbol=code, name=b["name"], min_capacity=int(b["min_size"]), max_capacity=int(b["max_size"]), **{k: b[k] for k in BATCH_TYPE_RULES})

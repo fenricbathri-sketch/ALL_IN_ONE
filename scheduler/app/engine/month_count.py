@@ -192,15 +192,27 @@ def above_by_hand(eff: Dict[str, Any], class_id: Optional[str], student_ids: Lis
     return above_count(eff, {sid: 1 for sid in student_ids if sid not in there})
 
 
-def built_number(student: Dict[str, Any], built: Dict[str, Any], month: str, this_month: str) -> Optional[int]:
+def type_counts(config: Any) -> Dict[str, Optional[int]]:
+    """{engine code: its own monthly number}; {} unless the academy has a fixed number for each batch type."""
+    if getattr(config, "quota_mode", "dynamic") != "fixed":
+        return {}
+    types = {**(getattr(config, "hidden_batch_types", None) or {}), **(getattr(config, "batch_types", None) or {})}
+    return {code: b.monthly_quota for code, b in types.items() if b.monthly_quota}
+
+
+def built_number(student: Dict[str, Any], built: Dict[str, Any], month: str, this_month: str,
+                 per_type: Optional[Dict[str, Optional[int]]] = None) -> Optional[int]:
     """
     The count a build gave this student for `month`, or None when the student's own details decide now: from this month on a new
-    own count (or none any more) and a new start date work at once (owner 2026-12-21); a month that is over keeps its number.
+    own count (or none any more) and a new start date work at once (owner 2026-12-21), and so does another batch type with another
+    number (`type_counts`); a month that is over keeps its number.
     """
     number = built.get("dynamic_quota")
     if number is None or month < this_month:
         return number
     if student.get(OWN) != built.get(OWN):
+        return None
+    if per_type and not student.get(OWN) and per_type.get(student.get("batch_type")) != per_type.get(built.get("batch_type")):
         return None
     if str(student.get("start_date") or "")[:10] != str(built.get("start_date") or "")[:10]:
         started = [str(x.get("start_date") or "")[:7] for x in (student, built)]

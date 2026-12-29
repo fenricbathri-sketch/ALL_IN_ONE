@@ -31,8 +31,8 @@ function pick(body: any, allowed: string[]): Record<string, unknown> {
   return out;
 }
 
-/** The student's own class count and start date decide how many classes they get (owner 2026-12-21: at once, from this month on). */
-const COUNT_FIELDS = ['monthly_classes', 'start_date'] as const;
+/** The student's own class count, their batch type's (owner 2026-12-29) and the start date decide how many classes they get: at once, from this month on. */
+const COUNT_FIELDS = ['monthly_classes', 'start_date', 'batch_type'] as const;
 async function countFields(id: string): Promise<Record<string, unknown> | null> {
   const { data, error } = await getAdmin().from('students').select(COUNT_FIELDS.join(', ')).eq('id', id).maybeSingle();
   // Phase 6: a failed read stops the save (nothing changed), so a real class-count change never misses its re-sync

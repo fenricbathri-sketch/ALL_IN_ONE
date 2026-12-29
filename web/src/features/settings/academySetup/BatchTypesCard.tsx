@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { EyeOff, Plus, RotateCcw, Trash2, Undo2, X } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, StrictConfirm, Toggle } from '../../../components/ui';
-import type { AcademyConfig, BatchTypeConfig } from '../../../../shared/academyConfig';
+import { AcademyConfig, BatchTypeConfig, batchSizeText, defaultMonthlyQuota } from '../../../../shared/academyConfig';
 import { deleteBatchType } from '../../academy/api';
 import { ErrorLine, num, numOrEmpty, SetupCard, Unused } from './parts';
 
@@ -31,7 +31,7 @@ export const BatchTypesCard: React.FC<Props> = ({ draft, up, err, wizard, saved,
   const [deleteError, setDeleteError] = useState<string | null>(null);
   /** Settings: Remove = hidden when saved (old records keep it); Delete = hidden by Save, then erased if nothing ever used it. */
   const setUse = (c: string, on: boolean, erase = false) => {
-    edit(c, (x) => void (x.active = on));
+    edit(c, (x) => { x.active = on; if (on && perType) x.monthly_quota ??= draft.scheduling.monthly_quota; });
     onToDelete?.(erase ? [...toDelete.filter((x) => x !== c), c] : toDelete.filter((x) => x !== c));
   };
   const remove = async () => {
@@ -49,11 +49,14 @@ export const BatchTypesCard: React.FC<Props> = ({ draft, up, err, wizard, saved,
     }
   };
   const taken = draft.batch_types.some((b) => b.code === code || b.engine_code === code || b.aliases.includes(code));
+  const perType = draft.scheduling.quota_scope === 'batch_type';
+  const plays = (c: string) => draft.tournaments.batch_types.includes(c);
+  const setPlays = (d: AcademyConfig, c: string, on: boolean) => void (d.tournaments.batch_types = [...d.tournaments.batch_types.filter((x) => x !== c), ...(on ? [c] : [])]);
   const edit = (c: string, change: (b: BatchTypeConfig) => void) => up((d) => change(d.batch_types.find((b) => b.code === c)!));
   const add = () => {
     up((d) => void d.batch_types.push({
       code, engine_code: code, name: '', min_size: 2, max_size: 6, one_on_one: false, under_size_policy: 'flag', aliases: [],
-      sort_order: Math.max(0, ...d.batch_types.map((b) => b.sort_order)) + 1, monthly_quota: null, class_minutes: null, level_mixing: null,
+      sort_order: Math.max(0, ...d.batch_types.map((b) => b.sort_order)) + 1, monthly_quota: d.scheduling.quota_scope === 'batch_type' ? d.scheduling.monthly_quota : null, class_minutes: null, level_mixing: null,
       can_run_parallel: false, distribution_weight: 1, fill_order: 'fill_existing_first', cover_max_classes: null, student_id_prefix: null, active: true,
     }));
     setCode('');
@@ -73,6 +76,7 @@ export const BatchTypesCard: React.FC<Props> = ({ draft, up, err, wizard, saved,
             <fieldset key={b.code} className="rounded-md border border-border p-3">
               <legend className="px-1 text-xs font-medium">
                 <span className="font-mono">{b.code}</span> {isNew && <Badge tone="primary">New</Badge>} {b.active === false && <Badge title="Not offered for new students, batches or classes. Old records keep it.">Hidden</Badge>}
+                <span className="ml-1 font-normal text-fg-muted">{batchSizeText(b)} {b.max_size === 1 ? 'student' : 'students'} · {defaultMonthlyQuota(draft, b.code).count} classes a month · tournaments {plays(b.code) ? 'on' : 'off'}</span>
               </legend>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Field label="Name" error={err(`${at}.name`)}>
@@ -93,8 +97,9 @@ export const BatchTypesCard: React.FC<Props> = ({ draft, up, err, wizard, saved,
                     <option value="block">The engine starts none that small</option>
                   </Select>
                 </Field>
-                <Field label="Classes a month" hint={`Empty = the academy's (${draft.scheduling.monthly_quota})`} error={err(`${at}.monthly_quota`)}>
-                  <Input type="number" min={1} max={31} value={b.monthly_quota ?? ''} onChange={(e) => edit(b.code, (x) => void (x.monthly_quota = numOrEmpty(e.target.value)))} />
+                <Field label="Monthly quota" error={err(`${at}.monthly_quota`)}
+                  hint={perType ? 'Classes a month for students of this type (1–31)' : 'Every type follows the academy’s number. Change it, or give each type its own, in Monthly classes.'}>
+                  <Input aria-label={`${name}: monthly quota`} type="number" min={1} max={31} disabled={!perType} value={(perType ? b.monthly_quota : draft.scheduling.monthly_quota) ?? ''} onChange={(e) => edit(b.code, (x) => void (x.monthly_quota = numOrEmpty(e.target.value)))} />
                 </Field>
                 <Field label="Levels in one class" error={err(`${at}.level_mixing`)}>
                   <Select value={b.level_mixing ?? ''} disabled={b.one_on_one} onChange={(e) => edit(b.code, (x) => void (x.level_mixing = (e.target.value || null) as BatchTypeConfig['level_mixing']))}>
@@ -122,6 +127,8 @@ export const BatchTypesCard: React.FC<Props> = ({ draft, up, err, wizard, saved,
                 </Field>
               </div>
               <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                <Toggle checked={plays(b.code)} onChange={(v) => up((d) => setPlays(d, b.code, v))} label={<span className="text-xs font-normal">Tournament eligible</span>}
+                  description={draft.tournaments.enabled === false ? 'Counts only when the academy has tournaments (Tournaments).' : undefined} />
                 {isNew ? (
                   <Toggle checked={b.one_on_one} label={<span className="text-xs font-normal">One-on-one: the coach has only this student (can't change later)</span>}
                     onChange={(v) => edit(b.code, (x) => void Object.assign(x, v ? { one_on_one: true, min_size: 1, max_size: 1, can_run_parallel: false } : { one_on_one: false, min_size: 2, max_size: 6 }))} />
@@ -131,9 +138,9 @@ export const BatchTypesCard: React.FC<Props> = ({ draft, up, err, wizard, saved,
                     label={<span className="text-xs font-normal">May run beside another class of the same coach</span>}
                     description={oneAtATime ? 'Counts only when "A coach teaches one class at a time" is off (Coach rules).' : undefined} />
                 )}
-                {wizard && <Toggle checked={b.active !== false} onChange={(v) => edit(b.code, (x) => void (x.active = v))} label={<span className="text-xs font-normal">{b.active !== false ? 'In use' : 'Hidden'}</span>} />}
+                {wizard && <Toggle checked={b.active !== false} onChange={(v) => setUse(b.code, v)} label={<span className="text-xs font-normal">{b.active !== false ? 'In use' : 'Hidden'}</span>} />}
                 {isNew ? (
-                  <Button size="sm" variant="ghost" icon={<X className="w-4 h-4" />} onClick={() => up((d) => void (d.batch_types = d.batch_types.filter((x) => x.code !== b.code)))}>Cancel</Button>
+                  <Button size="sm" variant="ghost" icon={<X className="w-4 h-4" />} onClick={() => up((d) => { d.batch_types = d.batch_types.filter((x) => x.code !== b.code); setPlays(d, b.code, false); })}>Cancel</Button>
                 ) : !wizard && (
                   savedActive?.includes(b.code) ? (
                     b.active !== false ? (
@@ -168,7 +175,7 @@ export const BatchTypesCard: React.FC<Props> = ({ draft, up, err, wizard, saved,
       {wizard && (
         <Unused count={types.filter((b) => b.active === false).length} what="batch types">
           {types.filter((b) => b.active === false).map((b) => (
-            <Toggle key={b.code} checked={false} onChange={() => edit(b.code, (x) => void (x.active = true))} label={<span className="text-xs font-normal">Use {b.name} ({b.code})</span>} />
+            <Toggle key={b.code} checked={false} onChange={() => setUse(b.code, true)} label={<span className="text-xs font-normal">Use {b.name} ({b.code})</span>} />
           ))}
         </Unused>
       )}

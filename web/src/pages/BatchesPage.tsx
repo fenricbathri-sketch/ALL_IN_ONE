@@ -17,7 +17,7 @@ import { EngineView, useEngine } from '../features/schedule/useEngine';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { useAcademyConfig } from '../features/academy/api';
 import { useBatchTypes } from '../features/academy/batchTypes';
-import { batchSizeText } from '../../shared/academyConfig';
+import { batchSizeText, defaultMonthlyQuota } from '../../shared/academyConfig';
 import { useCoaches } from '../features/schedule/lookups';
 import { useUrlState } from '../lib/navigation';
 import { displayCoachName, displayStudentName } from '../../shared/names';
@@ -163,7 +163,7 @@ export const BatchesPage: React.FC = () => {
                           <div><div className="font-semibold">{b.batch_name}</div><div className="text-xs text-fg-muted font-mono">{b.batch_id}</div></div>
                           <Badge tone={TONE[st]}>{st}</Badge>
                         </div>
-                        <div className="text-xs text-fg-muted">{levelText(b.level)}{removedOf(b.level)} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? <CoachName name={b.fixed_trainer} /> : 'not fixed'}</div>
+                        <div className="text-xs text-fg-muted">{levelText(b.level)}{removedOf(b.level)} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max}{config && c && ` · ${defaultMonthlyQuota(config, c.code).count} classes a month`} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? <CoachName name={b.fixed_trainer} /> : 'not fixed'}</div>
                         <div className="text-xs"><StudentNames people={((b.student_ids || []) as string[]).slice(0, 8).map((id) => ({ code: id, label: displayStudentName(String(nameOf.get(id) || id)) }))} />{(b.student_ids || []).length > 8 ? ' …' : ''}</div>
                         <div className="flex gap-1 pt-1">
                           <Button size="sm" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing(b)}>Edit</Button>
@@ -253,7 +253,7 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Name" htmlFor="bf-name" required hint={`The standard pattern, e.g. “${types.main.engine_code} Level 3 Batch 1”`}><Input id="bf-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label="Batch ID" htmlFor="bf-id" hint="Leave empty to generate"><Input id="bf-id" value={f.id} disabled={Boolean(batch)} onChange={(e) => set('id', e.target.value)} /></Field>
-          <Field label="Batch type" htmlFor="bf-type"><Select id="bf-type" value={type.engine_code} onChange={(e) => setType(e.target.value)}>{types.all.filter((b) => b.active !== false || b.code === type.code).map((b) => <option key={b.code} value={b.engine_code}>{b.name} ({batchSizeText(b)})</option>)}</Select></Field>
+          <Field label="Batch type" htmlFor="bf-type"><Select id="bf-type" value={type.engine_code} onChange={(e) => setType(e.target.value)}>{types.all.filter((b) => b.active !== false || b.code === type.code).map((b) => <option key={b.code} value={b.engine_code}>{b.name} ({batchSizeText(b)}{config ? ` · ${defaultMonthlyQuota(config, b.code).count} a month` : ''})</option>)}</Select></Field>
           <Field label="Level" htmlFor="bf-level" required><Select id="bf-level" value={f.level} onChange={(e) => set('level', e.target.value)}><option value="">Choose a level</option>{(config?.levels || []).filter((l) => l.active || l.number === levelNum).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}</option>)}</Select></Field>
           <Field label="Fixed trainer" htmlFor="bf-tr" hint={levelNum ? `Coaches who teach ${levelLabel(levelNum)}` : undefined}><Select id="bf-tr" value={f.trainer} onChange={(e) => set('trainer', e.target.value)}><option value="Unassigned">Not fixed</option>{!trainerOk && <option value={f.trainer}>{trainerName ? displayCoachName(trainerName.full_name, trainerName.name_keep_exact) : f.trainer} (not for this level now)</option>}{eligible.map((c) => <option key={c.profile_id} value={c.engine_key}>{displayCoachName(c.full_name, c.name_keep_exact)}</option>)}</Select></Field>
           <div className="grid grid-cols-2 gap-2"><Field label="Minimum" htmlFor="bf-min"><Input id="bf-min" inputMode="numeric" value={f.min} placeholder={String(type.min_size)} onChange={(e) => set('min', e.target.value.replace(/\D/g, ''))} /></Field><Field label="Maximum" htmlFor="bf-max"><Input id="bf-max" inputMode="numeric" value={f.max} placeholder={String(type.max_size)} onChange={(e) => set('max', e.target.value.replace(/\D/g, ''))} /></Field></div>

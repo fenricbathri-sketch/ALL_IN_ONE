@@ -2,7 +2,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardHeader, Field, Input, Select, Toggle } from '../../../components/ui';
-import type { AcademyConfig } from '../../../../shared/academyConfig';
+import { AcademyConfig, setQuotaScope } from '../../../../shared/academyConfig';
 import { Choice, ErrorLine, num, numOrEmpty, SetupCard } from './parts';
 
 export const CoachRulesCard: React.FC<SetupCard> = ({ draft, up, err }) => {
@@ -39,15 +39,32 @@ export const CoachRulesCard: React.FC<SetupCard> = ({ draft, up, err }) => {
 
 export const QuotaCard: React.FC<SetupCard> = ({ draft, up, err }) => {
   const s = draft.scheduling;
+  const perType = s.quota_scope === 'batch_type';
+  const types = draft.batch_types.filter((b) => b.active !== false).sort((a, b) => a.sort_order - b.sort_order);
   const set = (change: Partial<AcademyConfig['scheduling']>) => up((d) => void Object.assign(d.scheduling, change));
   const sunday = s.regular_classes_on_sunday;
   return (
     <Card>
       <CardHeader title="Monthly classes" subtitle="How many classes a student gets and where the engine may put them." />
+      <div className="mb-3 space-y-2">
+        <Toggle checked={!perType} onChange={(v) => up((d) => setQuotaScope(d, v ? 'academy' : 'batch_type'))} label="One monthly quota for the whole academy"
+          description={perType ? 'Off: each batch type has its own monthly quota. A student’s own number still wins.' : 'On: every batch type and student follows the number below. A student’s own number still wins.'} />
+        <ErrorLine>{err('scheduling.quota_scope')}</ErrorLine>
+        {perType && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {types.map((b) => (
+              <Field key={b.code} label={`${b.name || b.code}: monthly quota`} htmlFor={`ac-quota-${b.code}`} error={err(`batch_types.${b.code}.monthly_quota`)}>
+                <Input id={`ac-quota-${b.code}`} type="number" min={1} max={31} value={b.monthly_quota ?? ''}
+                  onChange={(e) => up((d) => void (d.batch_types.find((x) => x.code === b.code)!.monthly_quota = numOrEmpty(e.target.value)))} />
+              </Field>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Classes per student per month" htmlFor="ac-quota" hint="A batch type can have its own number. Approving beyond it is allowed and flagged “over quota”." error={err('scheduling.monthly_quota')}>
+        {!perType && <Field label="Classes per student per month" htmlFor="ac-quota" hint="Approving beyond it is allowed and flagged “over quota”." error={err('scheduling.monthly_quota')}>
           <Input id="ac-quota" type="number" min={1} max={31} value={s.monthly_quota} onChange={(e) => set({ monthly_quota: num(e.target.value) })} />
-        </Field>
+        </Field>}
         <Field label="Monthly count" htmlFor="ac-qmode" error={err('scheduling.quota_mode')}>
           <Select id="ac-qmode" value={s.quota_mode} onChange={(e) => set({ quota_mode: e.target.value as AcademyConfig['scheduling']['quota_mode'] })}>
             <option value="fixed">Fixed number every month</option>
@@ -69,6 +86,7 @@ export const QuotaCard: React.FC<SetupCard> = ({ draft, up, err }) => {
         </Field>
       </div>
       <div className="mt-3 space-y-2">
+        {s.quota_mode === 'usual_weekdays' && <p className="text-xs text-fg-muted">With usual weekdays, a student who already has classes gets as many as the month has of their weekdays. The monthly quota is for new students, and for students with their own number.</p>}
         {s.quota_mode === 'usual_weekdays' && (
           <Toggle checked={s.move_classes_of_closed_days !== false} onChange={(v) => set({ move_classes_of_closed_days: v })} label="Move classes to another day when a weekday closes"
             description="Off: the classes of that weekday fall away." />

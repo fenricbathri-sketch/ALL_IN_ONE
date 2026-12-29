@@ -367,6 +367,7 @@
   "move_classes_of_closed_days": true,
   "pattern_source": "latest_published",
   "quota_mode": "fixed",
+  "quota_scope": "academy",
   "regular_classes_on_sunday": null,
   "tournaments_count_in_quota": true
  },

@@ -33,7 +33,7 @@
   ],
   "coach_rules": {"one_class_at_a_time": true, "max_parallel_classes": 2, "max_students_at_once": null, "parallel_same_level_only": true},
   "tournaments": {"enabled": false, "sunday_enabled": false, "mode": "automatic", "sunday_slots": ["09:00", "10:00", "11:00"], "min_size": 2, "max_size": 20, "batch_types": ["I", "P", "POD"], "every_sunday": true, "per_student_per_month": null, "coordinator_profile_id": null, "coordinator_min_per_sunday": 2, "coordinator_max_per_sunday": 3, "excluded_profile_ids": [], "lowest_priority_profile_ids": [], "auto_from": "2027-01", "grand": {"enabled": false, "groups": [], "starts": "19:00", "ends": "20:30", "date_rule": "by_hand"}},
-  "scheduling": {"monthly_quota": 8, "quota_mode": "fixed", "level_mixing": "straight", "pattern_source": "latest_published", "tournaments_count_in_quota": true, "max_classes_per_student_per_day": 1, "regular_classes_on_sunday": false, "move_classes_of_closed_days": true},
+  "scheduling": {"monthly_quota": 8, "quota_mode": "fixed", "quota_scope": "academy", "level_mixing": "straight", "pattern_source": "latest_published", "tournaments_count_in_quota": true, "max_classes_per_student_per_day": 1, "regular_classes_on_sunday": false, "move_classes_of_closed_days": true},
   "timetable": {"style": "build", "new_students_policy": "engine_places"},
   "engine_rules": {"golden_enabled": false, "flexible_order_auto": true}
 }

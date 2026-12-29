@@ -3,8 +3,8 @@
  * preferred coach, chess.com, lichess and FIDE are optional. Clevermate details (features/06 A1): the Clevermate ID (given
  * automatically, CM + batch letter + level + number, never changed), Clevermate Credit (typed by staff, never calculated)
  * and the time zone (the academy's by default). FIDE (A2): Classical, Rapid and Blitz each have their own FIDE ID and rating; an
- * empty rating is "Unrated". DOB, photo and gender are Contact Details (behind the Contacts lock). The monthly quota is the
- * academy's. Old records missing required details open here with those fields marked; they are completed on this save.
+ * empty rating is "Unrated". DOB, photo and gender are Contact Details (behind the Contacts lock). The monthly quota is
+ * filled in from the batch type (or the academy) and follows it; a number typed here is the student's own (null = none). Old records missing required details open here with those fields marked; they are completed on this save.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Drawer, Field, Input, Select, Textarea, Toggle } from '../../components/ui';
@@ -14,7 +14,7 @@ import { ApiError } from '../../lib/api';
 import { extractUsername, USERNAME_PATTERN } from '../../lib/students';
 import { getTodayString } from '../../lib/dateUtils';
 import type { Student } from '../../types';
-import { Availability, batchSizeText, batchTypeChoice, normalizeAvailability, tournamentEligibility } from '../../../shared/academyConfig';
+import { Availability, batchSizeText, batchTypeChoice, defaultMonthlyQuota, normalizeAvailability, tournamentEligibility } from '../../../shared/academyConfig';
 import { useAcademyConfig } from '../academy/api';
 import { useBatchTypes } from '../academy/batchTypes';
 import { createStudent, saveStudent, StudentFields } from '../people/api';
@@ -119,9 +119,10 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
   const fitting = levelForRating(config?.levels || [], ratings.length ? Math.max(...ratings) : null);
   const morningOn = Boolean(config?.morning.enabled);
   const oneOnOne = types.list.find((b) => b.one_on_one);
-  // What an empty "Monthly classes" box means: the batch type's number, else the academy's
-  const typeQuota = config?.batch_types.find((b) => b.code === f.batch_type);
-  const usual = config && (typeQuota?.monthly_quota ? { count: typeQuota.monthly_quota, from: typeQuota.name } : { count: config.scheduling.monthly_quota, from: 'the academy' });
+  // The monthly quota is filled in as soon as the batch type is chosen; only a number typed here is saved as the student's own
+  const usual = config && f.batch_type ? defaultMonthlyQuota(config, f.batch_type) : null;
+  const [ownQuota, setOwnQuota] = useState(editing?.monthly_classes != null);
+  const shownQuota = ownQuota ? f.monthly_classes : usual ? String(usual.count) : '';
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,7 +134,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     if (!name) local.full_name = 'Enter the student’s name.';
     if (!f.level) local.level = 'Choose the level.';
     if (!f.batch_type) local.batch_type = `Choose ${batchTypeChoice(types.list)}.`;
-    if (f.monthly_classes && !(Number(f.monthly_classes) >= 1 && Number(f.monthly_classes) <= 31)) local.monthly_classes = 'A number from 1 to 31, or leave it empty.';
+    if (ownQuota && !(Number(f.monthly_classes) >= 1 && Number(f.monthly_classes) <= 31)) local.monthly_classes = 'A number from 1 to 31.';
     if (!availability || !Object.values(availability).some((w: [string, string][]) => w.length > 0)) local.availability = 'Set at least one day with a time window.';
     if (chesscom && !USERNAME_PATTERN.test(chesscom)) local.chesscom_username = 'Letters, numbers, "_" and "-" (2–30).';
     if (lichess && !USERNAME_PATTERN.test(lichess)) local.lichess_username = 'Letters, numbers, "_" and "-" (2–30).';
@@ -168,7 +169,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       ...(creditLoaded && f.credit.trim() !== creditOriginal ? { clevermate_credit: f.credit.trim() } : {}),
       standing_exceptions: f.standing.split('\n').map((x) => x.trim()).filter(Boolean),
       linked_student_id: f.linked,
-      monthly_classes: f.monthly_classes ? Number(f.monthly_classes) : null,
+      monthly_classes: ownQuota ? Number(f.monthly_classes) : null,
     };
     setBusy(true);
     try {
@@ -252,10 +253,13 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
               {types.all.filter((b) => b.active !== false || b.code === f.batch_type).map((b) => <option key={b.code} value={b.code}>{b.name} ({batchSizeText(b)})</option>)}
             </Select>
           </Field>
-          <Field label="Monthly classes" htmlFor="sf-mc" error={errors.monthly_classes}
-            hint={f.monthly_classes ? 'Only for this student, from this month on. Classes already planned stay.' : usual ? `Empty = ${usual.count}, the number of ${usual.from}` : 'Empty = the number in Settings'}>
-            <Input id="sf-mc" inputMode="numeric" maxLength={2} value={f.monthly_classes} placeholder={usual ? String(usual.count) : ''} invalid={!!errors.monthly_classes}
-              onChange={(e) => set('monthly_classes', e.target.value.replace(/\D/g, ''))} />
+          <Field label="Monthly quota" htmlFor="sf-mc" error={errors.monthly_classes}
+            hint={ownQuota ? 'Only for this student, from this month on. Classes already planned stay.' : usual ? `Classes a month, from ${usual.from}. Type another number for this student only.` : 'Filled in when you choose the batch type'}>
+            <Input id="sf-mc" inputMode="numeric" maxLength={2} value={shownQuota} disabled={!usual && !ownQuota} invalid={!!errors.monthly_classes}
+              onChange={(e) => { setOwnQuota(true); set('monthly_classes', e.target.value.replace(/\D/g, '')); }} />
+            {ownQuota && usual && (
+              <Button size="sm" variant="ghost" className="mt-1" onClick={() => { setOwnQuota(false); set('monthly_classes', ''); }}>Use {usual.count}, the number of {usual.from}</Button>
+            )}
           </Field>
         </div>
         {(() => {

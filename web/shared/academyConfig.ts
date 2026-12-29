@@ -22,7 +22,7 @@ export interface BatchTypeConfig {
   /** The code the engine and every built schedule use. The same as `code`, except for the standard's Squad (S → L). */
   engine_code: string;
   sort_order: number;
-  /** null = the academy's number of classes a month. */
+  /** The monthly quota of this batch type. Used only with scheduling.quota_scope "batch_type"; null = not entered. */
   monthly_quota?: number | null;
   /** null = the academy's class length. */
   class_minutes?: number | null;
@@ -127,6 +127,8 @@ export interface AcademyConfig {
   scheduling: {
     monthly_quota: number;
     quota_mode: 'fixed' | 'usual_weekdays';
+    /** academy = one monthly quota for everyone; batch_type = each batch type's own. A student's own number always wins. */
+    quota_scope?: 'academy' | 'batch_type';
     level_mixing: 'straight' | 'mixed';
     pattern_source: 'latest_published';
     tournaments_count_in_quota: boolean;
@@ -141,6 +143,21 @@ export interface AcademyConfig {
     new_students_policy: 'engine_places' | 'fill_free_seats_first';
   };
   updated_at?: string;
+}
+
+/**
+ * The monthly quota a student of this batch type follows without a number of their own (the database's rule is
+ * app_private.monthly_count, 20261231256000): the batch type's when each type has its own, else the academy's.
+ */
+export function defaultMonthlyQuota(config: Pick<AcademyConfig, 'batch_types' | 'scheduling'>, batchType: BatchCode | '' | null): { count: number; from: string } {
+  const own = config.scheduling.quota_scope === 'batch_type' ? config.batch_types.find((b) => b.code === batchType) : undefined;
+  return own?.monthly_quota ? { count: own.monthly_quota, from: own.name || own.code } : { count: config.scheduling.monthly_quota, from: 'the academy' };
+}
+
+/** Switches between one quota for the academy and one per batch type. Types without a number start with the academy's; numbers are never lost. */
+export function setQuotaScope(config: AcademyConfig, scope: 'academy' | 'batch_type'): void {
+  config.scheduling.quota_scope = scope;
+  if (scope === 'batch_type') for (const b of config.batch_types) if (b.active !== false) b.monthly_quota ??= config.scheduling.monthly_quota;
 }
 
 /**
@@ -163,7 +180,9 @@ export function tournamentEligibility(config: AcademyConfig | null | undefined, 
  */
 export function configFromVersion(old: AcademyConfig, now: AcademyConfig): AcademyConfig {
   const kept = <T extends object>(before: T | undefined, current: T | undefined): T | undefined => (current ? { ...current, ...before } : before);
-  return {
+  // A version from before the choice (20261231256000): a batch type's number counted as soon as it was there
+  const scope = old.scheduling.quota_scope ?? (old.batch_types.some((b) => b.active !== false && b.monthly_quota) ? 'batch_type' : 'academy');
+  const back: AcademyConfig = {
     ...now,
     batch_types: now.batch_types.map((b) => {
       const was = old.batch_types.find((x) => x.code === b.code);
@@ -182,9 +201,11 @@ export function configFromVersion(old: AcademyConfig, now: AcademyConfig): Acade
     basics: now.basics && { ...now.basics, ...old.basics, setup_done: now.basics.setup_done },
     coach_rules: kept(old.coach_rules, now.coach_rules),
     timetable: kept(old.timetable, now.timetable),
-    scheduling: { ...now.scheduling, ...old.scheduling },
+    scheduling: { ...now.scheduling, ...old.scheduling, quota_scope: scope },
     tournaments: { ...now.tournaments, ...old.tournaments, auto_from: now.tournaments.auto_from, grand: { ...now.tournaments.grand, ...old.tournaments.grand } },
   };
+  setQuotaScope(back, scope);
+  return back;
 }
 
 /** The opening windows of a version from before there were windows, from its hours and morning (as app_private.cfg_windows_with_hours). */

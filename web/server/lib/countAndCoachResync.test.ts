@@ -18,7 +18,7 @@ const queue = (async (months: string[]) => { queued.push(months); return months;
 
 beforeEach(() => {
   queued = [];
-  Object.assign(peopleDeps, { queueResync: queue, today: () => '2030-03-15', rpc: async () => ({ id: ID, student_code: 'ZZ1' }), countFields: async () => ({ monthly_classes: 8, start_date: '2030-01-01' }) });
+  Object.assign(peopleDeps, { queueResync: queue, today: () => '2030-03-15', rpc: async () => ({ id: ID, student_code: 'ZZ1' }), countFields: async () => ({ monthly_classes: 8, start_date: '2030-01-01', batch_type: 'G' }) });
   Object.assign(accountDeps, { queueResync: queue, today: () => '2030-03-15' });
 });
 after(() => { Object.assign(peopleDeps, people); Object.assign(accountDeps, accounts); });
@@ -26,14 +26,15 @@ after(() => { Object.assign(peopleDeps, people); Object.assign(accountDeps, acco
 const save = (body: object) => peopleRoutes.find((r) => r.method === 'PATCH' && r.path === '/api/students/:id')!
   .handler({ actor: { id: ID, role: 'admin' }, body, params: { id: ID }, query: new URLSearchParams() } as any);
 
-test('own class count or start date: queued from this month on, only when it really changed', async () => {
-  await save({ full_name: 'Made Up', monthly_classes: 8, start_date: '2030-01-01' });
+test('own class count, start date or batch type: queued from this month on, only when it really changed', async () => {
+  await save({ full_name: 'Made Up', monthly_classes: 8, start_date: '2030-01-01', batch_type: 'G' });
   await save({ full_name: 'Made Up' });
   assert.deepEqual(queued, []);
   await save({ monthly_classes: 10 });
   await save({ monthly_classes: null });
   await save({ start_date: '2030-03-20' });
-  assert.deepEqual(queued.map((m) => m[0]), ['2030-03', '2030-03', '2030-03']);
+  await save({ batch_type: 'I' });
+  assert.deepEqual(queued.map((m) => m[0]), ['2030-03', '2030-03', '2030-03', '2030-03']);
 });
 
 test('a coach who stops or starts teaching queues the months; another change of the account does not', async () => {

@@ -167,9 +167,10 @@ test('over quota is allowed but flagged', async () => {
 
 test('no quota row → "No quota set" (null), not 0/0', async () => {
   const s4 = (await t.service(`insert into public.students (full_name, level, joining_date) values ('Student Four', 1, '2026-01-01') returning id`))[0].id;
-  const q = await remaining(s4);
-  assert.equal(q.quota, null);
-  assert.equal(q.remaining, null);
+  // Only a month that is over: from this month on the student's number counts at once (owner 2026-12-29)
+  const [q] = await t.service(`select quota, remaining from public.attendance_quota_rows($1, '2020-01', $2)`, [admin, s4]);
+  assert.deepEqual([q.quota, q.remaining], [null, null]);
+  assert.equal((await remaining(s4)).quota, 12);
 });
 
 test('approve-all-matching approves only exact schedule matches', async () => {

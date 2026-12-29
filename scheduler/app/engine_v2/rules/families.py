@@ -419,7 +419,7 @@ def _t_eligible(ctx, p):
 def _t_types(ctx, p):
     allowed = {btype(b) for b in (ctx.config.tournament_rules.eligible_batch_types or [])}
     bad = sorted({btype(m.batch_type) for m in p.members if btype(m.batch_type) and btype(m.batch_type) not in allowed})
-    return {"types": ", ".join(type_word(b, ctx.config) for b in bad)} if (allowed and bad) else None
+    return {"types": ", ".join(type_word(b, ctx.config) for b in bad)} if bad else None
 
 
 def _t_group(ctx, p):

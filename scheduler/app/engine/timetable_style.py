@@ -5,7 +5,8 @@ answers it. The academy's own timetable is the last published month: uploaded as
 build   the Clevermate standard: classes repeat, and the engine splits full ones, trims them to the monthly count and proposes swaps
 follow  locked: every class repeats as it is, the engine only places students who have none. The timetable decides the number of
         classes, so the database asks for quota_mode "usual_weekdays"
-mixed   locked as well, and the engine adds the classes a student is short of the monthly count around them
+mixed   locked as well, and the engine adds the classes a student is short of the monthly count around them. With a fixed count nobody
+        gets more than it: in a month with one Tuesday too many the last one is left out (owner 2026-12-29)
 
 Locked means: the engine never moves, splits or shortens a repeated class by itself and proposes no swap. What staff ask for (Reschedule,
 a manual change, a break, a student's new level or preferences), holidays and a coach's leave still work.

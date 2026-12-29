@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { displayCoachName, displayStudentName, studentLabel, titleCase } from '../../shared/names';
 import {
-  AcademyConfig, availabilityPresets, availabilityProblems, availabilitySummary, batchTypeName, classDays, clock12, configFromVersion, endAfterStart, firstStart, normalizeAvailability,
+  AcademyConfig, availabilityPresets, availabilityProblems, availabilitySummary, batchTypeName, classDays, clock12, configFromVersion, defaultMonthlyQuota, endAfterStart, firstStart, normalizeAvailability, setQuotaScope,
   startTimes, teachesOnSunday, windowBounds,
 } from '../../shared/academyConfig';
 
@@ -124,4 +124,23 @@ test('class days and the start time a form begins with follow the academy', () =
   const weekend = open([5, 6], '09:00', '12:00', true);
   assert.deepEqual([classDays(weekend), firstStart(weekend, '18:00'), teachesOnSunday(weekend)], [[5, 6], '09:00', true]);
   assert.match(availabilityPresets(open([0, 5], '09:00', '12:00', null))[0].label, /^Day /);
+});
+
+test('the monthly quota a student follows: the academy’s, or the batch type’s when each type has its own', () => {
+  const c = structuredClone(config);
+  c.batch_types[0].monthly_quota = 5;
+  c.scheduling.quota_scope = 'academy';
+  assert.deepEqual(defaultMonthlyQuota(c, c.batch_types[0].code), { count: c.scheduling.monthly_quota, from: 'the academy' });
+  setQuotaScope(c, 'batch_type');
+  assert.deepEqual(defaultMonthlyQuota(c, c.batch_types[0].code), { count: 5, from: c.batch_types[0].name });
+  assert.ok(c.batch_types.every((b) => b.active === false || b.monthly_quota), 'a type without a number starts with the academy’s');
+  assert.equal(defaultMonthlyQuota(c, '').from, 'the academy');
+  setQuotaScope(c, 'academy');
+  assert.equal(c.batch_types[0].monthly_quota, 5, 'switching back loses nothing');
+  // a version from before the choice: a type's number counted as soon as it was there
+  const old = structuredClone(c);
+  delete old.scheduling.quota_scope;
+  assert.equal(configFromVersion(old, c).scheduling.quota_scope, 'batch_type');
+  for (const b of old.batch_types) b.monthly_quota = null;
+  assert.equal(configFromVersion(old, c).scheduling.quota_scope, 'academy');
 });

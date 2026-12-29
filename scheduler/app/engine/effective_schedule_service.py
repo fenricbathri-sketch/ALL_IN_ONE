@@ -243,12 +243,13 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     # Owner 2026-12-21: a student's own count and start date changed since the build work at once (month_count.built_number).
     share_counted: set = set()
     if active_base:
-        from app.engine.month_count import built_number
+        from app.engine.month_count import built_number, type_counts
+        per_type = type_counts(cfg)
         generated = {s["student_id"]: s for s in active_base.get("students_data", []) if s.get("recurrence_status")}
         for s in base_students:
             src = generated.get(s["student_id"])
             if src:
-                number = built_number(s, src, month, current_month())
+                number = built_number(s, src, month, current_month(), per_type)
                 if number is not None:
                     s["required_classes"] = number
                     share_counted.add(s["student_id"])

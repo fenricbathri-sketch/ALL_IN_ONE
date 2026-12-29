@@ -32,9 +32,9 @@ def test_the_standard_builds():
 
 
 @pytest.mark.parametrize("engine", ["v1", "v2"])
-@pytest.mark.parametrize("name, quota, classes", [("build", "fixed", 4), ("mixed", "fixed", 5), ("follow", "usual_weekdays", 5)])
+@pytest.mark.parametrize("name, quota, classes", [("build", "fixed", 4), ("mixed", "fixed", 4), ("follow", "usual_weekdays", 5)])
 def test_a_locked_timetable_is_not_trimmed(api, engine, name, quota, classes):  # noqa: F811
-    """April 2030 has 5 Tuesdays and the monthly count is 4: the engine drops one only while it builds the timetable."""
+    """April 2030 has 5 Tuesdays and the count is 4: a fixed count is never passed; Follow (usual weekdays) keeps every class."""
     people = pupils(4, required_classes=4)
     install(people, weekly("A", people))
     _lock_month(MONTH)

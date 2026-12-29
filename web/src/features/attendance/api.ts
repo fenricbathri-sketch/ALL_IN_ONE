@@ -33,8 +33,8 @@ export interface QuotaRow {
   coach_id: string | null;
   coach_name: string | null;
   quota: number | null;
-  /** own = the student's own number, in a month that was not published yet */
-  quota_source: 'scheduler' | 'manual' | 'own' | null;
+  /** In a month that was not published yet: own = the student's own number, default = the batch type's or the academy's */
+  quota_source: 'scheduler' | 'manual' | 'own' | 'default' | null;
   completed: number;
   pending: number;
   remaining: number | null;

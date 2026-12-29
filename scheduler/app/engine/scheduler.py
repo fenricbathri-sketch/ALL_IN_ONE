@@ -317,12 +317,11 @@ def _split_oversized_tournaments(classes: list, coaches: List[CoachModel], confi
             extra.append(new_cls)
     classes.extend(extra)
 
-def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_map: Dict[str, StudentModel], trim: bool = True) -> Dict[str, int]:
+def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_map: Dict[str, StudentModel]) -> Dict[str, int]:
     """
     Fixed monthly quota (Clevermate: 12): an existing student's repeated weekly pattern can give more or fewer dates
     than the quota. Extra dates are dropped from the end of the month; a shortfall is returned (student -> classes
     still to place) so the placer adds them around the pattern. Classes left with nobody are removed.
-    trim=False (a locked timetable): nothing is dropped, only the shortfall is worked out.
     """
     from app.engine.tournaments import trim_evenly
     missing: Dict[str, int] = {}
@@ -333,9 +332,7 @@ def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_m
         mine = sorted([c for c in projected if sid in c.member_ids()], key=lambda c: (c.date, c.start_min))
         quota = int(s.required_classes or 0)
         played = sum(1 for c in mine if getattr(c, "tournament", None))
-        if not trim:
-            pass
-        elif played:
+        if played:
             # Clevermate Sunday tournaments are inside the quota: keep them, spread the regular classes left evenly
             trim_evenly(projected, sid, quota - played)
             mine = [c for c in mine if sid in c.member_ids()]
@@ -347,10 +344,15 @@ def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_m
     projected[:] = [c for c in projected if c.members]
     return missing
 
-def _tournaments_beside_locked_classes(tournaments: list, counts: Dict[str, int], locked: list, student_map: Dict[str, StudentModel]) -> None:
-    """A locked timetable with a fixed monthly count: a student plays only the tournaments the count has room for beside their classes."""
+def _tournaments_beside_locked_classes(tournaments: list, counts: Dict[str, int], locked: list, student_map: Dict[str, StudentModel],
+                                       only: Optional[set] = None) -> None:
+    """
+    A student plays only the tournaments their monthly count has room for beside their locked classes (none are locked while the engine
+    builds the timetable: a count of 4 gives 4 tournaments in a month with 5 Sundays). only: these students, when the academy counts by
+    usual weekdays and they have their own number.
+    """
     regular = Counter(sid for c in locked for sid in c.member_ids())
-    for sid in list(counts):
+    for sid in [s for s in counts if only is None or s in only]:
         room = max(0, int(student_map[sid].required_classes or 0) - regular[sid]) if sid in student_map else 0
         mine = sorted((c for c in tournaments if sid in c.member_ids()), key=lambda c: (c.date, c.start_min))
         for cls in mine[room:]:
@@ -563,8 +565,9 @@ def _run_engine(
                     afresh = {s.student_id for s in students if str(getattr(s, "replan_from", None) or "") == month}
                     written = {sid: at for sid, at in excel_sundays(source.get("excel_sundays") or [], student_map).items() if sid not in afresh}
                     t_classes, t_counts, t_notes = build_sunday_tournaments(players, coaches, m_dates, config, projected, excel=written)
-                    if keep_timetable and fixed_quota:      # …and no class makes room for one: only what the monthly count has left
-                        _tournaments_beside_locked_classes(t_classes, t_counts, projected, student_map)
+                    # …and no class makes room for one: only what the monthly count has left
+                    own_number = None if fixed_quota else {s.student_id for s in students if s.own_monthly_classes}
+                    _tournaments_beside_locked_classes(t_classes, t_counts, projected if keep_timetable else [], student_map, only=own_number)
                     replace_regular_on_tournament_days(projected, t_classes)
                     projected.extend(t_classes)
                     tournament_counts[month] = t_counts
@@ -576,13 +579,15 @@ def _run_engine(
                 merges.extend(_merge_small(projected, coaches, config, derived_hours, month, student_map))
             own_ids = [] if fixed_quota else [sid for sid in recurring_ids if sid in student_map and student_map[sid].own_monthly_classes]
             if fixed_quota:
-                topups[month] = _fit_recurring_to_quota(projected, recurring_ids, student_map, trim=not keep_timetable)
+                # A fixed number is a promise in both directions (owner 2026-12-21 and 2026-12-29): a locked timetable keeps its days,
+                # times and coaches, but a month with a fifth Tuesday gives no class above the number
+                topups[month] = _fit_recurring_to_quota(projected, recurring_ids, student_map)
             elif clevermate and config.move_classes_of_closed_days:
                 closed = [d for d in m_dates if weekly_day_off(d.strftime("%A"), config)]
                 moved = {sid: len(recurring_dates(patterns[sid].keys(), closed)) for sid in recurring_ids if closed and sid in student_map}
                 topups[month] = {sid: n for sid, n in moved.items() if n and sid not in own_ids}
             if own_ids:                                     # the academy counts by weekdays, these students have their own number
-                topups[month] = {**(topups.get(month) or {}), **_fit_recurring_to_quota(projected, own_ids, student_map, trim=not keep_timetable)}
+                topups[month] = {**(topups.get(month) or {}), **_fit_recurring_to_quota(projected, own_ids, student_map)}
             existing.extend(projected)
     _flag_recurring_coaches(existing, coaches)
     any_protected = any(p for _, _, p in segments)

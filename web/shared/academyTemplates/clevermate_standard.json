@@ -66,6 +66,7 @@
   "scheduling": {
     "monthly_quota": 12,
     "quota_mode": "fixed",
+    "quota_scope": "academy",
     "level_mixing": "straight",
     "pattern_source": "latest_published",
     "tournaments_count_in_quota": true,

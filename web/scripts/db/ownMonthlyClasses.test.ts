@@ -34,6 +34,8 @@ after(async () => t.close());
 test('own number, then the batch type, then the academy; empty goes back to Settings', async () => {
   assert.deepEqual(await engine(), { count: 12, own: undefined }, 'no own number: the academy’s, and nothing new in the text');
   await t.service(`update public.academy_batch_types set monthly_quota = 8 where code = 'G'`);
+  assert.equal((await engine()).count, 12, 'one number for the whole academy: a type’s own is kept, not used');
+  await t.service(`update public.academy_settings set quota_scope = 'batch_type' where id = 1`);
   assert.equal((await engine()).count, 8);
   const version = () => one(`select version::text from scheduler.data_version where id = 1`);
   const v0 = await version();
@@ -45,6 +47,7 @@ test('own number, then the batch type, then the academy; empty goes back to Sett
   await save(id, { monthly_classes: null });
   assert.deepEqual(await engine(), { count: 8, own: undefined });
   await t.service(`update public.academy_batch_types set monthly_quota = null where code = 'G'`);
+  await t.service(`update public.academy_settings set quota_scope = 'academy' where id = 1`);
   assert.equal((await engine()).count, 12);
 });
 
@@ -96,13 +99,13 @@ test('a new start date also counts at once over a number typed in Attendance; a 
   await save(id, { monthly_classes: null });
 });
 
-test('a month without a saved number shows the own number at once; without an own number, and in a past month, it stays empty', async () => {
+test('a month without a saved number shows the own number at once, else the Settings number; a past month stays empty', async () => {
   await save(id, { monthly_classes: 7 });
   assert.deepEqual([await shown('2030-05'), await shown('2030-01')], [[7, 'own'], [null, null]]);
   const month = await one(`select public.student_month_json($1, '2030-05')`, [id]);
   assert.equal(month.counts.promised, 7, 'the student’s profile says the same');
   await save(id, { monthly_classes: null });
-  assert.deepEqual(await shown('2030-05'), [null, null]);
+  assert.deepEqual(await shown('2030-05'), [12, 'default']);
 });
 
 test('the share is the engine’s: full weeks for who starts during the month, break days taken out', async () => {

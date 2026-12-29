@@ -24,6 +24,7 @@ const NEW_KEYS = [
   'tournaments.enabled', 'tournaments.sunday_enabled', 'tournaments.per_student_per_month', 'tournaments.grand.date_rule',
   'scheduling.max_classes_per_student_per_day', 'scheduling.regular_classes_on_sunday',
   'scheduling.move_classes_of_closed_days',
+  'scheduling.quota_scope',              // one monthly number, or one per batch type (20261231256000)
   'coach_breaks',                        // recorded breaks stop new classes (20261231243000)
 ];
 
@@ -278,6 +279,7 @@ test('an academy with its own settings keeps every one of them; only the Friday 
     await own.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, MIGRATION), 'utf8'));
     const older: any = without(structuredClone(done), 'windows', 'engine_rules');     // (this file's reader is from before step 4)
     delete older.scheduling.move_classes_of_closed_days;
+    delete older.scheduling.quota_scope;                                              // (monthly quota per type, 20261231256000)
     for (const b of older.batch_types) delete b.cover_max_classes;                     // (same coach per type, 20261231239000)
     assert.deepEqual(await cfg(own), older);
     assert.equal((await own.service(`select count(*)::int n from public.academy_config_versions where version > $1`, [done.version]))[0].n, 0);

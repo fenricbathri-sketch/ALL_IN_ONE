@@ -287,7 +287,7 @@ def collect_schedule_findings(
         if built_tournament:
             t_rules = config.tournament_rules
             allowed_types = {normalize_batch_type(b) for b in (t_rules.eligible_batch_types or [])}
-            if allowed_types and not member_types <= allowed_types and not _made_by_admin(cls):
+            if not member_types <= allowed_types and not _made_by_admin(cls):
                 add("batch_type", identity,
                     f"Batch Type Violation: tournament on {label} has {', '.join(batch_type_label(t, config) for t in sorted(member_types - allowed_types))} "
                     f"students, who don't play tournaments.", [idx], size)
