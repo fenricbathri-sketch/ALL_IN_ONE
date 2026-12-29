@@ -185,14 +185,26 @@ async function cleanup() {
   const { data: rows } = await service.from('profiles').select('id, role').in('id', [...ids]);
   const ordered = (rows || []).sort((a, b) => (a.role === 'super_admin' ? 1 : 0) - (b.role === 'super_admin' ? 1 : 0));
   await restoreCurriculum([...ids]).catch((e) => console.log(`  ! curriculum restore error: ${e.message}`));
+  let kept = 0;
   for (const r of ordered) {
     await service.from('audit_logs').update({ actor_user_id: null }).eq('actor_user_id', r.id);
     const { error } = await service.auth.admin.deleteUser(r.id);
-    if (error) console.log(`  ! could not delete ${r.id}: ${error.message}`);
+    if (error) {
+      kept++;
+      console.log(`  ! could not delete ${r.id}: ${error.message}`);
+    }
   }
-  console.log(`  removed ${ordered.length} test accounts (and their classes/syllabuses via cascade)`);
-  const { data: stuRows } = await service.from('students').delete().like('full_name', `${PREFIX}%`).select('id');
-  console.log(`  removed ${stuRows?.length || 0} test students`);
+  console.log(`  removed ${ordered.length - kept} of ${ordered.length} test accounts (and their classes/syllabuses via cascade)`);
+  // One by one: a test student with attendance records cannot be deleted, and in one statement it would keep all the others too.
+  const { data: stuRows, error: stuErr } = await service.from('students').select('id, student_code').like('full_name', `${PREFIX}%`);
+  if (stuErr) console.log(`  ! could not list the test students: ${stuErr.message}`);
+  let gone = 0;
+  for (const s of stuRows || []) {
+    const { error } = await service.from('students').delete().eq('id', s.id);
+    if (error) console.log(`  ! could not delete student ${s.student_code ?? s.id}: ${error.message}`);
+    else gone++;
+  }
+  console.log(`  removed ${gone} of ${stuRows?.length || 0} test students`);
 }
 
 async function main() {

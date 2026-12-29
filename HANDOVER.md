@@ -146,6 +146,9 @@ Mark each task `[x]` with the date and one line of result.
   Finish class with one absent, Edit opens as submitted and keeps a change, Withdraw. Undone at once: Admin + Coach again, inactive (its open window is locked out), class row removed, both students deleted again (52 current, 2 deleted).
 - [ ] **I4 (being prepared 2026-12-29; the offline test of the guard is new: `scripts/db/lastSuperAdmin.test.ts`, 3 of 3 pass). The live part of `npm run test:security`.** Bathri agreed to all it does on the live database: a temporary Super Admin, `zz_test_` accounts and students deleted for good, their names taken out of the audit rows,
   the curriculum changed and put back, and one try to switch off all Super Admins to prove the database refuses.
+  **I4 RUNNING since 2026-12-29 14:55. If this line is still here: first look for an active `zz_test_super` (and any other new `zz_test_` account) in Coaches → Admins and switch it off, then `zz_test_stu…` students.**
+  Before: 54 student rows (52 current, 2 deleted), 20 accounts, 3 active Super Admins, 11 levels, 70 topics. Copy of the curriculum:
+  `C:\Users\Bathrinath\AppData\Local\Temp\claude\s\616804767510\scratchpad\curriculum-backup.json`. The old test account and two students have attendance records, so the database keeps them.
   1. First make sure that protection is really there: find the last-Super-Admin guard in the migrations and run its offline database test. No guard or no test: do not run the live part, tell Bathri.
   2. Write down before: number of students, accounts, active Super Admins, curriculum topics. The Settings lock must be off.
   3. `npm run dev` (port 3000 must be free), then `npm run test:security`. The PIN checks are skipped without a PIN: that is fine.
