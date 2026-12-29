@@ -157,7 +157,7 @@ export function defaultMonthlyQuota(config: Pick<AcademyConfig, 'batch_types' | 
 /** Switches between one quota for the academy and one per batch type. Types without a number start with the academy's; numbers are never lost. */
 export function setQuotaScope(config: AcademyConfig, scope: 'academy' | 'batch_type'): void {
   config.scheduling.quota_scope = scope;
-  if (scope === 'batch_type') for (const b of config.batch_types) if (b.active !== false) b.monthly_quota ??= config.scheduling.monthly_quota;
+  if (scope === 'batch_type') for (const b of config.batch_types) if (b.active !== false) b.monthly_quota ??= config.scheduling.monthly_quota || null;
 }
 
 /**

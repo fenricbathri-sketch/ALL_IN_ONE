@@ -89,6 +89,15 @@ test('another batch type brings its number at once, unless the student has their
   assert.equal(n, 1);
 });
 
+test('counted by usual weekdays, another batch type leaves the saved months alone', async () => {
+  await t.service(`update public.academy_settings set quota_mode = 'usual_weekdays' where id = 1`);
+  await one(`select public.set_monthly_quota($1, $2, '2030-06', 9)`, [admin, ids.Single]);
+  await saveStudent(ids.Single, { batch_type: 'S' });
+  const [q] = await t.service<any>(`select quota, source from public.monthly_quotas where student_id = $1 and month = '2030-06'`, [ids.Single]);
+  assert.deepEqual([q.quota, q.source], [9, 'manual']);
+  await t.service(`update public.academy_settings set quota_mode = 'fixed' where id = 1`);
+});
+
 test('back to one number: everyone follows the academy again, the types keep theirs', async () => {
   const r = await saveConfig((c) => { c.scheduling.quota_scope = 'academy'; });
   assert.equal(r.ok, true, JSON.stringify(r));

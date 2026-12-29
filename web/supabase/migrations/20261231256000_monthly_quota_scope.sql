@@ -335,9 +335,11 @@ begin
   if new.status <> 'current' or new.deleted_at is not null then
     return null;
   end if;
-  -- another batch type with the same number: a number typed in Attendance stays
+  -- another batch type with the same number: a number typed in Attendance stays. Counted by usual weekdays, the type's number does
+  -- not say how many classes a month has, so nothing is written either
   if old.monthly_classes is not distinct from new.monthly_classes and old.start_date is not distinct from new.start_date
-     and app_private.monthly_count(old.monthly_classes, old.batch_type) is not distinct from v_count then
+     and (app_private.monthly_count(old.monthly_classes, old.batch_type) is not distinct from v_count
+          or (select quota_mode from public.academy_settings where id = 1) <> 'fixed') then
     return null;
   end if;
   for v_q in select * from public.monthly_quotas where student_id = new.id

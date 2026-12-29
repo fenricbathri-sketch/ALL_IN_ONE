@@ -62,7 +62,7 @@ export const QuotaCard: React.FC<SetupCard> = ({ draft, up, err }) => {
         )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {!perType && <Field label="Classes per student per month" htmlFor="ac-quota" hint="Approving beyond it is allowed and flagged “over quota”." error={err('scheduling.monthly_quota')}>
+        {(!perType || err('scheduling.monthly_quota')) && <Field label="Classes per student per month" htmlFor="ac-quota" hint="Approving beyond it is allowed and flagged “over quota”." error={err('scheduling.monthly_quota')}>
           <Input id="ac-quota" type="number" min={1} max={31} value={s.monthly_quota} onChange={(e) => set({ monthly_quota: num(e.target.value) })} />
         </Field>}
         <Field label="Monthly count" htmlFor="ac-qmode" error={err('scheduling.quota_mode')}>

@@ -87,7 +87,7 @@ Student IDs changes it (`GET / PUT /api/academy-config/id-start`, Settings PIN, 
 | `min_size`, `max_size` | Students per class | 1–1 / 4–4 / 7–8 |
 | `one_on_one` | The coach has only this student | yes / no / no |
 | `under_size_policy` | Fewer than `min_size`: `flag` (allowed, shown in the Action Center), `block` (the engine starts none that small; staff still can, and a class that exists is never closed), `allow` (not shown) | `flag` |
-| `monthly_quota` | Classes a month for this type; empty = the academy's | empty |
+| `monthly_quota` | Monthly quota of this type (1–31). Used only while `scheduling.quota_scope` is `batch_type`; then every type in use needs one | empty |
 | `class_minutes` | Length for this type; empty = the window's or the academy's. **Not built yet, refused (§2.9)** | empty |
 | `level_mixing` | `same_level`, `neighbour_levels`, `any`; empty = the academy's | empty |
 | `can_run_parallel` | May run beside another class of the same coach | no |
@@ -186,6 +186,7 @@ Sunday make-up with the Sunday override.
 | Key | Meaning | Standard |
 |---|---|---|
 | `monthly_quota`, `quota_mode` | Classes a month; fixed or following the usual weekdays | 12, `fixed` |
+| `quota_scope` | `academy` = one monthly quota for everyone; `batch_type` = each batch type's own (Settings → Monthly classes, owner 2026-12-29). A student's own number (`students.monthly_classes`) always wins. The rule is `app_private.monthly_count`; the browser's copy is `defaultMonthlyQuota` | `academy` |
 | `level_mixing` | `straight` (own level only) or `mixed` (one level apart when nothing else fits) | `straight` |
 | `tournaments_count_in_quota` | A tournament uses one class of the quota | yes |
 | `max_classes_per_student_per_day` | 1. More is **not built yet, refused (§2.9)** | 1 |

@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 7 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 8 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 ---
@@ -53,8 +53,8 @@ prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: only this file, the new test `11d374f` and the live
-security test `3c06bfd`, `358a1e6`. Nothing in them changes the app, so they can wait for the next release.
+State on 2026-12-29: last code commit `dd76f2d`, live. `main` on both GitHub copies: `2e353dd`. Local `main` is newer, not pushed: this file, the tests `11d374f`,
+`3c06bfd`, `358a1e6`, and **task J** (section 4), which changes the app, the engine and the database and is not finished testing.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -122,17 +122,47 @@ command ends with an error; that is not a fault of the app.
 
 ### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student
 
-"Batch" in Bathri's text = **batch type** (Individual, Squad, Group, own ones). The three numbers and the list of types that play
-tournaments existed already; missing were the switch, the filled-in field and an engine that keeps to the number. Tick as built:
+**Start here, at J5.** The code is written and committed on local `main`, NOT pushed; the live site and the live database are unchanged. Do not build it again.
 
-- [ ] J1 Migration `20261231256000`: `academy_settings.quota_scope` (`academy` | `batch_type`), a type's number counts only with `batch_type`;
-      view `scheduler.students`, `scheduler_required_classes`, trigger on students (also a changed batch type), `attendance_quota_rows`,
-      `student_month_json`, `cfg_*_scheduling`, `cfg_check_batch_types`, `scripts/integrity/checks.ts`
-- [ ] J2 Engine: a type's number only with that scope; Mixed never goes over a fixed count; tournaments never over the count; 3-month test
-- [ ] J3 Settings: switch in Monthly classes, number and tournament switch on each batch type, number shown beside the size (also Batches page)
-- [ ] J4 Student form: "Monthly quota" filled from the batch type, own number kept, "Use the default"; empty is saved while it follows the batch
-- [ ] J5 Tests, docs (DECISIONS, feature 14, MAP), browser check on the stand-in
-- [ ] J6 Release only after Bathri says yes: scheduler, dry run + migration, web (section 5)
+**What Bathri asked for** ("batch" is read as **batch type**: Individual, Squad, Group and own ones)
+1. Settings: a switch. ON = one monthly quota for the whole academy. OFF = every batch type has its own monthly quota.
+2. Every batch type, also new ones: a monthly quota (any valid number, here 1 to 31, nothing fixed in the code), shown beside its size, and Tournament eligible ON / OFF.
+3. Student form, new and edit: the field Monthly quota fills itself when the batch type is chosen; an Admin can type another number for one student.
+   The schedule gives exactly that number, extra classes go into free valid times, and both repeat month after month.
+4. One order everywhere (engine, timetables, attendance, percentages, Action Center): student's own number, then batch type, then academy.
+5. Nothing that works today may break.
+
+- [x] **J1 Database.** 2026-12-29. Migration `web/supabase/migrations/20261231256000_monthly_quota_scope.sql`, not applied live: column `academy_settings.quota_scope`
+  (`academy` | `batch_type`), the one rule `app_private.monthly_count`, used by the engine's view, publishing, Attendance and the student's month. Nobody's number changes by it.
+- [x] **J2 Engine.** 2026-12-29. A type's number counts only with that scope (a database without the column: as before). With a fixed number, Mixed no longer
+  gives more than the number in a five-week month (before: 13 to 19 for 12) and tournaments stop at it too. This changes the rule of 2026-12-17; written in `docs/DECISIONS.md`. **Tell Bathri.**
+- [x] **J3 Settings.** 2026-12-29. Switch and numbers in Settings → Academy configuration → Monthly classes; quota and Tournament eligible on each batch type; quota also on the
+  Batches page and in the setup wizard. The tournament switch edits the same list as Tournaments → Batch types that play.
+- [x] **J4 Student form.** 2026-12-29. Fills itself, keeps a typed number when the type changes, "Use 8, the number of Group" goes back. Only a typed number is saved.
+- [ ] **J5 Finish the tests.** What is left, in this order:
+  1. `web/scripts/db/engineRules.test.ts`, the test "values saved before this step are taken over, once…" fails: its comparison has no `quota_scope: 'academy'`.
+     Most likely it runs an older migration file again, like `dynamicConfig.test.ts` did: take the key out of the expected value there in the same way
+     (look at `delete older.scheduling.quota_scope` in that file). Check first that this is really the cause; do not change the app for it.
+  2. The whole database suite again, **alone**, in three parts one after the other: `npx tsx --test --test-concurrency=2 --test-shard=1/3 scripts/db/*.test.ts`, then 2/3, 3/3. It was
+     stopped. About 15 files "failed" because Node ran out of memory with the scheduler tests beside it ("Zone Allocation failed"), that is no fault of the app. Never run it beside pytest.
+  3. The scheduler suite was stopped at about half, and golden snapshot and KPI gate had not finished: run `tests/test_golden_snapshot.py` and `tests/test_kpi_gate.py` first (golden must be identical;
+     never record it again without Bathri), then the other files of `scheduler/tests` in three groups side by side. Failures seen until then: `test_action_center.py::test_plans_are_fast_enough`
+     (too slow only because of the load, passes alone) and two in `test_dynamic_config.py` (fixed, the file passes: 21 passed, 1 skipped).
+  4. `npm run lint`, `npx tsx scripts/security-offline.ts`, `npx tsx --test server/lib/*.test.ts` and `npm run build` once more: small changes were made after they last ran.
+  5. Not looked at in a browser yet: the Batches page (needs the engine), the setup wizard, the Batch types card at phone width, and the academy field that stays visible when its number is wrong
+     (Monthly classes, clear the number, then switch OFF). Use the stand-in (section 5).
+- [ ] **J6 Small decision, no hurry.** The engine's `reschedule_student_ids` option ignores the fixed number (`scheduler/app/engine/scheduler.py`, `kind == "reschedule"`). It was so before, and no page
+  of the app sends it. Fix it only if it is simple and golden stays identical; otherwise leave it and note it in `docs/DECISIONS.md`.
+- [ ] **J7 Release. Ask Bathri for a yes first**, unless the prompt of the new session already says it. Order: `git fetch` checks of section 5 point 2 → `npm run db:migrate:dry` and read the report
+  (expected: one new column, no student or batch type row changed) → `npm run db:migrate` → push `main` to both copies → `npm run engine:live`. The migration may go before the code: the old
+  engine and the old pages work with it. Web and engine are in one commit, so the "push only the scheduler commit" step of section 5 is not needed here.
+- [ ] **J8 Live test after the release** with `zz_test_` records, then remove them: switch OFF, three different numbers, one student with an own number, tournaments off for one type, a
+  Build of a draft month (nobody above their number), Attendance shows the same numbers; then put the settings back exactly as they were. Do not publish January.
+- [ ] **J9** Add this work to section 3, section 6 (Multi-Branch text) and `docs/PROGRESS.md`.
+
+**Tested so far (2026-12-29):** 8 new database tests (`monthlyQuotaScope.test.ts`) and 11 new engine tests (`test_monthly_quota_scope.py`: both engines, Build and Mixed, four months in a row, exact numbers and
+repeating times); 439 unit tests and 77 security checks passed. In a real browser with made-up data: a missing number is refused, a new type is saved with its number, the form fills 4 / 16 / 8 / 10, a typed number
+stays when the type changes, Attendance shows the same numbers. A second reviewer read the change: one real bug (usual weekdays with a changed batch type) fixed and tested.
 
 Mark each task `[x]` with the date and one line of result.
 
@@ -166,7 +196,7 @@ Mark each task `[x]` with the date and one line of result.
   Afterwards: 3 active Super Admins, 20 accounts, 11 levels, 70 topics and all settings exactly as before; the student CMI1010 is gone for good with its two cancelled absence cases. The audit log and the engine's events have more rows
   ("coach added" for test coaches that no longer exist; harmless, they may show under Schedule → Changes).
 
-**No task is open.** The next session does what "When nothing is open" says.
+**Task J above is open.** Everything below it is done.
 
 **Not for Claude:** I2, publish January. Bathri said on 2026-12-29 to leave it. Do not press it; only remind (list below). Looked at that day: there is no unpublish, a published month is never built again, and January
 is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5 old changes to decide. Building it again before publishing is the advice.
@@ -208,7 +238,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231256000`. If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231257000` (`20261231256000` is written, not applied live: task J). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -298,3 +328,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); both released and checked on the live site; nothing open |
 | 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; Bathri said yes to I5, I3 and I4 (next session), and to leave I2 |
 | 7 | 2026-12-29 | I5 (e-mail code), I3 (Super Admin + Coach) and I4 (live security test) passed and undone. The security test was outdated: repaired (`3c06bfd`, `358a1e6`). Found: the deletion PIN is too easy. Nothing open |
+| 8 | 2026-12-29 | Monthly quota per batch type, tournament switch per type and own number per student built and mostly tested (task J, J1 to J4); stopped by Bathri in J5; not released |
