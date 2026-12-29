@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 4 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 5 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 It is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 ---
@@ -50,8 +50,7 @@ prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-29: `main` = `398bce0` on both GitHub copies and on the live site. Local `main` is ahead with `e062ddb` (row 11) and documents:
-**not pushed, not live** (task G).
+State on 2026-12-29: local `main` has the code up to `dd76f2d` (rows 11 to 13) and documents. **Not pushed, not live** until task G, step 2 is ticked.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -66,10 +65,19 @@ State on 2026-12-29: `main` = `398bce0` on both GitHub copies and on the live si
 | 9 | Finish class on a scheduled class tested on the live site as Admin + Coach (task E) | | done |
 | 10 | Bug found by it and fixed: **Edit** of a waiting class opened blank (absent student ticked again, homework, note and syllabus empty), and Submit saved that over the real one. It now opens with what was submitted; when that cannot be loaded, Submit is blocked. No migration | `c90869a`, `e205315` | live |
 | 11 | Workspace follows the account type (Bathri, 2026-12-29). It already did since row 6; two gaps closed: a coaching switch the database did not save was reported as done, and a plain Admin saw "My requests waiting" on Today with a link they may not open. No migration | `e062ddb` | **not pushed, not live** |
+| 12 | Nothing behind a card may be seen (task H): one shared layer `web/src/components/ui/Overlay.tsx` for every box, full colour, page behind locked; the browser's yes/no boxes became the app's; Back on a phone returns to the old place; the offline message shows above a box. No migration | `251c926`, `dd76f2d` | **not pushed, not live** |
+| 13 | Change role says what happens to classes when coaching stops (task G, step 1) | `bb11a17` | **not pushed, not live** |
 
-**Tests of the last version (2026-12-29):** type check, build, 77 security checks, 434 unit tests, 526 database tests: all pass on `e062ddb`. In an earlier
-run one database test file (`timeprefs`) crashed inside Node itself while the parts ran side by side; alone it passed 5 of 5. The scheduler tests were not run, because no
-scheduler file changed.
+**Tests of the last version (`dd76f2d`, 2026-12-29):** type check, build, 77 security checks, 438 unit tests, contrast check: all pass. The database tests (526) last ran
+on `e062ddb`; no database file changed since. The scheduler tests were not run, because no scheduler file changed.
+
+**Tested on 2026-12-29, the boxes (task H), in a real browser with made-up data (section 5, "Testing without live data"):**
+- 18 boxes at 1440 wide in light, 12 at 390 in dark, 5 at 768, and one box in each of the other five looks: full colour, whole window covered, the page not reachable and not moving
+  (wheel, keys, finger), same place after closing. Before the change the page behind moved by up to 1127 pixels.
+- Two boxes: Escape closes only the top one, typed text stays. Saving, toasts above a box, printing the Dispatch text, the phone menu with Back: all work.
+- The "Forgot" card is most likely "Settings PIN needed" (Coaches → Create / Edit account while Settings is locked): the only box of the app with "Forgot PIN?" in it. The PIN screen
+  of a locked page is a page, not a box: menu and header stay, no data of the page shows. A browser's own password box cannot be changed by the app.
+- **Not tested:** a real iPhone or Android phone (Safari on iPhone has known faults with locking a page; there is a second guard for it in the code).
 
 **Tested on the live site on 2026-12-28, with `zz_test_` records:**
 - **My coaching** as a real Admin + Coach: first sign-in and new password, the menu, all five pages (also at phone width), Log a class,
@@ -117,44 +125,12 @@ Mark each task `[x]` with the date and one line of result.
   + Coach passed in the in-memory database only (section 3). All undone.
 - [x] **F. Release the Edit fix.** 2026-12-29: pushed to both, live; the live page files are identical to the tested build, `/api/health` 200.
 
-- [ ] **H. Nothing behind a card may be seen (do this one first; task G, step 2 then releases both together).**
-  **What Bathri saw (2026-12-29):** they used "Forgot" (mail / PIN); a card came up in the middle of the screen, and the page behind was visible through and around it, also
-  while moving the card or page from top to bottom. **What Bathri wants:** whatever opens above the screen (a card, a PIN or passcode box, a mail box, a form, a confirmation, a side panel,
-  the search, the phone menu), nothing of the page behind can be seen: not through it, not around it, not while scrolling. It must be so everywhere, and break nothing.
-  **Read in the code, not tried yet:**
-  - The layer behind a card is see-through: `--cm-overlay` in `web/src/styles/tokens.css` (light, line 150: 45% dark; dark mode, line 318: 60% dark), used as `bg-overlay`. The cards
-    themselves are `bg-surface`; check in every look that this is a full colour.
-  - Nothing stops the page behind from scrolling while a card is open (no scroll lock anywhere in `web/src`).
-  - The boxes: `Modal` and `Drawer` in `web/src/components/ui/Modal.tsx` (most of the app); with their own layer: `components/admin/AccountModals.tsx`, `components/BatchModal.tsx`,
-    `components/HistorySearchModal.tsx`, `features/search/GlobalSearch.tsx`, `features/schedule/DispatchDialog.tsx`, the phone menu in `app/AppShell.tsx`. Small pop-ups that belong to a button
-    (`ClassMarkers.tsx`, menus, tooltips, toasts) stay small, but must have a full colour. `TopicPicker.tsx` line 295 uses `bg-overlay` only as a hover colour: give it another token.
-  - "Forgot" places: `components/ui/LockedScreen.tsx` ("Forgot PIN?"), `features/settings/OwnerPinForgot.tsx`, `pages/PinResetPage.tsx`, the sign-in page.
-  - `Modal` and `Drawer` are drawn inside the page, not in `document.body`: inside a parent with `transform`, `filter` or `backdrop-filter` a `fixed` box covers only that parent. Check it.
-  **Steps, in this order:**
-  1. **See it first.** Find the exact "Forgot" card of Bathri and take a picture before any change. If it turns out to be the browser's own box (password manager), say so: the app cannot
-     change that one. Search all of `web/src` for other boxes (`fixed inset-0`, `role="dialog"`, `aria-modal`, `createPortal`, `window.confirm`, `window.prompt`) and make the full list.
-  2. **Fix it in one place, not page by page:** one shared backdrop that every box above uses, with a full, not see-through colour from a new token (light, dark and every look). No blur or
-     lighter shade instead: Bathri wants nothing visible. Draw the boxes in `document.body` if step 1 shows they can be cut off by a parent.
-  3. **Lock the page behind** while any box is open: it does not scroll by wheel, touch or keyboard, and it returns to the same place after closing. With two boxes open (a student panel over a
-     form) the lock stays until the last one closes, and only the top one is seen. No jump of the page when the scroll bar goes. Long cards still scroll inside.
-  4. **Keep what works:** Escape closes only the top box, a click outside closes where it did before, the focus goes in and comes back, typed text is not lost, z-order, toasts stay readable
-     above the box, printing. Phone: the card with the keyboard open, the safe area.
-  5. **Test and verify with the Playwright MCP** (real browser, before and after pictures). Sizes 1440×900, 768×1024 and 390×844; light, dark and the other looks. At least: the "Forgot" card,
-     a page's PIN box, Settings PIN, add / edit student, student panel over a form, Finish class, Change role, a delete confirmation, New class, Dispatch, search (Ctrl K), the phone menu.
-     For each: a picture; the backdrop's computed colour has alpha 1 and opacity 1; it covers the whole window; `document.elementFromPoint` at the four corners and the edges gives the
-     box or its backdrop, never the page; after wheel and touch scrolling the page behind has not moved; after closing it is at the same place and scrolls again; no new console errors.
-     Never send a real mail or save a changed PIN in this test: open the card, look, close it. Changing or printing a PIN is not allowed (section 2). If the Playwright browser says "already in
-     use", do not stop a browser you did not start: use its isolated tab, else the chrome-devtools MCP, and say so. Off the live data: the stand-in backend; the local app uses the live database.
-  6. Add a permanent test that fails when a box brings its own see-through layer or does not use the shared backdrop. Run lint, `npm run check:contrast`, security, unit tests and build
-     (database tests are not needed if no database file changed). Note it in `docs/DECISIONS.md` and `docs/PROGRESS.md`, commit by name, tick H. Then go on with task G.
-  7. After the release in task G: look at the "Forgot" card, one form and the phone menu once more on the live site.
+- [ ] **H. Nothing behind a card may be seen.** 2026-12-29: built, tested and committed (section 3, row 12). **Only step 7 is open:** after the release in task G, look at one form
+  and the phone menu once more on the live site. The "Forgot" card opens there only while the Settings lock is on: do not switch a lock on for it.
 
 - [ ] **G. Workspace by account type: finish and release.** Bathri's rule: Coach, Admin + Coach and Super Admin + Coach have the workspace; a plain Admin or Super Admin does
   not. Promoting gives it, downgrading takes it away. The name, past classes and past attendance stay; only the present and coming things change.
-  **Built, tested and committed as `e062ddb`; stopped here because Bathri asked to stop.** What is left, in this order:
-  1. Small text, `web/src/components/admin/AccountModals.tsx`, the yellow box of Change role: it says "Their classes, students and password are not changed" also for a
-     downgrade. When coaching stops, say instead that past classes and attendance stay and that coming classes will need a new coach (Action Center). Run lint, unit tests and build
-     (no database file is touched, so the database tests of `e062ddb` still count), commit.
+  1. [x] 2026-12-29: the yellow box of Change role says what happens when coaching stops (`bb11a17`).
   2. Release: section 5, step 3 (check both remotes are behind, push both). No migration. If the push is refused, end the turn with that call so Bathri can allow it.
   3. Live check: section 5, step 4. Then once on the live site with `zz_test_h8kf8`: Coaches → All coaches → Edit account → Active, Reset password, sign in in a separate
      browser window, see My coaching; Change role to Admin → it goes; back to Admin + Coach (Admins tab) → it returns. Only these two types.
@@ -219,20 +195,23 @@ environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCH
 
 ## 6. Text for the Multi-Branch project
 
-**Not up to date until tasks H and G are done:** the workspace commit and the card commit are missing in it.
+The commits after `e205315` are pushed only when task G, step 2 is ticked. Give the text to Bathri after that.
 
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
-Sync from Clevermate. Its main is now e205315 (repository fenricbathri-sketch/ALL_IN_ONE).
+Sync from Clevermate. Its main is now dd76f2d (repository fenricbathri-sketch/ALL_IN_ONE).
 Read docs/branch/README.md, "The family app", first. Keep this order:
 1. Sync normally up to 222bb12 (four older commits are still waiting) and run the tests.
 2. Run: git merge -s ours e2ceda6
    Use exactly e2ceda6, never main. This marks Clevermate's 6 family commits as already
    here, because this project has its own copy of the family app.
-3. Sync the rest as usual, up to e205315: 4 docs commits, 1 sign-in fix (4422cc9),
+3. Sync the rest as usual, up to dd76f2d: 4 docs commits, 1 sign-in fix (4422cc9),
    "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), three corrected
-   texts (80bb939), and the fix of Edit on a waiting class (c90869a, its test e205315). Its migration 20261231255000 re-creates the whole function account_delete
+   texts (80bb939), the fix of Edit on a waiting class (c90869a, its test e205315), the workspace by
+   account type (e062ddb), one shared full-colour layer behind every box (251c926, dd76f2d) and a text in Change role
+   (bb11a17). If this project has boxes of its own, move them onto components/ui/Overlay.tsx; the test
+   server/lib/overlays.test.ts names them. The migration 20261231255000 re-creates the whole function account_delete
    to change one message: if this project has its own version, keep it and change only the message. Keep this project's
    branch rules: a person sees only their own classes and students, in their own branches.
 4. Keep this project's own FAMILY_TOKEN_PEPPER, and never allow CLEV as an academy code.
@@ -267,3 +246,4 @@ account is refused by design, because official records stay; only a Force delete
 | 2 | 2026-12-28 | My coaching and the family app tested on the live site, three wrong texts fixed and live (`80bb939`) |
 | 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
 | 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G); new wish written down: nothing behind a card may be seen (task H, not started) |
+| 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); next: release, task G step 2 |
