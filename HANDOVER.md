@@ -120,6 +120,20 @@ command ends with an error; that is not a fault of the app.
 
 ## 4. What to do next, in this order
 
+### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student
+
+"Batch" in Bathri's text = **batch type** (Individual, Squad, Group, own ones). The three numbers and the list of types that play
+tournaments existed already; missing were the switch, the filled-in field and an engine that keeps to the number. Tick as built:
+
+- [ ] J1 Migration `20261231256000`: `academy_settings.quota_scope` (`academy` | `batch_type`), a type's number counts only with `batch_type`;
+      view `scheduler.students`, `scheduler_required_classes`, trigger on students (also a changed batch type), `attendance_quota_rows`,
+      `student_month_json`, `cfg_*_scheduling`, `cfg_check_batch_types`, `scripts/integrity/checks.ts`
+- [ ] J2 Engine: a type's number only with that scope; Mixed never goes over a fixed count; tournaments never over the count; 3-month test
+- [ ] J3 Settings: switch in Monthly classes, number and tournament switch on each batch type, number shown beside the size (also Batches page)
+- [ ] J4 Student form: "Monthly quota" filled from the batch type, own number kept, "Use the default"; empty is saved while it follows the batch
+- [ ] J5 Tests, docs (DECISIONS, feature 14, MAP), browser check on the stand-in
+- [ ] J6 Release only after Bathri says yes: scheduler, dry run + migration, web (section 5)
+
 Mark each task `[x]` with the date and one line of result.
 
 - [x] **A. Test My coaching on the live site.** 2026-12-28: everything works (section 3).
