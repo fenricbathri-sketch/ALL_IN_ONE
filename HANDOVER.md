@@ -346,6 +346,8 @@ new achievement.
 - The owner's own account cannot go through Change role. From the code (not tried): the owner can add coaching to it with Add Coach role in Coaches → Admins.
 - Before `npm run dev`: port 3000 must be free. Stopping the task leaves the Node server running; stop that process too.
 - In Finish class, a student's name opens the profile; the tick box marks absent.
+- When Python or Node stops without a reason ("Segmentation fault", "paging file is too small", "Zone Allocation failed"), the computer is out of memory: every open Claude chat keeps its helper programs running (2026-12-29: 15 old chats, about 10 GB).
+  Do not close them yourself: ask Bathri to close old chats, and run big tests one after the other.
 
 **Testing without live data:** `createTestDb()` in `web/scripts/db/harness.ts` makes an in-memory database with all migrations. A small local HTTP server
 (not in the repository: write it in a temporary folder) that answers Supabase's `/auth/v1/user`, `/rest/v1/rpc/*` and `/rest/v1/<table>` from it lets the real `server.ts` run against it. Set in the
