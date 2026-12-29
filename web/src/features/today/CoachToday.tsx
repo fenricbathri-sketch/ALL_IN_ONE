@@ -208,6 +208,7 @@ export const CoachToday: React.FC<{ headerRight?: React.ReactNode }> = ({ header
       {open && (
         <FinishClassForm
           session={open.session}
+          editing={open.session ? reqBySession.get(open.session.session_key) || null : null}
           onClose={() => setOpen(null)}
           onDone={(msg) => {
             setOpen(null);

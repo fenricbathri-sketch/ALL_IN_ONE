@@ -9,6 +9,8 @@ import { ClassTopic, Curriculum, fetchCurriculum, topicPayload } from '../../lib
 import { getSupabase } from '../../lib/supabase';
 import { attendanceApi, NotMarkable } from './api';
 import { useLatest } from '../../lib/useLatest';
+import { editedAttendance, fetchClassLog } from './editRequest';
+import type { AttendanceRequest } from './api';
 import type { ClassSession } from '../sessions/api';
 import { clock } from '../sessions/api';
 import { todayISO } from '../schedule/shared';
@@ -26,11 +28,13 @@ interface StudentLite {
  * ONE form replaces two (NAVIGATION.md → Finish class): the coach's class log (syllabus covered, homework,
  * notes) and the attendance request are submitted together. Roster comes pre-filled from the schedule,
  * everyone ticked; untick absentees, add a make-up / guest student. Without a session = "Log a class".
+ * `editing` = the class's request that still waits (Edit): the form opens with what was submitted, never blank, because a
+ * submit replaces the whole request and its class log. Until the class log is loaded, nothing can be submitted.
  */
-export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: () => void; onDone: (msg: string) => void }> = ({ session, onClose, onDone }) => {
+export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?: AttendanceRequest | null; onClose: () => void; onDone: (msg: string) => void }> = ({ session, editing = null, onClose, onDone }) => {
   const roster: StudentLite[] = useMemo(() => (session?.students || []).map((s) => ({ id: s.id, full_name: s.full_name, level: s.level, compensation: s.compensation || null })), [session]);
-  const [extra, setExtra] = useState<StudentLite[]>([]);
-  const [present, setPresent] = useState<Set<string>>(new Set(roster.map((s) => s.id)));
+  const [extra, setExtra] = useState<StudentLite[]>(() => editedAttendance(roster, editing).extra);
+  const [present, setPresent] = useState<Set<string>>(() => editedAttendance(roster, editing).present);
   const [allStudents, setAllStudents] = useState<StudentLite[]>([]);
   const [addId, setAddId] = useState('');
   const [date, setDate] = useState(session?.class_date || todayISO());
@@ -47,6 +51,23 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
   /** DB-01: students the database says cannot be marked on this class's date (not current, not joined yet, on a break). */
   const [blocked, setBlocked] = useState<Map<string, NotMarkable>>(new Map());
   const latest = useLatest();
+  const logId = editing?.class_log_id || null;
+  const [logState, setLogState] = useState<'loading' | 'failed' | 'ready'>(logId ? 'loading' : 'ready');
+
+  const loadLog = async () => {
+    if (!logId) return;
+    setLogState('loading');
+    try {
+      const log = await fetchClassLog(logId);
+      setClassType(log.class_type);
+      setHomework(log.homework);
+      setNotes(log.notes);
+      setTopics(log.topics);
+      setLogState('ready');
+    } catch {
+      setLogState('failed');
+    }
+  };
 
   const loadCurriculum = () => {
     setCurriculumError('');
@@ -54,6 +75,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
   };
   useEffect(() => {
     loadCurriculum();
+    loadLog();
     // Students list (name + level only; contact / fee data are in separate tables and never readable here).
     getSupabase()!
       .from('students')
@@ -140,13 +162,19 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" icon={<CheckCircle2 className="w-4 h-4" />} loading={busy} onClick={submit}>
+          <Button variant="primary" icon={<CheckCircle2 className="w-4 h-4" />} loading={busy || logState === 'loading'} disabled={logState !== 'ready'} onClick={submit}>
             Submit ({present.size})
           </Button>
         </>
       }
     >
       <div className="space-y-5">
+        {logState === 'failed' && (
+          <Alert tone="danger">
+            Could not load what you submitted for this class, so it cannot be changed yet. Nothing was changed.{' '}
+            <Button size="sm" onClick={loadLog}>Try again</Button>
+          </Alert>
+        )}
         {!session && (
           <div className="grid grid-cols-2 gap-3">
             <Field label="Date" htmlFor="fc-date" required>
