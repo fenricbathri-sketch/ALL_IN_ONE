@@ -3,7 +3,7 @@
 **Cycle 9 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Open: **task K**, start at **K1** (Absolute Weekly Schedule, THINKING ONLY). ON HOLD: **task J** (monthly quota per batch type, built, not released).
+**Where we are now.** Open: **task K** (Absolute Weekly Schedule, THINKING ONLY), at **K0b**: ten doubts were asked in the chat, the answers are not written down yet. ON HOLD: **task J** (monthly quota per batch type, built, not released).
 
 **Warning: while task J is ON HOLD, do not push `main` and do not run `npm run db:migrate` from it. Both would release task J**, because its code and its migration are already on local `main`. If Bathri wants another fix live first, ask them:
 release task J first, or make the fix on a branch from the live commit (`2e353dd`; look with `git fetch` first) and push only that.
@@ -141,7 +141,7 @@ command ends with an error; that is not a fault of the app.
 
 ### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule. THINKING ONLY
 
-**Start here, at K1.** Building it is **ON HOLD** until Bathri says yes in the chat.
+**Start here, at K0b.** Building it is **ON HOLD** until Bathri says yes in the chat. Bathri, 2026-12-29: they are only developing the idea now, it does not go straight into the Clevermate site.
 
 **What Bathri asked:** read their two design texts, compare them with today's scheduler, check the logic and tell them an opinion. In their words: "just think and check. same dont build anything until
 get my permission to build."
@@ -154,6 +154,8 @@ setting or the live site; a push; starting task J. No test run is needed, becaus
 
 - [x] **K0. First reading, first opinion.** 2026-12-29: engine, solver, tournaments, quota and attendance read. Found: three separate causes of the "random" days, which changes the next month remembers and which it forgets, what is missing for
   the "Absolute" switch. First opinion: the idea fits, with corrections. The advisor was asked once (about these findings, not about a final opinion). Stopped here by Bathri.
+- [ ] **K0b. The doubts first** (Bathri, 2026-12-29: "Just ask only your doubts"). They corrected one thing: the week is Sunday to Saturday and it goes by the weekday, not "days 1 to 7" (plan file, section 5, point 1). Ten doubts were asked in the chat; they are
+  in section 7.1 of the plan file. Write every answer there at once and correct the plan with it. If this chat has no answers, ask the ten again: only the questions, short, no explanations around them.
 - [ ] **K1. Check the one claim that can change the opinion.** Does a re-publish (`web/server/core/resync.ts`, `web/server/lib/sessions.ts`) write later changes into the locked month that the next month is read from (`_latest_locked_source`,
   `scheduler/app/engine/reference_scheduler.py:78`)? Follow it from the web call to the table. Then correct sections 3.2 (point 2) and 3.3 of the plan file.
 - [ ] **K2. Read the rest.** The table "Left to read" in section 9 of the plan file: answer every question there, with file and line. Then look up who calls each part of section 6 and correct that table. Do not read again what section 9 lists as
@@ -399,4 +401,4 @@ attendance records belong to them: four, all reversed, they count for nothing. O
 | 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; Bathri said yes to I5, I3 and I4 (next session), and to leave I2 |
 | 7 | 2026-12-29 | I5 (e-mail code), I3 (Super Admin + Coach) and I4 (live security test) passed and undone. The security test was outdated: repaired (`3c06bfd`, `358a1e6`). Found: the deletion PIN is too easy. Nothing open |
 | 8 | 2026-12-29 | Monthly quota per batch type, tournament switch per type and own number per student built and mostly tested (task J, J1 to J4); stopped by Bathri in J5; not released |
-| 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri, next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
+| 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked, next is K0b. The prompt in section 1 is new. No code changed, nothing pushed |

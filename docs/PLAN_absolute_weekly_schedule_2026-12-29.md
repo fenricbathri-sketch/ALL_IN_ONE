@@ -3,6 +3,7 @@
 > **THINKING ONLY. Status 2026-12-29: not finished.** Nothing is built. No code, setting, database or live record was changed, and no test was run.
 > Building is **ON HOLD** until Bathri says yes in the chat. The steps that are left are in `HANDOVER.md`, section 4, **Task K**.
 > The opinion in section 2 is a first one. It becomes final only after those steps.
+> **Bathri, 2026-12-29:** they are only developing the idea for now; it does not go straight into the Clevermate site. No month is published yet. They asked for my doubts first: section 7.
 
 Marks used here:
 - **[code]** read in the code, with the place
@@ -29,7 +30,7 @@ The task is: read the whole scheduler, compare it with the two texts, check the 
 2. **It is less new than it looks.** The engine already works out a weekly routine, but it does not store it: it guesses it again from the last published month. The main change is to store the
    week as a real record and make every month a copy of it.
 3. **The month stays.** Publishing, attendance, quota, holidays and changes work per month and should keep doing so. Only the way a month is filled changes. (Fees: [not checked].)
-4. **"Week 1 to 4" must be defined by date**, otherwise the numbers do not come out (section 5, point 1).
+4. **It goes by the weekday** (Bathri, 2026-12-29): the 1st, 2nd, 3rd and 4th Tuesday of the month, not date numbers (section 5, point 1).
 5. **The price:** with fixed times first, some students will not get a complete week. They show as 49 / 50. Today the engine fills such gaps with odd dates instead. [code + idea, not measured]
 6. **Task J goes first** (monthly quota per batch type, on hold): its quota order and its hard limit are the base of this plan.
 
@@ -113,11 +114,11 @@ The owner's rule behind the mark is Q87 (2026-11-24): "once a student gets the s
 | Point | Verdict | Why |
 |---|---|---|
 | A1 One fixed week, repeated | fits | The engine already works it out; it must be stored |
-| A2 Stop at the quota | fits | Built in Task J, not live. With weeks by date it is only a safety check |
+| A2 Stop at the quota | fits | Built in Task J, not live. Counted by weekday it is only a safety check |
 | A3 Page "Absolute Schedule" | fits, new | No table for a weekly plan in `web/supabase/migrations`. `web/src/features/schedule/WeekView.tsx` and `PersonSchedule.tsx` exist; [not checked] what can be used again |
 | A4 Permanent change, Absolute ON / OFF | fits, half there | Sections 3.3 and 3.4. ON must **replace** a time when the week is already full |
 | A5 Weightage | fits with a correction | Store **which weeks**, not only the weight (section 5, point 2) |
-| B1 7 days × 4 | fits with a correction | Weeks by date. February has 28 days, so no free days for make-ups |
+| B1 7 days × 4 | fits with a correction | Counted by weekday, as Bathri explained. A February of 28 days has no free days for make-ups |
 | B2 Multiple of 4 + rest | right for 1 to 28 | 29 to 31 cannot be done with one class a day in 4 weeks. Students without the Sunday tournament: at most 24. Settings allow 1 to 31 |
 | B3 Four attendance numbers | possible | Changes two things of today: tournaments in Present / Absent, and Q94 |
 | B4 Weekly view, coverage 49 / 50, filters, live totals | fits, new | Monthly total = the sum of the weeks each class runs, not always × 4 |
@@ -126,9 +127,10 @@ The owner's rule behind the mark is Q87 (2026-11-24): "once a student gets the s
 
 ## 5. Corrections the design needs [idea]
 
-1. **Weeks by date.** Week 1 = days 1 to 7, Week 2 = 8 to 14, Week 3 = 15 to 21, Week 4 = 22 to 28. Every month then has exactly 4 of each weekday, and days 29 to 31 are exactly the "fifth" ones: the free days. With calendar weeks it breaks:
-   when a month starts on a Friday, its first week has no Tuesday, so a Tuesday class with 0.25 in "Week 1" would never happen. Bathri must know: a weekly time gives 48 classes a year; about 4 weeks a year have none.
-2. **Store four ticks (weeks 1, 2, 3, 4), not only the weight.** The weight is then just the number of ticks divided by 4. "2 Wednesdays + 2 Thursdays alternating" needs Wednesday in 1 + 3 and Thursday in 2 + 4; a weight of 0.50 alone cannot say that.
+1. **Count by the weekday. Corrected by Bathri on 2026-12-29:** the weekly schedule is Sunday to Saturday and "it's all about day". When the 1st is a Tuesday, the fresh month starts from that Tuesday, and the quota ends inside the month. So a weekly time runs on the
+   1st, 2nd, 3rd and 4th Tuesday of the month (the same for each weekday), and a 5th one stays free. **Do not say or show "Week 1 = days 1 to 7": Bathri rejected that.** For the weights, "week 1 and week 3" must mean the 1st and 3rd of that weekday, not calendar weeks:
+   when the 1st is a Tuesday, the first Sunday is already in the second calendar week, so a Sunday with 0.50 would run once instead of twice (asked, question 1 of section 7). Bathri must know: a weekly time gives 48 classes a year; about 4 weeks a year have none.
+2. **Store four ticks (1st, 2nd, 3rd, 4th of that weekday), not only the weight.** The weight is then just the number of ticks divided by 4. "2 Wednesdays + 2 Thursdays alternating" needs Wednesday in 1 + 3 and Thursday in 2 + 4; a weight of 0.50 alone cannot say that.
 3. **Do not put every 0.50 in weeks 1 and 3.** Those weeks would fill up and weeks 2 and 4 stay empty. The app should offer the emptier weeks.
 4. **Check seats, coach time and coach limits for each of the 4 weeks**, not once for "the week". Then two students with 0.50 (weeks 1 + 3 and 2 + 4) can share one seat or one coach hour.
 5. **Store the weekly class with its students**, not loose rows per student: weekday, start, coach, batch type, weeks; each student in it with their own weeks and dates.
@@ -161,11 +163,32 @@ vacant batches, waiting lists.
 
 ## 7. Questions for Bathri
 
-Ask only the first seven in the chat. The others are defaults: show them as a short list Bathri can accept with one "yes".
+### 7.1 The ten doubts asked in the chat on 2026-12-29
+
+Bathri asked for the doubts only, before anything else. Write each answer here at once. Without an answer in the chat: ask these again, only the questions.
+
+| # | Doubt | Bathri's answer |
+|---|---|---|
+| 1 | 0.50 on Wednesday = the 1st and 3rd Wednesday of the month? If the batch is full on those two, may the app use the 2nd and 4th? | |
+| 2 | The 2nd Tuesday is a holiday and the month has a 5th Tuesday: does the app use the 5th by itself, or does Bathri give a compensation class by hand? | |
+| 3 | A student with quota 12 joins on the 15th and only 6 of their fixed days are left: just those 6 this month? | |
+| 4 | On the 10th Tuesday is changed to Wednesday with Absolute ON: does the rest of this month change too, or only from next month? | |
+| 5 | A day is turned OFF: is the seat kept for that student, or can another student take it? | |
+| 6 | In the weekly calendar: does OFF stop the whole batch, one student only, or both ways? | |
+| 7 | Quota 12, but the student can come only on Tuesday and Sunday (8 classes): do the other 4 stay empty and show in Action Center, or does the app give one-time classes on other days? | |
+| 8 | The same coach every Sunday for the tournament? (The rule of 2026-12-24, "fewest classes", lets the coach change.) | |
+| 9 | Does each new month appear by itself from the weekly schedule, or does Bathri still check and publish it? | |
+| 10 | 4 present, 8 absent, then 10 compensation classes attended: does Overall show 14 / 12, or stop at 12 / 12? | |
+
+Not to ask again: two classes on one day for a student must never happen (Bathri, 2026-12-20, `docs/DECISIONS.md`).
+
+### 7.2 The older list, with a suggested default for each
+
+After the ten answers, correct this table and show what is still open as one short list Bathri can accept with one "yes".
 
 | # | Question | Recommended answer | Note |
 |---|---|---|---|
-| 1 | What is Week 1? | Days 1 to 7, then 8 to 14, 15 to 21, 22 to 28. Days 29 to 31 stay free | everything depends on it |
+| 1 | What is Week 1? | **Answered 2026-12-29:** it goes by the weekday, Sunday to Saturday; the month's quota starts on whatever day the 1st is | section 5, point 1 |
 | 2 | No complete week can be found for a student? | They stay short and are shown (49 / 50) with the best options; an Admin can add single dates | today: odd dates |
 | 3 | A fifth Sunday? | No normal tournament; an extra one by hand is possible and does not count | |
 | 4 | The coach of the Sunday tournament? | Fixed in the week, chosen once by the rule "fewest classes" | changes the decision of 2026-12-24 |
@@ -236,7 +259,7 @@ In the chat, in simple words, short:
 2. Why the days look random today (the causes of section 3.2 that are still true after K1).
 3. What fits, and what must be corrected, with one small example each.
 4. What could be removed later, and what stays.
-5. The seven questions with a recommended answer each, then the defaults as one list.
+5. What Bathri's answers (section 7.1) changed, then the defaults that are still open as one list.
 6. Which of the named skills were used, and which do not exist or were left out, in one or two lines.
 7. "Nothing was built. I wait for your yes."
 
