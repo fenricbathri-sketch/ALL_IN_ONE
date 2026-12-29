@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 5 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 6 · last updated 2026-12-29.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 It is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 ---
@@ -50,7 +50,7 @@ prompt for the next session.
 
 ## 3. What is done
 
-State on 2026-12-29: `main` = `2e353dd` on both GitHub copies and on the live site (last code commit: see row 12). Only a commit of this file is newer, not pushed.
+State on 2026-12-29: `main` = `2e353dd` on both GitHub copies and on the live site (last code commit: see row 12). Only commits of this file are newer, not pushed.
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -68,8 +68,9 @@ State on 2026-12-29: `main` = `2e353dd` on both GitHub copies and on the live si
 | 12 | Nothing behind a card may be seen (task H): one shared layer `web/src/components/ui/Overlay.tsx` for every box, full colour, page behind locked; the browser's yes/no boxes became the app's; Back on a phone returns to the old place; the offline message shows above a box. No migration | `251c926`, `dd76f2d` | live |
 | 13 | Change role says what happens to classes when coaching stops (task G, step 1) | `bb11a17` | live |
 
-**Tests of the last version (`dd76f2d`, 2026-12-29):** type check, build, 77 security checks, 438 unit tests, contrast check: all pass. The database tests (526) last ran
-on `e062ddb`; no database file changed since. The scheduler tests were not run, because no scheduler file changed.
+**Tests of the last version (`dd76f2d`), all run again on 2026-12-29 (cycle 6), all pass:** type check, 77 offline security checks, 438 unit tests, 526 database tests,
+1337 scheduler tests (2 skipped), contrast check. The live page files are identical to the tested build; `/api/health` 200 and the family address answers.
+Not run: the live part of `npm run test:security`. Without a server on port 3000 that command ends with an error; that is not a fault of the app.
 
 **Tested on 2026-12-29, the boxes (task H), in a real browser with made-up data (section 5, "Testing without live data"):**
 - 18 boxes at 1440 wide in light, 12 at 390 in dark, 5 at 768, and one box in each of the other five looks: full colour, whole window covered, the page not reachable and not moving
@@ -130,7 +131,7 @@ Mark each task `[x]` with the date and one line of result.
 - [x] **G. Workspace by account type.** 2026-12-29: text corrected, released to both, live files identical to the tested build, `/api/health` 200. On the live site with `zz_test_h8kf8`:
   Admin + Coach has all five My coaching pages; changed to Admin they went after 29 seconds and the open page closed; changed back they returned after 27 seconds. Undone.
 
-Nothing is open. If Bathri has no new wish, say so and remind them of the list below. New wishes of Bathri go here as the next tasks.
+Nothing is open (checked again in cycle 6). If Bathri has no new wish, say so and remind them of the list below. New wishes of Bathri go here as the next tasks.
 
 **Only Bathri can do these, remind them:**
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. Both months are only drafts, so no coach sees a
@@ -152,6 +153,7 @@ new achievement.
 
 **Release**
 1. In `web/`: `npm run lint`, `npm run test:offline`, `npm run build`. Scheduler files changed: also the scheduler tests.
+   The scheduler tests take about 30 minutes in one piece: split them by file.
    These are slow one after another. Run lint, security, unit tests, build, and the database tests in parts (`--test-shard=1/3` and so on) side by side.
 2. A new migration: `npm run db:migrate:dry`, read the report, then `npm run db:migrate`. The database goes **before** the code. The next free
    number is `20261231256000`.
@@ -240,3 +242,4 @@ account is refused by design, because official records stay; only a Force delete
 | 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
 | 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G); new wish written down: nothing behind a card may be seen (task H, not started) |
 | 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); both released and checked on the live site; nothing open |
+| 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed |
