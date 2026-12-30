@@ -86,7 +86,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | Corrections in both migrations of task L (`257000`: a change taken back is searched again; `258000`: fingerprint 0.1 s instead of 4.6 s) | `c0af6e6`, `91c8ca9` | tested by Gemini, 2026-12-30 (200 students: 0.09 s) |
 | The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a`, `dce03e4` | seen in the browser: 10.4 s after an own save (before: up to 19); tested by Gemini |
 | Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | tried by Claude on made-up data; never run on the demo data |
-| Eight small corrections on the page (cycle 26) | `3f87869` | five seen in the stand-in by Claude; types and contrast pass; unit tests, build: with Gemini (`…_L2h2.md`) |
+| Eight small corrections on the page (cycle 26) | `3f87869`, `3418bea` | five seen in the stand-in by Claude; types and contrast pass; unit tests, build: with Gemini (`…_L2h2.md`) |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together: passed on `b4a3b4e`** (Gemini, 2026-12-30: web 77 + 501 + 558, engine 1499 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 167).
