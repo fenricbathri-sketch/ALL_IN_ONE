@@ -1,30 +1,31 @@
 import re
 from datetime import datetime, timedelta
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from app.branding import ACADEMY_NAME
 from app.outputs.level_names import shown
 from app.config import main_batch_type
 from app.engine import clock
 from app.engine.time_utils import class_length
 
-def parse_time_slot(date_str: str, time_slot: str):
+def parse_time_slot(date_str: str, time_slot: str, tournament: Optional[Dict[str, Any]] = None):
     """
     Parses date (YYYY-MM-DD) and time slot string (e.g. '05:00 PM - 06:00 PM') into DTSTART and DTEND datetime objects.
-    A time that cannot be read becomes 5 PM, one class length long. A start alone still ends where it starts: known mistake,
-    corrected only with the owner's yes, because the recorded answers change (ABSOLUTE_WEEKLY_SCHEDULE.md, section 7).
+    A start alone lasts one class length of the academy; a tournament with a length of its own lasts that long.
+    A time that cannot be read becomes 5 PM.
     """
+    length = timedelta(minutes=int((tournament or {}).get("duration_minutes") or class_length()))
     try:
         parts = re.split(r'[-–—]', time_slot)
         start_str = parts[0].strip()
-        end_str = parts[1].strip() if len(parts) > 1 else start_str
-        
+        end_str = parts[1].strip() if len(parts) > 1 else ""
+
         start_dt = datetime.strptime(f"{date_str} {start_str}", "%Y-%m-%d %I:%M %p")
-        end_dt = datetime.strptime(f"{date_str} {end_str}", "%Y-%m-%d %I:%M %p")
+        end_dt = datetime.strptime(f"{date_str} {end_str}", "%Y-%m-%d %I:%M %p") if end_str else start_dt + length
         return start_dt, end_dt
     except Exception:
         # Fallback to 5 PM if parsing fails
         dt = datetime.strptime(f"{date_str} 17:00", "%Y-%m-%d %H:%M")
-        return dt, dt + timedelta(minutes=class_length())
+        return dt, dt + length
 
 def generate_coach_ics(coach_name: str, scheduled_classes: List[Dict[str, Any]]) -> str:
     """
@@ -60,7 +61,7 @@ def generate_coach_ics(coach_name: str, scheduled_classes: List[Dict[str, Any]])
         stu_ids = cls.get("student_ids", [])
         formatted_students = ", ".join([f"{n} ({sid})" for n, sid in zip(stu_names, stu_ids)])
 
-        start_dt, end_dt = parse_time_slot(date_str, time_slot)
+        start_dt, end_dt = parse_time_slot(date_str, time_slot, cls.get("tournament"))
         dtstart_str = start_dt.strftime("%Y%m%dT%H%M%S")
         dtend_str = end_dt.strftime("%Y%m%dT%H%M%S")
 

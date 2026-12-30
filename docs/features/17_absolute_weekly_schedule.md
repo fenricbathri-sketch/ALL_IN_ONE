@@ -60,7 +60,7 @@ Marks: **[Bathri]** asked for by them, **[mine]** my proposal, they see it in th
 - Clashes are checked by minutes (from, to), not by the row.
 - Row size on the screen can be chosen: as the academy's step (standard), 30 min, 1 h, 1 h 30, 2 h. It changes only the view. A class that starts between two rows is counted in the row that contains its start.
 - Start times can be at most 120 minutes apart today, a class can be 180 minutes long. For an academy with 3-hour classes back to back the limit of the step must go to 180 too (small migration, step L2).
-- **Corrected in L2c (2026-12-30):** five places in the engine took 60 minutes when only a start time is given: `coach_availability_service.py:37`, `:137`; `time_utils.py:66`; `outputs/attention_issues.py:546`; `outputs/coach_ics.py:24` (only for a time that cannot be read; a start alone still gives a class of no length in the calendar file: open question, plan section 7), and two more found by the review: the check "coach already teaches" in `outputs/attention_issues.py` and the free times of a coach in `coach_availability_service.py`. Test: `scheduler/tests/test_class_length_from_start.py`.
+- **Corrected in L2c (2026-12-30):** five places in the engine took 60 minutes when only a start time is given: `coach_availability_service.py:37`, `:137`; `time_utils.py:66`; `outputs/attention_issues.py:546`; `outputs/coach_ics.py:24` (corrected completely in L2c2, 2026-12-30: a start alone lasts one class length, a tournament its own length), and two more found by the review: the check "coach already teaches" in `outputs/attention_issues.py` and the free times of a coach in `coach_availability_service.py`. Test: `scheduler/tests/test_class_length_from_start.py`.
 
 ## 4. The numbers **[Bathri]**
 

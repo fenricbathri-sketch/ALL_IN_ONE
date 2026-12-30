@@ -178,7 +178,7 @@ def generate_student_ics(student_id_or_name: str, scheduled_classes: List[Dict[s
         batch_type = cls.get("batch_type", main_batch_type())
         coach_name = cls.get("coach_name", "Assigned Coach")
 
-        start_dt, end_dt = parse_time_slot(date_str, time_slot)
+        start_dt, end_dt = parse_time_slot(date_str, time_slot, cls.get("tournament"))
         dtstart_str = start_dt.strftime("%Y%m%dT%H%M%S")
         dtend_str = end_dt.strftime("%Y%m%dT%H%M%S")
 

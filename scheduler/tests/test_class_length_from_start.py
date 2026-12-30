@@ -11,7 +11,8 @@ import app.config as config_mod
 from app.engine import coach_availability_service as cas
 from app.engine.time_utils import parse_slot_range
 from app.outputs.attention_issues import removed_coach_issues, schedule_rule_issues
-from app.outputs.coach_ics import parse_time_slot
+from app.outputs.coach_ics import generate_coach_ics, parse_time_slot
+from app.outputs.student_schedule import generate_student_ics
 
 LENGTHS = [60, 90, 120]
 
@@ -46,6 +47,26 @@ def test_calendar_file(minutes):
     assert end - start == timedelta(minutes=minutes)
     start, end = parse_time_slot("2027-01-05", "05:00 PM – 05:45 PM")
     assert end - start == timedelta(minutes=45)
+
+
+def test_calendar_file_start_alone(minutes):
+    """Owner, 2026-12-30: a class in the calendar file ends one class length after its start, a tournament after its own length."""
+    start, end = parse_time_slot("2027-01-05", "05:00 PM")
+    assert (start.hour, start.minute) == (17, 0) and end - start == timedelta(minutes=minutes)
+    start, end = parse_time_slot("2027-01-03", "11:00 AM", {"duration_minutes": 150})
+    assert end - start == timedelta(minutes=150)
+    start, end = parse_time_slot("2027-01-03", "11:00 AM", {"label": "no length of its own"})
+    assert end - start == timedelta(minutes=minutes)
+
+
+def test_calendar_exports_write_the_length(minutes):
+    row = {"class_id": "C1", "coach_name": "COACH A", "date": "2027-01-05", "time_slot": "05:00 PM", "student_level": "Level 1",
+           "batch_type": "S", "student_ids": ["S1"], "student_names": ["Student One"]}
+    cup = {**row, "class_id": "T1", "date": "2027-01-03", "time_slot": "11:00 AM", "tournament": {"duration_minutes": 150}}
+    end = 1020 + minutes
+    for text in (generate_coach_ics("COACH A", [row, cup]), generate_student_ics("S1", [row, cup])):
+        assert f"DTEND:20270105T{end // 60:02d}{end % 60:02d}00" in text
+        assert "DTEND:20270103T133000" in text
 
 
 def _hint(cfg, other_start, tournament=None):
