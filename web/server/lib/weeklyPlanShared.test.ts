@@ -23,7 +23,7 @@ test('through the web server never more often than every 30 seconds', async () =
 });
 
 test('the change list says "Absolute Schedule", other areas as before', async () => {
-  const { actionLabel } = await import('../../src/pages/AuditPage');
+  const { actionLabel } = await import('../../src/lib/auditText');
   assert.equal(actionLabel('weekly_plan.search'), 'Absolute Schedule · search');
   assert.equal(actionLabel('student.break_started'), 'Student · break started');
   assert.equal(actionLabel('action_center.tick'), 'Action center · tick');
@@ -31,7 +31,7 @@ test('the change list says "Absolute Schedule", other areas as before', async ()
 });
 
 test('only a search the app started by itself is quiet', async () => {
-  const { toRecentChange } = await import('../../src/features/schedule/RecentChanges');
+  const { toRecentChange } = await import('../../src/features/schedule/recentChange');
   type Line = Parameters<typeof toRecentChange>[0];
   const line = (more: Partial<Line>): Line => ({
     uid: 'app:1', at: '2030-01-01T00:00:00Z', actor_id: null, actor_name: 'Test Admin', actor_role: 'admin', module: 'schedule', page: null, action: 'weekly_plan.search',

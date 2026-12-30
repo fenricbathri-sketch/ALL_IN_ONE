@@ -10,35 +10,9 @@ import { CheckCircle2, History, XCircle } from 'lucide-react';
 import { Badge, Button, EmptyState, toast } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { useLiveVersion } from '../../lib/useLiveVersion';
-import { actionLabel, recordLabel, type AuditEvent } from '../../pages/AuditPage';
-import { displayCoachName } from '../../../shared/names';
+import type { AuditEvent } from '../../lib/auditText';
+import { toRecentChange, type RecentChange } from './recentChange';
 import { academyToday, zoned, zoneLabel } from '../../../shared/zone';
-
-export interface RecentChange {
-  uid: string;
-  at: string;
-  title: string;
-  detail: string;
-  refused: boolean;
-  who: string;
-  where: string;
-  /** Done by the app itself after another change: in the list, but no pop-up of its own. */
-  quiet: boolean;
-}
-
-const MODULE_WORD: Record<string, string> = { schedule: 'Schedule', people: 'People', action_center: 'Action Center', academy_config: 'Academy Config' };
-
-export function toRecentChange(r: AuditEvent): RecentChange {
-  const engineLine = r.uid.startsWith('eng:');
-  const title = engineLine ? r.target_label || actionLabel(r.action) : [actionLabel(r.action), recordLabel(r)].filter(Boolean).join(' · ');
-  const changes = r.changes && typeof r.changes === 'object'
-    ? Object.entries(r.changes).filter(([, v]) => v && typeof v === 'object' && !v.changed).slice(0, 3)
-        .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v.from ?? '—')} → ${String(v.to ?? '—')}`).join(' · ')
-    : '';
-  const detail = engineLine ? String(r.details?.detail || '') : r.reason || changes;
-  const who = r.actor_name ? (r.actor_role === 'coach' ? displayCoachName(r.actor_name) : r.actor_name) : String(r.details?.by || r.details?.user || '') || 'Engine';
-  return { uid: r.uid, at: r.at, title, detail, refused: r.result === 'refused', who, where: MODULE_WORD[r.module] || r.module, quiet: r.action === 'weekly_plan.search' && r.details?.automatic === true };
-}
 
 // ── One store for the app ────────────────────────────────────────────────────────────────────────────────────────
 let items: RecentChange[] = [];
