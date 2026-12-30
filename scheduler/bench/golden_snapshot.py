@@ -96,7 +96,9 @@ ID_PATTERNS = [
 # Answers that are totals of this process, a live stream or the pages' files: nothing to compare
 NOT_COMPARED = {("GET", "/"), ("GET", "/{full_path}"), ("GET", "/api/events/stream"), ("GET", "/api/system/egress"),
                 # new 2026-12-21, after the recording; tests/test_ticks.py
-                ("POST", "/api/action-center/tick"), ("POST", "/api/action-center/untick")}
+                ("POST", "/api/action-center/tick"), ("POST", "/api/action-center/untick"),
+                # new 2026-12-30, starts a queued task; tests/test_weekly_search.py
+                ("POST", "/api/v2/weekly-plan/search")}
 
 
 # What the engine's answers have since the recording, whatever the value: the version of the configuration a month was built

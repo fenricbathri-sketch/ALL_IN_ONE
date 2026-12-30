@@ -70,7 +70,8 @@ def test_only_requests_that_save_wait_their_turn():
     def scope(path):
         return {"type": "http", "method": "POST", "path": path, "root_path": "", "query_string": b"", "headers": []}
 
-    for path in ("/api/v2/vacant-batches/board", "/api/plans/compensation-request", "/api/v2/explain/smallest", "/api/v2/planning/sandbox"):
+    for path in ("/api/v2/vacant-batches/board", "/api/plans/compensation-request", "/api/v2/explain/smallest", "/api/v2/planning/sandbox",
+                 "/api/v2/weekly-plan/search"):
         assert _read_only_route(scope(path)), path
     for path in ("/api/exceptions/apply-many",):
         assert not _read_only_route(scope(path)), path
