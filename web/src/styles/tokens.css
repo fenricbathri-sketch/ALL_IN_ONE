@@ -186,6 +186,15 @@
   --cm-seq-3: var(--cm-primary-300);
   --cm-seq-4: var(--cm-primary-500);
   --cm-seq-5: var(--cm-primary-700);
+  /* heatmap of several series (Absolute Schedule): how much of a series' colour (--cm-chart-1 … 8, or --cm-heat-none for "no
+     type") is mixed into the surface, four steps. Light: more = darker. Dark: more = brighter, and the last step takes dark
+     numbers. Every step keeps 4.5:1 for its numbers in all looks (scripts/check-contrast.ts) */
+  --cm-heat-1: 18%;
+  --cm-heat-2: 38%;
+  --cm-heat-3: 58%;
+  --cm-heat-4: 78%;
+  --cm-heat-ink: var(--cm-fg);                /* numbers on step 4 */
+  --cm-heat-none: color-mix(in oklab, var(--cm-fg) 50%, var(--cm-surface));
 
   /* ── Percentage scale (BREAK_HANDOVER_BUILD_PROMPT Part 2; src/lib/percentScale.ts) — one meaning everywhere:
      compatibility checker, coach attendance, workload. 7 fixed bands, never tied to the academy accent:
@@ -336,6 +345,12 @@
   --cm-chart-accent-soft: var(--cm-primary-50);
   --cm-chart-area-opacity: 0.18;
   --cm-seq-0: var(--cm-neutral-100);
+  --cm-heat-1: 22%;
+  --cm-heat-2: 42%;
+  --cm-heat-3: 64%;
+  --cm-heat-4: 100%;
+  --cm-heat-ink: var(--cm-bg);
+  --cm-heat-none: color-mix(in oklab, var(--cm-fg) 62%, var(--cm-surface));
   /* percentage scale, stepped for the dark band (same meaning, readable on the dark surface) */
   --cm-scale-over: #38bdf8;     --cm-scale-over-ink: #7dd3fc;     --cm-scale-over-on: #082f49;
   --cm-scale-full: #4ade80;     --cm-scale-full-ink: #86efac;     --cm-scale-full-on: #052e16;

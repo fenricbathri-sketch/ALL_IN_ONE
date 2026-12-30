@@ -1,0 +1,113 @@
+/*
+ * Absolute Schedule: the heatmap and the class cards (docs/features/17_absolute_weekly_schedule.md, section 10, "The look").
+ * Colours only from tokens: --c is the batch type's colour, --cm-heat-1 … 4 how much of it a step has. So light, dark and every look
+ * repaint at once, nothing is worked out in the page. The heatmap measures its own width (container query): beside the menu of the
+ * app it is narrower than the window.
+ */
+.wk-heat { container-type: inline-size; background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: var(--cm-radius-lg); padding: 8px 12px; }
+
+/* the four steps */
+.wk-s1 { background: color-mix(in oklab, var(--c) var(--cm-heat-1), var(--cm-surface)); }
+.wk-s2 { background: color-mix(in oklab, var(--c) var(--cm-heat-2), var(--cm-surface)); }
+.wk-s3 { background: color-mix(in oklab, var(--c) var(--cm-heat-3), var(--cm-surface)); }
+.wk-s4 { background: color-mix(in oklab, var(--c) var(--cm-heat-4), var(--cm-surface)); color: var(--cm-heat-ink); }
+
+/* the letter tile of a batch type: the same mark in filter, box, card and list */
+.wk-tile { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: var(--cm-radius-sm); font-size: .75rem; font-weight: 600; line-height: 1; color: var(--cm-fg); background: color-mix(in oklab, var(--c) var(--cm-heat-2), var(--cm-surface)); }
+
+/* the roll call: one square for each student */
+.wk-roll { display: grid; grid-template-columns: repeat(25, 10px); gap: 3px; }
+.wk-roll i { width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+.wk-roll i.wk-no { background: none; box-shadow: inset 0 0 0 2px var(--cm-danger-600); }
+.wk-roll.wk-many { grid-template-columns: repeat(50, 5px); gap: 2px; }
+.wk-roll.wk-many i { width: 5px; height: 5px; border-radius: 1px; }
+.wk-roll.wk-many i.wk-no { box-shadow: inset 0 0 0 1px var(--cm-danger-600); }
+
+.wk-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; font-variant-numeric: tabular-nums; }
+.wk-table .wk-c0 { width: 84px; }
+.wk-table .wk-c9 { width: 60px; }
+.wk-table th, .wk-table td { padding: 0; font-weight: 500; font-size: .875rem; color: var(--cm-fg-muted); }
+.wk-table th button { width: 100%; border-radius: var(--cm-radius-sm); font-weight: 500; cursor: pointer; }
+.wk-table thead button { height: 32px; }
+.wk-table tbody th button { height: 52px; text-align: left; padding: 0 6px; color: var(--cm-fg); }
+.wk-table th button:hover, .wk-table th button[aria-pressed='true'] { background: var(--cm-surface-muted); color: var(--cm-fg); }
+.wk-table tr.wk-gap > * { padding-top: 12px; }
+.wk-table .wk-left { text-align: left; padding-left: 6px; }
+.wk-table .wk-short { display: none; }
+.wk-table td.wk-sum, .wk-table tfoot td { text-align: center; font-family: var(--cm-font-mono); color: var(--cm-fg); }
+.wk-table tfoot th, .wk-table tfoot td { height: 28px; }
+.wk-table tfoot th { text-align: left; padding-left: 6px; white-space: nowrap; font-size: .75rem; }
+.wk-table tfoot tr:first-child > * { border-top: 1px solid var(--cm-border); }
+.wk-time { font-family: var(--cm-font-mono); font-weight: 500; white-space: nowrap; }
+.wk-time small { font-size: .75rem; color: var(--cm-fg-muted); margin-left: 3px; }
+.wk-out { display: block; font-size: .75rem; line-height: 1.2; font-weight: 400; color: var(--cm-warning-800); }
+
+.wk-cell { position: relative; display: flex; flex-direction: column; width: 100%; height: 52px; padding: 0; border-radius: var(--cm-radius-sm); overflow: hidden; cursor: pointer; box-shadow: inset 0 0 0 1px var(--cm-border); transition: box-shadow var(--cm-dur-fast) var(--cm-ease); }
+.wk-cell:not(.wk-s4) { color: var(--cm-fg); }
+.wk-cell:hover { box-shadow: inset 0 0 0 1px var(--cm-fg-muted); }
+.wk-cell .wk-n { flex: 1; display: grid; place-items: center; min-height: 20px; font-family: var(--cm-font-mono); font-size: 1rem; font-weight: 600; line-height: 1; }
+.wk-cell.wk-empty .wk-n { color: var(--cm-fg-subtle); font-weight: 400; }
+/* taller = more classes in the box (--h, 16 to 26 px) */
+.wk-strips { display: flex; flex-wrap: wrap; gap: 1px; height: var(--h, 18px); padding: 1px; }
+.wk-strips i { flex: 1 1 16px; min-width: 0; display: grid; place-items: center; font-style: normal; font-size: .75rem; font-weight: 600; line-height: 1; border-radius: 2px; min-height: 14px; overflow: hidden; }
+.wk-strips i:first-child { border-bottom-left-radius: 5px; }
+.wk-strips i:last-child { border-bottom-right-radius: 5px; }
+.wk-cell[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--cm-fg); }
+.wk-cell[aria-pressed='true'] .wk-strips { padding: 2px; }
+.wk-cell.wk-mark { box-shadow: inset 0 0 0 3px var(--cm-primary); }
+.wk-cell.wk-mark .wk-strips { padding: 3px; }
+.wk-cell:focus-visible { outline: 2px solid var(--cm-focus-ring); outline-offset: 1px; }
+.wk-tail { position: absolute; top: 0; left: 20%; right: 20%; height: 3px; border-radius: 0 0 3px 3px; background: var(--cm-fg-subtle); }
+.wk-warn { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: .75rem; font-weight: 600; line-height: 1; background: var(--cm-danger-600); color: var(--cm-on-solid); }
+.wk-cell .wk-warn { position: absolute; top: 4px; right: 4px; }
+.wk-closed { height: 52px; border-radius: var(--cm-radius-sm); background: repeating-linear-gradient(135deg, var(--cm-border) 0 1px, transparent 1px 9px) var(--cm-bg); }
+.wk-closed.wk-key { display: inline-block; width: 20px; height: 12px; border-radius: 2px; background-image: repeating-linear-gradient(135deg, var(--cm-border-strong) 0 1px, transparent 1px 5px); box-shadow: inset 0 0 0 1px var(--cm-border); }
+.wk-wait { height: 52px; border-radius: var(--cm-radius-sm); background: var(--cm-surface-muted); }
+
+.wk-legend { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; font-size: .75rem; color: var(--cm-fg-muted); margin: 8px 2px 24px; }
+.wk-legend > span { display: inline-flex; gap: 6px; align-items: center; }
+.wk-ramp { display: inline-flex; gap: 2px; }
+.wk-ramp i { width: 16px; height: 12px; border-radius: 2px; }
+
+/* the classes below */
+.wk-details { container-type: inline-size; scroll-margin-top: 16px; }
+.wk-row { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(150px, 1.2fr) minmax(80px, auto); gap: 4px 16px; align-items: center; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--cm-border); font-size: .875rem; }
+.wk-pips { display: inline-flex; gap: 2px; margin-right: 6px; }
+.wk-pips i { width: 8px; height: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--cm-fg-subtle); }
+.wk-pips i.wk-yes { background: var(--cm-fg-muted); box-shadow: none; }
+
+@container (max-width: 640px) {
+  .wk-table { border-spacing: 2px; }
+  .wk-table .wk-c0 { width: 64px; }
+  .wk-table .wk-c9 { width: 40px; }
+  .wk-table .wk-long { display: none; }
+  .wk-table .wk-short { display: inline; }
+  .wk-time small { display: block; margin: 0; line-height: 1.1; }
+  .wk-table tbody th button { padding: 0 2px; }
+  .wk-table .wk-left, .wk-table tfoot th { padding-left: 2px; }
+  .wk-table tfoot th { white-space: normal; line-height: 1.1; }
+  .wk-out { font-size: .6875rem; }
+}
+@container (max-width: 560px) {
+  .wk-row { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
+  .wk-row .wk-weeks { grid-column: 1 / -1; grid-row: 2; }
+}
+@container (max-width: 460px) {
+  .wk-table .wk-c0 { width: 50px; }
+  .wk-table .wk-c9, .wk-table .wk-side { display: none; }
+  .wk-cell, .wk-closed, .wk-wait, .wk-table tbody th button { height: 56px; }
+  .wk-closed.wk-key { height: 12px; }
+  .wk-strips { height: auto; }
+  .wk-strips i { font-size: .6875rem; min-height: 16px; }
+  .wk-cell .wk-warn { top: 2px; right: 2px; width: 14px; height: 14px; font-size: .6875rem; }
+  .wk-time { font-size: .75rem; }
+}
+@media (max-width: 767px) {
+  .wk-heat { padding: 4px; }
+  .wk-table thead button { height: 44px; }
+  .wk-roll { grid-template-columns: repeat(25, 1fr); width: 100%; }
+  .wk-roll i { width: auto; }
+  .wk-roll.wk-many { grid-template-columns: repeat(50, 1fr); }
+  .wk-roll.wk-many i { width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .wk-cell { transition: none; } }

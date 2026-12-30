@@ -6,11 +6,12 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, CalendarDays, MessageSquare } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Grid3x3, MessageSquare } from 'lucide-react';
 import { Badge, Button, Card, CardHeader } from '../../components/ui';
 import { engine, MonthState, scheduling } from '../schedule/engineApi';
 import { addMonths, monthLabel, monthOf, todayISO } from '../schedule/shared';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { weeklyLink } from '../weeklyPlan/logic';
 
 export const ScheduleCard: React.FC = () => {
   const now = monthOf(todayISO());
@@ -72,6 +73,7 @@ export const ScheduleCard: React.FC = () => {
         : <p className="text-sm text-fg-muted">Loading…</p>) : <ul className="divide-y divide-border mb-3">{[now, next].map(line)}</ul>}
       <div className="flex flex-wrap gap-2">
         <Link to={`/schedule/months?month=${next}`}><Button size="sm" icon={<CalendarDays className="w-4 h-4" />}>Month plans</Button></Link>
+        <Link to={weeklyLink()}><Button size="sm" icon={<Grid3x3 className="w-4 h-4" />}>Absolute Schedule</Button></Link>
         <Link to="/messages"><Button size="sm" icon={<MessageSquare className="w-4 h-4" />}>Coach messages</Button></Link>
       </div>
     </Card>

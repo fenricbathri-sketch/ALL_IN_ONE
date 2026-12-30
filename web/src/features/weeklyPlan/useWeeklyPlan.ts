@@ -1,0 +1,115 @@
+/**
+ * Loads the fixed week and keeps it right (docs/features/17_absolute_weekly_schedule.md, section 10, "Built in L2f").
+ *   - follows the shared change counters, no timer of its own. The one exception: while a search runs, every 3 seconds, each
+ *     request only after the answer of the one before
+ *   - asks for a search by itself when the data has changed, once for the same data; the server refuses a second one too
+ *   - a load that fails keeps the week that is on the screen
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, apiFetch } from '../../lib/api';
+import { useLatest } from '../../lib/useLatest';
+import { useLiveVersion } from '../../lib/useLiveVersion';
+import { setWeekStart } from '../../../shared/week';
+import { nextStep, pageState, type Busy, type PageState, type PlanAnswer } from './logic';
+
+const POLL_MS = 3_000;
+const WAKE_MS = 5_000;
+/** About two minutes: an engine that sleeps needs up to one. */
+const WAKE_TRIES = 12;
+
+type Started = { started: boolean; reason?: 'already_searched' | 'search_running' };
+
+export interface WeeklyPlanState {
+  data: PlanAnswer | null;
+  state: PageState;
+  error: { text: string; forbidden: boolean } | null;
+  reload: () => Promise<void>;
+  searchAgain: () => void;
+}
+
+export function useWeeklyPlan(): WeeklyPlanState {
+  const [data, setData] = useState<PlanAnswer | null>(null);
+  const [error, setError] = useState<WeeklyPlanState['error']>(null);
+  const [busy, setBusyState] = useState<Busy>(null);
+  const busyNow = useRef<Busy>(null);
+  const asked = useRef(false);
+  const alive = useRef(false);
+  const running = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+  const latest = useLatest();
+  const setBusy = (b: Busy) => {
+    busyNow.current = b;
+    setBusyState(b);
+  };
+  const later = (fn: () => void, ms: number) => {
+    window.clearTimeout(timer.current);
+    if (alive.current) timer.current = window.setTimeout(fn, ms);
+  };
+  const say = (e: any) => setError({ text: String(e?.message || 'The week could not be loaded.'), forbidden: e instanceof ApiError && e.status === 403 });
+
+  const search = useRef<(auto: boolean, tries?: number) => Promise<void>>(async () => undefined);
+  const load = useCallback(async () => {
+    // while the engine wakes up, the search that waits has the timer; it loads by itself afterwards
+    if (busyNow.current === 'waking') return;
+    const mine = latest();
+    window.clearTimeout(timer.current);
+    try {
+      const a = await apiFetch<PlanAnswer>('/api/weekly-plan');
+      if (!mine() || !alive.current) return;
+      setWeekStart(a.config.basics?.week_starts_on);
+      setData(a);
+      setError(null);
+      running.current = a.last_search?.state === 'running';
+      const next = nextStep(a, asked.current, busyNow.current);
+      if (next === 'poll') later(load, POLL_MS);
+      else if (next === 'search') void search.current(true);
+    } catch (e) {
+      if (!mine() || !alive.current) return;
+      say(e);
+      if (running.current) later(load, POLL_MS);
+    }
+  }, [latest]);
+
+  search.current = async (auto, tries = 0) => {
+    asked.current = true;
+    if (!tries) setBusy('asking');
+    setError(null);
+    try {
+      await apiFetch<Started>('/api/weekly-plan/search', { method: 'POST', body: { auto } });
+    } catch (e) {
+      if (!alive.current) return;
+      if (e instanceof ApiError && e.code === 'scheduler_waking' && tries < WAKE_TRIES) {
+        setBusy('waking');
+        return later(() => void search.current(auto, tries + 1), WAKE_MS);
+      }
+      setBusy(null);
+      // 409: another window was quicker. Its search is the answer to this question too
+      if (!(e instanceof ApiError && e.code === 'search_running')) {
+        await load();
+        if (alive.current) say(e);
+        return;
+      }
+    }
+    if (!alive.current) return;
+    setBusy(null);
+    await load();
+  };
+
+  useEffect(() => {
+    alive.current = true;
+    void load();
+    return () => {
+      alive.current = false;
+      window.clearTimeout(timer.current);
+      busyNow.current = null;
+      asked.current = false;
+    };
+  }, [load]);
+  // Registered before the listener that loads: the data has changed, so one more automatic search is allowed
+  useLiveVersion(() => {
+    asked.current = false;
+  }, ['students', 'config', 'schedule', 'accounts']);
+  useLiveVersion(load, ['weekly_plan', 'schedule', 'config', 'students', 'accounts']);
+
+  return { data, state: pageState(data, !!error, busy), error, reload: load, searchAgain: () => void search.current(false) };
+}

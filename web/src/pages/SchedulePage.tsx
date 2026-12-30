@@ -61,7 +61,8 @@ export const SchedulePage: React.FC = () => {
         onChange={(t) => go(t)}
         tabs={SCHEDULE_TAB_LIST.filter(([id]) => id !== 'tournaments' || id === tab || hasTournaments()).map(([id, label]) => ({ id, label }))}
       />
-      {tab !== 'holidays' && <MonthBar month={month} onMonth={pickMonth} />}
+      {/* The fixed week belongs to no month */}
+      {tab !== 'holidays' && !(tab === 'attention' && params.get('section') === 'weekly') && <MonthBar month={month} onMonth={pickMonth} />}
       {tab === 'day' && <DayPlanner date={date} onDate={setDate} />}
       {tab === 'week' && <WeekView date={date} onDate={setDate} onOpenDay={(d) => go('day', { date: d })} />}
       {tab === 'full' && <FullSchedule month={month} onMonth={setMonth} />}

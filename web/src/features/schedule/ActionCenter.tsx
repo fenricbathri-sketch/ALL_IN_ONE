@@ -7,8 +7,8 @@
  * Group H (H6): the default view is the new board (ActionCenterBoard.tsx: This week · Needs you · Fix now · Waiting lists ·
  * For your info, one recommended fix per card); everything above is this component, now behind "All plans (advanced)".
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCheck, CheckCircle2, ChevronDown, MoreHorizontal, Search, Undo2, X } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, FilterBar, Input, RefreshButton, Select, Spinner, cx } from '../../components/ui';
 import { awayNote, engine, FixPreviewResult, PlanOption } from './engineApi';
@@ -42,9 +42,15 @@ import { useNavCounts } from '../../app/useNavCounts';
 import { FulfillmentSummary } from './actionCenter/FulfillmentSummary';
 import { daysIntoWeek } from '../../../shared/week';
 import { levelText } from '../../../shared/levels';
+import { lazyPage, PageLoading } from '../../app/lazyPage';
 
-type SectionId = 'schedule' | AbsenceSection | 'students' | 'compensation' | 'vacant';
+// Loaded only when its tab is opened, so the Action Center does not get slower
+const WeeklySection = lazyPage(() => import('../weeklyPlan/WeeklySection'), 'WeeklySection');
+
+type SectionId = 'weekly' | 'schedule' | AbsenceSection | 'students' | 'compensation' | 'vacant';
 const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'schedule' | 'students' | 'compensation' | 'vacant' }[] = [
+  // One fixed week for every student (features/17). No number: it is a proposal, only to look at
+  { id: 'weekly', label: 'Absolute Schedule' },
   // the same number as the sidebar badge (owner 2026-12-21)
   { id: 'schedule', label: 'Schedule issues', count: 'schedule' },
   { id: 'absences', label: 'Absences', count: 'absences' },
@@ -108,7 +114,15 @@ function subKey(it: AcItem, by: GroupBy): string {
 
 export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
   const navigate = useNavigate();
-  const [section, setSection] = useUrlState('section');
+  const [section] = useUrlState('section');
+  const [, setParams] = useSearchParams();
+  /** Another section: what belongs only to the Absolute Schedule (its student and its filters) leaves the address with it. */
+  const setSection = (next: string, opts?: { push?: boolean }) => setParams((prev) => {
+    const p = new URLSearchParams(prev);
+    if (next) p.set('section', next); else p.delete('section');
+    for (const k of ['student', 'w_types', 'w_coach', 'w_level', 'w_show']) p.delete(k);
+    return p;
+  }, { replace: !opts?.push });
   const [view, setView] = useUrlState('view');
   const advanced = view === 'advanced';
   // The engine's detailed list is only fetched when it is shown (it takes a while on a full month)
@@ -281,6 +295,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   // Keys: J / K move, Enter uses the best fix, U undoes the last, "/" searches
   const listRef = useRef<AcItem[]>([]);
   useEffect(() => {
+    if (section || !advanced) return; // the list these keys work on is not on the screen
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || preview || bulk || confirm || week) return;
@@ -298,6 +313,14 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   });
 
   const sec = (section || 'schedule') as SectionId;
+  if (sec === 'weekly') {
+    return (
+      <>
+        <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
+        <Suspense fallback={<PageLoading />}><WeeklySection /></Suspense>
+      </>
+    );
+  }
   if (sec === 'students') {
     return (
       <>

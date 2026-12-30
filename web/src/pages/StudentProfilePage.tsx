@@ -30,6 +30,7 @@ import { useLiveVersion } from '../lib/useLiveVersion';
 import { BatchTypeName } from '../features/academy/batchTypes';
 import { academyZone } from '../../shared/zone';
 import { levelLabel, levelText } from '../../shared/levels';
+import { weeklyLink } from '../features/weeklyPlan/logic';
 import { useLatest } from '../lib/useLatest';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -223,6 +224,7 @@ const ScheduleTab: React.FC<{ id: string }> = ({ id }) => {
     <Card>
       <div className="flex flex-wrap justify-between gap-2 mb-3">
         <MonthPicker value={month} onChange={setMonth} />
+        <Link to={weeklyLink(id)} className="ml-auto self-center text-sm text-primary-700 hover:underline">Absolute Schedule</Link>
         <Button icon={<Download className="w-4 h-4" />} onClick={() => downloadApiFile(`/api/students/${id}/sessions.ics?month=${month}`, `classes-${month}.ics`).catch((e) => setError(e.message))}>Calendar (.ics)</Button>
       </div>
       {error && <Alert tone="danger">{error}</Alert>}

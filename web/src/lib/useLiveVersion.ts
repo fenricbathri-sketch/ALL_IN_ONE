@@ -9,16 +9,17 @@
  * Counters (fees, records, students added for the live charts, 2026-12-12): schedule data (the engine's data version), academy configuration, accounts (role, coaching on / off,
  * approver switch, active / inactive, name — owner 2026-11-18), attendance (requests, records), class logs (Weekly
  * reports), coach attendance (Group K), curriculum, audit (the newest audit entry: Recent changes), and sessions (a
- * re-published month's class sessions, rosters and quotas: Today, My schedule, quota views — Part A4, 2026-12-13).
+ * re-published month's class sessions, rosters and quotas: Today, My schedule, quota views — Part A4, 2026-12-13), and
+ * weekly_plan (the Absolute Schedule: a new proposal, later every change of the fixed week — 2026-12-30).
  */
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from './api';
 import { getSupabase } from './supabase';
 import { duringRefresh } from './sharedCache';
 
-export type LiveKind = 'schedule' | 'config' | 'accounts' | 'attendance' | 'class_logs' | 'coach_attendance' | 'curriculum' | 'audit' | 'fees' | 'records' | 'students' | 'sessions';
+export type LiveKind = 'schedule' | 'config' | 'accounts' | 'attendance' | 'class_logs' | 'coach_attendance' | 'curriculum' | 'audit' | 'fees' | 'records' | 'students' | 'sessions' | 'weekly_plan';
 type Versions = Partial<Record<LiveKind, number | null>>;
-const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'class_logs', 'coach_attendance', 'curriculum', 'audit', 'fees', 'records', 'students', 'sessions'];
+const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'class_logs', 'coach_attendance', 'curriculum', 'audit', 'fees', 'records', 'students', 'sessions', 'weekly_plan'];
 const POLL_MS = 30_000;
 /** Focus and visibilitychange arrive together: one check covers both. */
 const MIN_GAP_MS = 4_000;

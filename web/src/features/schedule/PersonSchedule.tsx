@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, Lock, Pencil, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Modal, ProgressBar, Select } from '../../components/ui';
+import { Link } from 'react-router-dom';
 import { ClassEditor, EditorState } from './ClassEditor';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { displayStudentName } from '../../../shared/names';
@@ -26,6 +27,7 @@ import { lifecycle as studentLifecycle, niceDate, type PausedClass } from '../st
 import { splitTimetables, timetableRows } from './timetables';
 import { StudentName } from '../students/StudentPanel';
 import { levelsInText, levelText } from '../../../shared/levels';
+import { weeklyLink } from '../weeklyPlan/logic';
 
 /**
  * Fix round 1 (4.1): the banner of a student on break — "On break from … — classes paused" and their paused schedule
@@ -128,6 +130,7 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
                   <div className="text-sm text-fg-muted">{levelText(rec.student_level)} · <BatchTypeName code={rec.batch_type} /></div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {(rec.clevermate_student_id || person?.id) && <Link className="text-sm text-primary-700 hover:underline" to={weeklyLink(rec.clevermate_student_id || person?.id)}>Absolute Schedule</Link>}
                   {onBreak ? <Badge tone="warning">On break · paused schedule</Badge>
                     : <Badge tone={full ? 'success' : 'warning'}>{full ? 'Full monthly quota scheduled' : `Shortfall of ${Math.max(need - done, 0)} class${need - done === 1 ? '' : 'es'}`}</Badge>}
                   {scheduleId && (
