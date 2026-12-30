@@ -45,13 +45,19 @@ Open `http://localhost:3300`, sign in as `zz_owner` with the password `standin-1
 
 | | Do this | Must come out |
 |---|---|---|
-| 1 | Make the window narrower in steps: 1440, 1100, 900, 768, 390. Look at the boxes with several batch types each time | Every letter with its number (I, S, G …) is completely visible at the bottom of its box, nothing is cut off |
+| 1 | Make the window narrower in steps: 1440, 1100, 900, 800, 768, 390. Look at the boxes with several batch types each time. The mistake was only where the table is about 461 to 488 wide inside: in the console `document.querySelector('.wk-table').getBoundingClientRect().width`, it is about 470 at window width 800; if not between 465 and 485, change the window a little. Write this number down | Every letter with its number (I, S, G …) is completely visible at the bottom of its box, nothing is cut off |
 | 2 | Window 1440. Click the chip "Group" above the table. Point at a box with "·" | Its label says "open, no class in this filter"; the line under the table says "· open, no class in this filter" |
 | 3 | Click "All" | Both say "open, no class" again |
 | 4 | Click "… not covered" at the top. Go to the first student's name with Tab, press Enter. Then `document.activeElement.className` in the console | The student's classes stand below; the answer is `wk-details`. The next Tab goes on inside or right after the details, not at the top of the page |
-| 5 | Click a box in the middle of the table, then press Alt + Left | The browser goes one page back. The arrow keys alone still move from box to box |
+| 5 | Click a box in the middle of the table, then press Alt + Left | With a real keyboard: the browser goes one page back. Playwright does not go back by itself, that is no failure; then use the lines under this table. The arrow keys alone still move from box to box |
 | 6 | "… not covered" again, in the console: `[...document.querySelectorAll('.wk-details h3 .sr-only')].map(x => x.innerText)` | The name of a batch type for every student (Individual, Squad, Group), none empty |
-| 7 | Look at the rows of the table | A larger gap only between morning and evening, not between all rows |
+| 7 | Look at the rows of the table | A larger gap only before 9:00 AM and before 5:00 PM, not between the other rows |
+
+Step 5 with Playwright, while a box in the middle has the focus. Must answer `false true` (not blocked, the focus stayed):
+
+```js
+(() => { const x = document.activeElement, e = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }); x.dispatchEvent(e); return `${e.defaultPrevented} ${document.activeElement === x}`; })()
+```
 
 **End:** open `http://127.0.0.1:3301/__stop`. `netstat -ano | grep LISTEN | grep -E ":330[01] "` prints nothing. Remove only your own folder `$T`, but keep it when something failed.
 
