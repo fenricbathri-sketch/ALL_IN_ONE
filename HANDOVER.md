@@ -42,9 +42,8 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
      the page is open. Check it in the app itself, not only in the sample page.
    - If I give you wishes for the look together with this prompt, put them into the sample page first.
    - The golden snapshot is recorded. Without a new yes from me nobody records it again.
-   - I approved the look of the sample page and asked to make it better. The better version was shown to me at
-     the end of cycle 20. When this prompt comes without wishes for it, I agree with it: build the tab with it,
-     in the app's own tokens, looks and components.
+   - When this prompt comes without wishes for the look, I agree with the sample page as it is now: the tab in
+     the app must look like it, in the app's own tokens, looks and components.
    - The Absolute Schedule is a tab in the existing Action Center page. No new page.
    - The class length is flexible (1 h, 1 h 30, 2 h), one length for the whole academy; 1 hour is the normal case.
    - Monthly quota: most academies 8, some 12, some 10, 11 or 15 (then the weightage). Tournaments on or off.
@@ -71,7 +70,8 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 6. LIMITS. Do not start a task marked ON HOLD. For a task marked THINKING ONLY build nothing.
 
-7. TESTS go to Gemini. Do not run tests yourself, only syntax and type checks. Write the tests and a complete,
+7. TESTS go to Gemini. Do not run tests yourself, only syntax and type checks. Starting the stand-in and
+   looking at the pages in a browser is your work, not Gemini's. Write the tests and a complete,
    detailed test file (docs/GEMINI_TESTS_<date>.md) and give me one prompt for Gemini that points to it.
    Ask me only for things that only I can do or decide.
 
