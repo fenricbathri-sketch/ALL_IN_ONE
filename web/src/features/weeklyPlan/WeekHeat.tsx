@@ -13,6 +13,7 @@ import { hue, plural, TimeMark, timeText, TOURNAMENT } from './parts';
 export type Line = { row: PlanRow; value: number; cells: PlanCell[] };
 export type Choice = { kind: 'cell'; day: number; from: number } | { kind: 'day'; day: number } | { kind: 'row'; from: number } | { kind: 'student'; id: string } | { kind: 'missing' };
 
+const noClass = (filtered: boolean): string => (filtered ? 'open, no class in this filter' : 'open, no class');
 const UNIT: Record<PlanUnit, [string, string]> = { classes: ['class', 'classes'], students: ['student', 'students'], seats: ['free seat', 'free seats'] };
 
 export const WeekHeat: React.FC<{
@@ -22,6 +23,8 @@ export const WeekHeat: React.FC<{
   days: number[];
   colours: Map<string, string>;
   typeName: (code: string | null) => string;
+  /** A type, coach or level is chosen: an empty box can have a class the filter hides. */
+  filtered: boolean;
   /** Exactly one batch type is shown. */
   single: boolean;
   /** Minutes between two rows that make a gap between them (morning, evening). */
@@ -33,7 +36,7 @@ export const WeekHeat: React.FC<{
   mark: { name: string; boxes: Set<string> } | null;
   choice: Choice | null;
   onChoose: (c: Choice) => void;
-}> = ({ lines, totals, unit, days, colours, typeName, single, gap, h24, side, months, mark, choice, onChoose }) => {
+}> = ({ lines, totals, unit, days, colours, typeName, filtered, single, gap, h24, side, months, mark, choice, onChoose }) => {
   const open = useMemo(() => lines.map((l) => days.map((d) => (l.cells[d].state === 'closed' ? null : boxKey(d, l.row)))), [lines, days]);
   const [at, setAt] = useState<string | null>(null);
   const stop = at && open.some((line) => line.includes(at)) ? at : open.flat().find(Boolean) ?? null;
@@ -47,6 +50,7 @@ export const WeekHeat: React.FC<{
   }, [lines]);
 
   const onKey = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;          // Alt + Left is the browser's Back
     const from = (e.target as HTMLElement).dataset.box;
     const next = from ? nextBox(open, from, e.key) : null;
     if (!next) return;
@@ -78,7 +82,7 @@ export const WeekHeat: React.FC<{
             const time = timeText(l.row.from, h24);
             const outside = l.row.own && l.cells.some((c) => c.outside);
             return (
-              <tr key={l.row.from} className={i > 0 && l.row.from - lines[i - 1].row.from > gap ? 'wk-gap' : undefined}>
+              <tr key={l.row.from} className={i > 0 && l.row.from > Math.max(lines[i - 1].row.to, lines[i - 1].row.from + gap) ? 'wk-gap' : undefined}>
                 <th scope="row">
                   <button type="button" aria-pressed={choice?.kind === 'row' && choice.from === l.row.from} aria-label={`${time}, all days${outside ? ', outside the opening hours' : ''}`}
                     onClick={() => onChoose({ kind: 'row', from: l.row.from })}>
@@ -93,7 +97,7 @@ export const WeekHeat: React.FC<{
                   const here = !!mark?.boxes.has(key);
                   const whole = single && c.strips.length === 1 && c.strips[0].type !== null;
                   const label = [
-                    `${WEEKDAYS[d]} ${time}: ${c.classes.length ? plural(c.value, ...UNIT[unit]) : 'open, no class'}`,
+                    `${WEEKDAYS[d]} ${time}: ${c.classes.length ? plural(c.value, ...UNIT[unit]) : noClass(filtered)}`,
                     c.strips.length > 0 && `(${c.strips.map((s) => `${typeName(s.type)} ${s.value}`).join(', ')})`,
                     c.coachNeeded && 'coach needed', c.outside && 'outside the opening hours', c.tail && 'an earlier class is still running', here && `${mark!.name} is here`,
                   ].filter(Boolean).join(', ').replace(', (', ' (');
@@ -139,12 +143,12 @@ export const HeatWaiting: React.FC = () => (
   </div>
 );
 
-export const Legend: React.FC<{ colour: string | undefined; unit: PlanUnit; tournaments: boolean; coachNeeded: boolean; mark: string | null }> = ({ colour, unit, tournaments, coachNeeded, mark }) => (
+export const Legend: React.FC<{ colour: string | undefined; unit: PlanUnit; filtered: boolean; tournaments: boolean; coachNeeded: boolean; mark: string | null }> = ({ colour, unit, filtered, tournaments, coachNeeded, mark }) => (
   <div className="wk-legend">
     <span>few <span className="wk-ramp" aria-hidden>{[1, 2, 3, 4].map((n) => <i key={n} className={`wk-s${n}`} style={hue(colour)} />)}</span> many {UNIT[unit][1]}</span>
     {tournaments && <span><span className="wk-tile" style={hue(undefined)}>{TOURNAMENT}</span> tournament, all types</span>}
     <span><span className="wk-closed wk-key" aria-hidden /> closed</span>
-    <span>· open, no class</span>
+    <span>· {noClass(filtered)}</span>
     {coachNeeded && <span><b className="wk-warn" aria-hidden>!</b> coach needed</span>}
     {mark && <span><span className="wk-ramp" aria-hidden><i style={{ boxShadow: 'inset 0 0 0 2px var(--cm-primary)' }} /></span> {mark}</span>}
   </div>

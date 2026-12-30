@@ -120,9 +120,11 @@ export type PlanUnit = 'classes' | 'students' | 'seats';
 
 const largest = (c: WeeklyClass, config: AcademyConfig): number => findBatchType(config, c.batch_type)?.max_size ?? 0;
 
+/** The students of the fullest of the four weeks; can be more than the seats when the largest size was lowered later. */
+export const fullestWeek = (c: WeeklyClass): number => Math.max(0, ...WEEK_BITS.map((b) => inWeek(c.students, b)));
 /** Free places of a weekly class: the largest size minus its fullest week. A tournament has none. */
 export const freeSeats = (c: WeeklyClass, config: AcademyConfig): number =>
-  (c.kind === 'tournament' ? 0 : Math.max(0, largest(c, config) - Math.max(0, ...WEEK_BITS.map((b) => inWeek(c.students, b)))));
+  (c.kind === 'tournament' ? 0 : Math.max(0, largest(c, config) - fullestWeek(c)));
 
 /** One class in the chosen unit, for a week and for a month. Students are places, not different people. */
 export function valueOf(s: ShownClass, unit: PlanUnit, config: AcademyConfig): { week: number; month: number } {

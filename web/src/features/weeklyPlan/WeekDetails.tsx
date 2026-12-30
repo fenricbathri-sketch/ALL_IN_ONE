@@ -8,7 +8,7 @@ import { cx } from '../../components/ui';
 import { toMinutes, WEEKDAYS } from '../../../shared/academyConfig';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { levelLabel, levelSpan } from '../../../shared/levels';
-import { coachNeeded, freeSeats, weeksText, type SecondCoachPlace, type ShownClass, type StudentWeek, type WeeklyClass, type WeeklyPlan } from '../../../shared/weeklyPlan';
+import { coachNeeded, fullestWeek, weeksText, type SecondCoachPlace, type ShownClass, type StudentWeek, type WeeklyClass, type WeeklyPlan } from '../../../shared/weeklyPlan';
 import type { AcademyConfig } from '../../../shared/academyConfig';
 import { countText, reasonText, type PlanStudent } from './logic';
 import { plural, Tile, timeText, Weeks } from './parts';
@@ -49,6 +49,11 @@ const Name: React.FC<{ id: string; look: Lookup }> = ({ id, look }) => {
   );
 };
 
+/** The letter of a student's batch type, and its name for a screen reader (a tile alone is silent). */
+const StudentType: React.FC<{ type: string | null; look: Lookup }> = ({ type, look }) => (
+  <><Tile code={type ?? '?'} colour={look.colours.get(type ?? '')} /><span className="sr-only">{type ? look.typeName(type) : 'No batch type'}</span></>
+);
+
 const Count: React.FC<{ week: StudentWeek | undefined }> = ({ week }) =>
   week ? <span className={cx('font-mono tabular-nums whitespace-nowrap', !['covered', 'on_break', 'no_number'].includes(week.state) && 'text-danger-700 font-medium')}>{week.state === 'no_number' ? week.given : `${week.given} of ${week.student.monthly}`}</span> : null;
 
@@ -68,14 +73,14 @@ const ClassCard: React.FC<{ shown: ShownClass; look: Lookup }> = ({ shown: { cls
           : cls.coach_id ? <span>{coachName(cls.coach_id, look)}</span>
           : <span className="text-fg-muted">Coach is chosen for each Sunday</span>}
         <span className="text-fg-muted">
-          {tournament ? plural(places.length, 'player') : `${levels(cls, look.config)}${seats ? ` · ${seats - freeSeats(cls, look.config)} of ${plural(seats, 'seat')}` : ''}${batch ? ` · ${batch}` : ''}`}
+          {tournament ? plural(places.length, 'player') : `${levels(cls, look.config)}${seats ? ` · ${fullestWeek(cls)} of ${plural(seats, 'seat')}` : ''}${batch ? ` · ${batch}` : ''}`}
         </span>
       </div>
       {places.map((p) => {
         const s = look.students.get(p.student_id);
         return (
           <div key={p.student_id} className="wk-row">
-            <div className="min-w-0">{tournament && s && <span className="mr-1.5"><Tile code={s.batch_type ?? '?'} colour={look.colours.get(s.batch_type ?? '')} /></span>}<Name id={p.student_id} look={look} /></div>
+            <div className="min-w-0">{tournament && s && <span className="mr-1.5"><StudentType type={s.batch_type} look={look} /></span>}<Name id={p.student_id} look={look} /></div>
             <Weeks mask={p.weeks} />
             <Count week={look.weeks.get(p.student_id)} />
           </div>
@@ -122,12 +127,12 @@ export const MissingList: React.FC<{ missing: StudentWeek[]; plan: WeeklyPlan; h
         return (
           <article key={s.id} className="bg-surface border border-border rounded-lg px-4 py-3 mt-3 text-sm">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <h3 className="inline-flex items-center gap-2"><Tile code={s.batch_type ?? '?'} colour={look.colours.get(s.batch_type ?? '')} /><span><Name id={s.id} look={look} /></span></h3>
+              <h3 className="inline-flex items-center gap-2"><StudentType type={s.batch_type} look={look} /><span><Name id={s.id} look={look} /></span></h3>
               <span className="text-fg-muted">{s.level === null ? 'No level' : levelLabel(s.level)}</span>
               <span className="text-danger-700 font-medium tabular-nums">{countText(w)}</span>
             </div>
             <p className="mt-1.5 text-fg-muted max-w-[72ch]">
-              {w.waiting > 0 ? `${plural(w.waiting, 'class', 'classes')} a month ${w.waiting === 1 ? 'waits' : 'wait'} for a coach or a new time.` : reasonText(short?.reason, w.state)}
+              {w.waiting > 0 ? `${plural(w.waiting, 'class', 'classes')} a month ${w.waiting === 1 ? 'waits' : 'wait'} for a coach or a new time.` : reasonText(short?.reason, w.state, w.given > 0)}
             </p>
             {w.state === 'short' && !!short?.second_coach.length && (
               <p className="mt-1">Possible with a second coach: {short.second_coach.map((p) => secondCoach(p, look)).join(' · ')}</p>

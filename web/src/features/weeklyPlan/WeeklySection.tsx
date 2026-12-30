@@ -116,6 +116,7 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
   const types = useMemo(() => allTypes.filter((b) => b.active || used.has(b.code)), [allTypes, used]);
   const chosen = useMemo(() => typeKey.split(',').filter((c) => types.some((t) => t.code === c)), [typeKey, types]);
   const colours = useMemo(() => typeColours(config), [config]);
+  const filtered = chosen.length > 0 || !!coach || !!level;
   const typeName = useCallback((code: string | null) => (code === null ? 'Tournament' : config.batch_types.find((b) => b.code === code)?.name ?? code), [config]);
   const days = useMemo(() => weekdaysInOrder(), [config]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -167,6 +168,8 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
   useEffect(() => {
     if (first.current) return void (first.current = false);
     if (!choice || !below.current) return;
+    // The button that was pressed can be gone with the old list (a name under "Not covered"): the keyboard goes on from the details
+    if (document.activeElement === document.body) below.current.focus({ preventScroll: true });
     setSaid(`Details below: ${below.current.querySelector('h2')?.textContent ?? ''}`);
     if (below.current.getBoundingClientRect().top > window.innerHeight * 0.75) {
       below.current.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -239,13 +242,13 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
         </div>
       </div>
 
-      <WeekHeat lines={lines} totals={totals} unit={unit} days={days} colours={colours} typeName={typeName} single={(chosen.length || types.length) === 1}
+      <WeekHeat lines={lines} totals={totals} unit={unit} days={days} colours={colours} typeName={typeName} filtered={filtered} single={(chosen.length || types.length) === 1}
         gap={Math.max(config.slot_step_minutes, size ?? 0, 60)} h24={view.h24} side={view.side} months={view.months} mark={mark} choice={choice} onChoose={choose} />
       {!shown.length && <p className="text-sm text-fg-muted mt-2">{week.classes.length ? 'No class fits this filter.' : 'The proposal has no classes. The students who are not covered say why.'}</p>}
-      <Legend colour={colours.get(chosen[0] ?? types[0]?.code ?? '')} unit={unit} tournaments={shown.some((s) => s.cls.kind === 'tournament')} coachNeeded={shown.some((s) => coachNeeded(s.cls))} mark={mark?.name ?? null} />
+      <Legend colour={colours.get(chosen[0] ?? types[0]?.code ?? '')} unit={unit} filtered={filtered} tournaments={shown.some((s) => s.cls.kind === 'tournament')} coachNeeded={shown.some((s) => coachNeeded(s.cls))} mark={mark?.name ?? null} />
 
       <p className="sr-only" role="status">{said}</p>
-      <section ref={below} className="wk-details" aria-label="Details">
+      <section ref={below} tabIndex={-1} className="wk-details" aria-label="Details">
         {details()}
       </section>
     </div>

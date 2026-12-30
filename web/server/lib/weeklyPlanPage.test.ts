@@ -159,6 +159,9 @@ test('why a student is not covered: a sentence of its own for every reason, no c
   for (const x of texts) assert.match(x, /^[A-Z].*\.$/);
   for (const x of texts) assert.doesNotMatch(x, /no_|undefined|null/);
   assert.match(reasonText(undefined, 'short'), /not in the proposal yet/);
+  // In the proposal, but the quota was raised after it
+  assert.match(reasonText(undefined, 'short', true), /changed since this proposal/);
+  assert.equal(reasonText('no_seat', 'short', true), reasonText('no_seat', 'short'));
 });
 
 test('why a search failed: the button says "Search again", so the sentence does not', () => {

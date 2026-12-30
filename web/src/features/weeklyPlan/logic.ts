@@ -81,8 +81,8 @@ export const NEUTRAL = 'var(--cm-heat-none)';
 /** Why a search failed. The server's sentence can end with "Search again.": the page has a button for that. */
 export const failText = (message: string | null | undefined): string => message?.replace(/\s*Search again\.$/, '') || 'The last search did not finish.';
 
-/** Why a student is not covered. undefined: the proposal does not know them, they came later. */
-export function reasonText(reason: ShortReason | undefined, state: StudentWeek['state']): string {
+/** Why a student is not covered. undefined: the proposal knows no reason. Without a class they came later; with one (`placed`) something changed since. */
+export function reasonText(reason: ShortReason | undefined, state: StudentWeek['state'], placed = false): string {
   if (state === 'over') return 'The fixed week gives more classes than the monthly quota.';
   if (state === 'no_number') return 'There is no monthly quota to reach. Set one in the student profile or in Settings.';
   switch (reason) {
@@ -90,7 +90,7 @@ export function reasonText(reason: ShortReason | undefined, state: StudentWeek['
     case 'no_coach': return 'No coach of this level works at enough of these times.';
     case 'no_seat': return 'Coaches of this level work at these times, but they are full.';
     case 'no_data': return 'A student ID, batch type, level or class times are missing in the profile.';
-    default: return 'This student is not in the proposal yet. The next search includes them.';
+    default: return placed ? 'The monthly quota or the times of this student have changed since this proposal. The next search looks again.' : 'This student is not in the proposal yet. The next search includes them.';
   }
 }
 

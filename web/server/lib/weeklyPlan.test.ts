@@ -8,7 +8,7 @@ import { TEMPLATES } from '../../shared/academyTemplates';
 import { startTimes, toMinutes, type AcademyConfig } from '../../shared/academyConfig';
 import { setWeekStart } from '../../shared/week';
 import {
-  cellsOf, COACH_NEEDED, coverageOf, freeSeats, monthOf, outsideHours, ROW_SIZES, rowsOf, shownClasses, summaryOf, totalsOf, weekdaysInOrder,
+  cellsOf, COACH_NEEDED, coverageOf, freeSeats, fullestWeek, monthOf, outsideHours, ROW_SIZES, rowsOf, shownClasses, summaryOf, totalsOf, weekdaysInOrder,
   weekNeed, weekNeedText, weeksIn, weeksText, type PlanFilter, type PlanUnit, type WeeklyClass, type WeeklyPlan, type WeeklyStudent,
 } from '../../shared/weeklyPlan';
 
@@ -127,6 +127,9 @@ test('a month is the sum of the weeks in which each class runs, not the week tim
   assert.deepEqual(of('seats'), [7, 28], 'the two half places of the Group class share one seat');
   assert.deepEqual(totalsOf(shown, 'classes', config).days.map((d) => [d.week, d.month]), [[1, 4], [1, 2], [1, 4], [0, 0], [0, 0], [0, 0], [1, 4]]);
   assert.deepEqual(week.map((c) => freeSeats(c, config)), [0, 0, 7, 0]);
+  assert.deepEqual(week.map(fullestWeek), [4, 1, 1, 2]);
+  const over = klass('I', 1, '18:00', ['i1', 'x1']);                // the largest size was lowered after the proposal
+  assert.deepEqual([fullestWeek(over), freeSeats(over, config)], [2, 0]);
 });
 
 test('the filter by type: a tournament is there once, and only the students of the chosen types count in it', () => {
