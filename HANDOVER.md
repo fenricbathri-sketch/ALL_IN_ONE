@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 21 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 22 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. The tables, the search, the numbers and the two routes are written and tested. The look is finished in the sample page. **The tab in the app (L2g part 2) is written, but never opened in a browser and never tested**; Bathri stopped cycle 21 there. **Go on at section 4, point 1.** No test run is open, every folder may be changed.
@@ -332,3 +332,4 @@ Cycles 1 to 16: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 19 | 2026-12-30 | Started at L2f, point 1. Gemini's first report came in during the session: everything passed, L2c2, L2d and L2e ticked, point 6 of L2d not needed. L2f written (two routes, fingerprint and names in migration 258000, 32 tests, permission matrix, security review: nothing found), test file and prompt 2 for Gemini. Only syntax and type checks, nothing pushed |
 | 20 | 2026-12-30 | Started at L2g part 1, the look. Gemini's second report came in during the session: everything passed, L2f ticked. The sample page is new: inside the Action Center page, the app's tokens and seven looks, boxes whose colour now follows the number, one square for each student, a phone view without moving sideways, and the view "Absolute vacant batches" that can be tried. Four points where the sample was not like the design corrected. Nothing in `web/` or `scheduler/` changed, nothing pushed |
 | 21 | 2026-12-30 | Started at L2g part 2, the tab in the app. Done: the heatmap in four colour steps, dark mode as clear as light (sample page, all looks measured); the tab written (page, states, links, search by itself); the shared check every 10 seconds; a stand-in for the whole app written. Bathri said stop before its first start: nothing of the app code was opened in a browser or tested, only types. Nothing pushed |
+| 22 | 2026-12-30 | Started at L2g part 2, point 1 a: the first start of the stand-in |
