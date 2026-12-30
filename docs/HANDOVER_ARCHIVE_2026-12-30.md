@@ -1,0 +1,279 @@
+# Handover archive, 2026-12-30
+
+Finished work, moved here word for word from `HANDOVER.md` and `ABSOLUTE_WEEKLY_SCHEDULE.md` in cycle 18, because those two are read completely at the start of every session and had become too long. **Do not read this file at the start.** Search in it when a question about older work comes up (what was tested, how it was released, why something was decided).
+
+# From HANDOVER.md
+
+## 3. What is done
+
+State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` change only documents. The branch `absolute-week` has the first code of task L since 2026-12-30: `40f1732` (migration `20261231257000`, **not live**) `611c6b3` (class length in the engine), `4c22f03` (calendar file, golden snapshot recorded) and the search: first version `504a17a`, corrected and registered as a task `7db9827`, its tests `34eec3c`, one more correction in cycle 17 (`Week.can_join`, the commit after `9ed3866`) (none of this has ever run, no route starts it); nothing of it is pushed. **The tests named next were run before `4c22f03`;** after it only the old and new recording were compared. **Tests on this branch, 2026-12-30:** types, offline security 77, unit 439, all 83 database test files (97 + 452 tests), golden snapshot identical, 48 affected engine test files (875 passed, 1 skipped); after them one line in `coach_availability_service.py` was corrected, and only the new test file, the coach-availability files (112 passed) and the golden snapshot were run again. Not run: the other engine test files, KPI gate, contrast, build, live security test (all of them belong to L2h).
+
+| # | Work | Commit | State |
+|---|---|---|---|
+| 1 | Family app + family code merged from `origin/family-app`: the same 6 commits, last one `e2ceda6`, no squash | `e2ceda6` | live |
+| 2 | Live database: `20261231254000`, `254100`, `254200` applied after a clean dry run (18 new empty tables, no existing row changed) | | live |
+| 3 | `FAMILY_TOKEN_PEPPER` set by Bathri in Railway. `/api/family/v1/meta` answers `success: true`; the made-up code `CLEV-AAAA-AAAA` gets 401 | | live |
+| 4 | Docs: Clevermate goes first and is the main place for the family server and staff screens | `fffde60`, `9d5fd20`, `a895bf6` | done |
+| 5 | "No access" no longer flashes while a page loads (before: 6 of 10 reloads; after: 0 of 13) | `4422cc9` | live |
+| 6 | **My coaching** menu for Admin + Coach and Super Admin + Coach: My classes (Finish class, Log a class), My workspace, My students, My schedule, My requests; own classes and students only. Tab titles for the family pages | `cd7a031` | live |
+| 7 | Live test of My coaching and the family app (tasks A and B): all passed, three wrong texts found | | done |
+| 8 | Those three texts fixed, with a test; migration `20261231255000_account_delete_message.sql` (a message only) | `80bb939` | live |
+| 9 | Finish class on a scheduled class tested on the live site as Admin + Coach (task E) | | done |
+| 10 | Bug found by it and fixed: **Edit** of a waiting class opened blank (absent student ticked again, homework, note and syllabus empty), and Submit saved that over the real one. It now opens with what was submitted; when that cannot be loaded, Submit is blocked. No migration | `c90869a`, `e205315` | live |
+| 11 | Workspace follows the account type (Bathri, 2026-12-29). It already did since row 6; two gaps closed: a coaching switch the database did not save was reported as done, and a plain Admin saw "My requests waiting" on Today with a link they may not open. No migration | `e062ddb` | live |
+| 12 | Nothing behind a card may be seen (task H): one shared layer `web/src/components/ui/Overlay.tsx` for every box, full colour, page behind locked; the browser's yes/no boxes became the app's; Back on a phone returns to the old place; the offline message shows above a box. No migration | `251c926`, `dd76f2d` | live |
+| 13 | Change role says what happens to classes when coaching stops (task G) | `bb11a17` | live |
+| 14 | **Monthly quota per batch type**, tournament switch per type, own number per student (task J); migration `20261231256000_monthly_quota_scope.sql` | `1156c3c`, `e964989`, `19e82f1` | live |
+
+**Tests of the last version (`dd76f2d`), all run again on 2026-12-29 (cycle 6), all pass:** type check, 77 offline security checks, 438 unit tests, 526 database tests,
+1337 scheduler tests (2 skipped), contrast check. The live page files are identical to the tested build; `/api/health` 200 and the family address answers.
+Since then (cycle 7) no app code changed. New: `scripts/db/lastSuperAdmin.test.ts` (3 database tests), pass; type check passes; the other suites were not run again.
+**The live part of `npm run test:security` ran on 2026-12-29: 316 passed, 0 failed**, 9 skipped because they need the deletion PIN (those pass on the stand-in of section 5 with a made-up PIN). Without a server on port 3000 that
+command ends with an error; that is not a fault of the app.
+
+**Tested on 2026-12-29, the boxes (task H), in a real browser with made-up data (section 5, "Testing without live data"):**
+- 18 boxes at 1440 wide in light, 12 at 390 in dark, 5 at 768, and one box in each of the other five looks: full colour, whole window covered, the page not reachable and not moving
+  (wheel, keys, finger), same place after closing. Before the change the page behind moved by up to 1127 pixels.
+- Two boxes: Escape closes only the top one, typed text stays. Saving, toasts above a box, printing the Dispatch text, the phone menu with Back: all work.
+- The "Forgot" card is most likely "Settings PIN needed" (Coaches → Create / Edit account while Settings is locked): the only box of the app with "Forgot PIN?" in it. The PIN screen
+  of a locked page is a page, not a box: menu and header stay, no data of the page shows. A browser's own password box cannot be changed by the app.
+- **Live site after the release:** Add student at 1440 and 390, search, phone menu: the same result, no new console errors. The "Forgot" card not there, because the Settings lock is off.
+- **Not tested:** a real iPhone or Android phone (Safari on iPhone has known faults with locking a page; there is a second guard for it in the code).
+
+**Tested on the live site on 2026-12-28, with `zz_test_` records:**
+- **My coaching** as a real Admin + Coach: first sign-in and new password, the menu, all five pages (also at phone width), Log a class,
+  "Pending approval", Approve by the Super Admin, the count going up, Withdraw, only its own student and requests. Approving its own request: 403.
+- **Family app:** code, sign-in, consent (403 before it), home, profile, attendance, homework, syllabus, events, alerts, leave notice
+  (sent twice = one), token refresh, sign out, new code (the old one stops), account deletion and Delete now,
+  the web deletion form and closing its request. With the family off, or the app's switch off, sign-in and an open session are refused.
+- **Staff side:** answer to a leave notice, a message, an achievement with a picture (preview, publish, take down, delete), app settings.
+- **Refused as it should be:** another family's child 404, a student's internal id 404, a staff sign-in on family routes 401, a family token on staff
+  routes 401. No admin note and no internal id of a student or coach in 47 answers, and no field for fees (no fee record was made to look for).
+
+**Tested on 2026-12-29 with `zz_test_` records:**
+- **Live site, Admin + Coach:** a scheduled class shows in My classes with Finish class; one student unticked; Pending approval; the approver sees
+  "1 absent" and the coach's note; approved; the present student +1, the absent one 0 and one open case under Action Center → Absences; no button any
+  more after the approval; Cancel of the case; Reverse.
+- **The fixed Edit:** the local app (`npm run dev`) with the same test records: opens as submitted, saves a change, and the blocked / Try again case.
+- **Super Admin + Coach:** the same path in the in-memory database (a permanent test) and on the live site (task I3), without the approval.
+- The class was one row put straight into `class_sessions`, shaped as publishing writes it, because **no month is published** on the live site.
+  Publishing itself was not tested there.
+
+**Tested on 2026-12-29, the workspace by account type:**
+- **In the browser** (the local app with the new code, the live database, account `zz_test_h8kf8`, its window left open): Admin + Coach has My coaching with
+  all five pages. Changed to Admin: the menu went by itself after 40 seconds, the open workspace page closed ("for accounts with the Coach role"), no "My requests waiting" on
+  Today. Changed back to Admin + Coach: the menu came back after 6 seconds, with the 5 old classes.
+- **By a permanent test** (`web/server/lib/accountTypes.test.ts`, the real route with a stand-in database): new accounts of all five types; Admin ↔ Admin + Coach; Super Admin ↔
+  Super Admin + Coach; Admin + Coach ↔ Super Admin + Coach; Coach → Admin; name and coach profile kept, nothing deleted, the published months asked to follow.
+- **Super Admin + Coach** in a browser on the live site: task I3. Super Admin without Coach: Bathri's kind of account, used in every live test.
+
+**Tested on the live site on 2026-12-29 after the release of task J (J8), with `zz_test_` students:** switch OFF with 8 / 10 / 6 and tournaments off for Individual; the form fills 8 / 10 / 6, a typed 5 stays;
+February 2027 built as a draft: of 56 students nobody above their number, own number 5 = exactly 5, no Individual in a tournament, nobody twice on one day; Attendance of February shows the same numbers; the old
+settings taken back through History (version 14, saved as 16) and compared value by value; no console errors.
+
+**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications.
+
+---
+
+
+## 4. What to do next, in this order
+
+**Open: task L.** Tasks J, K and all other tasks in this section are done.
+
+### Task K (Bathri, 2026-12-29): Absolute Weekly Schedule, thinking. DONE
+
+**What Bathri asked:** read their two design texts, compare them with today's scheduler, check the logic and tell them an opinion. In their words: "just think and check. same dont build anything until
+get my permission to build."
+
+**Read first, completely:** `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`, called "the plan file" below. It has both texts word for word (appendix), everything found so far with file and line, the first opinion, the corrections,
+**Bathri's ten decisions (section 7.1)**, what is still open with a default each (7.3), the answers of K1 (3.7), K3 (3.8) and K2 (9.1).
+
+**Allowed:** reading code and documents; writing the plan file, this file and the files named in the steps; the skills and helper agents named below (Bathri asked for them). **Not allowed:** any change in `web/`, `scheduler/`, a database, a
+setting or the live site; a push; starting task J. No test run is needed, because no code changes.
+
+- [x] **K0. First reading, first opinion.** 2026-12-29: engine, solver, tournaments, quota and attendance read. Found: three separate causes of the "random" days, which changes the next month remembers and which it forgets, what is missing for
+  the "Absolute" switch. First opinion: the idea fits, with corrections. The advisor was asked once (about these findings, not about a final opinion). Stopped here by Bathri.
+- [x] **K0b. The doubts first.** 2026-12-29: ten asked, all ten answered by Bathri (plan file, section 7.1). The most important: it goes by the weekday; no odd dates, the Admin sets another day; a change counts in the same month; **no Build, no check, no publish:
+  every month follows the weekly schedule by itself**; the 5th weekday is used when a class was lost.
+- [x] **K1. What depends on publishing today?** 2026-12-29, plan file section 3.7. The classes that coaches, families and Attendance see are made in one place only, by publishing (`web/server/core/publish.ts`), and about a dozen screens need them. A re-publish never writes later changes
+  into the locked month, so the next month forgets them. The chain can stay; what must be new: one maker that writes this month and the next from the week, never a date before today, with a fixed key for each class, and a nightly run (there is no timer today). Six things hang on Build itself.
+- [x] **K2. Read the rest.** 2026-12-29, plan file section 9.1 (seven answers with file and line) and section 6 (who uses each part that could go). Most important: **what an Admin solves in Action Center is forgotten by the next month's Build**; "Same routine" there already looks for a weekly time, the
+  other two plan kinds do not; the switch belongs into the change sets; fees never use the quota; **conflict: a Squad or Group student may have only 2 or 3 classes a month with a second coach, but one weekly class is 4**. Eight new questions with a default: section 7.3 (numbers 16 to 23 then; since cycle 11 the list is one, 1 to 18).
+- [x] **K3. One number.** 2026-12-29, plan file section 3.8, made-up data: 78 of 1542 classes (5 %) were away from the student's usual time and they touch 47 of 130 students; with a published month before, almost everything repeats. How many students lack enough free days: not measured (the made-up students always have enough).
+- [x] **K2b. The short rest.** 2026-12-29, plan file section 9.1, point 8. Several compensation requests a month are allowed already; Convert, level, preferred times and return from a break also place for one month only; a class that has started or has attendance must stay; the week by weekday can put both alternating days into one real week.
+- [x] **K4. Ask the `advisor`** 2026-12-29: answered, plan file section 9.2; all points followed. The direction stays; six rules had gaps, two defaults were wrong (joiner, new student). The task was: before the opinion is changed. It takes no text and sees only the current chat: so read the whole plan file in this chat first, then write these questions into the chat, then call it: (a) Are the three causes of the "random" days right, in this order? (b) Is the maker without publishing
+  (3.7, points 4 to 6) complete, what is missing? (c) The second coach (7.3, question 16, now 1): is the default good? (d) The defaults 16 to 23 (old numbers). (e) **Is there a smaller way** that gives Bathri the same, for example the existing mark `permanent` on every change plus months that publish themselves, instead of a new stored week?
+  Write the answer in short form into the plan file (new section 9.2), also where I do not follow it and why.
+- [x] **K5. Research outside.** 2026-12-29, plan file section 10; the report with all sources: `docs/research/reports/Fixed weekly lessons per month.md` (the notes are deleted). Nothing found speaks against the idea and no default had to change. A music school in Singapore has Bathri's own rule for the 5th week; about as many schools teach in it for the same fee.
+  Made sharper by it: seats are counted for each of the 4 weeks, a cancelled date must not come back, families see dates instead of a rule.
+- [x] **K6. Finish the plan file.** 2026-12-29: done, also a third measurement in 3.9 (with 100 and 70 students instead of 130: 75 % and 83 % have a complete fixed week with one coach). The task was: first bring the findings of 9.1 and 9.2 into sections 2, 4 and 5 and make 7.3 one list (16 to 23 are new; leave out what the ten answers already decide). The final opinion in section 2; the exact rules of the new way in simple words, proven on one example month (quota 12; quota 10 with a 0.50; a joiner on the 15th; a holiday with and without a 5th weekday;
+  a change on the 10th; the four attendance numbers); every [not checked] answered or clearly left open; and the points Bathri listed answered one by one under their own headings: "What I Need From You Right Now" (text A, 3 points)
+  and "What to Verify & Report Back" (text B, 3 points).
+- [x] **K7. Review the plan file** 2026-12-29: six reviewers (scope, contradictions, comprehension, design, structure, style), no blocker, all important points worked in: new section 5.8, rules 1, 4, 5, 7, 10, 11, 13, section 8 (steps 2 and 3 go live together). Bathri asked to finish fast, so the stages ran at the same time and the second scope review at the end was left out (done in cycle 12). The task was: with `egm-review` (how to use it: the table below): target = the plan file, step = `uninterrupted`, context = `docs/reference/MAP_scheduler_engine.md` (give all three, then it asks nothing). It has no implementation plan, so stage 9 is left out. Work the findings in as `egm-resolve` describes. The reports are working papers: delete them afterwards, do not
+  commit them.
+- [x] **K8. One picture** 2026-12-29: `docs/absolute_weekly_schedule.html`, looked at. The task was: with `archify` (type workflow): today's way and the new way, from "a student joins" to "the next month". Save it as `docs/absolute_weekly_schedule.html`, open it in the browser and look at it before giving it to Bathri.
+- [x] **K9.** 2026-12-29: done. **Commit, then ask the `advisor` again** and correct what it finds.
+- [x] **K10. Give Bathri the opinion** (given 2026-12-29, six questions to look at and twelve small ones, plan file 7.3) in the chat, in simple words, exactly as section 11 of the plan file says. Then stop and wait for the answer.
+- [x] **K11. The answer.** 2026-12-29: "all 18 accepted , and Build B also". Written into `docs/DECISIONS.md` and the plan file (7.3, also what the Absolute button means). The building steps are task L.
+
+**The skills Bathri named for this task** (the same list again in cycles 10 and 11). Used in cycle 11: `advisor` (K4), `deep-research` (K5), the questions of `egm-brainstorm` (K6), `egm-review` and `egm-resolve` (K7), `archify` (K8). If one is missing in a new session, skip that step and say so in the answer.
+
+| Named | What to do |
+|---|---|
+| `advisor` | a tool, not a skill: K4 and K9 |
+| `deep-research` | K5 |
+| `egm-review`, `egm-review-loop`, `egm-resolve` | K7. Claude cannot start any `egm` skill itself: all are marked so that only a person can type them (checked in cycle 10). Bathri asked for them, so read `SKILL.md` in `C:\Users\Bathrinath\.claude\plugins\cache\egm\egm\0.1.1\skills\<name>\` and follow it with the helper agents `egm:egm-…` (those can be started) |
+| `egm-brainstorm` | K6, read and followed in the same way: use its lenses as a check (is it needed, cost, easy to use, moving old data, later upkeep). It asks many open questions before it goes on; the questions for Bathri are in the plan file already |
+| `egm-draft`, `egm-lite` | only after K10: `egm-draft` for the design of task L, `egm-lite` for small corrections |
+| `archify` | K8 |
+| `egm-bootstrap` | left out: it writes README files all over the project, and nothing may be built |
+| `/godmode`, `/debug`, `/run-skill-generator`, `/skill-finder` (also as `/anthropic-skills:skill-finder`) | not there as skills that Claude can start; Bathri was told on 2026-12-29 |
+| `/skill-doctor` | only Bathri can type it |
+
+### Task J (Bathri, 2026-12-29): monthly quota per batch type, tournament switch per type, own number per student. DONE, live since 2026-12-29
+
+**What Bathri asked for** ("batch" is read as **batch type**: Individual, Squad, Group and own ones)
+1. Settings: a switch. ON = one monthly quota for the whole academy. OFF = every batch type has its own monthly quota.
+2. Every batch type, also new ones: a monthly quota (any valid number, here 1 to 31, nothing fixed in the code), shown beside its size, and Tournament eligible ON / OFF.
+3. Student form, new and edit: the field Monthly quota fills itself when the batch type is chosen; an Admin can type another number for one student.
+   The schedule gives exactly that number, extra classes go into free valid times, and both repeat month after month.
+4. One order everywhere (engine, timetables, attendance, percentages, Action Center): student's own number, then batch type, then academy.
+5. Nothing that works today may break.
+
+- [x] **J1 Database.** 2026-12-29. Migration `web/supabase/migrations/20261231256000_monthly_quota_scope.sql`, not applied live: column `academy_settings.quota_scope`
+  (`academy` | `batch_type`), the one rule `app_private.monthly_count`, used by the engine's view, publishing, Attendance and the student's month. Nobody's number changes by it.
+- [x] **J2 Engine.** 2026-12-29. A type's number counts only with that scope (a database without the column: as before). With a fixed number, Mixed no longer
+  gives more than the number in a five-week month (before: 13 to 19 for 12) and tournaments stop at it too. This changes the rule of 2026-12-17; written in `docs/DECISIONS.md`. **Tell Bathri.**
+- [x] **J3 Settings.** 2026-12-29. Switch and numbers in Settings → Academy configuration → Monthly classes; quota and Tournament eligible on each batch type; quota also on the
+  Batches page and in the setup wizard. The tournament switch edits the same list as Tournaments → Batch types that play.
+- [x] **J4 Student form.** 2026-12-29. Fills itself, keeps a typed number when the type changes, "Use 8, the number of Group" goes back. Only a typed number is saved.
+- [x] **J5 Finish the tests.** 2026-12-29: all done, all pass. What was asked, with the results:
+  1. **Done 2026-12-29 (`f7e228c`), it was the cause named here.** `web/scripts/db/engineRules.test.ts`, the test "values saved before this step are taken over, once…" fails: its comparison has no `quota_scope: 'academy'`.
+     Most likely it runs an older migration file again, like `dynamicConfig.test.ts` did: take the key out of the expected value there in the same way
+     (look at `delete older.scheduling.quota_scope` in that file). Check first that this is really the cause; do not change the app for it.
+  2. **Done 2026-12-29:** 537 tests; four more outdated comparisons in `levelsAndTypes.test.ts` and `slotWindows.test.ts` corrected (no fault of the app), those files pass again. The whole database suite again, **alone**, in three parts one after the other: `npx tsx --test --test-concurrency=2 --test-shard=1/3 scripts/db/*.test.ts`, then 2/3, 3/3. It was
+     stopped. About 15 files "failed" because Node ran out of memory with the scheduler tests beside it ("Zone Allocation failed"), that is no fault of the app. Never run it beside pytest.
+  3. **Done 2026-12-29: golden snapshot identical (4 passed), KPI gate 5 passed, all other files 1339 passed, 2 skipped** (two groups side by side, 15 minutes). The scheduler suite was stopped at about half, and golden snapshot and KPI gate had not finished: run `tests/test_golden_snapshot.py` and `tests/test_kpi_gate.py` first (golden must be identical;
+     never record it again without Bathri), then the other files of `scheduler/tests` in three groups side by side. Failures seen until then: `test_action_center.py::test_plans_are_fast_enough`
+     (too slow only because of the load, passes alone) and two in `test_dynamic_config.py` (fixed, the file passes: 21 passed, 1 skipped).
+  4. **Done 2026-12-29: all pass** (77 security checks, 439 unit tests, contrast, build). `npm run lint`, `npx tsx scripts/security-offline.ts`, `npx tsx --test server/lib/*.test.ts` and `npm run build` once more: small changes were made after they last ran.
+  5. **Done 2026-12-29 in a real browser with made-up data:** all four work. A wrong academy number behind the switch is refused at Save and its field comes back with the message. One text fixed: the batch types no longer say "tournaments on" when the academy has no tournaments. The points were: the Batches page (needs the engine), the setup wizard, the Batch types card at phone width, and the academy field that stays visible when its number is wrong
+     (Monthly classes, clear the number, then switch OFF). Use the stand-in (section 5).
+- [x] **J6 Small decision.** 2026-12-29: left as it is, noted in `docs/DECISIONS.md`. The task was: The engine's `reschedule_student_ids` option ignores the fixed number (`scheduler/app/engine/scheduler.py`, `kind == "reschedule"`). It was so before, and no page
+  of the app sends it. Fix it only if it is simple and golden stays identical; otherwise leave it and note it in `docs/DECISIONS.md`.
+- [x] **J7 Release.** 2026-12-29, cycle 13: dry run as expected (one new column, no row changed), migration `20261231256000` applied, `79f54c5` pushed to both copies, live page file identical to the build, `/api/health` 200, engine live on `79f54c5`. The task was: Both copies were looked at that day: nobody else had pushed (`2e353dd`). If the dry run shows anything else than expected here, stop and ask. Order: `git fetch` checks of section 5 point 2 → `npm run db:migrate:dry` and read the report
+  (expected: one new column, no student or batch type row changed) → `npm run db:migrate` → push `main` to both copies → `npm run engine:live`. The migration may go before the code: the old
+  engine and the old pages work with it. Web and engine are in one commit, so the "push only the scheduler commit" step of section 5 is not needed here.
+- [x] **J8 Live test after the release.** 2026-12-29: everything works (section 3). Built was February 2027, which did not exist, so January was not touched. The task was: with `zz_test_` records, then remove them: switch OFF, three different numbers, one student with an own number, tournaments off for one type, a
+  Build of a draft month (nobody above their number), Attendance shows the same numbers; then put the settings back exactly as they were. Do not publish January.
+- [x] **J9** 2026-12-29: done. Add this work to section 3, section 6 (Multi-Branch text) and `docs/PROGRESS.md`.
+
+**Tested so far (2026-12-29):** 8 new database tests (`monthlyQuotaScope.test.ts`) and 11 new engine tests (`test_monthly_quota_scope.py`: both engines, Build and Mixed, four months in a row, exact numbers and
+repeating times); 439 unit tests and 77 security checks passed. In a real browser with made-up data: a missing number is refused, a new type is saved with its number, the form fills 4 / 16 / 8 / 10, a typed number
+stays when the type changes, Attendance shows the same numbers. A second reviewer read the change: one real bug (usual weekdays with a changed batch type) fixed and tested.
+
+### Task L (Bathri, 2026-12-29): build the Absolute Weekly Schedule. OPEN
+
+**It has its own file: `ABSOLUTE_WEEKLY_SCHEDULE.md`** (in this folder). Read it completely; the steps L0 to L6, what is ticked, the connection with Action Center, "everything updates everywhere" and the models are there. Here only the next step is named.
+
+- [ ] **Next step of task L: finish L2d, the search, from its list "What is missing" (point 4 a, b, c, then 5 and 6; 1 to 3 and the reading of the test file are done) in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5.** L1, L2a, L2b, L2c done 2026-12-30 (cycle 14); L2c2 built (cycle 15), ticked only after Gemini's report. Before going on, read: `scheduler/app/engine_v2/weekly_search.py` and `scheduler/tests/test_weekly_search.py` completely; for 4 a and b `scheduler/tests/test_parallel_classes.py` (first 120 lines), `scheduler/tests/made_up_academy.py` and `scheduler/app/engine/coach_capacity.py`; the 17 file, sections 10, 14, 15; for a question about the solver `scheduler/app/engine_v2/solver/model.py` and `cpsat.py`; for the bench `scheduler/bench/schedule_quality.py` and plan file 3.9. The look (L2g) belongs into a fresh chat.
+- [x] **Bathri's answers of 2026-12-30** are in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 3 (top): look approved, make it more attractive; calendar file yes; one class length for the academy is enough, 1 hour is the normal case; the Absolute Schedule becomes **a tab of the Action Center page**, no drawer, no new page; everything quick and by itself. No question is open: the second coach (Individual 1, Squad 2, Group 3 classes a month, only when nothing else works), days a week and weights are settled in the 17 file, section 15. Later the same day they asked for **Absolute vacant batches** (free times by batch type and level, two colours, copy): 17 file, section 13; design in L2g part 1, building in L4v. Skills for the look: `unslop:unslop` and `frontend-design`. Also new: the switch in every place, all students on the page, the order of suggestions (17 file, section 14).
+
+Mark each task `[x]` with the date and one line of result.
+
+- [x] **A. Test My coaching on the live site.** 2026-12-28: everything works (section 3).
+- [x] **B. Test the family app on the live site.** 2026-12-28: everything works (section 3). The switch is off again, as it was.
+- [x] **C. Fix what A and B found.** 2026-12-28: three wrong texts, `80bb939`, live and checked again.
+- [x] **D. The Multi-Branch sync text** (section 6) was given to Bathri on 2026-12-28. It has grown since: the text in section 6 is the one to run.
+
+- [x] **E. Finish class on a scheduled class.** 2026-12-29: works on the live site as Admin + Coach; one bug found (Edit opened blank) and fixed. Super Admin
+  + Coach passed in the in-memory database only (section 3). All undone.
+- [x] **F. Release the Edit fix.** 2026-12-29: pushed to both, live; the live page files are identical to the tested build, `/api/health` 200.
+
+- [x] **H. Nothing behind a card may be seen.** 2026-12-29: built, tested, live and looked at again on the live site (section 3, row 12).
+- [x] **G. Workspace by account type.** 2026-12-29: text corrected, released to both, live files identical to the tested build, `/api/health` 200. On the live site with `zz_test_h8kf8`:
+  Admin + Coach has all five My coaching pages; changed to Admin they went after 29 seconds and the open page closed; changed back they returned after 27 seconds. Undone.
+
+**Asked by Bathri on 2026-12-29: test the rest yourself through the Playwright MCP, on the live site.** Test records `zz_test_`, undo afterwards, write each result here.
+- [x] **I1. Edit** of a waiting class. 2026-12-29: passed on the live site at phone size as Admin + Coach: opens with the absent student, topic, homework and note as submitted; a change is saved and
+  shows when opened again; Withdraw works. The class was one row put into `class_sessions` (removed again).
+- [x] **I6. Phones** in Playwright. 2026-12-29, live site, sign-in, Today and the five My coaching pages, iPhone 13 (Safari engine) and Pixel 7 (Chrome), with touch: nothing too wide, no errors, the menu hides the
+  whole page and the page stays in place. A real phone and its notifications (Firebase key) cannot be tested from here.
+
+**Agreed by Bathri and done on 2026-12-29 (cycle 7):**
+- [x] **I5. The one-time code by e-mail** (family app). 2026-12-29, live site: the mail arrived, Bathri read the code out. A wrong code is refused (401), the right one signs in, the same one again is refused,
+  `/me` works with the session and gives 401 without it. Undone: the address taken out, the test family deleted through its own deletion request (Delete now), sign-in off, the settings as they were (when_email, 30 days, 10 sign-ins, 2026-12).
+- [x] **I3. My coaching as Super Admin + Coach.** 2026-12-29, live site, `zz_test_h8kf8`, Super Admin rights for about 2.5 minutes: all five pages open without errors and show only its own classes, students and requests;
+  Finish class with one absent, Edit opens as submitted and keeps a change, Withdraw. Undone at once: Admin + Coach again, inactive (its open window is locked out), class row removed, both students deleted again (52 current, 2 deleted).
+- [x] **I4. The live part of `npm run test:security`.** 2026-12-29, two runs on the live database. The guard of the last Super Admin is switched on there, and has its own offline test now.
+  First run: 142 passed, 7 failed, then a crash, all from an outdated test and not from the app: it still added students from the browser (closed since 22 December), counted ten levels, and tried a fixed number as the "wrong"
+  PIN. **That number was the real deletion PIN** (list below). The test was repaired and proven on the in-memory stand-in; its cleanup now removes students one by one. Second run: 316 passed, 0 failed.
+  Afterwards: 3 active Super Admins, 20 accounts, 11 levels, 70 topics and all settings exactly as before; the student CMI1010 is gone for good with its two cancelled absence cases. The audit log and the engine's events have more rows
+  ("coach added" for test coaches that no longer exist; harmless, they may show under Schedule → Changes).
+
+**Open: task L.** Everything else in this section is done.
+
+
+### The log of cycles 1 to 13
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 1 | 2026-12-28 | Family app merged and live, "No access" flash fixed, My coaching built and live, all tested off the live data |
+| 2 | 2026-12-28 | My coaching and the family app tested on the live site, three wrong texts fixed and live (`80bb939`) |
+| 3 | 2026-12-29 | Finish class tested on a scheduled class; Edit of a waiting class fixed and live (`c90869a`) |
+| 4 | 2026-12-29 | Workspace by account type checked, two gaps fixed and tested (`e062ddb`), stopped before the release (task G); new wish written down: nothing behind a card may be seen (task H, not started) |
+| 5 | 2026-12-29 | Nothing behind a card can be seen (task H) and the Change role text built and tested (`251c926`, `bb11a17`, `dd76f2d`); both released and checked on the live site; nothing open |
+| 6 | 2026-12-29 | No task was open; every offline test run again, also database and scheduler, and the live site checked: all fine. No code changed. The last released code read through once more: no bug. A fresh reader checked this file; release steps, permissions and "nothing open" made exact. Then task I: Edit and phone sizes passed on the live site; Bathri said yes to I5, I3 and I4 (next session), and to leave I2 |
+| 7 | 2026-12-29 | I5 (e-mail code), I3 (Super Admin + Coach) and I4 (live security test) passed and undone. The security test was outdated: repaired (`3c06bfd`, `358a1e6`). Found: the deletion PIN is too easy. Nothing open |
+| 8 | 2026-12-29 | Monthly quota per batch type, tournament switch per type and own number per student built and mostly tested (task J, J1 to J4); stopped by Bathri in J5; not released |
+| 9 | 2026-12-29 | Task J put ON HOLD by Bathri. New task K, thinking only: the Absolute Weekly Schedule. Most of the engine read, first opinion and questions saved in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md`; stopped by Bathri. Then they corrected the week (it goes by the weekday) and asked for my doubts: ten asked and all ten answered, saved in the plan file (7.1); next is K1. The prompt in section 1 is new. No code changed, nothing pushed |
+| 10 | 2026-12-29 | Task K, thinking only: K1 (what depends on publishing), K2 (the rest read, except a short list) and K3 (measured on made-up data) done and saved in the plan file. Stopped by Bathri before K4; next is K2b. The prompt in section 1 is new. No code changed, nothing pushed |
+| 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
+| 12 | 2026-12-29 | Task K finished: last scope review, Bathri accepted the 18 defaults and said yes to building. Task J tested to the end (J5, J6): five outdated tests and one text corrected. Yes to its release given, **not released** because the chat was cleared. Heatmap drawer asked for and designed (`docs/features/17_absolute_weekly_schedule.md`), task L written into its own file `ABSOLUTE_WEEKLY_SCHEDULE.md` (Action Center, the month as the check, everything updates everywhere), new prompt in section 1. Nothing pushed |
+| 13 | 2026-12-29 | Task J released and tested on the live site (J7 to J9). Task L: branch `absolute-week` made (L0), tables, keys, routes and row rules designed (L1 a), sample page written but not looked at (L1 b). Stopped by Bathri there |
+
+# From ABSOLUTE_WEEKLY_SCHEDULE.md
+
+## Step L1 (b), all done
+
+  **L1 (b), what is left, in this order:**
+  - [x] 1. **2026-12-29 (cycle 14): opened, no error in the console.** The task was: Open `docs/absolute_schedule_sample.html` in a real browser (in `docs/`: `python -m http.server 5190 --bind 127.0.0.1`, then `http://127.0.0.1:5190/absolute_schedule_sample.html`; stop the server afterwards). **It was only written and served once (answer 200), never looked at:** expect mistakes, also in the script. No error in the console.
+  - [x] 2. **2026-12-29 (cycle 14): every control tried by a program, 655 checks (every class length, filter mix, row size, what the colour shows; numbers counted a second time from the raw data), all right.** The task was: Try everything in it: class length 1 h, 1 h 30, 2 h and mixed; every filter mix; coach, level; colour shows classes / students / free seats; every row size; click a box, a day, a time, a student, "not covered"; ON / OFF; Move; Delete; Add class with the switch ON and OFF; Undo; Find a student; arrow keys. Check by counting that cell, day, row, week and month numbers fit together, that a class is counted once, and that "covered" is right.
+  - [x] 3. **2026-12-29 (cycle 14): all added; also "Coach needed", "Which time does it replace?", first day of the week.** The task was: Add what I know is missing in it: a class outside the opening hours gets its own row with the mark (17 file, 11.3; today it falls into the nearest row); change the weeks of a time (every week, 1st, 2nd, 3rd, 4th); change the coach; hide empty rows; 12 or 24 hours. The number of not covered students should be small, about 1 to 3 of 50.
+  - [x] 4. **2026-12-29 (cycle 14): 1440, 768, 390, light and dark, zoom 200 %. Lowest contrast 5.28 : 1. Palette: no check fails; orange, green and yellow are below 3 : 1 on white, so the letter and number on each strip must always stay.** The task was: Look at it at 1440, 768 and 390 wide, light and dark. Then `design:accessibility-review` (contrast of numbers on every tint, keyboard, names for screen readers) and correct what it finds. The colours are the app's chart colours 1 to 4; run `validate_palette.js` of the skill `dataviz` for four types, light and dark.
+  - [x] 5. **Answered 2026-12-30: yes, and make it still more attractive (L2g, part 1).** Give Bathri the file and ask only: "Is the look right?" Do not wait: go on with L2a.
+
+## Step L2d, the state and the list "What is missing" as they stood in cycle 18
+
+    **State on 2026-12-30 (cycle 17, stopped by Bathri): the search is written, read against the design, corrected and registered as a task (`scheduler/app/engine_v2/weekly_search.py`, `7db9827`). Its tests are written (`scheduler/tests/test_weekly_search.py`). Both passed only a syntax check: NEITHER HAS EVER RUN. No route starts the task yet (L2f).** What the search does stands at the top of its file.
+    **Done in cycle 16:**
+    - [x] 1. The mistake with the second coach's part: the second coach is remembered for each student (`covered` = `{student: coach}`), never by a place in a list.
+    - [x] 2. The whole file read against the 17 file, sections 10, 14, 15, and against the solver. The advisor read it too. Corrected besides point 1:
+      - When the last check (`_checked`) takes a time of the first coach away, the second coach's part would have become a whole weekly time. Now that part goes too, and the student is short.
+      - Two tournaments at the same time: when one Sunday fell away, players landed in the other one. Now a tournament is recognised by its id without the date.
+      - A proposal could name the wrong class when a coach has several at once: a class keeps its number in a copy (`Week.copy`).
+      - A student with an unknown level or batch type is "no data" and now also plays no tournament.
+      - The coach a student asked for comes first when a student is completed.
+      - `level_from` / `level_to` follow the academy's order of levels, not the number (Level 12 can stand between 2 and 3).
+      - With nobody to place, the solver is not asked.
+      - Read and left as they are: `_complete` (putting a student back) and `Week.join` for a closed class.
+    - [x] 3. Connected: `register_tasks()` in `app/engine_v2/api.py` calls the search's own. The route belongs to L2f.
+    **What is missing, in this order:**
+    4. **Half done (cycle 17). Do the open points a to c in this order, commit after each:**
+       - [x] The test file was read through against its helpers (`made_up_academy.py`, `test_clevermate_profile.coach`, `bench_v1.synthetic_academy`, `golden/config_current.json`) and against the functions the search calls (`CachedRules`, `EngineClass`, `ClassMember`, `solve_month_model`, `build_month_model`, `tournaments_auto_for`, the queue). No mistake found in it, all names and arguments fit. Whether the solver really gives the expected answers only a run can show. Do not read it all again.
+       - [x] One more mistake in the search found (by the advisor) and corrected in `Week.can_join` (new helper `Week._beside`): with several classes at once **and** Mixed levels, a student one level apart could join one of two classes at the same time, although the academy says "only the same level at once" (`parallel_same_level_only`). The join now asks `coach_capacity.clash` with the student already in the class (levels, number of classes, number of students). Syntax check only, never run. Today's Build has the same gap when it joins (`dynamic_scheduler.py:280` asks only `seat_allowed`); it was **not** touched, see section 7.
+       - [x] **a. (done 2026-12-30, cycle 18, `479c591`; never run)** The task was: **Give `check()` in `tests/test_weekly_search.py` a mode for several classes at once.** Now it says "a coach is never in two classes" (`b - a >= minutes`). When `doc["coach_rules"]["one_class_at_a_time"]` is false it must work out by itself (not with `clash`), for every minute of a coach's day: at most `max_parallel_classes` classes; with more than one, every one of a type with `can_run_parallel` and never a one-on-one; with `parallel_same_level_only` the same level in all of them (the levels of the students, not the label); together at most `max_students_at_once`. The coach's day limit counts classes. `with_proposals` puts new classes together by coach, weekday and start: with several at once this is ambiguous, so leave the "all proposals fit together" part out in this mode only.
+       - [x] **b. (done 2026-12-30, cycle 18, `479c591`; never run; also 16 POD students, so a fourth class would show, and 8 + 2 students of Level 3 and 4, so a free seat is there to be misused)** The task was: **Add the test cases for it** (form: `document()` and `staff()` in `tests/test_parallel_classes.py`; POD = 3 to 5 students, SOLO = one-on-one). One coach (Level 3 and 4), one hour (Monday 18:00-19:00), day limit 8, tournaments off, monthly number 4:
+         - 12 POD students of Level 3, switch OFF, most 3: three classes, everybody covered. Switch ON: one class, 5 covered, 7 short.
+         - `max_students_at_once` = 8: 8 students have a place.
+         - one SOLO student and 10 POD students: at that time there is either the SOLO class or POD classes, never both; the others are short.
+         - Mixed levels, "same level only" ON, Level 3 and 4, enough students for two classes: no level 4 student in a class of Level 3 while a second class runs at that time. With "same level only" OFF both levels may be there.
+         - `tests/test_weekly_search.py` uses `academy.document` already (`test_the_range_of_levels_follows_the_academys_order`).
+       - [x] **c. (done 2026-12-30, cycle 18, `3a8c5fe`; never run)** The task was: **Write `scheduler/bench/weekly_week.py`.** Do not build the `busy` academy again by hand (its lists of coaches are mixed twice): use `python -m bench.schedule_quality --make busy --out <outside the repo>/busy.db` **as a run of its own**, and load the file as `run()` does there: `throwaway_copy(refuse_unsafe(db))`, `prepare_env(path, BEFORE)` **before any `app` import**, `from app import main as m`, `m.startup_event()`, only then read `m.ACTIVE_DATA` and `m.CURRENT_CONFIG`. Then call `weekly_search.search` with **copies** of the students and `config.model_copy(deep=True)`; never change the active ones. `CoachModel(**c)` for the coaches, `today` = the day of `BEFORE`.
+         Rows: `required_classes` 12 = three weekday times (compare with 89 covered, 107 with a second coach); the same students with 8 = two weekday times (123 / 124). The academy has no Sundays of its own (tournaments "manual"). Print each row twice: with the academy's own limits for the second coach (`cover_max_classes`) and with Bathri's 1 / 2 / 3 (codes I, L, G). **These two are the same for 12 and 8,** because what is missing is always a whole weekly time; say so in the output, so nobody reports it as a mistake. Add one row with 10, where the limit really acts.
+         Count "covered" from the plan's weeks (sum = `required_classes`), not from the search's own score; "with a second coach" = covered + those in `short` with a proposal. Print also seconds (under 60), solver status, `removed_by_check` (must be 0), half times, reasons of the short ones. Only made-up people, no database written.
+    5. **DONE 2026-12-30 (cycle 18): `docs/GEMINI_TESTS_2026-12-30.md`, the prompt for Gemini stands in `HANDOVER.md`, section 4, task L. Waits for the report `docs/fixes/GEMINI_REPORT_2026-12-30.md`.** New in the engine for L2f: `POST /api/v2/weekly-plan/search` (nothing to send; answers `{task, program}`), `2b15d11`. The task was: Write `docs/GEMINI_TESTS_<date>.md` for L2c2 and L2d together (`docs/GEMINI_TESTS_2026-12-22.md` is an older one to copy the form from) and give Bathri one prompt that points to it. Start of the file: the exact commit, the branch, and a check of free disk space and free memory (Gemini's report of 2026-12-22 ran out of both; ask Bathri to close old chats first). Order: golden snapshot in both configurations (must be identical, never `--record`; about 4 minutes, alone) → `tests/test_class_length_from_start.py` → one single small test of the search only to see whether it crashes (`test_one_coach_when_one_can`; when it crashes: full error text into the report, leave out the other tests of the search and the bench, and finish the report) → `tests/test_weekly_search.py` → the numbers of the bench. One after the other, because the computer has little memory. Use `-rs --tb=short`. `test_the_order_of_the_records_changes_nothing` may be *skipped*: report that as "not proven", never as passed. Numbers of the bench below 89 / 107 / 123 / 124 are a result to write down, not something to repair. Give for each step: folder, exact command, what must come out, what to write down when it does not. Forbidden for Gemini: changing code, `--record`, push, `db:migrate`, `.env`, the live database, `legacy/`. Report file: `docs/fixes/GEMINI_REPORT_<date>.md` (`docs/qa/` is not ours).
+    6. Only after Gemini's report, when the numbers are below 89 / 107 / 123 / 124: a pass of its own inside `weekly_search.py` that puts complete students first (CP-SAT over the same month model). Do not touch `cpsat.py`, today's Build uses it.
+    **While Gemini tests, go on with L2e** (a file of its own, needs no result of L2d). Gemini works in the same folder: change nothing in `scheduler/` until its report is there.
+    **Decided while writing it:** no golden-hour seats are held in the search (everybody is placed at once); a weekly time needs its weekday free in all four weeks; the solver gets no spare weekly time (`max_slots = k`), so nothing has to be trimmed; the answer has the engine's codes, the server turns them into ids (L2f).
+    **Known limit, accepted:** when a batch type starts no class under its smallest size (`block`, not the standard) and one student with fewer weeks leaves a week too small, the whole class is taken out, not only this student. Those students are short and an Admin sees them.
