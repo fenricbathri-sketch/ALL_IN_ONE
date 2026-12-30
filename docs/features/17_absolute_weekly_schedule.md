@@ -254,6 +254,21 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - States: searching, no proposal yet, failed (message and "Search again"), out of date, no students, no rights.
 - 200 students: `GET` under 1 second on the test database, a filter under 100 ms.
 
+### Built in L2g part 2 (2026-12-30, cycle 21; types checked, not opened, not tested)
+
+| File | What |
+|---|---|
+| `web/src/features/weeklyPlan/logic.ts` | every decision without React: `nextStep` (poll, search, rest), `pageState` (what is shown), colour steps, colours of the types, words, arrow keys, `weeklyLink()` |
+| `…/useWeeklyPlan.ts` | loading, the automatic search once for the same data, every 3 seconds only while a search runs, waiting for a sleeping engine (12 tries of 5 seconds) |
+| `…/WeeklySection.tsx` | the tab: states, numbers, filters, View menu |
+| `…/WeekHeat.tsx`, `…/WeekDetails.tsx`, `…/parts.tsx`, `…/weeklyPlan.css` | heatmap and legend; class cards and "not covered"; small marks; styles, every class begins with `wk-` |
+
+- **Colours** are tokens: `--cm-heat-1` to `-4`, `--cm-heat-ink`, `--cm-heat-none` in `tokens.css`, a set for light and one for dark; `scripts/check-contrast.ts` checks them. A type's colour = its place among **all** types, hidden ones too; the ninth and later are neutral.
+- **Address:** `section=weekly`, `student`, and the filters `w_types`, `w_coach`, `w_level`, `w_show` (own names, because the Action Center uses `type`, `coach`, `level`, `view` for other things). Changing the section takes them out of the address, all in one step.
+- **Connected in:** `ActionCenter.tsx` (section, loaded only when opened, no number), `SchedulePage.tsx` (no month bar there), links in `StudentProfilePage.tsx` (tab Schedule), `PersonSchedule.tsx`, `today/ScheduleCard.tsx`; counter `weekly_plan` in `useLiveVersion.ts`.
+- **Different from the sample, on purpose:** the monthly quota shown is the one most students have, "n have another"; no "can come Mon, Tue" and no "best free time" (the route does not send them; L4v); why a student is not covered, and the possible second coach; "Search again" also in the View menu, because a newly published month alone does not make a proposal out of date.
+- **Real time, advisor 2026-12-30:** the shared check asks every 10 seconds while a window is used. It reads one small row directly from Supabase and wakes neither the web server nor the engine. No Supabase Realtime: that would be a second system.
+
 ### The look (L2g part 1, 2026-12-30): `docs/absolute_schedule_sample.html`
 
 The page opens by double click and works without the app. Its top bar changes look, quota, tournament, class length, "the real week / a proposal, only to look at" and the state. **Part 2 builds the tab from "a proposal, only to look at".** Pictures before and after: `docs/samples/absolute_schedule/`. Its rules, all chosen by Claude, Bathri can correct them:

@@ -3,7 +3,7 @@
 **Cycle 21 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. The tables, the search, the numbers and the two routes are written and tested (Gemini, 2026-12-30: everything passed, both reports). The look is finished as a sample page, `docs/absolute_schedule_sample.html`. **Go on at section 4: L2g part 2, the tab in the app.** No test run is open, every folder may be changed.
+**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. The tables, the search, the numbers and the two routes are written and tested. The look is finished in the sample page. **The tab in the app (L2g part 2) is written, but never opened in a browser and never tested**; Bathri stopped cycle 21 there. **Go on at section 4, point 1.** No test run is open, every folder may be changed.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
@@ -32,10 +32,14 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 3. MY YES for this session:
    - Yes: go on building task L (Absolute Weekly Schedule with the heatmap) on this computer, on the branch
      absolute-week, in the order of HANDOVER.md, section 4:
-     a) L2g part 2, the tab in the app, only to look at, built like the sample page
-        docs/absolute_schedule_sample.html ("a proposal, only to look at").
+     a) Finish L2g part 2, the tab in the app. Its code is written, do NOT write it again. Missing: starting it
+        with web/scripts/stand-in.ts, looking at every state in light and dark, correcting what is wrong,
+        the tests, the test file and the prompt for Gemini, the docs.
      b) Then, in a chat of its own, L2h.
-     Done, do not do it again: L0, L1, L2a to L2f, L2g part 1 (the look).
+     Done, do not do it again: L0, L1, L2a to L2f, L2g part 1 (the look), the four colour steps of the heatmap,
+     the shared check every 10 seconds.
+   - The heatmaps must look good and be easy to read in dark mode too, in every look, also when I switch while
+     the page is open. Check it in the app itself, not only in the sample page.
    - If I give you wishes for the look together with this prompt, put them into the sample page first.
    - The golden snapshot is recorded. Without a new yes from me nobody records it again.
    - I approved the look of the sample page and asked to make it better. The better version was shown to me at
@@ -74,10 +78,11 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 8. SAVE AFTER EVERY STEP. Write what you did and found into the file the task names, tick the step, and commit.
    Never keep a finding only in the chat.
 
-9. STOP IN TIME. Do one big step for each chat (L2g part 2, or L2h), then stop. Stop earlier when
+9. STOP IN TIME. Do one big step for each chat (the rest of L2g part 2, or L2h), then stop. Stop earlier when
    the chat gets long, and at once when I write "stop": start nothing new, never leave a release half done, save
    the half-finished step with everything that is still missing in it, and update HANDOVER.md as its section 7
-   says. Rewrite the prompt in its section 1 for the next cycle (model and effort, my yes, the step to start at).
+   says. Rewrite the prompt in its section 1 for the next cycle (model and effort, my yes, the step to start at),
+   every time, also when I stop you in the middle: the prompt you give me must never be the old one.
    Keep HANDOVER.md and ABSOLUTE_WEEKLY_SCHEDULE.md short: move finished work into the archive file. Commit it.
 
 10. AT THE END tell me in simple words: what is done, what you found, what is left, what you need from me, and
@@ -130,7 +135,11 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | The search for one fixed week, its address, its bench (L2d) | `7db9827` to `3a8c5fe` | tested by Gemini, 2026-12-30 |
 | Rows, boxes, numbers and "covered": `web/shared/weeklyPlan.ts` (L2e) | `f2a478d` | tested by Gemini, 2026-12-30 |
 | The two routes, the fingerprint, migration `20261231258000` (L2f) | `948aaf8`, `4038722`, `491bee3` | tested by Gemini, 2026-12-30 |
-| The look: sample page in the frame, tokens and looks of the app, two views (L2g part 1) | `a273597`, `2645198` and the last commit of cycle 20 | tried in a browser: 1440, 768, 390, all seven looks, contrast at least 5.1 : 1; only a sample, no app code |
+| The look: sample page in the frame, tokens and looks of the app, two views (L2g part 1) | `a273597`, `2645198`, `1e3be70` | tried in a browser: 1440, 768, 390, all seven looks; only a sample, no app code |
+| Heatmap in four colour steps, dark mode as clear as light (sample page) | `b4b1951` | looked at in light and dark; contrast measured in the browser in all seven looks: at least 4.8 : 1 |
+| **The tab in the app (L2g part 2)** | `5fdb0c0` | **types only: never opened, never tested** |
+| The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a` | **types only, not tested** |
+| The stand-in for the whole app, `web/scripts/stand-in.ts` | last commit of cycle 21 | **types only, never started** |
 
 **Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications. All suites together belong to L2h.
 
@@ -140,7 +149,13 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 
 Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Schedule** (Bathri, 2026-12-29: "all 18 accepted , and Build B also"). Its file is `ABSOLUTE_WEEKLY_SCHEDULE.md`; section 5 there has every step. Mark a finished step `[x]` with the date and one line of result.
 
-- [ ] **L2g part 2, the tab in the app**, a chat of its own. What to read, build and look at stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5. Order: (1) ask the advisor, also about the shared check of 30 seconds; (2) page and states, only types and syntax checked by Claude; (3) look at it in a browser with made-up answers of the two routes (section 5, "Testing without live data"), never with the live database: the tables are not there; (4) tests, `docs/GEMINI_TESTS_<date>_L2g.md` and one prompt for Gemini.
+- [ ] **1. The rest of L2g part 2, the tab in the app.** Done in cycle 21: the advisor was asked, the page is written (17 file, section 10, "Built in L2g part 2": files, decisions). What is missing, in this order; commit after each point:
+  - [ ] **a) Start the stand-in** (it has never run, expect mistakes in it): in `web/`, `npx tsx scripts/stand-in.ts` in the background, app on http://localhost:3300, switches on port 3301, sign-in `zz_owner` with any 8 characters. Its top explains it. It answers like Supabase from an in-memory database and empties every setting the server reads, so nothing live can be reached. Every "[stand-in]" line it prints is a request it does not know: complete it. Prove first that it does not touch the live database (the student list shows only A1 to J5). Take the line "NOT RUN YET" out of its top when it works. In the test browser remove service workers and caches of localhost:3300 before looking.
+  - [ ] **b) Look at the tab** `/schedule/attention?section=weekly`: 1440, 768, 390; light, dark, all seven looks, and **switching the look while the page is open**; states: loading, searching, engine asleep (`/__engine?is=sleep`), search failed (`is=fail`), out of date, error (`/__database?fail=on`), no students; 200 students (`--students=200`: GET under 1 second, a filter under 100 ms); quota 10, 11, 15; classes of 90 and 120 minutes; tournaments on; more than 8 batch types (`/__types?add=6`); a class without a coach; one type chosen, several, all; students and free seats instead of classes; arrow keys; the View menu on a phone; `&student=` of a student who is and one who is not in the week; the links on Today, the student profile (tab Schedule) and Student schedule; the other tabs of the Action Center unchanged, their keys J, K, Enter, U in "All plans". Correct what is wrong. Pictures to `docs/samples/absolute_schedule/app_*.png`.
+  - [ ] **c) Skill `ui-design-review:ui-review`** on the page in the app, correct what counts, then the advisor once more.
+  - [ ] **d) Tests** (write, do not run): `web/server/lib/weeklyPlanPage.test.ts` for `web/src/features/weeklyPlan/logic.ts` (`nextStep`, `pageState` with every state, `heatStep`, `typeColours` with 9 types and a hidden one, `nextBox`, `usualQuota`, `countText`, `reasonText`, `weeklyLink`) and for `checkGap` in `web/src/lib/useLiveVersion.ts` (10 s, 30 s after 1 minute, 2 minutes after 5, 5 minutes after 30, never under 30 s through the web server). `scripts/check-contrast.ts` checks the heatmap too now (`contrast.test.ts` runs it).
+  - [ ] **e) `docs/GEMINI_TESTS_<date>_L2g.md`** and one prompt (text below): types, security registry, unit tests (also `fixedValues`, `overlays`, `contrast`, `weeklyPlan`, `weeklyPlanRoutes`), the page with the stand-in, a coach is refused (page and both routes), and the **two open windows side by side** (a covered window counts as hidden and stops asking). Window B is clicked less than a minute before each change. For each change write down two times: until B says that something has changed, and until B shows the new proposal. Changes: the rows student, coach and settings of the table in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 4. Expected: 10 seconds and a little, plus the search.
+  - [ ] **f) Docs:** `docs/DECISIONS.md` (check every 10 seconds; four colour steps; keys of the Action Center only while their list is on the screen), `docs/NAVIGATION.md` (the new tab), this file. Tick L2g only after Gemini's report.
 - [ ] Then **L2h**, and ask Bathri for the release.
 
 Gemini has nothing open. Both reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md` and `…_L2f.md`) are worked in. As the pattern for the next test file take `docs/GEMINI_TESTS_2026-12-30_L2f.md`, and for the prompt this text:
@@ -165,8 +180,8 @@ At the end tell me in three lines: what passed, what failed, and where the repor
 | Skill | When |
 |---|---|
 | `advisor` (a tool) | before a new step is built, and when it is done |
-| `unslop:unslop`, `frontend-design`, `dataviz` | done in L2g part 1, do not load them again: their result is the 17 file, section 10, "The look" |
-| `ui-design-review:ui-review` | once more at the end of L2g part 2, on the page in the app |
+| `unslop:unslop`, `frontend-design`, `dataviz` | done (L2g parts 1 and 2), do not load them again, they are long: their result is the 17 file, section 10, "The look" |
+| `ui-design-review:ui-review` | section 4, point 1 c: on the page in the app, still open |
 | `security-review` | L2f and L4 |
 | `egm-*` | Claude cannot start them, only a person can type them. Their reviewers can be started as helpers (`egm:egm-comprehension`, `egm:egm-implementation-readiness` …), for a design or a document. `egm-bootstrap` is left out: it writes README files all over the project |
 | `deep-research`, `archify` | done in task K; needed again only for a new question or picture |
@@ -316,4 +331,4 @@ Cycles 1 to 16: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 18 | 2026-12-30 | Started at L2d, "What is missing", point 4 a. Done: points 4 a to c and 5 (tests for several classes at once, the bench, the test file and the prompt for Gemini), an address in the engine that starts the search, L2e written (all numbers of the heatmap in one file, with tests). Bathri said stop: the chat fills too fast. Finished work moved to an archive file, a rule "read only what the step needs". Only syntax and type checks, nothing was run, nothing pushed |
 | 19 | 2026-12-30 | Started at L2f, point 1. Gemini's first report came in during the session: everything passed, L2c2, L2d and L2e ticked, point 6 of L2d not needed. L2f written (two routes, fingerprint and names in migration 258000, 32 tests, permission matrix, security review: nothing found), test file and prompt 2 for Gemini. Only syntax and type checks, nothing pushed |
 | 20 | 2026-12-30 | Started at L2g part 1, the look. Gemini's second report came in during the session: everything passed, L2f ticked. The sample page is new: inside the Action Center page, the app's tokens and seven looks, boxes whose colour now follows the number, one square for each student, a phone view without moving sideways, and the view "Absolute vacant batches" that can be tried. Four points where the sample was not like the design corrected. Nothing in `web/` or `scheduler/` changed, nothing pushed |
-| 21 | 2026-12-30 | Started at L2g part 2, the tab in the app |
+| 21 | 2026-12-30 | Started at L2g part 2, the tab in the app. Done: the heatmap in four colour steps, dark mode as clear as light (sample page, all looks measured); the tab written (page, states, links, search by itself); the shared check every 10 seconds; a stand-in for the whole app written. Bathri said stop before its first start: nothing of the app code was opened in a browser or tested, only types. Nothing pushed |
