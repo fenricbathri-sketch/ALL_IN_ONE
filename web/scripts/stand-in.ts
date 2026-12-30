@@ -1,12 +1,13 @@
 /**
- * NOT RUN YET (2026-12-30, cycle 21): written and type-checked only. Its first start belongs to L2g part 2, HANDOVER.md section 4.
+ * Runs since 2026-12-30 (cycle 22): tried with the owner's sign-in, the student list and the Absolute Schedule.
  *
  * The whole app on this computer with a made-up academy, for looking at pages and for tests with two windows:
- *   npx tsx scripts/stand-in.ts [--students=50] [--port=3300]        stop: Ctrl+C
+ *   npx tsx scripts/stand-in.ts [--students=50] [--port=3300]        stop: Ctrl+C, or open /__stop
  * It starts the real server (server.ts) and page against
  *   - an in-memory database with every migration (scripts/db/harness.ts), empty again after a stop
  *   - a small stand-in for Supabase (sign-in, tables, functions) and for the scheduling engine (only the search of the fixed week)
- * Nothing real can be reached: every setting the server knows is overwritten here, so a .env file does not count.
+ * Nothing real can be reached: every setting the server knows is overwritten here, and scripts/stand-in-guard.cjs keeps the app from
+ * reading the .env file and refuses every connection that leaves this computer.
  *
  * Sign-in: zz_owner (Super Admin), zz_admin (Admin), zz_coach (Coach), any password of 8 characters or more.
  * Switches (open the address in a browser; the port is the one after the app's):
@@ -14,6 +15,7 @@
  *   /__settings?class_minutes=90&slot_step_minutes=90&monthly_quota=10&week_starts_on=6&tournaments=on     any of them
  *   /__types?add=6                              more batch types (for more than eight)
  *   /__database?fail=on | off                   the next reads of the page end with an error
+ *   /__stop                                     stops everything this program started
  */
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -28,6 +30,11 @@ const PORT = option('port', 3300), BACK = PORT + 1, COUNT = option('students', 5
 const SERVICE = 'stand-in-service-key', ANON = 'stand-in-anon-key';
 const q = (v: unknown) => `'${String(v).replaceAll("'", "''")}'`;
 const id = (n: string) => `"${n.replaceAll('"', '""')}"`;
+
+/** Only the reason: an error of the database carries its whole query, pages of made-up data. */
+const give = (e: any) => { console.error(`[stand-in] ${e?.message ?? e}${e?.where ? ` (${e.where})` : ''}`); process.exit(1); };
+process.on('uncaughtException', give);
+process.on('unhandledRejection', give);
 
 console.log('Making the database (about 15 seconds) …');
 const t = await createTestDb();
@@ -50,6 +57,8 @@ await t.createAccount({ role: 'coach', username: 'zz_coach', fullName: 'zz Coach
   for (const [list, assist] of [[DEMO_COACHES, false], [DEMO_ASSIST_COACHES, true]] as const) {
     for (const c of list) coaches.push({ profile_id: await t.createAccount({ role: 'coach', username: c.username, fullName: c.name }), level: c.level, engine_key: c.name.toUpperCase(), ...hours, ...(assist ? { assist: true } : {}) });
   }
+  // demo_seed takes only accounts marked as demo
+  await rows(`update public.profiles set is_demo = true where id in (${coaches.map((c) => q(c.profile_id)).join(', ')})`);
   await t.service(`select public.demo_seed(${q(owner)}, ${q(JSON.stringify({ coaches, students: some, batches: kept, morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] } }))}::jsonb)`);
 }
 
@@ -346,7 +355,8 @@ async function control(route: string, params: [string, string][]): Promise<Reply
   } else if (route === '/__types') {
     for (let i = 1; i <= Number(p.add || 0); i++) await query({ kind: 'service' }, `insert into public.academy_batch_types (code, name, engine_code, min_size, max_size, one_on_one, sort_order, under_size_policy) values ('X${i}', 'Extra ${i}', 'X${i}', 1, 4, false, ${100 + i}, 'warn')`);
     await query({ kind: 'service' }, 'update public.academy_settings set version = version + 1 where id = 1');
-  } else return { status: 404 };
+  } else if (route === '/__stop') setTimeout(stop, 200);
+  else return { status: 404 };
   return { status: 200, body: { done: route, engine, broken } };
 }
 
@@ -374,7 +384,7 @@ http.createServer(async (req, res) => {
   res.end(r.body === undefined || req.method === 'HEAD' ? '' : JSON.stringify(r.body));
 }).listen(BACK, '127.0.0.1');
 
-// ── The app itself. Every setting its code reads is emptied first: dotenv never overwrites one that is there ──
+// ── The app itself. Every setting its code reads is emptied first, and stand-in-guard.cjs keeps the .env file and the internet out ──
 
 const web = path.resolve(import.meta.dirname, '..');
 const env: NodeJS.ProcessEnv = { ...process.env };
@@ -386,9 +396,9 @@ for (const k of Object.keys(env)) if (/SUPABASE|DATABASE|POSTGRES|^PG/i.test(k))
 const back = `http://127.0.0.1:${BACK}`;
 Object.assign(env, {
   NODE_ENV: 'development', PORT: String(PORT), SUPABASE_URL: back, VITE_SUPABASE_URL: back, SUPABASE_ANON_KEY: ANON, VITE_SUPABASE_ANON_KEY: ANON,
-  SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_DB_URL: '', SCHEDULER_URL: `${back}/engine`, SCHEDULER_TOKEN: 'stand-in', FAMILY_TOKEN_PEPPER: '', DISABLE_HMR: 'true',
+  SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_DB_URL: '', SCHEDULER_URL: `${back}/engine`, SCHEDULER_TOKEN: 'stand-in', FAMILY_TOKEN_PEPPER: '', VITE_TURNSTILE_SITE_KEY: '', DISABLE_HMR: 'true',
 });
-const app = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { cwd: web, env, stdio: 'inherit' });
+const app = spawn(process.execPath, ['--require', './scripts/stand-in-guard.cjs', '--import', 'tsx', 'server.ts'], { cwd: web, env, stdio: 'inherit' });
 const stop = async () => { app.kill(); await t.close(); process.exit(0); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
