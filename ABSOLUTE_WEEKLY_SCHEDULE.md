@@ -1,6 +1,6 @@
 # Absolute Weekly Schedule: the one file to build it from
 
-**Status 2026-12-29 (cycle 13): L0 done, L1 half done (stopped by Bathri). Nothing of it is in the app, the database or on the live site yet. Go on at L1 (b) in section 5.** This file holds the order of work and the progress (section 5). Tick a step here when it is done, and correct "Where we are now" in `HANDOVER.md`.
+**Status 2026-12-30 (cycle 14): L0, L1, L2a, L2b and L2c done on the branch `absolute-week`, nothing of it is live. Go on at L2c2 (calendar file), then L2d (the search), in section 5. Newest wishes of Bathri: 17 file, sections 2 and 13 to 15.** This file holds the order of work and the progress (section 5). Tick a step here when it is done, and correct "Where we are now" in `HANDOVER.md`.
 
 **Read in this order:** `HANDOVER.md` → this file → `docs/features/17_absolute_weekly_schedule.md` (how it looks: heatmap drawer, slots, numbers, checklist) → `docs/PLAN_absolute_weekly_schedule_2026-12-29.md` (rules 5.2, example month 5.3, points for the builder 5.8, ten answers 7.1, 18 accepted defaults 7.3, both design texts of Bathri).
 If two files do not agree: Bathri's own words win, then this file, then the 17 file, then the plan file. Never ask again what is decided there.
