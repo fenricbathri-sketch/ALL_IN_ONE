@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 24 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 25 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2g, the tab in the app, is finished and tested** (two Gemini reports, 2026-12-30, no failure). **Next: L2h** (section 4, point 2). Gemini has nothing open. Nothing is pushed, nothing is live, no program is running.
@@ -266,3 +266,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 23 | 2026-12-30 | Started at L2g part 2, point 1, c2. Done: advisor (no circle, fingerprint right); corrected: a search is followed also when the load after it fails, one more search after a foreign one, the check really 10 s after focus or save, "have another" without students who have no quota, dates in the stand-in; tests written; Gemini file written, tried in the stand-in and read by two helpers; docs. Waiting for Gemini. Nothing pushed, nothing live |
 | 24 | 2026-12-30 | Started at section 4, point 1: Gemini's report about the tab (L2g part 2): everything passed. Done: its times written down; a mistake behind a remark found, tried and corrected (a window stayed old after one refused or lost request), with four smaller ones; a picture of the live update; a short test file for Gemini, whose report came in the same session without a failure: L2g ticked. The prompt of section 1 made short, its rules and decisions moved into the files. Nothing pushed, nothing live |
+| 25 | 2026-12-30 | Started at section 4, point 2: L2h (test file for all suites, the two numbers from the demo data) |
