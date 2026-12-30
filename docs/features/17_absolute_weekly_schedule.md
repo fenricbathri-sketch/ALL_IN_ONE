@@ -386,7 +386,7 @@ L4 starts with searching the code for every other way to change a class; a chang
 
 **The monthly scheduler stays** as it is, as a second way beside the week. Nothing of it is removed without a yes of its own.
 
-## 16. The maker (L3a, begun 2026-12-30; written, never run)
+## 16. The maker (L3a, begun 2026-12-30, repaired in cycle 29; never run by Claude, tests: `scheduler/tests/test_weekly_maker.py`)
 
 `scheduler/app/engine_v2/weekly_maker.py`, `make_month(month, week, records, rules, config, today, frozen, choices, numbers)`. It only calculates: no clock, no database, nothing saved. The same data gives the same month, and the choices that come out give it again when they are put in.
 
@@ -396,12 +396,27 @@ L4 starts with searching the code for every other way to change a class; a chang
 
 **The order**
 1. *What a time owes.* Normally its ticked dates. `replaced` in this month: what the old time still had to give; with another number of weeks, its own ticked dates since the start of the row. `added` in this month: its full number, also with a 5th date. `joined`, `returned`: only the ticked dates that are left.
-2. *The month's number* `of` = monthly number minus the ticked dates before somebody joined, in a break, or after they left. A holiday or a coach's leave does not make it smaller: 11 of 12.
+2. *The month's number* `of` = monthly number minus the ticked dates before somebody joined, in a break, or after they left. A holiday or a coach's leave does not make it smaller: 11 of 12. Always `given` ≤ `of` ≤ the monthly number, unless more was held before the number went down.
 3. *Hard stop:* over the monthly number the last dates fall away.
 4. *A lost class* (holiday, coach on leave, a day without regular classes) goes as a whole to the 5th date: key `wk:<class>:<lost date>:r`, choice `other_date`. In use already, or the coach is not free: no.
 5. *One student* who could not come along or still misses a date: a date of the same weekly class without a tick, the 5th first; choice `student_date`. One class has one session on one date, so they join when it is there.
 6. What is left is a problem: `lost`, `missing`, `over`, `choice` (a person's choice no longer fits; the app then chooses nothing else).
 
-Choices that exist are tried before new ones, so nothing new takes their seat. A new date is always after today. A time whose successor starts in this month hands its lost dates over (`carried`). A coach's recorded break does not cancel their classes (they wait for the handover, as in a Build), but nothing new is put on such a day.
+Choices that exist are tried before new ones, so nothing new takes their seat. A **new** date is always after today; a date that was decided before also stays on its own day, before the class starts. A time whose successor starts in this month hands its lost dates over (`carried`). A coach's recorded break does not cancel their classes (they wait for the handover, as in a Build), but nothing new is put on such a day.
 
-**Left out on purpose:** the coach of a Sunday, too few players, a seat in another class (L3b); the four checks (L3c); one-time changes such as a substitute, for whom the class is not lost (L3d); a monthly number that changes inside a month (L4; `numbers` is its place).
+**Decided in cycle 29 (the advisor was asked; each has a test):**
+- *A person's date for one student wins over the move of the whole class.* Who has a `student_date` of their own is not taken along to the 5th date.
+- *One date moves once.* When the class of a date was held on another date and the holiday is then taken back, the first date does not come back; who was not there has lost it: `class_moved`.
+- *A row that was emptied* (changed again on the day it started, section 8) gave nothing. What replaced it goes on from the row before it and began the way the emptied one did: joined on the 15th, corrected the same day, is still "joined", without a 5th date.
+- *Two times that replace one:* what was held counts first for the time that has too few ticked dates left. The order of the class ids changes nothing.
+- *Break written as `paused` + `returned`, or only in the student's record:* the same month. A class lost before the break is still looked after when the student is back.
+- *A time added for somebody who joined in this month* owes nothing for the weeks before they joined.
+- *`over` is a problem only when the week itself is above the number.* When only this month has one too many (a change in the middle), the last date falls away and nobody is asked. In a shortened month such a week says "6 of 6", never "6 of 2".
+- *A monthly number of 0, or none:* no class, and `over` when there is a week. The same rule as every other number, and it is never silent.
+- *An additional date of a person* (`student_date` without a lost date) counts as long as the student is below their number for this month. Above it, it is a `choice` problem: that would be a compensation class.
+- *A person's date on another weekday without an hour of its own* takes the class's usual hour and coach. The coach's hours of that day are still checked; the student's are not, because a person decided it.
+- *Who has left gets no problem.* The line of the date still says what happened.
+
+**Checked against others** (cycle 29, small research): the calendar standards also name a moved class by its **first** date (RFC 5545, 3.8.4.4, RECURRENCE-ID; RFC 8984, 4.3.5). They do not agree what happens to a moved date when the weekly time itself changes later; here such a choice is `withdrawn`, never lost without a word. The tests "cut at any day", "put the choices in again", "other order of the input" and "a checker of its own" come from the same research (Hughes, "How to Specify It!"; metamorphic testing).
+
+**Left out on purpose:** the coach of a Sunday, too few players, a seat in another class (L3b; also "Sunday the 31st for Tuesday the 26th", because no regular class can stand on a tournament Sunday: it needs `target_class_id`); the four checks (L3c); one-time changes such as a substitute, for whom the class is not lost (L3d); a monthly number that changes inside a month (L4; `numbers` is its place). A date is never moved into another month.

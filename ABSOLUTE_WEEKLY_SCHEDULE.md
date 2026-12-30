@@ -123,13 +123,7 @@ Not proven yet: a break, a student who leaves, holidays, coach leave (the stand-
 - [x] **L2. The week, only to look at.** *(Released 2026-12-30, cycle 27; the numbers: section 7.)*
 - [ ] **L3, cut into parts (cycle 28). In this order, one part for each chat, commit after each; nothing of it is saved or seen by coaches and families.** Design: 17 file, section 16.
   - [ ] L3a. **The week written on the dates of one month. HALF DONE (cycle 28, stopped by Bathri): the program is written, never run, no tests yet.** `scheduler/app/engine_v2/weekly_maker.py`, a function that only calculates; nothing calls it. The advisor was asked (do not ask again about the design). Go on exactly here:
-    1. **Read `weekly_maker.py` once against 17 file, section 16, and plan 5.2 and 5.3** (first lines 277 to 340 of the plan file, nothing else of it). Known weak places, not settled:
-       - `cannot_run_moved` is a stopgap: it always answers "holiday". Give it an honest reason (the class of this date was held on another date, without this student) and look what `LOST` and the problem text need.
-       - A time that was *added* in this month (`full`), then hit by a break and then replaced: the break day is taken off `need`, but not counted in `used`, so the next time could give it once more.
-       - Two times that replace one (`spent`): only thought through, never tried.
-       - `_can_come`: its first line mixes `or` and `and`; write it so that it can be read, and check that a student whose place has ended is not taken along.
-       - A person's `student_date` on another weekday: `term_on` goes by the period only, so it takes the class's normal hour when `new_start` is empty.
-       - A monthly number of 0 leaves the student without any class (problem `over`). Decide if that is right.
+    1. **Done 2026-12-30 (cycle 29).** Read against the design, the advisor asked, all six weak places settled and nine more mistakes corrected (list with every decision: 17 file, section 16, "Decided in cycle 29"). Checked by syntax and types only.
     2. **Write `scheduler/tests/test_weekly_maker.py`** with the dates typed by hand, made-up people only, helpers from `tests/test_weekly_search.py` (`document`, `use`, `pupil`, `teacher`); rules = `CachedRules(NewPlacementCoachRules(coaches, config, …))` with `rules.limits` set as in `weekly_search.search`. The cases:
        - all seven rows of the table in plan 5.3 and the four changes below it; "Saturday added on 10 January" (16, 23, 30); joins on 3 January with Tuesday, Saturday, Sunday: 11 of 11. The break needs `status: "resumed"` and `resumed_on` (an open break has no end).
        - every change "on the 10th" twice: the whole month, then with `today` = the 10th and the earlier classes as `frozen`. Same dates.

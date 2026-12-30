@@ -10,7 +10,7 @@ The same data always gives the same month, and the choices it returns give the s
 How:
   1. Every place of a student gets its dates: the 1st to 4th of the weekday that are ticked. A time that replaces another one in this month
      gives what the old one still owed; a time that was added gives its full number; who joins gets the ticked dates that are left.
-  2. The monthly number is a hard stop: the last date falls away.
+  2. The monthly number is a hard stop: the last dates fall away.
   3. A lost class (holiday, coach on leave) moves to the 5th date of its weekday, with its students.
   4. Who could not come along, or still misses a date: a date of the same weekly class they have no tick on (the 5th one first).
   5. What is still missing is a problem for a person. Never a class at another time by itself.
@@ -43,7 +43,8 @@ NOBODY = "UNASSIGNED"                         # the engine's word for a class wi
 
 # Why a ticked date has no class for the student
 NOT_DUE = ("not_started", "break", "left")    # the month's number is smaller by these
-LOST = ("holiday", "coach_away", "closed_day")   # the class cannot take place: another date, or a person
+LOST = ("holiday", "coach_away", "closed_day", "class_moved")   # the class cannot take place: another date, or a person. class_moved:
+                                              # it was held on another date already, without this student
 
 
 # ── What goes in: the rows of the weekly tables (17 file, section 8), in the engine's names ──
@@ -69,7 +70,7 @@ class Place:
     weeks: int = 15                           # 1st = 1, 2nd = 2, 3rd = 4, 4th = 8
     started_as: str = "added"                 # joined, added, replaced, returned, on_again
     ended_as: Optional[str] = None            # off, paused, moved, weeks, left, deleted
-    previous: Optional[str] = None            # the place this one replaces
+    previous: Optional[str] = None            # the place this one goes on from (replaced, returned, on again)
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,7 @@ class Choice:
     new_date: str
     class_date: Optional[str] = None
     student: Optional[str] = None
-    new_start: Optional[int] = None           # only a person chooses another time
+    new_start: Optional[int] = None           # only a person chooses another time; empty = the usual one, also on another weekday
     coach: Optional[str] = None               # only a person chooses another coach
     made_by: str = "app"                      # app, person
 
@@ -128,8 +129,9 @@ class Tick:
 
 @dataclass(frozen=True)
 class Problem:
-    """For a person. lost: a lost class without another date. missing: a changed time gives too few dates. choice: a person's choice no
-    longer fits. over: the week gives more than the monthly number."""
+    """For a person; never for a student who has left. lost: a lost class without another date. missing: a changed time gives too few dates.
+    choice: a person's choice no longer fits (its lost dates are named beside it: one card, not two). over: the week is above the monthly
+    number, so many dates fell away (not when only this month had one too many)."""
     kind: str
     student: Optional[str]
     class_id: Optional[str]
@@ -140,7 +142,8 @@ class Problem:
 
 @dataclass(frozen=True)
 class Count:
-    """given = the student's dates in this month; of = their number for this month (smaller for who joined, had a break or left)."""
+    """given = the student's dates in this month; of = their number for this month (smaller for who joined, had a break or left).
+    given <= of <= the monthly number, unless more was held before the number went down."""
     given: int
     of: int
 
@@ -161,7 +164,7 @@ class Month:
 
 # ── Inside ──
 
-@dataclass
+@dataclass(eq=False)
 class _Part:
     """One place inside one stretch of the month in which its class stays on the same weekday. The dates are worked out for each part."""
     cls: WeeklyClass
@@ -170,12 +173,16 @@ class _Part:
     first: str                                # its first and last day in this month
     last: str
     ends: bool                                # it ends before the month does
+    how: str = ""                             # how the place began, when it began inside this month (Place.started_as)
     before: Optional["_Part"] = None          # the part of this month it replaces
-    replaced: bool = False                    # another part goes on for it
+    after: List["_Part"] = field(default_factory=list)           # the parts that replace it
+    back_from: Optional["_Part"] = None       # the part before a break (or before it was switched off) that it goes on from
+    back: Optional["_Part"] = None            # the other way round
     full: bool = False                        # added in this month: it gives its full number, also with a 5th date
     root: str = ""                            # the first day of the first part of the row
     owed: int = 0                             # what the row of parts has to give in this month
-    used: int = 0                             # of that: held, written, or gone because of a break
+    used: int = 0                             # of that: held, written, or gone because the student was not there
+    handed: int = 0                           # what the part before a break could not give any more
     write: List[str] = field(default_factory=list)
     lost: List[Tuple[str, str]] = field(default_factory=list)    # due, but the class cannot take place: (date, why)
     missing: int = 0
@@ -183,6 +190,10 @@ class _Part:
     @property
     def sid(self) -> str:
         return self.place.student
+
+    @property
+    def size(self) -> int:
+        return _size(self.place)
 
 
 def month_days(month: str) -> List[str]:
@@ -194,8 +205,18 @@ def month_days(month: str) -> List[str]:
     return out
 
 
+def _size(place: Place) -> int:
+    """In how many weeks the student comes: 1 to 4."""
+    return bin(place.weeks).count("1")
+
+
 def _covers(row: Any, d: str) -> bool:
     return row.first <= d and (row.last is None or d <= row.last)
+
+
+def _emptied(place: Place) -> bool:
+    """Changed again on the day it started: the row was never used (17 file, section 8)."""
+    return place.last is not None and place.last < place.first
 
 
 def _next_day(d: str) -> str:
@@ -212,23 +233,33 @@ class _Maker:
         for d in self.days:
             self.on[date.fromisoformat(d).weekday()].append(d)
         self.by_id = {c.id: c for c in self.week}
+        self.places = {p.id: p for c in self.week for p in c.places}
+        self.emptied = {p.previous: p for p in sorted(self.places.values(), key=lambda p: (p.first, p.id)) if p.previous and _emptied(p)}
         self.numbers = {sid: int((numbers or {}).get(sid, rec.get("required_classes")) or 0) for sid, rec in records.items()}
-        self.given = list(choices)
+        self.given = sorted(choices, key=_choice_order)
         self.out = Month(month)
         self.state = PlacementState([], config)
         self.rows: Dict[Tuple[str, str], Tuple[Dated, EngineClass]] = {}      # (class, date) -> one class has one session on one date
         self.frozen: Dict[Tuple[str, str], Dated] = {}
-        self.instead: Dict[Tuple[str, str], Dated] = {}                       # (class, date) -> the frozen class that stands for it
+        self.frozen_of: Dict[str, List[Dated]] = defaultdict(list)            # class -> its frozen classes
+        self.instead: Dict[Tuple[str, str], Dated] = {}                       # (class, date) -> the class that stands for it on another date
         for row in sorted(frozen, key=lambda r: (r.date, r.key)):
             row = replace(row, frozen=True)
             self.frozen[(row.class_id, row.date)] = row
+            self.frozen_of[row.class_id].append(row)
             if row.stands_for:
                 self.instead[(row.class_id, row.stands_for)] = row
             self._put(row)
         self.parts: List[_Part] = []
+        self.mine: Dict[str, List[_Part]] = defaultdict(list)                 # student -> their parts
+        self.last_part: Dict[str, _Part] = {}                                 # place -> its last part in this month
         self.ticks: Dict[Tuple[str, str, str], Tick] = {}                     # (class, student, date)
         self.not_due: Dict[str, Set[Tuple[str, str]]] = defaultdict(set)      # student -> (class, date) taken off this month's number
+        self.of: Dict[str, int] = {}                                          # student -> their number for this month
+        self.counted: Set[Tuple[str, str, str]] = set()                       # (class, date, student): held in place of a ticked date
         self.used_choices: Set[int] = set()
+        # What was decided for one student alone: (class, lost date, student) -> the new date
+        self.own_date = {(c.class_id, c.class_date, c.student): c.new_date for c in self.given if c.what == "student_date" and c.class_date}
 
     # ── asking ──
 
@@ -244,24 +275,41 @@ class _Maker:
             return "not_started"
         return "break" if is_blocked_on(rec, d) else None
 
-    def cannot_run(self, cls: WeeklyClass, term: Term, d: str) -> Optional[str]:
+    def cannot_run(self, cls: WeeklyClass, d: str) -> Optional[str]:
         """Why this weekly class cannot take place on this date, or None. The classes of a coach's recorded break stay until somebody
         hands them over, as in a Build. The coach of a tournament is chosen for each Sunday, so nobody's leave stops it."""
         if declared_holiday(d, self.config):
             return "holiday"
         day = WEEKDAYS[date.fromisoformat(d).weekday()]
+        term = self.term_on(cls, d)
         if cls.kind != "regular":
-            return "closed_day" if weekly_day_off(day, self.config) else None
-        if not regular_class_day(day, self.config):
+            if weekly_day_off(day, self.config):
+                return "closed_day"
+        elif not regular_class_day(day, self.config):
             return "closed_day"
-        return "coach_away" if term.coach and coach_closed(d, term.coach, self.config, breaks=False) else None
+        elif term is not None and term.coach and coach_closed(d, term.coach, self.config, breaks=False):
+            return "coach_away"
+        # Nothing is in the way any more (a holiday was taken back), but the class of this date was held on another one already
+        return "class_moved" if (cls.id, d) in self.instead else None
 
     def settled(self, class_id: str, d: str) -> bool:
         return d < self.today or (class_id, d) in self.frozen
 
+    def moved_to(self, class_id: str, sid: str, d: str) -> Optional[str]:
+        """The date on which the student already had the class of `d`, or None."""
+        row = self.instead.get((class_id, d))
+        if row is not None and sid in row.students:
+            return row.date
+        to = self.own_date.get((class_id, d, sid))
+        held = self.frozen.get((class_id, to)) if to else None
+        return to if held is not None and sid in held.students else None
+
     def total(self, sid: str) -> int:
         """The student's dates in this month so far."""
         return sum(1 for n in self.state.student_dates[sid].values() if n > 0)
+
+    def has_left(self, part: _Part) -> bool:
+        return self.away(part.sid, self.days[-1]) == "left" or self._ended(part.place) == "left"
 
     # ── writing ──
 
@@ -314,9 +362,8 @@ class _Maker:
         return out
 
     def _make_parts(self) -> None:
-        last_part: Dict[str, _Part] = {}                                      # place -> its last part in this month
         todo = [(p, c) for c in self.week for p in c.places]
-        for place, cls in sorted(todo, key=lambda x: (x[0].first, x[1].id, x[0].id)):
+        for place, cls in sorted(todo, key=lambda x: (x[0].first, x[1].id, x[0].id)):       # what is replaced comes before what replaces it
             own: Optional[_Part] = None
             for weekday, a, b, follows in self._stretches(cls):
                 first, last = max(place.first, a), min(place.last or self.days[-1], b)
@@ -324,139 +371,185 @@ class _Maker:
                     continue
                 part = _Part(cls, place, weekday, first, last, ends=last < self.days[-1], root=first)
                 if own is not None:
-                    before = own if follows else None                         # the whole class went to another weekday
-                elif place.first > self.days[0] and place.started_as == "replaced":
-                    before = last_part.get(place.previous or "")
-                    part.full = before is None
-                else:
-                    before = None
-                    part.full = place.first > self.days[0] and place.started_as == "added"
-                if before is not None:
-                    before.replaced, part.before, part.root = True, before, before.root
-                own = last_part[place.id] = part
+                    if follows:                                               # the whole class went to another weekday
+                        self._replaces(part, own)
+                elif place.first > self.days[0]:
+                    before, part.how = self._goes_on_from(place)
+                    if part.how == "replaced" and before is not None:
+                        self._replaces(part, before)
+                    elif part.how in ("replaced", "added"):
+                        part.full = True
+                    elif before is not None:
+                        part.back_from, before.back = before, part
+                own = self.last_part[place.id] = part
                 self.parts.append(part)
+                self.mine[part.sid].append(part)
 
-    def _ticked(self, part: _Part, weekday: Optional[int] = None) -> List[str]:
+    @staticmethod
+    def _replaces(part: _Part, before: _Part) -> None:
+        before.after.append(part)
+        part.before, part.root, part.full = before, before.root, before.full
+
+    def _goes_on_from(self, place: Place) -> Tuple[Optional[_Part], str]:
+        """The part of this month `place` goes on from, and how it began. A row that was emptied gave nothing: what replaced it goes on
+        from the row before that one, and began the way the emptied one did (joined on the 15th, corrected the same day: joined)."""
+        how, p = place.started_as, place
+        while p.previous in self.places:
+            part = self.last_part.get(p.previous)
+            if part is not None:
+                return part, how
+            p = self.places[p.previous]
+            if not _emptied(p):
+                break                                                         # it ran, but not in this month
+            if how == "replaced":
+                how = p.started_as
+        return None, how
+
+    def _ended(self, place: Place) -> Optional[str]:
+        """How the row ended. When the one after it was emptied, that one says it (moved on the 10th, a break entered on the 10th)."""
+        while place.id in self.emptied:
+            place = self.emptied[place.id]
+        return place.ended_as
+
+    def _ticked(self, part: _Part) -> List[str]:
         """The ticked dates of the whole month, inside the part or not."""
-        return [d for n, d in enumerate(self.on[part.weekday if weekday is None else weekday][:4]) if part.place.weeks & (1 << n)]
+        return [d for n, d in enumerate(self.on[part.weekday][:4]) if part.place.weeks & (1 << n)]
 
     def _owed(self, part: _Part) -> int:
-        """What the part, and every one that replaces it, has to give in this month."""
-        size = bin(part.place.weeks).count("1")
-        if part.before is not None:
-            if size == bin(part.before.place.weeks).count("1"):
-                return part.before.owed                                       # the new time gives what the old one had to give
-            return sum(1 for d in self._ticked(part) if d >= part.root)       # fewer or more weeks than before: its own number
+        """What the part, and every one that replaces it, has to give in this month. Dates the student is away on are in it: they are taken
+        off one by one when they come up."""
+        if part.before is not None and part.size == part.before.size:
+            return part.before.owed                                           # the new time gives what the old one had to give
         if part.full:
-            return size
-        # As if it did not end in this month: what follows takes over the rest. Days of a break after the end belong to what follows
-        return sum(1 for d in self._ticked(part) if d >= part.first and (d > part.last or self.away(part.sid, d) is None))
+            return part.size
+        # Its own number since the row began; also the dates after its end, because what replaces it gives them
+        return part.handed + sum(1 for d in self._ticked(part) if d >= part.root)
 
-    def _not_here_before(self, part: _Part) -> None:
+    def _not_here(self, part: _Part) -> None:
         """Who joined, came back or went away in this month has a smaller number: the ticked dates before or after their time."""
-        p, cls = part.place, part.cls.id
-        if part.before is None and part.first == p.first > self.days[0] and p.started_as in ("joined", "returned"):
-            since = next((o.last for o in reversed(self.parts) if o.place.id == p.previous), "") if p.previous else ""
-            self.not_due[part.sid].update((cls, d) for d in self._ticked(part) if since < d < part.first)
-        came_back = any(o.place.previous == p.id for o in self.parts)
-        if part.last == p.last and p.ended_as in ("paused", "left") and not came_back:
-            self.not_due[part.sid].update((cls, d) for d in self._ticked(part) if d > part.last)
+        cls, ticked = part.cls.id, self._ticked(part)
+        if part.how in ("joined", "returned"):
+            since = part.back_from.last if part.back_from is not None else ""
+            self.not_due[part.sid].update((cls, d) for d in ticked if since < d < part.first)
+        elif part.full and part.before is None:                               # added for somebody who joined, or had a break, in this month
+            for d in ticked:
+                if d < part.first and self.away(part.sid, d):
+                    self.not_due[part.sid].add((cls, d))
+                    part.owed -= 1
+        if part.last == part.place.last and not part.after and part.back is None and self._ended(part.place) in ("paused", "left"):
+            self.not_due[part.sid].update((cls, d) for d in ticked if d > part.last)
 
-    def _dates(self, part: _Part, spent: Dict[int, int]) -> None:
-        """Which ticked dates the part gives. spent: what the parts before it have used, each date counted for one successor."""
+    def _dates(self, part: _Part) -> None:
+        """Which ticked dates the part gives. `used` holds already what counts of the part before it (_share_out)."""
         cls, sid = part.cls, part.sid
-        part.owed = self._owed(part)
-        self._not_here_before(part)
-        need = part.owed
-        if part.before is not None:
-            take = min(need, spent.get(id(part.before), 0))
-            spent[id(part.before)] = spent.get(id(part.before), 0) - take
-            need -= take
-            part.used += take
+        if part.before is None:
+            part.owed = self._owed(part)
+        self._not_here(part)
+        need = part.owed - part.used
         ticks = [d for d in self._ticked(part) if part.first <= d <= part.last]
+        moved = {d: to for d, to in ((d, self.moved_to(cls.id, sid, d)) for d in ticks) if to}
+        self.counted.update((cls.id, to, sid) for to in moved.values())
 
         def use() -> None:
             nonlocal need
             need, part.used = need - 1, part.used + 1
-        # Held on a date without a tick (a 5th one, or another week): it counts for this time as well
-        for (class_id, d), row in self.frozen.items():
-            if class_id == cls.id and sid in row.students and part.first <= d <= part.last and d not in ticks and row.stands_for not in ticks:
-                use()
-        lost: List[Tuple[str, str]] = []
+        if part.before is not None or part.full or part.handed:
+            # Held on a date without a tick (a 5th one, or another week), and not in place of a ticked one: this time has given it. For any
+            # other time it was an additional date of a person, and every ticked date still comes
+            for had in self.frozen_of[cls.id]:
+                if sid in had.students and part.first <= had.date <= part.last and had.date not in ticks \
+                        and (cls.id, had.date, sid) not in self.counted:
+                    use()
+        lost: List[Tuple[str, str]] = part.lost                               # (what a break handed over comes first)
         for d in ticks:
             row = self.frozen.get((cls.id, d))
-            moved = self.instead.get((cls.id, d))
+            gone = self.away(sid, d)
+            why = self.cannot_run(cls, d) if row is None else None
             if row is not None and sid in row.students:
                 self._tick(part, d, "held")
                 use()
-                continue
-            if moved is not None and sid in moved.students:
-                self._tick(part, d, "moved", new_date=moved.date)
+            elif d in moved:
+                self._tick(part, d, "moved", new_date=moved[d])
                 use()
-                continue
-            gone = self.away(sid, d)
-            if gone:
+            elif gone:
                 self._tick(part, d, "not_due", gone)
-                if part.before is None or need > 0:                           # (a new time that has given everything loses nothing)
+                if need > 0:                                                  # (a time that has given everything loses nothing)
                     self.not_due[sid].add((cls.id, d))
-                    part.used += part.before is not None
-                    need -= part.before is not None or part.full
-                continue
-            why = self.cannot_run(cls, self.term_on(cls, d), d) or (self.cannot_run_moved(cls, d) if moved is not None else None)
-            if why and row is None:
+                    use()
+            elif why:
                 lost.append((d, why))
+            elif need <= 0:
+                self._tick(part, d, "enough")
             elif self.settled(cls.id, d):
                 self._tick(part, d, "past")
                 use()
-            elif need <= 0:
-                self._tick(part, d, "enough")
             else:
                 part.write.append(d)
                 use()
         need = max(0, need)
-        part.lost = lost[:need]
         for d, why in lost[need:]:
             self._tick(part, d, "enough", why)
+        part.lost = lost[:need]
         need -= len(part.lost)
-        if part.replaced:                                                     # what is open goes over to the new time
-            for d, why in part.lost:
-                self._tick(part, d, "carried", why)
-            part.lost = []
-        elif not part.ends and (part.full or part.before is not None):
+        if part.after:                                                        # what is open goes over to the new time
+            self._carry(part)
+        elif part.back is not None:
+            later = sum(1 for d in self._ticked(part) if d > part.last)       # what comes back has ticked dates of its own for these
+            part.back.handed = len(part.lost) + max(0, need - later)
+            if (part.back.cls.id, part.back.weekday) == (cls.id, part.weekday):
+                part.back.lost, part.lost = part.lost, []                     # the same class: it still comes along when the class moves
+            else:
+                self._carry(part)
+        elif not part.ends:
             part.missing = need
+        self._share_out(part)
 
-    @staticmethod
-    def cannot_run_moved(cls: WeeklyClass, d: str) -> str:
-        """The class of this date was already held on another one, without this student. The first date does not come back."""
-        return "holiday"
+    def _carry(self, part: _Part) -> None:
+        for d, why in part.lost:
+            self._tick(part, d, "carried", why)
+        part.lost = []
+
+    def _share_out(self, part: _Part) -> None:
+        """What the part has given counts for what replaces it. Two times that replace one: first for the one that has too few ticked
+        dates left itself (Tuesday becomes Wednesday 1st + 3rd and Thursday 2nd + 4th on the 10th: the 5th was the first Wednesday)."""
+        def short(p: _Part) -> int:
+            return p.owed - p.used - sum(1 for d in self._ticked(p) if d >= p.first)
+        for p in part.after:
+            p.handed = part.handed
+            p.owed = self._owed(p)
+        for _ in range(part.used):
+            still = [p for p in part.after if p.owed > p.used]
+            if not still:
+                break
+            max(still, key=short).used += 1
 
     # ── 2. The hard stop ──
 
     def _hard_stop(self) -> None:
-        mine: Dict[str, List[_Part]] = defaultdict(list)
-        for part in self.parts:
-            mine[part.sid].append(part)
-        for sid, parts in sorted(mine.items()):
+        """Never more than the monthly number: the last dates fall away. That is a problem only when the week itself is above the number, not
+        when just this month has one too many (a change in the middle of it)."""
+        for sid, parts in sorted(self.mine.items()):
             number = self.numbers.get(sid, 0)
             total = self.total(sid) + sum(len(p.write) + len(p.lost) for p in parts)
             over = 0
             while total > number:
-                last = max(((d, p.cls.id, n, why) for n, p in enumerate(parts) for d, why in [*((d, None) for d in p.write), *p.lost]),
-                           key=lambda x: x[:3], default=None)
-                if last is None:
+                dates = [(d, p.cls.id, n, why) for n, p in enumerate(parts) for d, why in [*((d, "") for d in p.write), *p.lost]]
+                if not dates:
                     break                                                     # only classes that were held are left
-                d, _, n, why = last
-                if why is None:
-                    parts[n].write.remove(d)
-                else:
+                d, _, n, why = max(dates)
+                if why:
                     parts[n].lost.remove((d, why))
-                self._tick(parts[n], d, "over", why)
+                else:
+                    parts[n].write.remove(d)
+                self._tick(parts[n], d, "over", why or None)
                 total, over = total - 1, over + 1
-            if over:
+            if over and sum(p.size for p in parts if not p.ends) > number:
                 self.out.problems.append(Problem("over", sid, None, count=over))
             for part in parts:
                 part.missing = min(part.missing, max(0, number - total))
                 total += part.missing
+            # What was left for them (6 of 6). A week above the number loses its last dates first, so it never says "6 of 2"
+            self.of[sid] = min(number, max(number - len(self.not_due[sid]), total))
 
     def _write_ticked(self) -> None:
         who: Dict[Tuple[str, str], List[str]] = defaultdict(list)
@@ -466,7 +559,9 @@ class _Maker:
                 self._tick(part, d, "written")
         for (class_id, d), students in sorted(who.items(), key=lambda x: (x[0][1], x[0][0])):
             cls = self.by_id[class_id]
-            self._put(self._row(cls, self.term_on(cls, d), d, students))
+            term = self.term_on(cls, d)
+            if term is not None:                                              # (a part lies inside a term)
+                self._put(self._row(cls, term, d, students))
 
     # ── 3. and 4. Another date ──
 
@@ -508,19 +603,25 @@ class _Maker:
         return clash(cls.coach_key, grown, others, self.config) is None
 
     def _can_come(self, part: _Part, d: str) -> bool:
-        return (part.first <= d <= part.last or _covers(part.place, d) and self.term_on(part.cls, d) is not None) \
+        """The student still has their place in this class on that day, the class runs then, and they are here and have nothing else."""
+        return _covers(part.place, d) and self.term_on(part.cls, d) is not None \
             and self.away(part.sid, d) is None and not self.state.student_busy(part.sid, d)
+
+    def _too_early(self, d: str, choice: Optional[Choice]) -> bool:
+        """Something new comes tomorrow at the earliest. What was decided before stays on its own day too."""
+        return d < self.today or (d == self.today and choice is None)
 
     def _fifth(self, weekday: int) -> Optional[str]:
         return self.on[weekday][4] if len(self.on[weekday]) > 4 else None
 
     def _move_class(self, cls: WeeklyClass, d: str, parts: List[_Part], choice: Optional[Choice]) -> bool:
-        """The whole lost class of `d` on another date: the chosen one, else the 5th of its weekday."""
-        to = choice.new_date if choice else self._fifth(parts[0].weekday)
+        """The whole lost class of `d` on another date: the chosen one, else the 5th of its weekday. One date moves only once."""
+        fifth = self._fifth(parts[0].weekday)
+        to = choice.new_date if choice else fifth
         by_hand = choice is not None and choice.made_by == "person"
-        if to is None or to[:7] != self.month or to <= self.today or (cls.id, to) in self.rows:
+        if to is None or to[:7] != self.month or self._too_early(to, choice) or (cls.id, to) in self.rows or (cls.id, d) in self.instead:
             return False
-        if not by_hand and (to != self._fifth(parts[0].weekday) or to <= d):
+        if not by_hand and (to != fifth or to <= d):
             return False
         term = self.term_on(cls, to)
         if term is None or (not by_hand and term.weekday != parts[0].weekday):
@@ -531,109 +632,140 @@ class _Maker:
         if not coming or not self._may_open(row):
             return False
         self._put(row)
+        self.instead[(cls.id, d)] = row
         self.out.choices.append(choice or Choice("other_date", cls.id, to, class_date=d))
         for p in coming:
-            why = next(w for x, w in p.lost if x == d)
-            p.lost.remove((d, why))
-            p.used += 1
-            self._tick(p, d, "moved", why, to)
+            self._found(p, d, to)
         return True
 
-    def _other_dates(self, part: _Part, after: str) -> List[str]:
+    def _found(self, part: _Part, d: Optional[str], to: str) -> None:
+        """The lost date `d`, or (None) a missing one, has its new date."""
+        if d is None:
+            part.missing = max(0, part.missing - 1)                           # (an additional date of a person: nothing was missing)
+        else:
+            why = next(w for x, w in part.lost if x == d)
+            part.lost.remove((d, why))
+            self._tick(part, d, "moved", why, to)
+
+    def _other_dates(self, part: _Part, after: str, choice: Optional[Choice]) -> List[str]:
         """Dates of the student's own weekly class without a tick for them, after `after`: the 5th one first (rule 4)."""
         ticked = set(self._ticked(part))
         fifth = self._fifth(part.weekday)
         rest = [d for d in self.on[part.weekday][:4] if d not in ticked]
         return [d for d in ([fifth] if fifth else []) + rest
-                if d > after and d > self.today and part.first <= d <= part.last and not self.settled(part.cls.id, d)]
+                if d > after and part.first <= d <= part.last and not self._too_early(d, choice) and not self.settled(part.cls.id, d)]
 
     def _give_date(self, part: _Part, d: Optional[str], choice: Optional[Choice]) -> bool:
         """One student on another date of their weekly class, for the lost date `d` or (None) because the time still owes one."""
         after = d if d is not None else (date.fromisoformat(part.first) - timedelta(days=1)).isoformat()
-        possible = self._other_dates(part, after)
-        if choice is not None:
-            if choice.made_by == "person" and choice.new_date > self.today and choice.new_date[:7] == self.month \
-                    and not self.settled(part.cls.id, choice.new_date):
-                possible = [choice.new_date]
-            else:
-                possible = [x for x in possible if x == choice.new_date]
+        if choice is not None and choice.made_by == "person":                 # any date of this month, also on another weekday
+            to = choice.new_date
+            possible = [to] if to[:7] == self.month and not self._too_early(to, choice) and not self.settled(part.cls.id, to) else []
+        else:
+            possible = [x for x in self._other_dates(part, after, choice) if choice is None or x == choice.new_date]
+        start, coach = (choice.new_start, choice.coach) if choice else (None, None)
         for to in possible:
             term = self.term_on(part.cls, to)
             if term is None or not self._can_come(part, to):
                 continue
             if (part.cls.id, to) in self.rows:
-                if not self._may_join(part.cls.id, to, part.sid):
+                there = self.rows[(part.cls.id, to)][0]                       # one class has one session on one date
+                other_hour = start is not None and start != there.start
+                other_coach = coach is not None and canonical_coach_name(coach) != canonical_coach_name(there.coach or NOBODY)
+                if other_hour or other_coach or not self._may_join(part.cls.id, to, part.sid):
                     continue
                 self._seat(part.cls.id, to, part.sid)
             else:
-                row = self._row(part.cls, term, to, [part.sid], start=choice.new_start if choice else None, coach=choice.coach if choice else None)
+                # Without an hour or a coach of its own it is the class's usual one, also on another weekday
+                row = self._row(part.cls, term, to, [part.sid], start=start, coach=coach)
                 if not self._may_open(row):
                     continue
                 self._put(row)
             self.out.choices.append(choice or Choice("student_date", part.cls.id, to, class_date=d, student=part.sid))
-            part.used += 1
-            if d is None:
-                part.missing -= 1
-            else:
-                why = next(w for x, w in part.lost if x == d)
-                part.lost.remove((d, why))
-                self._tick(part, d, "moved", why, to)
+            self._found(part, d, to)
             return True
         return False
 
-    def _other_dates_for_all(self) -> None:
-        """First every choice that is there already, so nothing new takes its seat or its coach. Then what is still open."""
-        def lost_classes() -> List[Tuple[str, str, List[_Part]]]:
-            by: Dict[Tuple[str, str], List[_Part]] = defaultdict(list)
-            for part in self.parts:
-                for d, _ in part.lost:
+    def _extra_date(self, choice: Choice) -> bool:
+        """A choice that stands for no lost date. It gives what a changed time still owes. A person may also give one to anybody who is below
+        their number for this month; above it, it would be a compensation class."""
+        mine = [p for p in self.mine.get(choice.student or "", []) if p.cls.id == choice.class_id and _covers(p.place, choice.new_date)]
+        part = next((p for p in mine if p.missing), mine[-1] if mine else None)
+        if part is None:
+            return False
+        if not part.missing:
+            open_dates = sum(len(p.lost) + p.missing for p in self.mine[part.sid])
+            if choice.made_by != "person" or self.total(part.sid) + open_dates >= self.of[part.sid]:
+                return False
+        return self._give_date(part, None, choice)
+
+    def _lost_classes(self) -> List[Tuple[str, str, List[_Part]]]:
+        """(lost date, class, who lost it), without the students for whom somebody decided something of their own."""
+        by: Dict[Tuple[str, str], List[_Part]] = defaultdict(list)
+        for part in self.parts:
+            for d, _ in part.lost:
+                if (part.cls.id, d, part.sid) not in self.own_date:
                     by[(d, part.cls.id)].append(part)
-            return [(d, c, by[(d, c)]) for d, c in sorted(by)]
+        return [(d, c, by[(d, c)]) for d, c in sorted(by)]
 
-        def open_parts() -> List[Tuple[Optional[str], _Part]]:
-            out = [(d, p) for p in self.parts for d, _ in p.lost] + [(None, p) for p in self.parts for _ in range(p.missing)]
-            return sorted(out, key=lambda x: (x[0] or x[1].first, x[1].cls.id, x[1].sid, x[0] is None))
+    def _open(self) -> List[Tuple[Optional[str], _Part]]:
+        """Every lost date and every missing one: (lost date or None, part)."""
+        found: List[Tuple[Optional[str], _Part]] = [(d, p) for p in self.parts for d, _ in p.lost]
+        found += [(None, p) for p in self.parts for _ in range(p.missing)]
+        return sorted(found, key=lambda x: (x[0] or x[1].first, x[1].cls.id, x[1].sid, x[0] is None))
 
+    def _all_other_dates(self) -> None:
+        """First every choice that is there already, so nothing new takes its seat or its coach. Then what is still open."""
+        self._held_choices()
         blocked: Set[Tuple[str, Optional[str], Optional[str]]] = set()        # a person has chosen; the app does not choose again
-        for d, class_id, parts in lost_classes():
+        for d, class_id, parts in self._lost_classes():
             n = self._choice("other_date", class_id, d, None)
-            if n is None:
-                continue
-            if self._move_class(self.by_id[class_id], d, parts, self.given[n]):
-                self.used_choices.add(n)
-            elif self.given[n].made_by == "person":
-                blocked.add((class_id, d, None))
-        for d, part in open_parts():
-            n = self._choice("student_date", part.cls.id, d, part.sid)
-            if n is None:
-                continue
-            if self._give_date(part, d, self.given[n]):
-                self.used_choices.add(n)
-            elif self.given[n].made_by == "person":
-                blocked.add((part.cls.id, d, part.sid))
-        for d, class_id, parts in lost_classes():
+            if n is not None:
+                if self._move_class(self.by_id[class_id], d, parts, self.given[n]):
+                    self.used_choices.add(n)
+                elif self.given[n].made_by == "person":
+                    blocked.add((class_id, d, None))
+        for lost, part in self._open():
+            n = self._choice("student_date", part.cls.id, lost, part.sid) if lost else None
+            if n is not None:
+                if self._give_date(part, lost, self.given[n]):
+                    self.used_choices.add(n)
+                elif self.given[n].made_by == "person":
+                    blocked.add((part.cls.id, lost, part.sid))
+        for n, c in enumerate(self.given):
+            if n not in self.used_choices and c.what == "student_date" and c.class_date is None:
+                if self._extra_date(c):
+                    self.used_choices.add(n)
+                elif c.made_by == "person":
+                    blocked.add((c.class_id, None, c.student))
+        for d, class_id, parts in self._lost_classes():
             if (class_id, d, None) not in blocked:
                 self._move_class(self.by_id[class_id], d, parts, None)
-        for d, part in open_parts():
-            if (part.cls.id, d, None) not in blocked and (part.cls.id, d, part.sid) not in blocked:
-                self._give_date(part, d, None)
+        for lost, part in self._open():
+            if not blocked & {(part.cls.id, lost, None), (part.cls.id, lost, part.sid)}:
+                self._give_date(part, lost, None)
         self._sort_choices(blocked)
 
     def _choice(self, what: str, class_id: str, d: Optional[str], sid: Optional[str]) -> Optional[int]:
         return next((n for n, c in enumerate(self.given) if n not in self.used_choices
                      and (c.what, c.class_id, c.class_date, c.student) == (what, class_id, d, sid)), None)
 
+    def _held_choices(self) -> None:
+        """A choice whose class was held is done: it stays as it is and stops nothing."""
+        for n, c in enumerate(self.given):
+            row = self.frozen.get((c.class_id, c.new_date))
+            if row is not None and (c.student in row.students if c.what == "student_date" else row.stands_for == c.class_date):
+                self.used_choices.add(n)
+                self.out.choices.append(c)
+
     def _sort_choices(self, blocked: Set[Tuple[str, Optional[str], Optional[str]]]) -> None:
-        """What becomes of the choices that were not used: done (its class was held), a problem (a person's), or withdrawn."""
+        """What becomes of the choices that were not used: a problem (a person's that does not fit any more), or withdrawn."""
         for n, c in enumerate(self.given):
             if n in self.used_choices:
                 continue
-            row = self.frozen.get((c.class_id, c.new_date))
-            if row is not None and (c.student in row.students if c.what == "student_date" else row.stands_for == c.class_date):
+            if c.made_by == "person" and (c.class_id, c.class_date, c.student) in blocked:
                 self.out.choices.append(c)
-            elif (c.class_id, c.class_date, c.student) in blocked:
-                self.out.choices.append(c)
-                self.out.problems.append(Problem("choice", c.student, c.class_id, c.class_date, "no_longer_fits"))
+                self.out.problems.append(Problem("choice", c.student, c.class_id, c.class_date or c.new_date, "no_longer_fits"))
             else:
                 self.out.withdrawn.append(c)
 
@@ -641,18 +773,18 @@ class _Maker:
 
     def make(self) -> Month:
         self._make_parts()
-        spent: Dict[int, int] = {}
-        for part in self.parts:                                               # a part always comes after the one it replaces
-            self._dates(part, spent)
-            spent[id(part)] = part.used
+        for part in self.parts:                                               # a part always comes after the one it goes on from
+            self._dates(part)
         self._hard_stop()
         self._write_ticked()
-        self._other_dates_for_all()
+        self._all_other_dates()
         for part in self.parts:
+            here = not self.has_left(part)                                    # nobody has to find a date for somebody who has left
             for d, why in part.lost:
                 self._tick(part, d, "lost", why)
-                self.out.problems.append(Problem("lost", part.sid, part.cls.id, d, why))
-            if part.missing:
+                if here:
+                    self.out.problems.append(Problem("lost", part.sid, part.cls.id, d, why))
+            if part.missing and here:
                 self.out.problems.append(Problem("missing", part.sid, part.cls.id, count=part.missing))
         out = self.out
         out.classes = sorted((row for row, _ in self.rows.values()), key=lambda r: (r.date, r.start, r.key))
@@ -660,8 +792,7 @@ class _Maker:
         out.choices.sort(key=_choice_order)
         out.withdrawn.sort(key=_choice_order)
         out.problems.sort(key=lambda p: (p.date or "", p.kind, p.class_id or "", p.student or ""))
-        for sid in sorted({p.sid for p in self.parts}):
-            out.counts[sid] = Count(self.total(sid), max(0, self.numbers.get(sid, 0) - len(self.not_due[sid])))
+        out.counts = {sid: Count(self.total(sid), self.of[sid]) for sid in sorted(self.mine)}
         return out
 
 
