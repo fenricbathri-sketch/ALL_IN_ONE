@@ -200,6 +200,8 @@ def register_tasks() -> None:
     _forecast_tasks()
     from app.engine_v2.sandbox import register_tasks as _sandbox_tasks
     _sandbox_tasks()
+    from app.engine_v2.weekly_search import register_tasks as _weekly_tasks      # the fixed week (docs/features/17, section 10)
+    _weekly_tasks()
 
 
 # ─── Golden hour, waiting lists, swaps (Group H, H4) ───

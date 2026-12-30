@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from app.config import batch_type_config, level_id, may_start_class, normalize_batch_type
+from app.config import canonical_coach_name, level_id, level_number, may_start_class
 from app.engine.batch_builder import ClassMember, EngineClass
 from app.engine.coach_load import cover_limit
 from app.engine.dynamic_scheduler import PlacementState
@@ -101,17 +101,14 @@ def _tournaments(students: List[Any], coaches: List[Any], days: List[date], conf
 
 
 def _weekly_tournaments(classes: List[EngineClass]) -> List[Dict[str, Any]]:
-    """The dated tournaments as weekly classes: the same start, levels and part (above the most players there are several) every Sunday."""
-    part: Counter = Counter()
+    """The dated tournaments as weekly classes. The same one every Sunday = the same id without its date (tournaments.tournament_id: levels,
+    start, the Excel's coach, and "_2" for a second one), so a Sunday that fell away never moves its players into another one."""
     groups: Dict[tuple, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
     coach: Dict[tuple, Optional[str]] = {}
     for cls in sorted(classes, key=lambda c: (c.date, c.start_min, c.class_id)):
         mark = cls.tournament or {}
-        own = (mark.get("excel") or {}).get("coach")
-        same = (cls.start_min, tuple(mark.get("levels") or []), own or "")
-        key = same + (part[(cls.date, same)],)
-        part[(cls.date, same)] += 1
-        coach[key] = own
+        key = (cls.start_min, tuple(mark.get("levels") or []), cls.class_id.replace(cls.date, ""))
+        coach[key] = (mark.get("excel") or {}).get("coach")
         for sid in cls.member_ids():
             groups[key][sid] |= 1 << _week_of(cls.date)
     return [{"start": k[0], "levels": list(k[1]), "coach": coach[k], "students": dict(v)} for k, v in sorted(groups.items())]
@@ -229,10 +226,12 @@ class Week:
         new = Week(self.base, self.dates, self.config, self.rules)
         for w in self.classes:
             c = new.open(w.coach, w.weekday, w.start, w.btype)
+            c.seq = w.seq                     # (the same class keeps its number: a proposal names it)
             for m in w.rows[0].members:
                 for row in c.rows:
                     new.state.add_member(row, ClassMember(m.student_id, m.student_name, m.level, m.batch_type))
                 new.seats[m.student_id].append(c)
+        new._seq = max(new._seq, self._seq)
         return new
 
 
@@ -287,10 +286,11 @@ def _give_back(week: Week, s: Any, got: List[Taken]) -> None:
 
 
 def _coaches(week: Week, s: Any) -> List[str]:
-    """Who may teach the student, in the order of new classes: how full they are (coach_load.py), then the level's priority table."""
-    counted = week.state.coach_counted
+    """Who may teach the student: the coach they asked for, then the order of new classes: how full a coach is (coach_load.py), then the
+    level's priority table."""
+    counted, asked = week.state.coach_counted, canonical_coach_name(s.model.preferred_coach) if s.model.preferred_coach else ""
     return sorted(week.rules.qualified_coaches(s.level),
-                  key=lambda c: (*week.rules.new_class_order(c, s.level, week.month, counted[(c, week.month)]), c))
+                  key=lambda c: (0 if c == asked else 1, *week.rules.new_class_order(c, s.level, week.month, counted[(c, week.month)]), c))
 
 
 def _worth(got: List[Taken], place: int) -> tuple:
@@ -396,13 +396,16 @@ def _second_coach(week: Week, s: Any, wanted: int) -> List[Taken]:
     return _places(week, s, best[1], wanted) if best else []
 
 
-def _cover_inside_limit(week: Week, students: List[Any]) -> Set[str]:
-    """Part of a weekly time with a second coach, inside the batch type's limit: it goes into the week. Never a whole time (4 classes)."""
-    out: Set[str] = set()
+def _cover_inside_limit(week: Week, students: List[Any]) -> Dict[str, str]:
+    """Part of a weekly time with a second coach, inside the batch type's limit: it goes into the week. Never a whole time (4 classes).
+    {student: the second coach}."""
+    out: Dict[str, str] = {}
     for s in _short_order(week, students):
         missing, limit = _missing(week, s), cover_limit(s.btype, week.config)
-        if 0 < missing < WEEKS and (limit is None or missing <= limit) and _second_coach(week, s, 1):
-            out.add(s.sid)
+        if 0 < missing < WEEKS and (limit is None or missing <= limit):
+            got = _second_coach(week, s, 1)
+            if got:
+                out[s.sid] = got[0].weekly.coach
     return out
 
 
@@ -419,7 +422,7 @@ def _proposals(week: Week, students: List[Any]) -> Dict[str, List[Weekly]]:
 
 # ── 6. The last check, and the weeks of each time ────────────────────────────
 
-def _weeks_of_times(week: Week, s: Any, covered: Set[str]) -> List[Tuple[Weekly, int]]:
+def _weeks_of_times(week: Week, s: Any, covered: Dict[str, str]) -> List[Tuple[Weekly, int]]:
     """The student's times with their weeks: all whole, except the rest of a number that is no multiple of 4. That is the second coach's
     time when there is one, else the last time of the academy's week."""
     first = starts_on(week.config)
@@ -427,16 +430,15 @@ def _weeks_of_times(week: Week, s: Any, covered: Set[str]) -> List[Tuple[Weekly,
     rest = s.quota - WEEKS * (len(mine) - 1) if len(mine) == s.k else WEEKS
     if rest == WEEKS or not mine:
         return [(w, WHOLE) for w in mine]
-    part = mine[-1]
-    if s.sid in covered:
-        coaches = Counter(w.coach for w in mine)
-        part = next((w for w in reversed(mine) if coaches[w.coach] == 1 and w is week.seats[s.sid][-1]), part)
+    part = next((w for w in mine if w.coach == covered[s.sid]), mine[-1]) if s.sid in covered else mine[-1]
     return [(w, WEEKS_FOR[rest] if w is part else WHOLE) for w in mine]
 
 
-def _checked(week: Week, people: Dict[str, Any], covered: Set[str]) -> Tuple[Week, int]:
-    """The same week built from nothing, every class and every seat against every rule. What does not pass is left out."""
-    new, out = Week(week.base, week.dates, week.config, week.rules), 0
+def _checked(week: Week, people: Dict[str, Any], covered: Dict[str, str]) -> Tuple[Week, Dict[str, str], int]:
+    """The same week built from nothing, every class and every seat against every rule. What does not pass is left out.
+    Returns the week, who still has a second coach, and how many seats were left out (0 is normal: more says the search has a mistake,
+    except for a type that starts no class under its smallest size, see below)."""
+    new, covered, out = Week(week.base, week.dates, week.config, week.rules), dict(covered), 0
     for w in sorted(week.classes, key=lambda x: x.seq):
         opened: Optional[Weekly] = None
         for sid in w.sids():
@@ -453,8 +455,15 @@ def _checked(week: Week, people: Dict[str, Any], covered: Set[str]) -> Tuple[Wee
                 new.join(opened, s)
             else:
                 out += 1
-    # The smallest size counts in every week the class runs: a time with fewer weeks can leave a week with too few
+    # The smallest size counts in every week the class runs: a time with fewer weeks can leave a week with too few. Known limit: then the
+    # whole class goes, also when only the one with fewer weeks is too many.
     while True:
+        # A second coach has only the part that completes the week. Not complete any more: the part would become a whole time, so it goes
+        for sid in [x for x in covered if len(new.seats[x]) < people[x].k]:
+            for w in [w for w in new.seats[sid] if w.coach == covered[sid]]:
+                new.leave(w, sid)
+                out += 1
+            del covered[sid]
         here: Dict[int, Counter] = defaultdict(Counter)
         for sid in list(new.seats):
             for w, weeks in _weeks_of_times(new, people[sid], covered) if new.seats[sid] else []:
@@ -462,7 +471,7 @@ def _checked(week: Week, people: Dict[str, Any], covered: Set[str]) -> Tuple[Wee
                     here[w.seq][n] += 1 if weeks & (1 << n) else 0
         weak = next((w for w in new.classes if any(n and not may_start_class(w.btype, n, new.config) for n in here[w.seq].values())), None)
         if weak is None:
-            return new, out
+            return new, covered, out
         for sid in weak.sids():
             new.leave(weak, sid)
             out += 1
@@ -551,7 +560,8 @@ def search(records: List[Dict[str, Any]], coaches: List[Any], config: Any, today
     days = model_month(today, config)
     students = weekly_students(records, today)
     unknown = {str(r.get("student_id")) for r in records if r.get("level_unresolved") or r.get("batch_type_unresolved")}
-    fixed = _tournaments(students, coaches, days, config, source.get("excel_sundays") or []) if tournaments_auto_for(next_month(today), config) else []
+    # Unknown level or batch type: "no data" until an Admin sets it, so they stand in no class and in no tournament
+    fixed = _tournaments([s for s in students if s.student_id not in unknown], coaches, days, config, source.get("excel_sundays") or []) if tournaments_auto_for(next_month(today), config) else []
     sundays: Counter = Counter(sid for c in fixed for sid in c.member_ids())
     regular = {s.student_id: max(0, int(s.required_classes or 0) - sundays[s.student_id]) for s in students}
 
@@ -573,7 +583,7 @@ def search(records: List[Dict[str, Any]], coaches: List[Any], config: Any, today
 
     best: Optional[Week] = None
     solved: List[Any] = []
-    for share in (True, False):               # (place.solve_new_students: in a busy academy the coaches' first share can cost classes)
+    for share in (True, False) if active else ():      # (place.solve_new_students: in a busy academy the coaches' first share can cost classes)
         sol = solve_month_model(mm, time_limit=float(time_limit or getattr(policy, "limit_build_seconds", 10.0)), start_share=share)
         solved.append(sol)
         week = _improve(_seated(mm, sol, empty()), active)
@@ -581,32 +591,33 @@ def search(records: List[Dict[str, Any]], coaches: List[Any], config: Any, today
             best = week
         if not any(_is_short(best, s) for s in active):
             break
+    best = best or empty()
     covered = _cover_inside_limit(best, active)
-    best, removed = _checked(best, people, covered)
+    best, covered, removed = _checked(best, people, covered)
     wanted = _proposals(best, active)
-    plan = _plan(best, mm.students, students, regular, sundays, unknown, covered, wanted, fixed, records, config)
+    plan = _plan(best, mm.students, students, regular, unknown, covered, wanted, fixed, records, config)
     return Found(plan, {"program": PROGRAM, "students": len(students), "solver_status": "/".join(s.status for s in solved),
                         "deterministic": all(s.deterministic for s in solved), "removed_by_check": removed,
                         "half_times": sum(1 for s in students if regular[s.student_id] % WEEKS), "tournaments": bool(fixed),
-                        "seconds": round(time.perf_counter() - t0, 1)})
+                        "second_coach_parts": len(covered), "seconds": round(time.perf_counter() - t0, 1)})
 
 
-def _plan(week: Week, placed: List[Any], students: List[Any], regular: Dict[str, int], sundays: Counter, unknown: Set[str], covered: Set[str],
+def _plan(week: Week, placed: List[Any], students: List[Any], regular: Dict[str, int], unknown: Set[str], covered: Dict[str, str],
           wanted: Dict[str, List[Weekly]], fixed: List[EngineClass], records: List[Dict[str, Any]], config: Any) -> Dict[str, Any]:
     """The answer as the web server saves it (section 10, "A proposal"), with the engine's codes instead of ids."""
     minutes = int(config.class_duration_minutes or 60)
     batch = {str(r.get("student_id")): r.get("assigned_batch_id") for r in records}
-    level = {s.student_id: level_id(s.student_level, config) for s in students}
+    level = {s.student_id: (level_number(s.student_level, config), level_id(s.student_level, config)) for s in students}   # (place, id)
     weeks: Dict[int, Dict[str, int]] = defaultdict(dict)
     for s in placed:
         for w, mask in _weeks_of_times(week, s, covered):
             weeks[w.seq][s.sid] = mask
 
     def row(kind: str, btype: Optional[str], weekday: int, start: int, length: int, coach: Optional[str], who: Dict[str, int]) -> Dict[str, Any]:
-        levels = [level[sid] for sid in who if level.get(sid) is not None]
+        levels = sorted(level[sid] for sid in who if level[sid][0] is not None)     # by the academy's order, not by the number
         batches = Counter(str(batch[sid]) for sid in who if batch.get(sid)) if kind == "regular" else Counter()
         return {"kind": kind, "batch_type": btype, "weekday": weekday, "start": _clock(start), "minutes": length, "coach": coach,
-                "level_from": min(levels, default=None), "level_to": max(levels, default=None),
+                "level_from": levels[0][1] if levels else None, "level_to": levels[-1][1] if levels else None,
                 "batch_id": min(batches, key=lambda b: (-batches[b], b)) if batches else None,
                 "students": [{"student": sid, "weeks": who[sid]} for sid in sorted(who)]}
 
@@ -617,9 +628,9 @@ def _plan(week: Week, placed: List[Any], students: List[Any], regular: Dict[str,
     key_of = {}
     classes = []
     for n, (seq, r) in enumerate(rows, 1):
-        key_of[seq] = f"c{n}"
+        if seq:                               # (0 = a tournament)
+            key_of[seq] = f"c{n}"
         classes.append({"key": f"c{n}", **r})
-    there = {(w.coach, w.weekday, w.start, w.btype): key_of[w.seq] for w in week.classes}
 
     short = []
     known = {s.sid: s for s in placed}
@@ -635,7 +646,7 @@ def _plan(week: Week, placed: List[Any], students: List[Any], regular: Dict[str,
         rest = need - WEEKS * (s.k - 1)
         in_order = sorted(extra, key=lambda w: ((WEEKDAYS.index(w.weekday) - first) % 7, w.start))
         short.append({"student": sid, "reason": _why_short(week, s), "second_coach": [
-            {"class_key": there.get((w.coach, w.weekday, w.start, w.btype)), "weekday": WEEKDAYS.index(w.weekday), "start": _clock(w.start),
+            {"class_key": key_of.get(w.seq), "weekday": WEEKDAYS.index(w.weekday), "start": _clock(w.start),
              "minutes": minutes, "coach": w.coach, "weeks": WEEKS_FOR[rest] if n == len(in_order) else WHOLE} for n, w in enumerate(in_order, 1)]})
     return {"version": 1, "classes": classes, "short": short}
 
