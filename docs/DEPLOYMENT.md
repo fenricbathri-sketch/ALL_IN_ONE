@@ -215,6 +215,29 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
   6. The mobile app must be built with `APP_API_SERVERS=CLEV=https://<site>`: an app built without it does not know this server.
   7. Super Admin: Records → Mobile app → App settings → "Families can sign in to the app". It is **off** until then.
   Undo: turn that switch off, or deploy the version before; the new tables can stay.
+- **Absolute Weekly Schedule, only to look at (L2; written 2026-12-30, NOT live yet).** `docs/features/17_absolute_weekly_schedule.md`. Migrations
+  `20261231257000_weekly_plan.sql` and `20261231258000_weekly_plan_routes.sql`: seven new tables, their functions, one new refresh counter;
+  they replace `live_version`, the functions of Clear all and of the Force delete of an account, and two checks of the academy settings
+  (start times may be up to 180 minutes apart, before 120). No new variable. The tab changes no class, no student and no month.
+  Order: **engine, migrations, web app.** The branch mixes engine and web commits, so the first push is one fixed commit, **`2b15d11`**: its engine is
+  the tested one (`scheduler/app`, `requirements.txt` and `Dockerfile` equal the end of the branch) and it has no tab and no route yet.
+  Never push a later commit before the migrations are in: the website would show the tab without its tables.
+  All in Git Bash, in the root folder; `R=https://github.com/fenricbathri-sketch/ALL_IN_ONE.git`:
+  1. Compare both copies: `git fetch origin main && git merge-base --is-ancestor FETCH_HEAD absolute-week && echo ok`, the same with `git fetch $R main`.
+     No "ok": stop.
+  2. `git switch main && git merge --ff-only absolute-week` (only on this computer).
+  3. Engine: `git push $R 2b15d11:main`, then `cd web && npm run engine:live -- 2b15d11`. A sleeping engine has no connection: open a schedule page of
+     the live site once. Not seen within 10 minutes: stop. The website is built again by this push too, that is fine: it still works like before.
+  4. `npm run db:migrate:dry`. Right is: exactly the two files; new tables `weekly_*` (seven); one row more in `live_counters`; **no** value
+     changed in rows that were there, nothing removed, the engine's configuration unchanged. Anything else: stop and ask. Then `npm run db:migrate`.
+  5. Website: `git push $R main:main`, then `git push origin main:main`.
+  6. Look: `/api/health` is 200; Action Center → "Absolute Schedule" opens, the first search ends, the seconds are written down
+     (18 on Bathri's computer); a coach does not see it and gets 403 from `/api/weekly-plan`; Today, Day Planner and Settings open as before.
+  7. The setting that belongs to this release (Bathri, 2026-12-30): Settings → Batch types → **Individual → "Most classes from a second coach": 1**
+     (before: empty = no limit), Save. It is audited and can be taken back in the same place. The monthly Build reads it too: an Individual
+     can get fewer classes from the next Build when the main coach is full. Months that are built stay as they are, but can say "out of date".
+     The standard for new academies stays as it is, because the golden snapshot is made from it.
+  Take back: before step 4, push a revert of the engine. After it, `git revert` the website's commits; the tables can stay, nothing else reads them.
 
 ## 6. Keeping the Railway bill under $0.50
 
