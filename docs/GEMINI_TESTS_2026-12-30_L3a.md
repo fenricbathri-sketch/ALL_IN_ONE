@@ -21,7 +21,7 @@ The **golden snapshot** (step 3) compares every answer of the engine with a reco
 ```bash
 cd /c/Users/Bathrinath/Downloads/Clevermate
 git branch --show-current
-git merge-base --is-ancestor CODE_COMMIT HEAD && git diff --quiet CODE_COMMIT -- scheduler web && echo "code is right"
+git merge-base --is-ancestor 1473a08 HEAD && git diff --quiet 1473a08 -- scheduler web && echo "code is right"
 git status --short scheduler web
 python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
 ```
@@ -45,7 +45,7 @@ A command that may run longer than your tool allows: start it in a terminal of i
 time python -m pytest -q -rs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_maker.py > "$T/maker.log" 2>&1; echo "exit code: $?"; tail -40 "$T/maker.log"
 ```
 
-Must come out: exit code 0 and `CASES passed`, 0 failed, 0 skipped. (CASES was counted by reading the file. Another number without a failure is not a failure: write the number down.)
+Must come out: exit code 0 and `106 passed`, 0 failed, 0 skipped. (106 was counted by reading the file. Another number without a failure is not a failure: write the number down.)
 
 When tests fail:
 - Go on with the next steps anyway.
