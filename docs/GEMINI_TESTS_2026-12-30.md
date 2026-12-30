@@ -37,7 +37,7 @@ export T="$TEMP/clevermate-gemini-1230"; mkdir -p "$T"
 export PYTHONUTF8=1
 git branch --show-current
 git log -1 --format=%h -- scheduler
-git status --short scheduler web
+git status --short scheduler
 df -h /c | tail -1
 python -c "import psutil; v=psutil.virtual_memory(); print(round(v.available/2**30,1), 'GB memory free')"
 ```
