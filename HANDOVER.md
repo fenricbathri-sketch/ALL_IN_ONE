@@ -3,7 +3,7 @@
 **Cycle 25 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2g, the tab in the app, is finished and tested** (two Gemini reports, 2026-12-30, no failure). **Next: L2h** (section 4, point 2). Gemini has nothing open. Nothing is pushed, nothing is live, no program is running.
+**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2h, everything together before the release, is prepared:** Gemini has `docs/GEMINI_TESTS_2026-12-30_L2h.md` open. **Next: its report and the two numbers** (section 4, point 2). Nothing is pushed, nothing is live, no program is running.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
@@ -24,7 +24,7 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
 
-NEXT STEP: L2h (HANDOVER.md, section 4). Only this step, then stop.
+NEXT STEP: finish L2h with Gemini's report (HANDOVER.md, section 4, point 2). Only this step, then stop.
 ALLOWED: work on this computer, on this branch.
 ASK ME FIRST: push, live database, new golden snapshot, turning it on for a real month.
 
@@ -85,9 +85,10 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | **A refused or lost request is repeated by itself (cycle 24)** | `dc246d2`, `4a1d3f0`, `ec418bb` | tested by Gemini, 2026-12-30 (`GEMINI_REPORT_2026-12-30_L2g2.md`). Tried by Claude only, not in Gemini's file: "Try again" after the last repeat, access removed during a search. Not proven: coming back to the window with a real click (only imitated) |
 | Corrections in both migrations of task L (`257000`: a change taken back is searched again; `258000`: fingerprint 0.1 s instead of 4.6 s) | `c0af6e6`, `91c8ca9` | tested by Gemini, 2026-12-30 (200 students: 0.09 s) |
 | The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a`, `dce03e4` | seen in the browser: 10.4 s after an own save (before: up to 19); tested by Gemini |
+| Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | tried by Claude on made-up data; never run on the demo data |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
-**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications. All suites together belong to L2h.
+**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications. All suites together: with Gemini (L2h).
 
 ---
 
@@ -96,13 +97,16 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Schedule** (Bathri, 2026-12-29: "all 18 accepted , and Build B also"). Its file is `ABSOLUTE_WEEKLY_SCHEDULE.md`; section 5 there has every step. Mark a finished step `[x]` with the date and one line of result.
 
 - [x] **1. Gemini's reports about the tab (L2g part 2).** Done 2026-12-30 (cycle 24): both worked in, no failure, L2g ticked.
-- [ ] **2. L2h (next)**, then ask Bathri for the release. All suites, golden snapshot and the KPI gate as a new test file for Gemini (commands: section 5, "Release"); the numbers from the **demo data**: how many students get a complete fixed week, how many need a half time (read-only; how to get them is not decided: ask the `advisor` first, because the search needs the new engine code, which is not live). Into the test file also: a person clicks from another window back into the page after the last repeat, with a real mouse (short file L2g2, point 5; Playwright never sends that signal). Also the reminders "Only Bathri can do these" below.
+- [ ] **2. L2h (half done, cycle 25).** Done: the test file (all suites, golden snapshot, KPI gate, eight changes in two windows, coming back with a real mouse), read by two helpers and corrected; docs; code review; the program for the two numbers. **Still to do, in this order:**
+  1. Gemini's report `docs/fixes/GEMINI_REPORT_2026-12-30_L2h.md`: work it in, also "anything strange". The Postgres part was not run for a while: a failure there can be older than this branch (compare with `main`). A change in `web/` or `scheduler/` means the affected suites run again.
+  2. The two numbers from the **demo data**: how many students get a complete fixed week, how many need a half time. One command, read-only (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, first finding). **Only with Bathri's yes: asked in cycle 25, no answer yet.** Look at the seconds too.
+  3. Tick L2h, tell Bathri the two numbers and the ones of the bench, name "Only Bathri can do these" below, and ask for the release.
 
-**Gemini has no file open.** The prompt for the next one stays short too, because every rule is in the test file:
+**Gemini has `docs/GEMINI_TESTS_2026-12-30_L2h.md` open.** The prompt stays short, because every rule is in the test file:
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
-Read docs/GEMINI_TESTS_<date>.md completely, then do exactly what it says, in its order.
+Read docs/GEMINI_TESTS_2026-12-30_L2h.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.
@@ -266,4 +270,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 23 | 2026-12-30 | Started at L2g part 2, point 1, c2. Done: advisor (no circle, fingerprint right); corrected: a search is followed also when the load after it fails, one more search after a foreign one, the check really 10 s after focus or save, "have another" without students who have no quota, dates in the stand-in; tests written; Gemini file written, tried in the stand-in and read by two helpers; docs. Waiting for Gemini. Nothing pushed, nothing live |
 | 24 | 2026-12-30 | Started at section 4, point 1: Gemini's report about the tab (L2g part 2): everything passed. Done: its times written down; a mistake behind a remark found, tried and corrected (a window stayed old after one refused or lost request), with four smaller ones; a picture of the live update; a short test file for Gemini, whose report came in the same session without a failure: L2g ticked. The prompt of section 1 made short, its rules and decisions moved into the files. Nothing pushed, nothing live |
-| 25 | 2026-12-30 | Started at section 4, point 2: L2h (test file for all suites, the two numbers from the demo data) |
+| 25 | 2026-12-30 | Started at section 4, point 2: L2h. Done: program for the two numbers (tried on made-up data, waits for Bathri's yes), code review, docs, eight more changes tried in two windows, the test file for Gemini written and corrected. Waiting for Gemini and for the yes. Nothing pushed, nothing live |
