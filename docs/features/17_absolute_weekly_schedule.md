@@ -388,7 +388,7 @@ L4 starts with searching the code for every other way to change a class; a chang
 
 ## 16. The maker (L3a, begun 2026-12-30, repaired in cycle 29; never run by Claude, tests: `scheduler/tests/test_weekly_maker.py`)
 
-`scheduler/app/engine_v2/weekly_maker.py`, `make_month(month, week, records, rules, config, today, frozen, choices, numbers)`. It only calculates: no clock, no database, nothing saved. The same data gives the same month, and the choices that come out give it again when they are put in.
+`scheduler/app/engine_v2/weekly_maker.py`, `make_month(month, week, records, rules, config, today, frozen, choices, numbers)`. It only calculates: no clock, no database, nothing saved. The same data gives the same month, and the choices that come out give it again when they are put in. **In one picture:** `docs/samples/absolute_schedule/maker.svg`.
 
 **It does not call `run_existing_schedule`, although the plan file (5.8, point 9) says so.** That function guesses the week from last month's dates, knows one time a weekday for each student, joins two classes of one coach at one time, and gives a student who is short classes on any day, also with `place_new=False` (`engine/scheduler.py`, the loop over `topups`). Answer 7 forbids that. To change it would be a change of the live Build. The aim, one rule book, is kept in another way: the maker asks the same small functions (`closures.py`, `student_status.py`, `PlacementState`, `NewPlacementCoachRules`, `join_compatibility`). Golden snapshot: not touched, no Build imports the file.
 
