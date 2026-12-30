@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 22 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 23 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. The tables, the search, the numbers and the two routes are written. The tab in the app (L2g part 2) is written, **was opened and looked at in cycle 22, and what was wrong is corrected**. Bathri stopped cycle 22 right before the second question to the advisor. **Missing: the advisor, the tests, the test file for Gemini, the docs. Go on at section 4, point 1, c2.** Nothing of cycle 22 was tested by a test program, only types and by eye. No test run is open, no program is running, every folder may be changed.
@@ -335,3 +335,4 @@ Cycles 1 to 20: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 21 | 2026-12-30 | Started at L2g part 2, the tab in the app. Done: the heatmap in four colour steps, dark mode as clear as light (sample page, all looks measured); the tab written (page, states, links, search by itself); the shared check every 10 seconds; a stand-in for the whole app written. Bathri said stop before its first start: nothing of the app code was opened in a browser or tested, only types. Nothing pushed |
 | 22 | 2026-12-30 | Started at L2g part 2, point 1 a. Done: the stand-in runs and is closed against `.env` and the internet; the tab looked at in every state, size and look; the UI review; corrected: the slow fingerprint (4.6 s to 0.1 s), a change taken back, the jumping message, the pop-up, filters, touch sizes, stripes in High contrast. Stopped by Bathri before the advisor (c2): tests, Gemini file and docs are open. Only types checked, nothing pushed, nothing live |
+| 23 | 2026-12-30 | Started at L2g part 2, point 1, c2 (the advisor, then tests, Gemini file, docs) |
