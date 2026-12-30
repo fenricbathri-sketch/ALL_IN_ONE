@@ -3,7 +3,7 @@
 **Cycle 27 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2h is done, the release of L2 (the tab only to look at) is prepared to the last command (cycle 27); it waits only for Bathri's yes** (section 4, point 3). Nothing is pushed, nothing is live. No program is running.
+**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2h is done, the release of L2 (the tab only to look at) is prepared to the last command (cycle 27); Bathri said yes on 2026-12-30 (both pushes, the two migrations, the setting of Individual). The release is running; which step is done: compare the two GitHub copies and `npm run db:migrate:dry`** (section 4, point 3). Nothing is pushed, nothing is live. No program is running.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
