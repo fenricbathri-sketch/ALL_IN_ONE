@@ -109,6 +109,34 @@ def _ticked(cls, p, d):
     return bool(term) and term[0].weekday == d.weekday() and week < 4 and bool(p.weeks & (1 << week)) and _runs(p, d.isoformat())
 
 
+def _away(rec, d):
+    """Why the student is not there, from the record alone, or None."""
+    if rec is None or (rec["status"] == "LEFT" and not d < (rec.get("left_date") or "")):
+        return "left"
+    if (rec.get("start_date") or "") > d:
+        return "not_started"
+    for b in rec.get("breaks") or []:
+        if b["start_date"] <= d and (b["status"] != "resumed" or d < b["resumed_on"]):
+            return "break"
+    return None
+
+
+def _changes(week, student, month):
+    """Does anything of this student's week begin or end inside the month?"""
+    rows = [r for c in week if any(p.student == student for p in c.places) for r in (*c.terms, *(p for p in c.places if p.student == student))]
+    return any(r.first[:7] == month and r.first[-2:] != "01" or (r.last or "")[:7] == month for r in rows)
+
+
+def unlike(a, b):
+    """What is different in two months, short enough to read in a report."""
+    found: list = [(name, "only in the first", [r for r in getattr(a, name) if r not in getattr(b, name)],
+                    "only in the second", [r for r in getattr(b, name) if r not in getattr(a, name)])
+                   for name in ("classes", "choices", "withdrawn", "ticks", "problems") if getattr(a, name) != getattr(b, name)]
+    if a.counts != b.counts:
+        found.append(("counts", {s: (a.counts.get(s), b.counts.get(s)) for s in {*a.counts, *b.counts} if a.counts.get(s) != b.counts.get(s)}))
+    return found
+
+
 def look(out, week, people, doc, today, frozen, given, number_of):
     classes, by_date = {c.id: c for c in week}, {}
     closures = doc["closures"]
@@ -141,7 +169,10 @@ def look(out, week, people, doc, today, frozen, given, number_of):
         if r.kind == "regular":
             assert d.weekday() != SUN and (r.coach, r.date) not in on_leave, ("the coach cannot come", r)
             assert len(r.students) <= most[r.batch_type], ("more students than seats", r)
+            if r.stands_for or not any(_ticked(cls, p, d) for p in cls.places if p.student in r.students):
+                assert not [b for b in doc["coach_breaks"] if b["coach"] == r.coach and b["from"] <= r.date <= b["to"]], ("new on a coach's break", r)
         for s in r.students:
+            assert _away(people.get(s), r.date) is None, ("a class for a student who is away", s, r)
             assert any(_runs(p, r.date) for p in cls.places if p.student == s), ("a student without a place on this day", s, r)
             if r.stands_for or not any(_ticked(cls, p, d) for p in cls.places if p.student == s):
                 assert any((c.what, c.class_date) == ("other_date", r.stands_for) or (c.what, c.student) == ("student_date", s) for c in mine), \
@@ -174,13 +205,45 @@ def look(out, week, people, doc, today, frozen, given, number_of):
         else:
             assert t.state in ("not_due", "lost", "carried", "enough", "over", "past"), t
             assert t.why or t.state in ("enough", "over", "past"), ("no reason", t)
-            assert there is None or s not in there.students, ("the line says no class, but there is one", t)
+            given_here = [c for c in out.choices if c.class_id == cid and c.new_date == d]      # another date of theirs came on this day
+            assert there is None or s not in there.students or given_here, ("the line says no class, but there is one", t)
+        # The reason is the one in the calendar and in the record
+        reasons = {"holiday"} if d in closed else set()
+        if classes[cid].kind == "regular":
+            reasons |= {"closed_day"} if date.fromisoformat(d).weekday() == SUN else set()
+            reasons |= {"coach_away"} if any((x.coach, d) in on_leave for x in classes[cid].terms if _runs(x, d)) else set()
+        if any(f.class_id == cid and (f.stands_for == d or (f.date == d and given_day(f, out))) for f in frozen):
+            reasons |= {"class_moved"}
+        if t.state == "not_due":
+            assert t.why == _away(people.get(s), d), ("not due, but the record does not say so", t)
+        elif t.why:
+            assert t.why in reasons, ("a reason that is not true", t, reasons)
+        if t.state == "past":
+            assert d < today or (cid, d) in held, ("past, but it is still to come", t)
+        if t.state in ("enough", "carried"):
+            assert _changes(week, s, out.month), ("nothing of this student's week changed", t)
         rec = people.get(s, {"status": "LEFT"})
         gone = rec["status"] == "LEFT" or any(p.ended_as == "left" for p in classes[cid].places if p.student == s)
         if t.state == "lost" and not gone:
             assert ("lost", s, cid, d) in problems, ("a lost class nobody hears of", t)
+    # The numbers once more, from the lines. Who has the same week all month: every date is there, lost, not due, or too many
+    for s, count in out.counts.items():
+        mine = [t.state for t in out.ticks if t.student == s]
+        if s in people and not frozen and not _changes(week, s, out.month):
+            due = len(mine) - mine.count("not_due")
+            assert mine.count("over") == max(0, due - number_of(s)), ("too many or too few dates fell away", s, mine)
+            assert count.of == min(number_of(s), max(number_of(s) - mine.count("not_due"), due)), ("the number for this month", s, count, mine)
+            assert count.given >= due - mine.count("over") - mine.count("lost"), (s, count, mine)
+        if "over" in mine:
+            missing = sum(p.count for p in out.problems if p.kind == "missing" and p.student == s)
+            assert count.given + mine.count("lost") + missing >= number_of(s), ("a date fell away below the monthly number", s, count, mine)
     # No choice disappears without a word
     assert sorted(map(repr, given)) == sorted(map(repr, [c for c in out.choices + out.withdrawn if c in given]))
+
+
+def given_day(row, out):
+    """Was another date than its own held on the day of this class?"""
+    return row.stands_for or any(c.what == "student_date" and (c.class_id, c.new_date) == (row.class_id, row.date) for c in out.choices)
 
 
 @pytest.fixture
@@ -203,16 +266,19 @@ def plan(use):  # noqa: F811
         out = make_month(month, week, records, rules, cfg, today, frozen, choices, numbers)
         look(out, week, records, doc, today, frozen, choices, number_of)
         again = make_month(month, week, records, rules, cfg, today, frozen, out.choices, numbers)
-        assert again == replace(out, withdrawn=[]), "the choices, put in again, give another month"
+        assert not unlike(again, replace(out, withdrawn=[])), "the choices, put in again, give another month"
         turned = make_month(month, week[::-1], dict(reversed(list(records.items()))), rules, cfg, today, frozen[::-1], choices[::-1], numbers)
-        assert turned == out, "the order of what goes in changes the month"
+        assert not unlike(turned, out), "the order of what goes in changes the month"
+
+        def seen(m):
+            """Without what may differ when a part of the month is over."""
+            return replace(m, classes=[replace(r, frozen=False) for r in m.classes], ticks=[], withdrawn=[],
+                           problems=[p for p in m.problems if p.kind != "over"])
         for day in _calendar(month):
             if day.isoformat() > today:
                 past = [r for r in out.classes if r.date < day.isoformat() or r.frozen]
                 later = make_month(month, week, records, rules, cfg, day.isoformat(), past, out.choices, numbers)
-                assert [replace(r, frozen=False) for r in later.classes] == [replace(r, frozen=False) for r in out.classes], ("made again on", day)
-                assert later.counts == out.counts and later.choices == out.choices, ("made again on", day)
-                assert [p for p in later.problems if p.kind != "over"] == [p for p in out.problems if p.kind != "over"], ("made again on", day)
+                assert not unlike(seen(later), seen(out)), ("made again on", day)
         assert (week, records, frozen, choices) == untouched, "what was given has been changed"
         return out
     return go
@@ -535,10 +601,11 @@ def test_only_this_month_has_one_too_many(plan):
     assert number(out) == "12 of 12" and not out.problems
 
 
-def test_added_for_somebody_who_joined_in_this_month(plan):
-    """Joined on the 15th, Sunday added on the 20th: nothing is owed for the Sundays before the 15th."""
+@pytest.mark.parametrize("record", [{}, {"start_date": jan(15)}])
+def test_added_for_somebody_who_joined_in_this_month(plan, record):
+    """Joined on the 15th, Sunday added on the 20th: nothing is owed for the Sundays before the 15th, also when only the week says so."""
     week = three(tue=[place(ME, jan(15), how="joined")], sat=[place(ME, jan(15), how="joined")], sun=[place(ME, jan(20))])
-    out = plan(week, [person(1, start_date=jan(15))])
+    out = plan(week, [person(1, **record)])
     assert (days(out, ME, "tue"), days(out, ME, "sat"), days(out, ME, "sun")) == ([19, 26], [16, 23], [24, 31])
     assert number(out) == "6 of 6" and not out.problems
 
@@ -624,7 +691,133 @@ def test_somebody_nobody_knows(plan):
     assert days(out, ME, "s") == [2, 9, 16, 23] and not days(out, "GONE", "s") and number(out, "GONE") == "0 of 0" and not out.problems
 
 
+def test_back_from_a_break_on_a_day_with_fewer_dates(plan):
+    """Tuesday the 5th; the 12th and 19th are in the break, so one is left: Friday the 22nd."""
+    week = [weekly("tue", TUE, stopped("t", 9, "paused")), weekly("fri", FRI, place(ME, jan(21), how="returned", after="t"))]
+    out = plan(week, [person(1, 4)])
+    assert (days(out, ME, "tue"), days(out, ME, "fri"), number(out)) == ([5], [22], "2 of 2") and not out.problems
+
+
+def test_paused_back_and_switched_off_on_the_same_day(plan):
+    """The row of the 21st was emptied: the 12th and 19th are in the break, the 26th was switched off."""
+    out = plan([weekly("tue", TUE, stopped("t", 9, "paused"), place(ME, jan(21), jan(20), how="returned", ended="off", after="t"))], [person(1, 4)])
+    assert days(out, ME, "tue") == [5] and number(out) == "1 of 2" and not out.problems
+
+
+def test_two_changes_with_other_weeks(plan):
+    """Friday gave three (1, 8, 15), more than Tuesday 1st + 3rd owes. Monday, every week again, gives the fourth and not a fifth."""
+    week = [weekly("fri", FRI, stopped("f", 15)),
+            weekly("tue", TUE, place(ME, jan(16), jan(17), weeks=FIRST | THIRD, how="replaced", ended="moved", after="f", name="t")),
+            weekly("mon", MON, place(ME, jan(18), how="replaced", after="t"))]
+    out = plan(week, [person(1)])
+    assert (days(out, ME, "fri"), days(out, ME, "tue"), days(out, ME, "mon"), number(out)) == ([1, 8, 15], [], [18], "4 of 12") and not out.problems
+
+
+@pytest.mark.parametrize("fri,sat", [("a", "b"), ("b", "a")])
+def test_two_times_that_replace_one_and_both_are_short(plan, fri, sat):
+    """Friday 1st + 3rd and Saturday 2nd + 4th from the 10th, each has one date left. The 5th counts for Friday, the earlier one in the month:
+    Saturday still owes one and gets the 30th, whatever the classes are called."""
+    week = [weekly("tue", TUE, stopped("t", 9)), weekly(fri, FRI, place(ME, jan(10), weeks=FIRST | THIRD, how="replaced", after="t")),
+            weekly(sat, SAT, place(ME, jan(10), weeks=SECOND | FOURTH, how="replaced", after="t"))]
+    out = plan(week, [person(1, 4)])
+    assert (days(out, ME, "tue"), days(out, ME, fri), days(out, ME, sat), number(out)) == ([5], [15], [23, 30], "4 of 4") and not out.problems
+
+
+def no_end(first):
+    """A break nobody has come back from yet."""
+    return {"breaks": [{"break_id": "b1", "start_date": first, "end_date": feb(10), "status": "active", "resumed_on": None}]}
+
+
+def _goes_on(old, first, weeks=15, paused_on=None, back=None):
+    """The rows after a change on the day `first`. paused_on, back: the break written into the week."""
+    if paused_on is None:
+        return [place(ME, jan(first), weeks=weeks, how="replaced", after=old)]
+    rows = [place(ME, jan(first), jan(paused_on - 1), weeks=weeks, how="replaced", ended="paused", after=old, name="n1")]
+    return rows + ([place(ME, jan(back), weeks=weeks, how="returned", after="n1", name="n2")] if back else [])
+
+
+HALF, FRI_TUE, TUE_MON = ("sat", SAT, "s", 9, "sat", SAT, 10, 5), ("fri", FRI, "f", 9, "tue", TUE, 10, 15), ("tue", TUE, "t", 11, "mon", MON, 12, 15)
+BREAKS = {
+    # name: (the change, first day of the break, back on, holidays, the dates of every class, number, problems)
+    "half weeks, no class date in the break": (HALF, 13, 16, (), {"sat": [2, 9]}, "2 of 4", []),
+    "half weeks, not back yet": (HALF, 13, None, (), {"sat": [2, 9]}, "2 of 4", []),
+    "one too many": (FRI_TUE, 15, 23, (), {"fri": [1, 8], "tue": [12]}, "3 of 3", []),
+    "one too many and a holiday": (FRI_TUE, 15, 23, (12,), {"fri": [1, 8], "tue": [26]}, "3 of 3", []),
+    "one too few, not back yet": (TUE_MON, 19, None, (), {"tue": [5], "mon": [18]}, "2 of 3", [("missing", ME, "mon", None, 1)]),
+}
+
+
+@pytest.mark.parametrize("in_week", [True, False])
+@pytest.mark.parametrize("name", BREAKS)
+def test_a_break_after_a_change_is_the_same_in_the_week_and_in_the_record(plan, name, in_week):
+    (old, old_day, old_row, last, new, new_day, first, weeks), start, back, closures, expected, count, trouble = BREAKS[name]
+    rows = _goes_on(old_row, first, weeks, start, back) if in_week else _goes_on(old_row, first, weeks)
+    before = stopped(old_row, last)
+    week = [weekly(old, old_day, before, *rows)] if old == new else [weekly(old, old_day, before), weekly(new, new_day, *rows)]
+    record = {} if in_week else away(jan(start), jan(back - 1), jan(back)) if back else no_end(jan(start))
+    out = plan(week, [person(1, 4, **record)], [holiday(jan(d)) for d in closures])
+    assert {k: days(out, ME, k) for k in expected} == expected
+    assert (number(out), problems(out)) == (count, trouble)
+
+
 # ── Decisions ────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("choice", [moved("tue", jan(26), jan(30), made_by="person"), alone("tue", ME, jan(26), jan(30), made_by="person")])
+def test_a_persons_choice_stays_in_the_next_run(plan, choice):
+    """Tuesday the 26th goes to the 30th by hand. Saturday the 9th moves there too, by the app and without ME; in the next run as well."""
+    week = [weekly("tue", TUE, place(ME)), weekly("sat", SAT, place(ME), place(YOU), start=18)]
+    out = plan(week, [person(1, 8), person(2, 4)], [holiday(jan(9)), holiday(jan(26))], choices=[choice])
+    assert (days(out, ME, "tue"), days(out, ME, "sat"), days(out, YOU, "sat")) == ([5, 12, 19, 30], [2, 16, 23], [2, 16, 23, 30])
+    assert number(out) == "7 of 8" and problems(out) == [("lost", ME, "sat", 9, 1)] and out.choices == [moved("sat", jan(9), jan(30)), choice]
+
+
+def test_what_was_decided_first_stays(plan):
+    """ME has two classes on Saturday. The 23rd went to the 30th already; then the 2nd is lost as well: that class moves without ME."""
+    week = [weekly("a", SAT, place(ME, weeks=FIRST | THIRD), place(YOU, weeks=FIRST | THIRD)),
+            weekly("b", SAT, place(ME, weeks=SECOND | FOURTH), place(ANNA, weeks=SECOND | FOURTH), start=18, coach="TRAINER2")]
+    first = moved("b", jan(23), jan(30), nr=1)
+    out = plan(week, [person(1, 4), person(2, 2), person(3, 2)], [holiday(jan(2)), holiday(jan(23))], choices=[first])
+    assert (days(out, ME, "a"), days(out, ME, "b"), days(out, YOU, "a"), days(out, ANNA, "b")) == ([16], [9, 30], [16, 30], [9, 30])
+    assert out.choices == [moved("a", jan(2), jan(30)), first] and [c.nr for c in out.choices] == [2, 1]
+    assert problems(out) == [("lost", ME, "a", 2, 1)]
+
+
+@pytest.mark.parametrize("more", [{"what": "other_date"}, {"what": "student_date", "student": ME}])
+def test_a_lost_day_on_which_another_date_is_held(plan, more):
+    """The coach is away on the 9th and the 16th. An Admin gives the class of the 9th to the other coach, on the 16th. The 16th itself is still
+    lost and comes on the 30th, also when the 16th is over. YOU has only the 16th."""
+    choice = Choice(class_id="s", new_date=jan(16), class_date=jan(9), coach="TRAINER2", made_by="person", **more)
+    out = plan([weekly("s", SAT, place(ME), place(YOU, weeks=THIRD))], [person(1, 4), person(2, 1)],
+               [leave("TRAINER1", jan(9)), leave("TRAINER1", jan(16))], choices=[choice])
+    assert days(out, ME, "s") == [2, 16, 23, 30] and days(out, YOU, "s") == [30]
+    assert (number(out), number(out, YOU)) == ("4 of 4", "1 of 1") and not out.problems and out.choices == [choice, moved("s", jan(16), jan(30))]
+
+
+def test_who_was_on_a_break_when_the_class_was_lost(plan):
+    """The class of the 9th goes to the 30th. ME had a break on the 9th and comes on the 30th for the 16th: 3 of 3, also when it is over."""
+    people = [person(1, 4, **away(jan(8), jan(10), jan(11))), person(2, 4)]
+    out = plan([weekly("s", SAT, place(ME), place(YOU))], people, [holiday(jan(9)), holiday(jan(16))])
+    assert days(out, ME, "s") == days(out, YOU, "s") == [2, 23, 30] and (number(out), number(out, YOU)) == ("3 of 3", "3 of 4")
+    assert out.choices == [moved("s", jan(9), jan(30)), alone("s", ME, jan(16), jan(30))] and problems(out) == [("lost", YOU, "s", 16, 1)]
+
+
+def test_a_choice_that_is_gone_leaves_no_trace(plan):
+    """The app once gave ME the 23rd, which is a normal date now. Without it ME comes along with the class, like everybody."""
+    old = alone("s", ME, jan(9), jan(23), nr=1)
+    out = plan([weekly("s", SAT, place(ME), place(YOU))], [person(1, 4), person(2, 4)], [holiday(jan(9))], choices=[old])
+    assert days(out, ME, "s") == days(out, YOU, "s") == [2, 16, 23, 30]
+    assert out.choices == [moved("s", jan(9), jan(30))] and out.withdrawn == [old] and not out.problems
+
+
+def test_a_persons_date_in_a_class_that_the_app_puts_there(plan):
+    """One student alone may not start this Group. The class of the 9th moves to the 30th, so ME can join it for the 16th."""
+    choice = alone("s", ME, jan(16), jan(30), made_by="person")
+    out = plan([weekly("s", SAT, place(ME, weeks=THIRD), place(YOU), place(ANNA))], [person(1, 1), person(2, 4), person(3, 4)],
+               [holiday(jan(9)), holiday(jan(16))], choices=[choice], doc=document(quota=12, G={"under_size_policy": "block", "min_size": 2}))
+    assert days(out, ME, "s") == [30] and days(out, YOU, "s") == days(out, ANNA, "s") == [2, 23, 30]
+    assert out.choices == [moved("s", jan(9), jan(30)), choice] and problems(out) == [("lost", YOU, "s", 16, 1), ("lost", ANNA, "s", 16, 1)]
+
+
 
 def test_the_holiday_is_taken_back(plan):
     choice = moved("sat", jan(9), jan(30))
