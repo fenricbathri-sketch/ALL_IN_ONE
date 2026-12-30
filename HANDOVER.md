@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 18 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 19 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. The tables, the search and the file with all numbers are written; the search and the numbers have **never run**. Bathri gives the tests to Gemini. **Go on at section 4: first look whether Gemini's report is there, then L2f.**
@@ -318,3 +318,4 @@ Cycles 1 to 13: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 16 | 2026-12-30 | Started at L2d, "What is missing", point 1. Points 1 to 3 done: the known mistake and six more in the search corrected, the task registered; tests written (`test_weekly_search.py`). Stopped by Bathri in point 4: the bench and the test file for Gemini are not written. Nothing was run, nothing pushed |
 | 17 | 2026-12-30 | Started at L2d, "What is missing", point 4. Done: test file read through (no mistake found), the advisor asked, one more mistake in the search corrected (several classes at once with Mixed levels). Stopped by Bathri before 4 a: the new test cases, the bench and the test file for Gemini are not written. Only a syntax check, nothing was run, nothing pushed |
 | 18 | 2026-12-30 | Started at L2d, "What is missing", point 4 a. Done: points 4 a to c and 5 (tests for several classes at once, the bench, the test file and the prompt for Gemini), an address in the engine that starts the search, L2e written (all numbers of the heatmap in one file, with tests). Bathri said stop: the chat fills too fast. Finished work moved to an archive file, a rule "read only what the step needs". Only syntax and type checks, nothing was run, nothing pushed |
+| 19 | 2026-12-30 | Started at L2f, point 1 (Way 2: Gemini's report was there but still "pending", it was testing at that moment) |
