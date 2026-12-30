@@ -69,6 +69,20 @@ If two files do not agree: Bathri's own words win, then this file, then the 17 f
 
 **Test for each change (part of "done"):** two browser windows with different people (Admin and coach). Change in one; without a reload the other shows it within 30 seconds, and each place of the row above has the new value. Write the table of results into this file.
 
+**Results, the week only to look at (L2g; Gemini in the stand-in, 2026-12-30; seconds after the save).** The old week stayed on the screen every time. Limit: noticed within 12.
+
+| Change in window A | Window B noticed | New week in B |
+|---|---|---|
+| Level of a student | 8.0 | 14.6 |
+| Monthly quota of one student | 8.2 | 14.9 |
+| A student's time taken out | 5.9 | 12.5 |
+| A new name of a student | no search, right | – |
+| Hours of a coach | 0.7 | 7.3 |
+| Monthly quota of the academy | 8.1 | 14.6 |
+| Class length and step 90 minutes | 6.8 | 13.3 |
+
+Not proven yet: a break, a student who leaves, holidays, coach leave (they need the real engine: L2h or L4); every change of the fixed week itself (L4).
+
 ## 5. The steps
 
 **Each step is done when:** migration (new file, next free number), checks on the server and in the database, page with loading / empty / error states, audit row, Undo where something changes, a security test (a coach is refused), docs, all suites green, the live-update table (section 4) checked with two open windows, golden snapshot identical, a look in a real browser with made-up data (1440, 768 and 390 wide, light and dark).
