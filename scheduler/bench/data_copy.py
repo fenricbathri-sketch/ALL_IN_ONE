@@ -37,7 +37,11 @@ def main():
     ap.add_argument("--env-file", default=None)
     ap.add_argument("--url", default=None)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--tables", default="", help="only these, with a comma between them (standard: all)")
     args = ap.parse_args()
+    tables = [t for t in args.tables.split(",") if t] or TABLES
+    if set(tables) - set(TABLES):
+        sys.exit(f"Unknown table: {', '.join(sorted(set(tables) - set(TABLES)))}")
     out = os.path.abspath(args.out)
     live = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data", "chess_scheduler.db"))
     if out == live:
@@ -55,6 +59,7 @@ def main():
         src = psycopg.connect(_url(args))
     except Exception as exc:  # never print the connection string
         sys.exit(f"Could not connect to the source database ({type(exc).__name__}).")
+    src.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ  # all tables from the same moment
     src.read_only = True  # every transaction on this connection is READ ONLY (set before the first statement)
     dst = sqlite3.connect(out)
     counts = {}
@@ -63,7 +68,7 @@ def main():
         cur.execute("SHOW transaction_read_only")
         if cur.fetchone()[0] != "on":
             sys.exit("The source transaction is not read-only; stopping.")
-        for table in TABLES:
+        for table in tables:
             cols_dst = [r[1] for r in dst.execute(f"PRAGMA table_info({table})")]
             cur.execute("SELECT column_name FROM information_schema.columns WHERE table_schema = 'scheduler' AND table_name = %s",
                         (table,))
