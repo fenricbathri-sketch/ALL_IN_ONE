@@ -61,6 +61,8 @@
 .wk-warn { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: .75rem; font-weight: 600; line-height: 1; background: var(--cm-danger-600); color: var(--cm-on-solid); }
 .wk-cell .wk-warn { position: absolute; top: 4px; right: 4px; }
 .wk-closed { height: 52px; border-radius: var(--cm-radius-sm); background: repeating-linear-gradient(135deg, var(--cm-border) 0 1px, transparent 1px 9px) var(--cm-bg); }
+/* In High contrast a border is almost black: as stripes over half the week it would be louder than the classes */
+[data-skin='contrast'] .wk-closed:not(.wk-key) { background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--cm-border) 35%, var(--cm-bg)) 0 1px, transparent 1px 9px); }
 .wk-closed.wk-key { display: inline-block; width: 20px; height: 12px; border-radius: 2px; background-image: repeating-linear-gradient(135deg, var(--cm-border-strong) 0 1px, transparent 1px 5px); box-shadow: inset 0 0 0 1px var(--cm-border); }
 .wk-wait { height: 52px; border-radius: var(--cm-radius-sm); background: var(--cm-surface-muted); }
 

@@ -58,6 +58,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
       if (!mine() || !alive.current) return;
       setWeekStart(a.config.basics?.week_starts_on);
       setData(a);
+      setBusyState(busyNow.current);
       setError(null);
       running.current = a.last_search?.state === 'running';
       const next = nextStep(a, asked.current, busyNow.current);
@@ -65,6 +66,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
       else if (next === 'search') void search.current(true);
     } catch (e) {
       if (!mine() || !alive.current) return;
+      setBusyState(busyNow.current);
       say(e);
       if (running.current) later(load, POLL_MS);
     }
@@ -91,7 +93,8 @@ export function useWeeklyPlan(): WeeklyPlanState {
       }
     }
     if (!alive.current) return;
-    setBusy(null);
+    // The screen says "searching" until the next answer is there (load() clears it), else it would say "out of date" for a moment
+    busyNow.current = null;
     await load();
   };
 

@@ -94,7 +94,7 @@ test('a search: one at a time, saved once, its own counter only, one audit line'
   assert.deepEqual([log[0].actor_user_id, log[0].metadata.automatic], [admin, false]);
 });
 
-test('an automatic search never runs twice for the same input, also after a failure; a person may', async () => {
+test('an automatic search never runs twice in a row for the same input, also after a failure; a person may', async () => {
   assert.equal((await start(true, 'h1')).error, 'already_searched');
   const s = await start(true, 'h2');
   await finish(s.id, 'failed', {}, 'The engine was restarted.');
@@ -115,6 +115,16 @@ test('the newest ten stay, and the newest good one however many fail after it', 
   for (let i = 0; i < 14; i++) await finish((await start(false, `f${i}`)).id, 'failed', {});
   assert.equal(await one(`select count(*)::int from public.weekly_proposals`), 11);
   assert.equal((await read()).proposal.input_hash, 'h1');
+});
+
+test('a change that is taken back is searched again by itself: an older search with the same data does not count', async () => {
+  const s = await start(true, 'h4');
+  await finish(s.id);
+  assert.equal((await start(true, 'h4')).error, 'already_searched');
+  const back = await start(true, 'h1');
+  assert.equal(back.ok, true);
+  await finish(back.id);
+  assert.equal((await read()).proposal.id, back.id);
 });
 
 test('what the page reads: current students with their number and break, no contact data', async () => {

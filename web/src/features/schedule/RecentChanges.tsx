@@ -22,6 +22,8 @@ export interface RecentChange {
   refused: boolean;
   who: string;
   where: string;
+  /** Done by the app itself after another change: in the list, but no pop-up of its own. */
+  quiet: boolean;
 }
 
 const MODULE_WORD: Record<string, string> = { schedule: 'Schedule', people: 'People', action_center: 'Action Center', academy_config: 'Academy Config' };
@@ -35,7 +37,7 @@ export function toRecentChange(r: AuditEvent): RecentChange {
     : '';
   const detail = engineLine ? String(r.details?.detail || '') : r.reason || changes;
   const who = r.actor_name ? (r.actor_role === 'coach' ? displayCoachName(r.actor_name) : r.actor_name) : String(r.details?.by || r.details?.user || '') || 'Engine';
-  return { uid: r.uid, at: r.at, title, detail, refused: r.result === 'refused', who, where: MODULE_WORD[r.module] || r.module };
+  return { uid: r.uid, at: r.at, title, detail, refused: r.result === 'refused', who, where: MODULE_WORD[r.module] || r.module, quiet: r.action === 'weekly_plan.search' && r.details?.automatic === true };
 }
 
 // ── One store for the app ────────────────────────────────────────────────────────────────────────────────────────
@@ -90,7 +92,7 @@ export function useRecentChanges(onNew?: (fresh: RecentChange[]) => void) {
 /** Pops up every change the moment it is saved (or refused), on any page (the earlier scheduler's RecentChangesToaster). */
 export const RecentChangesToaster: React.FC = () => {
   useRecentChanges((fresh) => {
-    for (const c of fresh.slice(0, 3).reverse()) {
+    for (const c of fresh.filter((f) => !f.quiet).slice(0, 3).reverse()) {
       toast.show(c.refused ? `Not saved: ${c.title.replace(/^Not saved:\s*/i, '')}` : c.title, {
         tone: c.refused ? 'danger' : 'success',
         detail: [c.detail, `${c.who} · ${c.where}`].filter(Boolean).join(' — '),

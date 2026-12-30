@@ -64,11 +64,14 @@ export const istTime = (iso: string) =>
 const BARE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const recordLabel = (r: Pick<AuditEvent, 'target_label'>) => (r.target_label && !BARE_ID.test(r.target_label) ? r.target_label : '');
 
+/** Areas whose name in the code is not the word on the screen. */
+const AREA_WORD: Record<string, string> = { weekly_plan: 'Absolute Schedule' };
+
 /** "student.break_started" → "Student · break started". */
 export const actionLabel = (a: string) => {
   const [head, ...rest] = a.split('.');
   const words = (s: string) => s.replace(/_/g, ' ');
-  return rest.length ? `${words(head).replace(/^\w/, (c) => c.toUpperCase())} · ${words(rest.join(' '))}` : words(a);
+  return rest.length ? `${AREA_WORD[head] ?? words(head).replace(/^\w/, (c) => c.toUpperCase())} · ${words(rest.join(' '))}` : words(a);
 };
 
 const short = (v: unknown): string => {

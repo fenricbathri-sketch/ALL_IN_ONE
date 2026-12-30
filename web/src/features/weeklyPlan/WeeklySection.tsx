@@ -215,22 +215,22 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
           <Chip on={!chosen.length} onClick={() => change({ w_types: '' })}>All</Chip>
           {types.map((t) => <Chip key={t.code} on={chosen.includes(t.code)} onClick={() => toggle(t.code)}><Tile code={t.code} colour={colours.get(t.code)} />{t.name}</Chip>)}
         </div>
-        <Select aria-label="Coach" className="w-auto max-md:flex-1 min-w-0" value={coach} onChange={(e) => change({ w_coach: e.target.value })}>
+        <Select aria-label="Coach" className="w-40 max-md:w-[calc(50%-4px)]" value={coach} onChange={(e) => change({ w_coach: e.target.value })}>
           <option value="">All coaches</option>
           {data.coaches.filter((c) => c.active || c.id === coach).map((c) => <option key={c.id} value={c.id}>{displayCoachName(c.name)}</option>)}
           {week.classes.some(coachNeeded) && <option value={COACH_NEEDED}>Coach needed</option>}
         </Select>
-        <Select aria-label="Level" className="w-auto max-md:flex-1 min-w-0" value={level} onChange={(e) => change({ w_level: e.target.value })}>
+        <Select aria-label="Level" className="w-32 max-md:w-[calc(50%-4px)]" value={level} onChange={(e) => change({ w_level: e.target.value })}>
           <option value="">All levels</option>
           {[...config.levels].filter((l) => l.active || String(l.number) === level).sort((a, b) => a.sort_order - b.sort_order).map((l) => <option key={l.number} value={l.number}>{levelLabel(l.number)}</option>)}
         </Select>
-        <Select aria-label="The numbers show" className="w-auto max-md:flex-1 min-w-0" value={unit} onChange={(e) => change({ w_show: e.target.value === 'classes' ? '' : e.target.value })}>
+        <Select aria-label="The numbers show" className="w-36 max-md:w-auto max-md:flex-1" value={unit} onChange={(e) => change({ w_show: e.target.value === 'classes' ? '' : e.target.value })}>
           <option value="classes">Show classes</option>
           <option value="students">Show students</option>
           <option value="seats">Show free seats</option>
         </Select>
-        <div className="flex items-start gap-2 md:ml-auto max-md:w-full">
-          <div className="w-56 max-md:flex-1 min-w-0">
+        <div className="contents md:flex md:items-start md:gap-2 md:ml-auto">
+          <div className="md:w-48 max-md:order-last max-md:w-full">
             <PersonPicker kind="student" value={student} placeholder="Find a student" aria-label="Find a student" onChange={(id) => (id ? choose({ kind: 'student', id }) : change({ student: '' }))} />
           </div>
           <ViewMenu size={size} onSize={(s) => { setSize(s); if (choice?.kind === 'cell' || choice?.kind === 'row') setChoice(null); }} view={view} onView={setView} onSearch={plan.state.note === 'searching' || plan.state.note === 'waking' ? null : plan.searchAgain} />

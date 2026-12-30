@@ -160,8 +160,9 @@ returns void language sql security definer set search_path = '' as $$
   update public.live_counters set version = version + 1, changed_at = now() where name = 'weekly_plan'
 $$;
 
-/* Starts a search. One at a time (unique index); an automatic one never twice for the same input, in whatever state it ended:
-   the page follows the counter, so anything else could go round in a circle. A search older than 10 minutes has failed. */
+/* Starts a search. One at a time (unique index); an automatic one never twice in a row for the same input, in whatever state it ended:
+   the page follows the counter, so anything else could go round in a circle. A change that is taken back is a new input: the newest search
+   and the newest proposal count, not an older one. A search older than 10 minutes has failed. */
 create or replace function public.weekly_plan_search_start(p_actor uuid, p_auto boolean, p_hash text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_id uuid;
@@ -170,7 +171,9 @@ begin
   if coalesce(btrim(p_hash), '') = '' then raise exception 'The search has no input.' using errcode = '22023'; end if;
   update public.weekly_proposals set state = 'failed', finished_at = now(), message = 'The search took too long. Search again.'
   where state = 'running' and started_at < now() - interval '10 minutes';
-  if coalesce(p_auto, false) and exists (select 1 from public.weekly_proposals where input_hash = p_hash) then
+  if coalesce(p_auto, false) and p_hash in (
+      (select p.input_hash from public.weekly_proposals p order by p.started_at desc limit 1),
+      (select p.input_hash from public.weekly_proposals p where p.state = 'ok' order by p.started_at desc limit 1)) then
     return jsonb_build_object('ok', false, 'error', 'already_searched');
   end if;
   insert into public.weekly_proposals (input_hash, started_by) values (p_hash, p_actor)

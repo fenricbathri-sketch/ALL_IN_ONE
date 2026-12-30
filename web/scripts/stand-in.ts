@@ -2,7 +2,7 @@
  * Runs since 2026-12-30 (cycle 22): tried with the owner's sign-in, the student list and the Absolute Schedule.
  *
  * The whole app on this computer with a made-up academy, for looking at pages and for tests with two windows:
- *   npx tsx scripts/stand-in.ts [--students=50] [--port=3300]        stop: Ctrl+C, or open /__stop
+ *   npx tsx scripts/stand-in.ts [--students=50] [--port=3300] [--watch: a changed page file shows at once]        stop: Ctrl+C, or open /__stop
  * It starts the real server (server.ts) and page against
  *   - an in-memory database with every migration (scripts/db/harness.ts), empty again after a stop
  *   - a small stand-in for Supabase (sign-in, tables, functions) and for the scheduling engine (only the search of the fixed week)
@@ -10,6 +10,7 @@
  * reading the .env file and refuses every connection that leaves this computer.
  *
  * Sign-in: zz_owner (Super Admin), zz_admin (Admin), zz_coach (Coach), any password of 8 characters or more.
+ * After a new start the page says "No access" (the accounts are new too): press Sign out, then sign in again.
  * Switches (open the address in a browser; the port is the one after the app's):
  *   /__engine?is=ok | slow | fail | sleep       the next searches: 4 s | 25 s | end with an error | the engine does not answer
  *   /__settings?class_minutes=90&slot_step_minutes=90&monthly_quota=10&week_starts_on=6&tournaments=on     any of them
@@ -396,7 +397,7 @@ for (const k of Object.keys(env)) if (/SUPABASE|DATABASE|POSTGRES|^PG/i.test(k))
 const back = `http://127.0.0.1:${BACK}`;
 Object.assign(env, {
   NODE_ENV: 'development', PORT: String(PORT), SUPABASE_URL: back, VITE_SUPABASE_URL: back, SUPABASE_ANON_KEY: ANON, VITE_SUPABASE_ANON_KEY: ANON,
-  SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_DB_URL: '', SCHEDULER_URL: `${back}/engine`, SCHEDULER_TOKEN: 'stand-in', FAMILY_TOKEN_PEPPER: '', VITE_TURNSTILE_SITE_KEY: '', DISABLE_HMR: 'true',
+  SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_DB_URL: '', SCHEDULER_URL: `${back}/engine`, SCHEDULER_TOKEN: 'stand-in', FAMILY_TOKEN_PEPPER: '', VITE_TURNSTILE_SITE_KEY: '', DISABLE_HMR: process.argv.includes('--watch') ? '' : 'true',
 });
 const app = spawn(process.execPath, ['--require', './scripts/stand-in-guard.cjs', '--import', 'tsx', 'server.ts'], { cwd: web, env, stdio: 'inherit' });
 const stop = async () => { app.kill(); await t.close(); process.exit(0); };

@@ -72,7 +72,7 @@ async function database(fn: string, a: any): Promise<any> {
       return { coaches: [{ id: 'coach-a', name: 'Coach Alpha', active: true, phone: '000' }], batches: [{ id: 'B1', name: 'Made-up batch', email: 'x@x.invalid' }] };
     case 'weekly_plan_search_start':
       if (rows.some((r) => r.state === 'running')) throw new HttpError(400, 'A search is already running.', 'search_running');
-      if (a.p_auto && rows.some((r) => r.input_hash === a.p_hash)) throw new HttpError(400, 'Request refused.', 'already_searched');
+      if (a.p_auto && [rows.at(-1), rows.filter((r) => r.state === 'ok').at(-1)].some((r) => r?.input_hash === a.p_hash)) throw new HttpError(400, 'Request refused.', 'already_searched');
       rows.push({ id: `p${rows.length + 1}`, state: 'running', input_hash: a.p_hash, task_id: null, started_at: new Date(now).toISOString(), finished_at: null, message: null, plan: null, summary: null });
       return { ok: true, id: rows.at(-1)!.id };
     case 'weekly_plan_search_task':
@@ -280,7 +280,7 @@ test('by itself never twice for the same data, also after a failure; the engine 
   assert.equal((await search({ auto: 'yes' })).body.started, true, 'only a real true means "by itself"');
 });
 
-test('by itself: an older search with the same data counts too', async () => {
+test('by itself: a change that is taken back is searched again, an older search with the same data does not count', async () => {
   await search();
   completed();
   await get();
@@ -292,7 +292,7 @@ test('by itself: an older search with the same data counts too', async () => {
     await get();
   }
   hash = 'h1';
-  assert.deepEqual((await search({ auto: true })).body, { success: true, started: false, reason: 'already_searched' });
+  assert.equal((await search({ auto: true })).body.started, true);
 });
 
 test('the engine was restarted, or the search failed there: failed with a message, the old proposal stays', async () => {
