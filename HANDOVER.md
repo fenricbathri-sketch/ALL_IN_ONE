@@ -3,7 +3,7 @@
 **Cycle 26 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2h: all suites passed (Gemini, cycle 26). Then eight small corrections on the page: Gemini has a short test, `docs/GEMINI_TESTS_2026-12-30_L2h2.md`. Next: its report, the two numbers from the demo data, then the question for the release** (section 4, point 2). Nothing is pushed, nothing is live. The stand-in Gemini started (ports 3300 and 3301) may still run.
+**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2h is done (cycle 26): all suites and the short test passed, the two numbers are known (39 of 52 complete, 0 half times). Next: the release of L2, the tab only to look at, after Bathri's yes** (section 4, point 3). Nothing is pushed, nothing is live. No program is running.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
@@ -24,7 +24,7 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
 
-NEXT STEP: finish L2h: Gemini's report L2h2 and the two numbers (HANDOVER.md, section 4, point 2). Only this step, then stop.
+NEXT STEP: release L2, the tab only to look at (HANDOVER.md, section 4, point 3). Only this step, then stop.
 ALLOWED: work on this computer, on this branch.
 ASK ME FIRST: push, live database, new golden snapshot, turning it on for a real month.
 
@@ -85,8 +85,8 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | **A refused or lost request is repeated by itself (cycle 24)** | `dc246d2`, `4a1d3f0`, `ec418bb` | tested by Gemini, 2026-12-30 (`GEMINI_REPORT_2026-12-30_L2g2.md`). Tried by Claude only, not in Gemini's file: "Try again" after the last repeat, access removed during a search. Not proven: coming back to the window with a real click (only imitated) |
 | Corrections in both migrations of task L (`257000`: a change taken back is searched again; `258000`: fingerprint 0.1 s instead of 4.6 s) | `c0af6e6`, `91c8ca9` | tested by Gemini, 2026-12-30 (200 students: 0.09 s) |
 | The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a`, `dce03e4` | seen in the browser: 10.4 s after an own save (before: up to 19); tested by Gemini |
-| Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | tried by Claude on made-up data; never run on the demo data |
-| Eight small corrections on the page (cycle 26) | `3f87869`, `3418bea` | five seen in the stand-in by Claude; types and contrast pass; unit tests, build: with Gemini (`…_L2h2.md`) |
+| Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | run once on the demo data, 2026-12-30 |
+| Eight small corrections on the page (cycle 26) | `3f87869`, `3418bea` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2h2.md`) |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together: passed on `b4a3b4e`** (Gemini, 2026-12-30: web 77 + 501 + 558, engine 1499 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 167).
@@ -98,12 +98,13 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Schedule** (Bathri, 2026-12-29: "all 18 accepted , and Build B also"). Its file is `ABSOLUTE_WEEKLY_SCHEDULE.md`; section 5 there has every step. Mark a finished step `[x]` with the date and one line of result.
 
 - [x] **1. Gemini's reports about the tab (L2g part 2).** Done 2026-12-30 (cycle 24): both worked in, no failure, L2g ticked.
-- [ ] **2. L2h (cycle 26: open are Gemini's short test, point 2 and point 3).** Done: the test file (all suites, golden snapshot, KPI gate, eight changes in two windows, coming back with a real mouse), read by two helpers and corrected; docs; code review; the program for the two numbers. **Still to do, in this order:**
-  1. **Done (cycle 26):** Gemini's report worked in, no failure (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7). Left over: its section 9 B, the real mouse. Not needed for the release; only when Bathri wants to do it or allows Claude to move the mouse. **New:** eight small corrections on the page (`3f87869`), so a short test for Gemini, `docs/GEMINI_TESTS_2026-12-30_L2h2.md` (10 minutes): work its report `docs/fixes/GEMINI_REPORT_2026-12-30_L2h2.md` in first.
-  2. The two numbers from the **demo data**: how many students get a complete fixed week, how many need a half time. One command, read-only (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, first finding). **Only with Bathri's yes, written by Bathri: asked in cycles 25 and 26.** Look at the seconds too: while a search runs, other tasks in the engine's queue wait (one worker). If it is long, tell Bathri before the release.
-  3. Tick L2h, tell Bathri the two numbers and the ones of the bench, name "Only Bathri can do these" below, and ask for the release.
+- [x] **2. L2h.** Done 2026-12-30 (cycle 26). Done: the test file (all suites, golden snapshot, KPI gate, eight changes in two windows, coming back with a real mouse), read by two helpers and corrected; docs; code review; the program for the two numbers. **What was still to do then:**
+  1. **Done (cycle 26):** Gemini's report worked in, no failure (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7). Left over: its section 9 B, the real mouse. Not needed for the release; only when Bathri wants to do it or allows Claude to move the mouse. **New:** eight small corrections on the page (`3f87869`), so a short test for Gemini, `docs/GEMINI_TESTS_2026-12-30_L2h2.md` (10 minutes): passed completely on `e79083c` (`docs/fixes/GEMINI_REPORT_2026-12-30_L2h2.md`).
+  2. **Done (Bathri: "yes you can"): 39 of 52 complete, 0 half times, 18 seconds; the 13 others have too few days** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7). The task was: the two numbers from the **demo data**: how many students get a complete fixed week, how many need a half time. One command, read-only (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, first finding). Look at the seconds too: while a search runs, other tasks in the engine's queue wait (one worker). If it is long, tell Bathri before the release.
+  3. Done: ticked, numbers told, release asked at the end of cycle 26.
+- [ ] **3. Release L2 (the tab, only to look at), after Bathri's yes to the release.** Order: section 5, "Release" (picture: `docs/samples/absolute_schedule/release_order.svg`): merge into `main`, engine first, dry run, migrations 257000 and 258000, website, live check. Then on the live site: open the tab, look at the seconds of the first search (18 on Bathri's computer; the engine's other tasks wait meanwhile) and write them down. After that L3.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (example, `docs/GEMINI_TESTS_2026-12-30_L2h2.md`, open now):
+**The prompt for Gemini stays short, because every rule is in the test file** (example, `docs/GEMINI_TESTS_2026-12-30_L2h2.md`, finished):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
@@ -114,7 +115,7 @@ If its check at the start is not right, stop and tell me.
 At the end three lines: what passed, what failed, where the report is.
 ```
 
-All five reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`) are worked in. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
+All six reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`) are worked in. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
 
 **Skills Bathri named, and where each fits.** Do not load all of them at the start: each one costs room.
 
@@ -272,4 +273,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 23 | 2026-12-30 | Started at L2g part 2, point 1, c2. Done: advisor (no circle, fingerprint right); corrected: a search is followed also when the load after it fails, one more search after a foreign one, the check really 10 s after focus or save, "have another" without students who have no quota, dates in the stand-in; tests written; Gemini file written, tried in the stand-in and read by two helpers; docs. Waiting for Gemini. Nothing pushed, nothing live |
 | 24 | 2026-12-30 | Started at section 4, point 1: Gemini's report about the tab (L2g part 2): everything passed. Done: its times written down; a mistake behind a remark found, tried and corrected (a window stayed old after one refused or lost request), with four smaller ones; a picture of the live update; a short test file for Gemini, whose report came in the same session without a failure: L2g ticked. The prompt of section 1 made short, its rules and decisions moved into the files. Nothing pushed, nothing live |
 | 25 | 2026-12-30 | Started at section 4, point 2: L2h. Done: program for the two numbers (tried on made-up data, waits for Bathri's yes), code review, docs, eight more changes tried in two windows, the test file for Gemini written and corrected. Waiting for Gemini and for the yes. Nothing pushed, nothing live |
-| 26 | 2026-12-30 | Started at section 4, point 2: Gemini's report about L2h. Done: no failure, its numbers compared with its logs; eight small corrections on the page after a helper's review, tried in the stand-in; a small research about long searches; a picture of the release order; a short test file for Gemini. Waiting for its report and for the yes to the two numbers. Nothing pushed, nothing live |
+| 26 | 2026-12-30 | Started at section 4, point 2: Gemini's report about L2h. Done: no failure, its numbers compared with its logs; eight small corrections on the page after a helper's review, tried in the stand-in; a small research about long searches; a picture of the release order; a short test file for Gemini. It passed completely; the two numbers read with Bathri's yes; L2h ticked. Waiting for the yes to the release. Nothing pushed, nothing live |
