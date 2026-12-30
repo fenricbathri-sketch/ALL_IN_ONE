@@ -38,7 +38,7 @@ All data is made up. No real database and no internet is used.
 cd /c/Users/Bathrinath/Downloads/Clevermate
 export T="$TEMP/clevermate-gemini-1230-L2g"; mkdir -p "$T"
 git branch --show-current
-git merge-base --is-ancestor 61988e3 HEAD && git diff --quiet 61988e3 -- web scheduler && echo "code is right"
+git merge-base --is-ancestor f71d78c HEAD && git diff --quiet f71d78c -- web scheduler && echo "code is right"
 git status --short web scheduler
 df -h /c | tail -1
 python -c "import psutil; v=psutil.virtual_memory(); print(round(v.available/2**30,1), 'GB memory free')"
@@ -77,7 +77,7 @@ npx tsx --test server/lib/fixedValues.test.ts server/lib/overlays.test.ts server
 ```
 
 - Must come out: `fail 0` in all five, with 15, 4, 16, 25 and 11 tests.
-- `weeklyPlanShared` loads three files that belong to the browser. If one cannot be loaded (for example `window is not defined`, `import.meta.env`, `Cannot find module`), that is a limit of the test and not a mistake of the app: write the message down under Skipped, with "not proven", not under Failed. What it should prove is looked at again in section 8, points A and E.
+- `weeklyPlanShared` loads files that belong to the browser. If one cannot be loaded (for example `window is not defined`, `import.meta.env`, `Cannot find module`), that is a limit of the test and not a mistake of the app: write the message down under Skipped, with "not proven", not under Failed. What it should prove is looked at again in section 8, points A and E.
 
 ## 6. Step 3: the database tests (longest wait 20 minutes each)
 
@@ -124,7 +124,7 @@ window.zzName = 'A';
   let before = '';
   setInterval(() => {
     const t = document.querySelector('main')?.innerText || '';
-    const now = !/students covered/.test(t) ? 'another page' : /being searched/.test(t) ? 'SEARCHING' : /waking up/.test(t) ? 'WAKING' : /have changed since/.test(t) ? 'OLD' : /Search again/.test(t) ? 'FAILED' : 'NEW WEEK';
+    const now = /Try again/.test(t) ? 'ERROR' : !/students covered/.test(t) ? 'another page' : /being searched/.test(t) ? 'SEARCHING' : /waking up/.test(t) ? 'WAKING' : /have changed since/.test(t) ? 'OLD' : /Search again/.test(t) ? 'FAILED' : 'NEW WEEK';
     if (now !== before) { before = now; put(now); }
   }, 100);
   window.zzShow = () => { const l = JSON.parse(localStorage.getItem('zz_log') || '[]'); const t0 = l[0]?.[0]; return l.map(([t, w, x]) => `${((t - t0) / 1000).toFixed(1)} s  ${w}  ${x}`).join('\n'); };
@@ -133,7 +133,7 @@ window.zzName = 'A';
 ```
 
 - Dock the console at the bottom of its own window, never as a window of its own: it would cover the page. If the browser refuses to paste, type `allow pasting`, press Enter and paste again.
-- What the words mean: **SEARCHING** = the page says that a new week is being searched. **NEW WEEK** = the week on the screen fits the data. **OLD** = something has changed and no search runs yet; right if SEARCHING follows. **WAKING** = the engine is not ready. **FAILED** = the search did not finish; right only in C2. **another page** = this window is not on the Absolute Schedule.
+- What the words mean: **SEARCHING** = the page says that a new week is being searched. **NEW WEEK** = the week on the screen fits the data. **OLD** = something has changed and no search runs yet; right if SEARCHING follows. **WAKING** = the engine is not ready. **FAILED** = the search did not finish; right only in C2 (it also appears while the View menu is open: ignore that). **ERROR** = the page could not load the week: never right. **another page** = this window is not on the Absolute Schedule.
 - `zzClear()` empties the list, `console.log(zzShow())` prints it. Both windows share one list.
 - **After a reload the recorder is gone: paste it again.** In window A, change pages with the menu of the app, not with the address line, then it stays.
 - At most 120 requests a minute are allowed. "Too many requests" is no mistake: wait one minute.
@@ -142,13 +142,15 @@ window.zzName = 'A';
 
 Read points E1 and F now: you watch for both from the first row on.
 
-In A, B and C: click once on an empty place at the top of window B **less than a minute before every save**, and before "Search again" in C3. A window nobody uses asks less often, on purpose.
+In A, B and C: click once on an empty place at the top of window B **less than 20 seconds before every save**, and before "Search again" in C3. A window nobody uses asks less often, on purpose: after a minute every 30 seconds, after 5 minutes every 2 minutes.
+
+If a box "Confirm the configuration change" opens when you save in Settings: do what it asks for (type `CONFIRM`) and press "Save configuration". The time counts from there.
 
 In B and C, "the academy's quota" always means Settings → Academy configuration → Monthly classes → **Classes per student per month**, never the field of one student.
 
 ### A. Two windows: every change shows up by itself
 
-For **each** row: (1) in window A open the page of the row and fill in the change, but do not save yet, (2) type `zzClear()` in the console of window A, (3) click once on an empty place at the top of window B, (4) save in window A within one minute, (5) touch nothing for 30 seconds, (6) copy the output of `zzShow()` into the report.
+For **each** row: (1) in window A open the page of the row and fill in the change, but do not save yet, (2) type `zzClear()` in the console of window A, (3) click once on an empty place at the top of window B, (4) save in window A within 20 seconds, (5) touch nothing for 30 seconds, (6) copy the output of `zzShow()` into the report.
 
 | | Change in window A | Window B must show |
 |---|---|---|
@@ -156,9 +158,9 @@ For **each** row: (1) in window A open the page of the row and fill in the chang
 | 2 | Students → second student → Edit → Monthly quota: `4` → Save changes | SEARCHING, then NEW WEEK. The numbers at the top say "monthly quota, 1 have another" |
 | 3 | Students → third student → Edit → remove one time window of one day → Save changes | SEARCHING, then NEW WEEK |
 | 4 | Students → fourth student → Edit → Student name: `zz_test_Name` → Save changes | **no** search. SEARCHING in B = failed. After the 30 seconds type the new name into "Find a student" in window B: it is found without a reload. In the table of times write "no search" |
-| 5 | Coaches → tab Coaches → first coach → the hat symbol "Edit coach profile" → "Set working hours and preferred times" → "Remove Tuesday window 1" **twice**: once under General availability, once under Preferred → Save | SEARCHING, then NEW WEEK. Only one of the two removed = refused with a message, that is right |
+| 5 | Coaches → tab Coaches → first coach → the hat symbol "Edit coach profile" → "Set working hours and preferred times" → "Remove Tuesday window 1" **twice**: once under General availability, once under Preferred timing (leave Morning availability alone) → Save | SEARCHING, then NEW WEEK. If only the one under General availability is removed, the save is refused with a message: that is right |
 | 6 | Settings → Academy configuration → Monthly classes → Classes per student per month: `8` → Save | SEARCHING, then NEW WEEK. "monthly quota 8", "2 days a week" |
-| 7 | the same place → Opening hours → Class length (minutes): `90` and Start times every (minutes): `90` → Save | SEARCHING, then NEW WEEK with rows every 1 hour 30 (5:00 PM, 6:30 PM) |
+| 7 | the same place → Opening hours → Class length (minutes): `90` and Start times every (minutes): `90`, the one at the bottom beside Class length, not the ones inside a window → Save | SEARCHING, then NEW WEEK with rows every 1 hour 30 (5:00 PM, 6:30 PM) |
 
 - Work out two times for each row: **noticed** = from the last saved line of A (`PATCH …` or `PUT …`) to SEARCHING in B; **new week** = from the same line to NEW WEEK in B.
 - Expected: noticed after 0 to 12 seconds, the new week about 7 seconds later. **More than 12 seconds until noticed = failed.**
@@ -175,8 +177,8 @@ For **each** row: (1) in window A open the page of the row and fill in the chang
 In points 1 and 2, bring window A back to the Absolute Schedule right after saving, with the menu: Schedule → Action Center → Absolute Schedule. Only then touch nothing.
 
 1. `zzClear()`, change the academy's quota once (to `10`), then touch nothing for 2 minutes. Count the lines `POST weekly-plan/search` in `zzShow()`. Right: at least one in total, at most two for each window, **none later than 30 seconds after the save**, and both windows end with NEW WEEK.
-2. Open `http://127.0.0.1:3301/__engine?is=fail` in a third tab (it answers with a short text), then close this tab. `zzClear()`, change the academy's quota to `12`, wait 2 minutes. Right: the same numbers as in point 1, but both windows end with FAILED: the page says that the search did not finish and offers "Search again", and the old week stays on the screen.
-3. Open `http://127.0.0.1:3301/__engine?is=ok` and close the tab. Press "Search again" in one window. **Both** windows must show NEW WEEK.
+2. Open `http://127.0.0.1:3301/__engine?is=fail` in a third tab (it answers with a short text), then close this tab. `zzClear()`, change the academy's quota to `12`, wait 2 minutes. Right: the same numbers as in point 1, but both windows end with FAILED: the page says "The engine could not finish the search." and offers "Search again", and the old week stays on the screen.
+3. Open `http://127.0.0.1:3301/__engine?is=ok` and close the tab. Press "Search again" in one window. **Both** windows must show NEW WEEK within 30 seconds.
 
 ### D. A coach is refused
 
@@ -200,7 +202,7 @@ Both must say **403**, and the text must have no name of a student. Close the pr
 
 1. During A, B and C: did a small message "Absolute Schedule · search" pop up in a corner? It must not after an automatic search. A message for the change itself is right.
 2. Press View → "Search again" in one window. For this one a message may pop up.
-3. Schedule → Changes, or the clock symbol for recent changes: the searches are in the list as "Absolute Schedule · search", never "Weekly plan · search".
+3. Menu → Audit log: the searches are in the list as "Absolute Schedule · search", never "Weekly plan · search".
 
 ### F. Watch: the jump
 
