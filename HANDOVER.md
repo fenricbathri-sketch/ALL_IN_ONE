@@ -129,7 +129,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | Calendar file, golden snapshot recorded (L2c2) | `4c22f03` | tested by Gemini, 2026-12-30 |
 | The search for one fixed week, its address, its bench (L2d) | `7db9827` to `3a8c5fe` | tested by Gemini, 2026-12-30 |
 | Rows, boxes, numbers and "covered": `web/shared/weeklyPlan.ts` (L2e) | `f2a478d` | tested by Gemini, 2026-12-30 |
-| The two routes, the fingerprint, migration `20261231258000` (L2f) | `948aaf8`, `4038722`, `491bee3` | types checked, **tests never run, waits for Gemini** |
+| The two routes, the fingerprint, migration `20261231258000` (L2f) | `948aaf8`, `4038722`, `491bee3` | tested by Gemini, 2026-12-30 |
 
 **Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications. All suites together belong to L2h.
 
