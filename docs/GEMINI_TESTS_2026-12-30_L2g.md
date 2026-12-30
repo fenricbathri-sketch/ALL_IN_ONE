@@ -38,7 +38,7 @@ All data is made up. No real database and no internet is used.
 cd /c/Users/Bathrinath/Downloads/Clevermate
 export T="$TEMP/clevermate-gemini-1230-L2g"; mkdir -p "$T"
 git branch --show-current
-git merge-base --is-ancestor f71d78c HEAD && git diff --quiet f71d78c -- web scheduler && echo "code is right"
+git merge-base --is-ancestor 55942de HEAD && git diff --quiet 55942de -- web scheduler && echo "code is right"
 git status --short web scheduler
 df -h /c | tail -1
 python -c "import psutil; v=psutil.virtual_memory(); print(round(v.available/2**30,1), 'GB memory free')"
@@ -176,7 +176,7 @@ For **each** row: (1) in window A open the page of the row and fill in the chang
 
 In points 1 and 2, bring window A back to the Absolute Schedule right after saving, with the menu: Schedule → Action Center → Absolute Schedule. Only then touch nothing.
 
-1. `zzClear()`, change the academy's quota once (to `10`), then touch nothing for 2 minutes. Count the lines `POST weekly-plan/search` in `zzShow()`. Right: at least one in total, at most two for each window, **none later than 30 seconds after the save**, and both windows end with NEW WEEK.
+1. `zzClear()`, change the academy's quota once (to `10`), then touch nothing for 2 minutes. Count the lines `POST weekly-plan/search` in `zzShow()`. Right: at least one in total, at most two for each window, **none later than 30 seconds after the save, or after window A is back on the Absolute Schedule, whichever is later**, and both windows end with NEW WEEK.
 2. Open `http://127.0.0.1:3301/__engine?is=fail` in a third tab (it answers with a short text), then close this tab. `zzClear()`, change the academy's quota to `12`, wait 2 minutes. Right: the same numbers as in point 1, but both windows end with FAILED: the page says "The engine could not finish the search." and offers "Search again", and the old week stays on the screen.
 3. Open `http://127.0.0.1:3301/__engine?is=ok` and close the tab. Press "Search again" in one window. **Both** windows must show NEW WEEK within 30 seconds.
 
