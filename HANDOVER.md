@@ -4,7 +4,7 @@
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** Task J is released and tested on the live site (2026-12-29, cycle 13). One task is open:
-1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). L0 and L1 are done, the look is approved (2026-12-30). It becomes a tab of the Action Center page, no drawer. L2a, L2b (tables, only in the in-memory database) and L2c (class length in the engine) are done. L2c2 (calendar file) is built and recorded, its tests wait for Gemini. L2d (the search) is half written and has never run. **Go on at L2d, "What is missing", point 1, in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; everything about the task is in that file.**
+1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). L0 and L1 are done, the look is approved (2026-12-30). It becomes a tab of the Action Center page, no drawer. L2a, L2b (tables, only in the in-memory database) and L2c (class length in the engine) are done. L2c2 (calendar file) is built and recorded, its tests wait for Gemini. L2d (the search) is corrected, connected as a task and has a test file, but nothing of it has ever run. **Go on at L2d, "What is missing", point 4 (test file: read it through and add one case; then the bench `weekly_week.py`), then point 5 (the test file for Gemini), in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; everything about the task is in that file.**
 
 **The newest version of this file is on the branch `absolute-week`** (the folder stands on it: check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
@@ -30,7 +30,8 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 3. MY YES for this session:
    - Yes: go on building task L (Absolute Weekly Schedule with the heatmap) on this computer,
      on the branch absolute-week, from the first point that is not ticked in ABSOLUTE_WEEKLY_SCHEDULE.md
-     (first L2d, the search: its list "What is missing", points 1 to 5, then L2e, L2f, L2g, L2h).
+     (first L2d, the search: its list "What is missing", points 4 and 5, then L2e, L2f, L2g, L2h).
+     Points 1 to 3 of L2d are done: do not do them again.
    - The calendar file (L2c2) is corrected and the golden snapshot is recorded for it. Do not record it
      again. Without a new yes from me nobody records it.
    - The look of the sample page is approved. Make the design even better and more attractive, with the
@@ -52,7 +53,8 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
    - Not yet: putting any part of task L live (no push of it, no db:migrate on the live database), and
      turning it on for a real month. Ask me first.
 
-   - Skills I named: advisor, egm (Claude reads their SKILL.md, see task K), archify, unslop, frontend-design.
+   - Skills I named: advisor, egm (Claude reads their SKILL.md, see task K), deep-research, archify, unslop,
+     frontend-design. The others I name (debug, run-skill-generator, skill-finder, skill-doctor): see task K.
      Use each one at the step where it fits, not all at the start.
 
 4. WORK. Do the open tasks of section 4 in their order, each step exactly as written, and leave none out.
@@ -117,7 +119,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 ## 3. What is done
 
-State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` change only documents. The branch `absolute-week` has the first code of task L since 2026-12-30: `40f1732` (migration `20261231257000`, **not live**) `611c6b3` (class length in the engine), `4c22f03` (calendar file, golden snapshot recorded) and the first version of the search (`weekly_search.py`, never run, not connected); nothing of it is pushed. **The tests named next were run before `4c22f03`;** after it only the old and new recording were compared. **Tests on this branch, 2026-12-30:** types, offline security 77, unit 439, all 83 database test files (97 + 452 tests), golden snapshot identical, 48 affected engine test files (875 passed, 1 skipped); after them one line in `coach_availability_service.py` was corrected, and only the new test file, the coach-availability files (112 passed) and the golden snapshot were run again. Not run: the other engine test files, KPI gate, contrast, build, live security test (all of them belong to L2h).
+State on 2026-12-29 (cycle 13): last code commit `19e82f1`, live. `main` on both GitHub copies: `79f54c5` (web and engine). Live database: all migrations up to `20261231256000`. Newer commits on local `main` change only documents. The branch `absolute-week` has the first code of task L since 2026-12-30: `40f1732` (migration `20261231257000`, **not live**) `611c6b3` (class length in the engine), `4c22f03` (calendar file, golden snapshot recorded) and the search: first version `504a17a`, corrected and registered as a task `7db9827`, its tests in the commit after it (none of this has ever run, no route starts it); nothing of it is pushed. **The tests named next were run before `4c22f03`;** after it only the old and new recording were compared. **Tests on this branch, 2026-12-30:** types, offline security 77, unit 439, all 83 database test files (97 + 452 tests), golden snapshot identical, 48 affected engine test files (875 passed, 1 skipped); after them one line in `coach_availability_service.py` was corrected, and only the new test file, the coach-availability files (112 passed) and the golden snapshot were run again. Not run: the other engine test files, KPI gate, contrast, build, live security test (all of them belong to L2h).
 
 | # | Work | Commit | State |
 |---|---|---|---|
@@ -286,7 +288,7 @@ stays when the type changes, Attendance shows the same numbers. A second reviewe
 
 **It has its own file: `ABSOLUTE_WEEKLY_SCHEDULE.md`** (in this folder). Read it completely; the steps L0 to L6, what is ticked, the connection with Action Center, "everything updates everywhere" and the models are there. Here only the next step is named.
 
-- [ ] **Next step of task L: finish L2d, the search, from its list "What is missing" (six points) in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5.** L1, L2a, L2b, L2c done 2026-12-30 (cycle 14); L2c2 built (cycle 15), ticked only after Gemini's report. Before going on, read: `scheduler/app/engine_v2/weekly_search.py` completely; the 17 file, sections 10, 14, 15; for a question about the solver `scheduler/app/engine_v2/solver/model.py` and `cpsat.py`; for the bench `scheduler/bench/schedule_quality.py` and plan file 3.9. The look (L2g) belongs into a fresh chat.
+- [ ] **Next step of task L: finish L2d, the search, from its list "What is missing" (points 4 to 6; 1 to 3 are done, cycle 16) in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5.** L1, L2a, L2b, L2c done 2026-12-30 (cycle 14); L2c2 built (cycle 15), ticked only after Gemini's report. Before going on, read: `scheduler/app/engine_v2/weekly_search.py` and `scheduler/tests/test_weekly_search.py` completely; the 17 file, sections 10, 14, 15; for a question about the solver `scheduler/app/engine_v2/solver/model.py` and `cpsat.py`; for the bench `scheduler/bench/schedule_quality.py` and plan file 3.9. The look (L2g) belongs into a fresh chat.
 - [x] **Bathri's answers of 2026-12-30** are in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 3 (top): look approved, make it more attractive; calendar file yes; one class length for the academy is enough, 1 hour is the normal case; the Absolute Schedule becomes **a tab of the Action Center page**, no drawer, no new page; everything quick and by itself. No question is open: the second coach (Individual 1, Squad 2, Group 3 classes a month, only when nothing else works), days a week and weights are settled in the 17 file, section 15. Later the same day they asked for **Absolute vacant batches** (free times by batch type and level, two colours, copy): 17 file, section 13; design in L2g part 1, building in L4v. Skills for the look: `unslop:unslop` and `frontend-design`. Also new: the switch in every place, all students on the page, the order of suggestions (17 file, section 14).
 
 Mark each task `[x]` with the date and one line of result.
@@ -476,4 +478,4 @@ The app has no button that removes one draft month; it is only a draft and may b
 | 13 | 2026-12-29 | Task J released and tested on the live site (J7 to J9). Task L: branch `absolute-week` made (L0), tables, keys, routes and row rules designed (L1 a), sample page written but not looked at (L1 b). Stopped by Bathri there |
 | 14 | 2026-12-29/30 | Started at L1 (b), point 1. Done: L1 (b) (sample page tried and completed), L2a (design checked by the advisor and three reviewers), L2b (tables and search functions, in memory only), L2c (class length instead of 60 minutes in the engine). Found: a class length of its own for each batch type cannot be planned today; the calendar file gives classes of no length. Bathri's answers written down (place: tab of the Action Center). Next: L2c2, then L2d. Nothing pushed |
 | 15 | 2026-12-30 | Started at L2c2: calendar file corrected, golden snapshot recorded for it and compared (only end times and the recording day differ). New rule: tests are written down and go to Gemini. L2d: first version of the search written, never run, one mistake known; stopped by Bathri there. No test was run, the Gemini test file is not written yet. Nothing pushed |
-| 16 | 2026-12-30 | Started at L2d, "What is missing", point 1 (the mistake with the second coach's part) |
+| 16 | 2026-12-30 | Started at L2d, "What is missing", point 1. Points 1 to 3 done: the known mistake and six more in the search corrected, the task registered; tests written (`test_weekly_search.py`). Stopped by Bathri in point 4: the bench and the test file for Gemini are not written. Nothing was run, nothing pushed |
