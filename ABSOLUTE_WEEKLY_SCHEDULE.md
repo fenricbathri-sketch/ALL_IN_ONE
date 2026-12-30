@@ -94,7 +94,9 @@ If two files do not agree: Bathri's own words win, then this file, then the 17 f
 | Monthly quota of the academy | 8.1 | 14.6 |
 | Class length and step 90 minutes | 6.8 | 13.3 |
 
-Not proven yet: a break, a student who leaves, holidays, coach leave (they need the real engine: L2h or L4); a new student, a coach stopped, back or with another level, batch type settings, opening hours, tournaments on or off (tried by nobody in two windows); every change of the fixed week itself (L4).
+**The other changes, tried once by Claude (L2h, cycle 25; noticed / new week).** Gemini tries them in the file of L2h: new student 9.6 / 16.7 · coach stopped 9.1 / 16.2 · coach back: by itself, not timed · coach taken out of a level 8.0 / 15.0 · batch type, largest size 1.1 / 9.0 · opening hours 6.4 / 13.5 · tournaments off 3.7 / 11.4 · on again 2.9 / 10.5.
+
+Not proven yet: a break, a student who leaves, holidays, coach leave (the stand-in has no real engine: L4); every change of the fixed week itself (L4).
 
 ## 5. The steps
 

@@ -118,6 +118,7 @@ GET `/api/action-center` 352 (Fix now / Your decision / FYI plus a health score)
 
 ### engine_v2/api.py (`/api/v2/*`)
 GET `rules` 34 · POST `rules/check` 54 R/O · POST `prefs/infer` 89 R/O · GET `policy/defaults` 99 · POST `policy/validate` 109 · GET `shadow/{month}` 149, `shadow/{month}/runs/{run_id}` 156 · POST `waiting/board` 210, `events/repair` 250, `reschedule/options` 284, `reschedule/check` 301 (all R/O) · GET `action-center` 324 · POST `action-center/fix` 339, `fix-all` 359, `reschedule/clash` 370 (R/O) · GET `capacity` 391 · POST `planning/whatif` 404, `hiring` 421, `horizon` 438, `sandbox` 456, `forecast` 518 (R/O, run through the task queue) · POST `explain/smallest` 487 R/O · GET `learning` 502 R/O · GET `switchover` 531 · POST `reoptimise/board` 543, `vacant-batches/board` 565, `vacant-batches/plan` 584 (R/O). Background tasks are registered with `register_tasks` (`main.py:1890`).
+POST `weekly-plan/search` R/O: one fixed week for the whole academy as a queued task (`engine_v2/weekly_search.py`, features/17 section 10).
 
 ## 4. Storage (`app/storage/`)
 
@@ -184,7 +185,7 @@ Setup: `conftest.py` pops `SCHEDULER_DB_URL` and sets `MK_BACKGROUND_PLANS=0`. P
 | test_master_directive_rules [11] | Directive rules 1-6 (batch / level isolation …) |
 | no docstring: test_accountability [1], test_api [2], test_batch_subdivisions_and_rules [6], test_behavioral_reference_and_future_months [13], test_coach_selector [4], test_ingestion [2], test_master_prompt_integration [11], test_output1_output3_features [5], test_outputs [1], test_priority_matrix_and_ics [5], test_redesign_scheduler [11], test_scheduler [4] | Scope inferred from the file name: accountability sync, API smoke, batch subdivision, future months, coach choice, Excel parse, integration, Output 1/3, outputs, priority matrix plus ics, redesign, core scheduler |
 
-`bench/`: `_common.py` (throw-away copies), `data_copy.py` (read-only PG to SQLite copy), `bench_v1`, `equivalence_h1`, `egress_h1b`, `repros_h0`, `rule_parity`, `measure_options` (need a data copy). The synthetic ones (`*_h5…h9`, `capacity_h7`, `action_center_h6`, `golden_synthetic`, `group_j_speed`) use made-up academies. `kpi_gate.py` with `kpi_baseline.json` is the gate. Results are in `RESULTS.md`.
+`bench/`: `_common.py` (throw-away copies), `data_copy.py` (read-only PG to SQLite copy), `weekly_demo.py` (fixed week: complete / half times from the real data, numbers only, copy deleted), `weekly_week.py` (the same on a made-up academy), `bench_v1`, `equivalence_h1`, `egress_h1b`, `repros_h0`, `rule_parity`, `measure_options` (need a data copy). The synthetic ones (`*_h5…h9`, `capacity_h7`, `action_center_h6`, `golden_synthetic`, `group_j_speed`) use made-up academies. `kpi_gate.py` with `kpi_baseline.json` is the gate. Results are in `RESULTS.md`.
 
 ## 8. Where to change X
 | X | Place |

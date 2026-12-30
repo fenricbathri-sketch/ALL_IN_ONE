@@ -71,7 +71,7 @@ From **manager**: login (username→hidden email), forced password change, Turns
 
 From the **Legacy Scheduler**: Home, Day Planner (drag & drop, slot edit, server-side validation), WhatsApp coach schedule (Output 1), full admin matrix (Output 2), Action Center / Attention (Output 3, live recomputed issues, plan options Same routine / Best fit / Finish soonest), Coach Workload, Student Schedules + .ics download, Master Data (students, coaches, batches, trainer priority matrix), Month Plans / absolute & protected schedules, Excel upload/ingestion, Engine settings, recent changes / activity log, DB backup & restore (→ replaced by Supabase backups + export).
 
-New: Contacts, Student Records (tournaments & achievements), Attendance (2-level), Monthly quota dashboard, Fees + analytics, Page locks with PINs, Attendance/fee/security audit. Since 2026-12-28: the family app (sign-in with a family code, `/api/family/v1`; features/16).
+New: Contacts, Student Records (tournaments & achievements), Attendance (2-level), Monthly quota dashboard, Fees + analytics, Page locks with PINs, Attendance/fee/security audit. Since 2026-12-28: the family app (sign-in with a family code, `/api/family/v1`; features/16). On the branch `absolute-week`, not live yet: the Absolute Weekly Schedule (one fixed week for every student, now only a proposal to look at; features/17).
 
 ## 4. Things that become ONE (no duplicates)
 - **One student list** (manager students + Legacy Scheduler students).

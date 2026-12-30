@@ -105,6 +105,9 @@ RLS is enabled on every table listed. Unless the table is noted as having a poli
 ### Engine v2 and Action Center
 `engine_waiting_list` (one open entry per student+weekday+start), `engine_moves` (append-only by grants), `engine_events` (**append-only**, filled by triggers on `audit_logs` and `attendance_audit`, 209000000:16-192), `engine_event_repairs`, `schedule_clash_cards`, `engine_policy`. None of them is visible to the browser.
 
+### Absolute Weekly Schedule (257000, 258000; branch `absolute-week`)
+`weekly_classes`, `weekly_class_terms`, `weekly_times`, `weekly_choices`, `weekly_months` (empty until step L4), `weekly_proposals` (one running search at a time, the newest ten stay), `weekly_plan_state` (one row). Row security without a policy, no grants: only `weekly_plan_read / _names / _input_hash / _search_start / _search_task / _search_finish` (service role) reach them. Counter `weekly_plan` in `live_version()`.
+
 ### Schema `scheduler` (engine; not exposed through the Data API)
 Tables ported 1:1 from SQLite: `schedules, batches, active_metadata, absolute_baselines, exception_records, assignments_layer, deleted_records, activity_log, historical_coaches, student_prefs (required_classes), coach_rules, data_version, engine_shadow_runs (+proposal_json)`.
 Views:

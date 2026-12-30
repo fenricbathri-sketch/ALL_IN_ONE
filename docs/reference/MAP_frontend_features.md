@@ -245,6 +245,8 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
   - re-optimise `/reoptimise?month` :235, then `/reoptimise/prepare` :241
   - add an entry POST `/api/waiting-lists` :294
 
+**Absolute Schedule** (`weeklyPlan/`): a section of the Action Center, `?section=weekly`. `useWeeklyPlan.ts` loads, searches and repeats; `logic.ts` decides without React; all numbers come from `web/shared/weeklyPlan.ts`.
+
 **Action Center** (`ActionCenter.tsx` and `actionCenter/`)
 - **ActionCenter.tsx**: tabs `SECTIONS` :38-48; advanced view at `?view=advanced`.
   - Keys: J / K / Enter / U / "/".

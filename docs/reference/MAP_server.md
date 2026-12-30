@@ -370,6 +370,8 @@ All `rpc` arguments include `p_actor = ctx.actor.id` unless noted.
 | GET `/api/action-center/clashes?month` (`:87`) | clash cards | `rpc schedule_clash_list` | — |
 | POST `/api/action-center/clashes/:id/options` (`:98`) | two ways out | `schedule_clash_get`, `/api/v2/reschedule/clash` | — |
 | POST `/api/action-center/clashes/:id/preview` (`:109`) | chosen way → `class_reschedule` | `previewChangeSet` | DB |
+| GET `/api/weekly-plan` (`weeklyPlan.ts`) | newest proposal of the fixed week, last search, names; looks a running search up and saves its answer (`core/weeklyPlan.ts`) | `weekly_plan_read`, `_input_hash`, `_names`, `/api/engine/tasks/:id` | proposal |
+| POST `/api/weekly-plan/search` `{auto}` | starts a search; automatic ones never twice for the same data | `/api/v2/weekly-plan/search`, `weekly_plan_search_start / _task / _finish` | proposal |
 | POST `/api/action-center/clashes/:id/dismiss` (`:130`) | keep class | `rpc schedule_clash_dismiss` | DB |
 | GET `/api/planning/capacity?month` (`planning.ts:98`) | capacity | `/api/v2/capacity` | — |
 | POST `/api/planning/whatif` (`:110`) | lever (`lever()` `:41`) → task | `/api/v2/planning/whatif` | — |
