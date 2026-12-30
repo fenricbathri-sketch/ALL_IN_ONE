@@ -7,7 +7,7 @@ import React, { useMemo, useState } from 'react';
 import { cx } from '../../components/ui';
 import { WEEKDAYS, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
 import type { PlanCell, PlanRow, PlanTotals, PlanUnit } from '../../../shared/weeklyPlan';
-import { boxKey, heatStep, nextBox, NEUTRAL } from './logic';
+import { boxKey, gapBefore, heatStep, nextBox, NEUTRAL } from './logic';
 import { hue, plural, TimeMark, timeText, TOURNAMENT } from './parts';
 
 export type Line = { row: PlanRow; value: number; cells: PlanCell[] };
@@ -82,7 +82,7 @@ export const WeekHeat: React.FC<{
             const time = timeText(l.row.from, h24);
             const outside = l.row.own && l.cells.some((c) => c.outside);
             return (
-              <tr key={l.row.from} className={i > 0 && l.row.from > Math.max(lines[i - 1].row.to, lines[i - 1].row.from + gap) ? 'wk-gap' : undefined}>
+              <tr key={l.row.from} className={gapBefore(lines[i - 1]?.row, l.row, gap) ? 'wk-gap' : undefined}>
                 <th scope="row">
                   <button type="button" aria-pressed={choice?.kind === 'row' && choice.from === l.row.from} aria-label={`${time}, all days${outside ? ', outside the opening hours' : ''}`}
                     onClick={() => onChoose({ kind: 'row', from: l.row.from })}>

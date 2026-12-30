@@ -36,7 +36,7 @@ npm run check:contrast > "$T/contrast.log" 2>&1; echo "contrast, exit code: $?"
 npm run build > "$T/build.log" 2>&1; echo "build, exit code: $?"; git status --short .
 ```
 
-Must come out: exit code 0 five times, security `77 passed, 0 failed`, unit tests `501` with `fail 0` and `skipped 0`, and the last command prints nothing.
+Must come out: exit code 0 five times, security `77 passed, 0 failed`, unit tests `502` with `fail 0` and `skipped 0`, and the last command prints nothing.
 
 ## 4. Step 2: the page
 
@@ -52,7 +52,9 @@ Open `http://localhost:3300`, sign in as `zz_owner` with the password `standin-1
 | 4 | Click "… not covered" at the top. Go to the first student's name with Tab, press Enter. Then `document.activeElement.className` in the console | The student's classes stand below; the answer is `wk-details`. The next Tab goes on inside or right after the details, not at the top of the page. Try the Tab in a second pass without the console and without a click in between |
 | 5 | Click a box in the middle of the table and press the arrow keys alone. Click a middle box again, then press Alt + Left. Afterwards open the address of the page again | With a real keyboard: the browser goes one page back. Playwright does not go back by itself, that is no failure; then use the lines under this table. The arrow keys alone still move from box to box |
 | 6 | "… not covered" again, in the console: `[...document.querySelectorAll('.wk-details h3 .sr-only')].map(x => x.innerText)` | The name of a batch type for every student (Individual, Squad, Group), none empty, as many as students are shown. `[]` is a failure |
-| 7 | Look at the rows of the table | A larger gap only before 9:00 AM and before 5:00 PM, not between the other rows |
+| 7 | Look at the rows of the table | A larger gap only before 9:00 AM and before 5:00 PM, not between the other rows (the normal case) |
+
+Three of the eight corrections cannot be seen in the stand-in and are checked only by the unit tests of step 1: the gap in a window with a longer step of its own, the reason of a student who is already in the proposal, and the number of students in an overfull class.
 
 Row 5 with Playwright, while a box in the middle has the focus. Must answer `false true` (not blocked, the focus stayed):
 

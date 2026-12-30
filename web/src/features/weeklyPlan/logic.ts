@@ -69,6 +69,10 @@ export function pageState(a: PlanAnswer | null, error: boolean, busy: Busy): Pag
 /** The step of the heatmap, 1 to 4 (--cm-heat-1 …). A largest number under 3 counts as 3: one class alone is no hot spot. */
 export const heatStep = (n: number, largest: number): number => Math.min(4, Math.max(1, Math.ceil((4 * n) / Math.max(3, largest))));
 
+/** A larger gap stands before this row (morning, evening): the row above ended earlier, and more than `gap` minutes lie between the two starts. */
+export const gapBefore = (above: { from: number; to: number } | undefined, row: { from: number }, gap: number): boolean =>
+  !!above && row.from > Math.max(above.to, above.from + gap);
+
 /** The colour of each batch type: its place among all types of the academy, hidden ones too, so hiding one moves no colour. The ninth and later are neutral. */
 export function typeColours(config: Pick<AcademyConfig, 'batch_types'>): Map<string, string> {
   return new Map([...config.batch_types].sort((a, b) => a.sort_order - b.sort_order || a.code.localeCompare(b.code))

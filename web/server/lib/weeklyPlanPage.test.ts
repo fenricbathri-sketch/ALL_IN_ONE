@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  boxKey, countText, failText, heatStep, NEUTRAL, nextBox, nextStep, pageState, playersOf, reasonText, repeatIn, searchNotAsked, typeColours, usualQuota, weeklyLink,
+  boxKey, countText, failText, gapBefore, heatStep, NEUTRAL, nextBox, nextStep, pageState, playersOf, reasonText, repeatIn, searchNotAsked, typeColours, usualQuota, weeklyLink,
   type PlanAnswer, type PlanStudent,
 } from '../../src/features/weeklyPlan/logic';
 import type { StudentWeek, WeeklyClass } from '../../shared/weeklyPlan';
@@ -142,6 +142,16 @@ test('the usual monthly quota, and how many have another one', () => {
 });
 
 const week = (given: number, monthly: number | null, state: StudentWeek['state']): StudentWeek => ({ student: pupil('a', { monthly }), given, waiting: 0, state });
+test('a gap between two rows only where the week pauses, not in a window with a longer step of its own', () => {
+  const row = (from: number, minutes: number) => ({ from, to: from + minutes });
+  assert.equal(gapBefore(undefined, row(360, 60), 60), false, 'the first row');
+  assert.equal(gapBefore(row(360, 60), row(420, 60), 60), false);
+  assert.equal(gapBefore(row(420, 60), row(540, 60), 60), true, '8:00 is missing');
+  assert.equal(gapBefore(row(1020, 90), row(1110, 90), 60), false, 'the academy starts every 60 minutes, this window every 90');
+  assert.equal(gapBefore(row(1020, 120), row(1140, 120), 60), false);
+  assert.equal(gapBefore(row(1020, 30), row(1080, 30), 60), false, 'one missing half hour is no pause');
+});
+
 test('the count of a student in words', () => {
   assert.equal(countText(week(8, 8, 'covered')), '8 of 8');
   assert.equal(countText(week(4, 8, 'short')), '4 of 8, 4 missing');
