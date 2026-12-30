@@ -28,7 +28,7 @@ python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1)
 
 Must come out: `absolute-week`, then `code is right`, then nothing from `git status`, then at least 4 GB. Anything else: stop and tell Bathri.
 
-These two lines are needed again in every new terminal:
+Run these two lines now, and again in every new terminal (if your tool opens a new shell for each command: before every command):
 
 ```bash
 cd /c/Users/Bathrinath/Downloads/Clevermate/scheduler
@@ -37,36 +37,44 @@ export T="$TEMP/clevermate-gemini-1230-L3a"; mkdir -p "$T"
 
 ## 3. The steps
 
-A command that may run longer than your tool allows: start it in a terminal of its own and look into its log file. `time` prints the duration (`real`); write it into the report.
+A command that may run longer than your tool allows: start it in a terminal of its own and look into its log file. `time` prints the duration (`real`); write it into the report. If you see only the log: its last line has the duration too; write "exit code not seen".
 
-**Step 1: the new tests** (never run, so the time is not known; stop it after 30 minutes and write that down)
+**Step 1: the new tests** (never run, so the time is not known; it stops by itself after 30 minutes. Exit code 124 = "not finished": write that down with the last lines of the log, no second run, go on with step 2)
 
 ```bash
-time python -m pytest -q -rs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_maker.py > "$T/maker.log" 2>&1; echo "exit code: $?"; tail -40 "$T/maker.log"
+time timeout 1800 python -m pytest -q -rfEs --tb=short -o truncation_limit_lines=60 -o truncation_limit_chars=0 -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_maker.py > "$T/maker.log" 2>&1; echo "exit code: $?"; tail -40 "$T/maker.log"
 ```
 
 Must come out: exit code 0 and `106 passed`, 0 failed, 0 skipped. (106 was counted by reading the file. Another number without a failure is not a failure: write the number down.)
 
-When tests fail:
-- Go on with the next steps anyway.
-- Run it once more with the same command but `maker2.log`. The same tests must fail again; if not, write down which ones differ.
-- All of them fail with the same message (for example an `ImportError`): that is one failure. Write the message down.
+When tests fail, or the log says `error`:
+- All of them fail with the same message, or there is `1 error` and no test ran (for example an `ImportError`): that is one failure. Write the message down, no second run.
+- Otherwise run the same command once more, but with `maker2.log` in **both** places where `maker.log` stands. The same tests must fail again; if not, write down which ones differ.
+- Then go on with steps 2 and 3 in any case.
 
-**Step 2: the neighbours** (about 5 minutes). The search for the fixed week, whose helpers the new tests use, and four files that read every file of the engine.
+**Step 2: the neighbours** (5 to 10 minutes). The search for the fixed week, whose helpers the new tests use, and four files that read every file of the engine.
 
 ```bash
-time python -m pytest -q -rs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_search.py tests/test_fixed_values.py tests/test_rank_wiring.py tests/test_scratch_academy.py tests/test_fixplan_step2.py > "$T/neighbours.log" 2>&1; echo "exit code: $?"; tail -6 "$T/neighbours.log"
+time python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_search.py tests/test_fixed_values.py tests/test_rank_wiring.py tests/test_scratch_academy.py tests/test_fixplan_step2.py > "$T/neighbours.log" 2>&1; echo "exit code: $?"; tail -6 "$T/neighbours.log"
 ```
 
-Must come out: exit code 0, 0 failed, 0 skipped.
+Must come out: exit code 0, 0 failed, 0 skipped. A failure: write it down and go on with step 3.
+
+One exception: `test_the_order_of_the_records_changes_nothing` may be skipped ("the clock stopped the solver: this computer is too busy to compare"). Then run it once more alone, with nothing else open:
+
+```bash
+python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" "tests/test_weekly_search.py::test_the_order_of_the_records_changes_nothing" > "$T/order.log" 2>&1; echo "exit code: $?"; tail -4 "$T/order.log"
+```
+
+Skipped again: write "not proven", never "passed". Any other skipped test: copy the reason.
 
 **Step 3: the golden snapshot** (2 to 5 minutes)
 
 ```bash
-time python -m pytest -q -rs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_golden_snapshot.py > "$T/golden.log" 2>&1; echo "exit code: $?"; tail -3 "$T/golden.log"
+time python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_golden_snapshot.py > "$T/golden.log" 2>&1; echo "exit code: $?"; tail -3 "$T/golden.log"
 ```
 
-Must come out: exit code 0 and `4 passed`. A failure here: write it down, never record again.
+Must come out: exit code 0 and `4 passed`. A failure here: write it down, never record again. Only when `grep -c "stopped by the clock" "$T/golden.log"` prints 1 or more, the computer was too busy: run the same command once more with nothing else open, with `golden2.log` in both places, and write down both results.
 
 The other engine tests, the KPI gate, Postgres and the web tests are **not** part of this run: no program that existed before was changed, and nothing imports the new file.
 
@@ -77,10 +85,10 @@ The other engine tests, the KPI gate, Postgres and the web tests are **not** par
 
 ## 5. The report
 
-1. Copy the complete log of step 1 beside the report. It holds made-up people only (`Pupil 1`, `MU0001`):
+1. Copy all logs into one file beside the report. They hold made-up people only (`Pupil 1`, `MU0001`):
 
 ```bash
-cp "$T/maker.log" /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_LOG_2026-12-30_L3a.txt
+tail -n +1 "$T"/*.log > /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_LOG_2026-12-30_L3a.txt
 ```
 
 2. Write `docs/fixes/GEMINI_REPORT_2026-12-30_L3a.md`:
@@ -88,9 +96,9 @@ cp "$T/maker.log" /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_LOG
 ```
 # Gemini report 7, 2026-12-30: the week written on the dates of a month (L3a)
 
-Commit: …   Memory free: … GB
+Commit: … (from `git rev-parse --short HEAD`)   Memory free: … GB
 
-| Step | Passed | Failed | Skipped | Time | Last line of the log |
+| Step | Passed | Failed + errors | Skipped | Time | Last line of the log |
 |---|---|---|---|---|---|
 | 1 The new tests | | | | | |
 | 1 Second run (only when something failed) | | | | | |
@@ -98,11 +106,11 @@ Commit: …   Memory free: … GB
 | 3 Golden snapshot | | | | | |
 
 ## Failures
-For each failed test: its full name with what stands in [ ], and the lines that begin with "E" from its part of the log.
+For each failed test: its `FAILED` line from the end of the log (the full name with what stands in [ ]), and the lines that begin with "E" from its part of the log. Of a very long line only the first 300 characters: the complete log lies beside the report.
 Tests that fail with the same message: write the message once and list the names below it.
 
 ## Anything strange
 (also small things)
 ```
 
-At the end `git status --short scheduler web` must print nothing. Remove only your own folder `$T`, but keep it when something failed. Tell Bathri in three lines what passed, what failed and where the report is.
+At the end `git -C /c/Users/Bathrinath/Downloads/Clevermate status --short scheduler web` must print nothing. Remove only your own folder `$T`, but keep it when something failed. Tell Bathri in three lines what passed, what failed and where the report is.
