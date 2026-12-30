@@ -3,7 +3,7 @@
 **Cycle 24 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. Gemini tested the tab (L2g part 2): **everything passed.** Behind one of its remarks Claude found a real mistake (a window stayed old after one refused request) and corrected it in cycle 24. **Now Gemini has to run the short file `docs/GEMINI_TESTS_2026-12-30_L2g2.md` (prompt: section 4, about 30 minutes). The next session starts with its report** `docs/fixes/GEMINI_REPORT_2026-12-30_L2g2.md`: section 4, point 1, then L2h. Nothing is pushed, nothing is live, no program is running. While Gemini tests, no file in `web/` or `scheduler/` may be changed.
+**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2g, the tab in the app, is finished and tested** (two Gemini reports, 2026-12-30, no failure). **Next: L2h** (section 4, point 2). Gemini has nothing open. Nothing is pushed, nothing is live, no program is running.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
@@ -15,83 +15,35 @@ Bathri is the owner of the academy and of this app; the words of the project are
 
 ## 1. The prompt for a new session
 
-It fits every session. Only its first line (model and effort) and its point 3, "MY YES", change: each session brings them up to date before it stops (section 7, point 8).
+**It stays this short (Bathri, 2026-12-30: "why everytime this much of big prompt").** Only the model line, NEXT STEP, ALLOWED and ASK ME FIRST change. Rules go into section 2, decisions into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 2, finished work into section 3: never into the prompt.
 
 ```
-MODEL AND EFFORT I set for this session: Opus 5.6, medium. If you are not running on it, tell me first.
-Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
+Model and effort I set: Opus 5.6, medium. If you are not running on it, tell me first.
+Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
-1. READ. Stay on the git branch absolute-week. Read HANDOVER.md completely, then ABSOLUTE_WEEKLY_SCHEDULE.md.
-   Then only the files, and only the parts of them, that the next open step names. Do not read everything:
-   the chat fills too fast. I delete the old chats, so these files are your only memory. If this prompt and
-   HANDOVER.md do not agree about the work, HANDOVER.md is right.
+Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
+are in them: follow them, do not ask me about them again, do nothing twice.
 
-2. PREPARE THE NEXT CYCLE. Right after reading, before any other work: raise the cycle number in
-   HANDOVER.md, add a line to its log with the step you start at, and commit it.
+NEXT STEP: L2h (HANDOVER.md, section 4). Only this step, then stop.
+ALLOWED: work on this computer, on this branch.
+ASK ME FIRST: push, live database, new golden snapshot, turning it on for a real month.
 
-3. MY YES for this session:
-   - Yes: go on building task L (Absolute Weekly Schedule with the heatmap) on this computer, on the branch
-     absolute-week, in the order of HANDOVER.md, section 4:
-     a) Work in Gemini's short report docs/fixes/GEMINI_REPORT_2026-12-30_L2g2.md: section 4, point 1. Correct
-        what failed, tick L2g. If the report is not there, tell me first: Gemini has to test before you go on.
-     b) Then, in a chat of its own, L2h: section 4, point 2.
-     Done, do not do it again: L0, L1, L2a to L2f, L2g part 1 (the look), the tab in the app with its advisor,
-     UI review, tests, docs and the big Gemini report, the shared check every 10 seconds, the stand-in.
-   - The heatmaps must look good and be easy to read in dark mode too, in every look, also when I switch while
-     the page is open. This was checked in the app in cycle 22. When you change a colour, check it again there.
-   - If I give you wishes for the look together with this prompt, put them into the sample page first.
-   - The golden snapshot is recorded. Without a new yes from me nobody records it again.
-   - When this prompt comes without wishes for the look, I agree with the sample page as it is now: the tab in
-     the app must look like it, in the app's own tokens, looks and components.
-   - The Absolute Schedule is a tab in the existing Action Center page. No new page.
-   - The class length is flexible (1 h, 1 h 30, 2 h), one length for the whole academy; 1 hour is the normal case.
-   - Monthly quota: most academies 8, some 12, some 10, 11 or 15 (then the weightage). Tournaments on or off.
-     The days a week are worked out from that and shown beside the monthly quota.
-   - One coach for each student is the aim. A second coach only when it is impossible otherwise: Individual
-     1 class, Squad 2, Group 3 a month. First Individual, then Squad, then Group.
-   - A place is found in this order: the student's own times, a free seat in an existing batch (Squad, Group),
-     a new slot with a free coach, else the Admin asks the parent.
-   - The "Absolute schedule" button is at every change of a class. OFF = compensation class.
-   - Add the Absolute vacant batches (choose batch type and level, green = the coach's preferred time, another
-     colour = ask the coach first, copy the free times). Today's Vacant batches and the monthly scheduler stay.
-   - Task J (monthly quota) is live and tested. Do not do it again.
-   - Not yet: putting any part of task L live (no push of it, no db:migrate on the live database), and
-     turning it on for a real month. Ask me first.
-
-4. WORK. Do the open steps in their order, each exactly as written, and leave none out. Follow the rules in
-   section 2 of HANDOVER.md. Use a skill, the advisor or a helper agent only at the step where the table in
-   section 4 names it; I allow them. What I have decided is in the files: do not ask me the same things again.
-
-5. CONNECTED. The Absolute Weekly Schedule leads. The month is made from it and is used to find problems, and
-   problems go to the Action Center we have. Every change must show up by itself everywhere it matters,
-   quickly, like real time. Write a test for Gemini for it: two open windows, every kind of change, and how
-   long it takes (it belongs to L2g and L4).
-
-6. LIMITS. Do not start a task marked ON HOLD. For a task marked THINKING ONLY build nothing.
-
-7. TESTS go to Gemini. Do not run tests yourself, only syntax and type checks. Starting the stand-in and
-   looking at the pages in a browser is your work, not Gemini's. Write the tests and a complete,
-   detailed test file (docs/GEMINI_TESTS_<date>.md) and give me one prompt for Gemini that points to it.
-   Ask me only for things that only I can do or decide.
-
-8. SAVE AFTER EVERY STEP. Write what you did and found into the file the task names, tick the step, and commit.
-   Never keep a finding only in the chat.
-
-9. STOP IN TIME. Do one big step for each chat (Gemini's report, or L2h), then stop. Stop earlier when
-   the chat gets long, and at once when I write "stop": start nothing new, never leave a release half done, save
-   the half-finished step with everything that is still missing in it, and update HANDOVER.md as its section 7
-   says. Rewrite the prompt in its section 1 for the next cycle (model and effort, my yes, the step to start at),
-   every time, also when I stop you in the middle: the prompt you give me must never be the old one.
-   Keep HANDOVER.md and ABSOLUTE_WEEKLY_SCHEDULE.md short: move finished work into the archive file. Commit it.
-
-10. AT THE END tell me in simple words: what is done, what you found, what is left, what you need from me, and
-    which model and effort the next step needs. Then give me the prompt of section 1 of HANDOVER.md in one block
-    that I can copy.
+At the end tell me in simple words: what is done, what is left, what you need from me.
+Then give me the next prompt in this same short form.
 ```
 
 ---
 
 ## 2. Rules and permissions
+
+**How every session works (from Bathri's earlier long prompt)**
+- Right after reading: raise the cycle number, add the log line, commit (section 7).
+- When the prompt and this file do not agree about the work, this file is right. Do the open steps in their order, each exactly as written, leave none out.
+- Save after every step: write what was done and found into the file the task names, tick the step, commit. Never keep a finding only in the chat.
+- One big step for each chat (a report of Gemini, or one step like L2h), then stop. Stop earlier when the chat gets long, and at once when Bathri writes "stop".
+- A skill, the advisor or a helper agent only at the step where the table in section 4 names it, or when Bathri names it. All of them are allowed.
+- Claude runs only syntax and type checks. Starting the stand-in and looking at pages in a browser is Claude's work, not Gemini's.
+- Ask Bathri only for what only they can do or decide.
 
 **From Bathri (2026-12-28)**
 - The current live data is **demo data for testing**. Claude may add, change and remove records on the live site to test, without asking
@@ -130,7 +82,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 |---|---|---|
 | L2a to L2f and the look: tables, class length, calendar file, search, numbers, routes, sample page | `40f1732` to `b4b1951` (each one: archive, end) | tested by Gemini, 2026-12-30 |
 | **The tab in the app (L2g part 2)** | `5fdb0c0`, corrected in `c0af6e6`, `91c8ca9`, `9d5af34`, `dce03e4`, `f71d78c` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2g.md`) |
-| **A refused or lost request is repeated by itself (cycle 24)** | `dc246d2`, `4a1d3f0`, `ec418bb` | tried by Claude in the stand-in; **its test has not run**. Tried by Claude only, not in Gemini's file: "Try again" after the last repeat, access removed during a search |
+| **A refused or lost request is repeated by itself (cycle 24)** | `dc246d2`, `4a1d3f0`, `ec418bb` | tested by Gemini, 2026-12-30 (`GEMINI_REPORT_2026-12-30_L2g2.md`). Tried by Claude only, not in Gemini's file: "Try again" after the last repeat, access removed during a search. Not proven: coming back to the window with a real click (only imitated) |
 | Corrections in both migrations of task L (`257000`: a change taken back is searched again; `258000`: fingerprint 0.1 s instead of 4.6 s) | `c0af6e6`, `91c8ca9` | tested by Gemini, 2026-12-30 (200 students: 0.09 s) |
 | The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a`, `dce03e4` | seen in the browser: 10.4 s after an own save (before: up to 19); tested by Gemini |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
@@ -143,32 +95,21 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 
 Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Schedule** (Bathri, 2026-12-29: "all 18 accepted , and Build B also"). Its file is `ABSOLUTE_WEEKLY_SCHEDULE.md`; section 5 there has every step. Mark a finished step `[x]` with the date and one line of result.
 
-- [ ] **1. Gemini's short report about the tab (L2g part 2).** The big report is worked in (cycle 24). What to do:
-  1. Read `docs/fixes/GEMINI_REPORT_2026-12-30_L2g2.md`. If it is not there, stop and give Bathri the prompt below again.
-  2. Correct what failed; write into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, what it was. After a correction only the failed points run again.
-  3. All passed: tick L2g part 2 there and this point here, update this file, stop. L2h is a chat of its own. Not proven by it, because the stand-in has no real engine: a break, a student who leaves, holidays, coach leave. They belong to L2h on the real engine or to L4.
-- [ ] **2. L2h**, then ask Bathri for the release. All suites, golden snapshot and the KPI gate as a new test file for Gemini (commands: section 5, "Release"); the numbers from the **demo data**: how many students get a complete fixed week, how many need a half time (read-only; how to get them is not decided: ask the `advisor` first, because the search needs the new engine code, which is not live). Also the reminders "Only Bathri can do these" below.
+- [x] **1. Gemini's reports about the tab (L2g part 2).** Done 2026-12-30 (cycle 24): both worked in, no failure, L2g ticked.
+- [ ] **2. L2h (next)**, then ask Bathri for the release. All suites, golden snapshot and the KPI gate as a new test file for Gemini (commands: section 5, "Release"); the numbers from the **demo data**: how many students get a complete fixed week, how many need a half time (read-only; how to get them is not decided: ask the `advisor` first, because the search needs the new engine code, which is not live). Into the test file also: a person clicks from another window back into the page after the last repeat, with a real mouse (short file L2g2, point 5; Playwright never sends that signal). Also the reminders "Only Bathri can do these" below.
 
-**Gemini has one file open:** `docs/GEMINI_TESTS_2026-12-30_L2g2.md`. The prompt for it:
+**Gemini has no file open.** The prompt for the next one stays short too, because every rule is in the test file:
 
 ```
-You are the tester of the project in the folder C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, use Git Bash).
-Read the file docs/GEMINI_TESTS_2026-12-30_L2g2.md completely, then do exactly what it says, step by step, in its order.
-The most important rules, all of them are in that file:
-1. You only test. Change no file except your report. Repair nothing, not even something small.
-2. Never commit, push, switch the branch, reset, stash or clean.
-3. Never touch a real database, a .env file or the folder legacy/. In the browser open only this computer
-   (localhost:3300 and 127.0.0.1:3301), never the live site.
-4. Run one step after the other, never two at the same time: the computer has little memory.
-5. Write each result into the new file docs/fixes/GEMINI_REPORT_2026-12-30_L2g2.md right after the step, in the form the
-   file shows. Write only what you really saw. Not run = "not run" and why. Skipped = "not proven", never "passed".
-6. If the check at its start is not right (branch, commit, free space, memory), stop and tell me.
-7. You need a browser with two windows side by side for sections 5 and 6. Without one, do the rest and tell me.
-A failure helps. Do not hide or shorten it, also when it goes away by itself: write it down.
-At the end tell me in three lines: what passed, what failed, and where the report is.
+You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
+Read docs/GEMINI_TESTS_<date>.md completely, then do exactly what it says, in its order.
+Only test: repair, change and commit nothing, never touch a real database or the live site.
+Write each result into the report the file names, right after the step, and only what you really saw.
+If its check at the start is not right, stop and tell me.
+At the end three lines: what passed, what failed, where the report is.
 ```
 
-The three older reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`) are worked in. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
+All four reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`) are worked in. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
 
 **Skills Bathri named, and where each fits.** Do not load all of them at the start: each one costs room.
 
@@ -309,7 +250,7 @@ Run all tests. Ask me before you change the live database or push to main.
 5. Keep it short: when section 3 has more than about 15 rows, move the oldest to `docs/HANDOVER_ARCHIVE_2026-12-30.md`; the same for finished steps, their descriptions and test notes. This file should stay under about 35 KB, `ABSOLUTE_WEEKLY_SCHEDULE.md` too: both are read completely in every session.
 6. Leftover `zz_test_` records on the live site: list them here, or write "none".
 7. Commit this file by name, but do not push it: a commit that changes only documents waits for the next release, because every push to the official copy restarts the live site.
-8. **Make the prompt of section 1 ready for the next cycle:** only its first line (model and effort of the next step, table in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 6) and its point 3, "MY YES", change. Take out what is done, put in what Bathri allowed in this chat (only what they really wrote), and what still needs a yes. Then give Bathri the prompt exactly as it stands there, and tell them to set the model and effort first.
+8. **Make the prompt of section 1 ready for the next cycle,** every time, also when Bathri stops in the middle: change only the model line (table in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 6), NEXT STEP, ALLOWED and ASK ME FIRST (only what Bathri really wrote). It must stay under 20 lines. Then give Bathri the prompt exactly as it stands there.
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the student CMI1009 (`zz_test_One`, in Students → Deleted). The database keeps both because
 attendance records belong to them: four, all reversed, they count for nothing. Only a Force delete removes them. Also the account's seven class logs `zz_test_Class A`, `B`, `C` of 2026-12-28 and `zz_test_Scheduled 1` to `4` of
@@ -324,4 +265,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | Cycle | Date | In one line |
 |---|---|---|
 | 23 | 2026-12-30 | Started at L2g part 2, point 1, c2. Done: advisor (no circle, fingerprint right); corrected: a search is followed also when the load after it fails, one more search after a foreign one, the check really 10 s after focus or save, "have another" without students who have no quota, dates in the stand-in; tests written; Gemini file written, tried in the stand-in and read by two helpers; docs. Waiting for Gemini. Nothing pushed, nothing live |
-| 24 | 2026-12-30 | Started at section 4, point 1: Gemini's report about the tab (L2g part 2): everything passed. Done: its times written down; a mistake behind a remark found, tried and corrected (a window stayed old after one refused or lost request), with four smaller ones; a picture of the live update; a short test file for Gemini, tried and read by two helpers. Waiting for Gemini. Nothing pushed, nothing live |
+| 24 | 2026-12-30 | Started at section 4, point 1: Gemini's report about the tab (L2g part 2): everything passed. Done: its times written down; a mistake behind a remark found, tried and corrected (a window stayed old after one refused or lost request), with four smaller ones; a picture of the live update; a short test file for Gemini, whose report came in the same session without a failure: L2g ticked. The prompt of section 1 made short, its rules and decisions moved into the files. Nothing pushed, nothing live |

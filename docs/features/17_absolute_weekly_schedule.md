@@ -254,7 +254,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - States: searching, no proposal yet, failed (message and "Search again"), out of date, no students, no rights.
 - 200 students: `GET` under 1 second on the test database, a filter under 100 ms.
 
-### Built in L2g part 2 (2026-12-30, cycles 21 to 24; looked at in the app; tested by Gemini, only the repeats of cycle 24 not yet)
+### Built in L2g part 2 (2026-12-30, cycles 21 to 24; looked at in the app; tested by Gemini)
 
 | File | What |
 |---|---|

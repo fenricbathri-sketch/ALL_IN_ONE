@@ -1,6 +1,6 @@
 # Absolute Weekly Schedule: the one file to build it from
 
-**Status 2026-12-30 (cycle 24): L0 to L2f and the look (L2g part 1) done and tested. L2g part 2, the tab in the app: Gemini's report is worked in, everything passed; one more mistake was found behind it and corrected, and only that correction waits for a short test. All on the branch `absolute-week`, nothing is live. Next: `HANDOVER.md`, section 4, point 1.** This file holds the order of work and the progress (section 5). Tick a step here when it is done, and correct "Where we are now" in `HANDOVER.md`.
+**Status 2026-12-30 (cycle 24): L0 to L2g done and tested by Gemini. All on the branch `absolute-week`, nothing is live. Next: L2h (`HANDOVER.md`, section 4, point 2).** This file holds the order of work and the progress (section 5). Tick a step here when it is done, and correct "Where we are now" in `HANDOVER.md`.
 
 **Read:** `HANDOVER.md`, then this file. The two design files are long; read only the parts a step names: `docs/features/17_absolute_weekly_schedule.md` (sections: 2 place, 3 heatmap, 4 numbers, 5 changing, 8 tables, 10 search, proposal, routes and the tab, 11 rows and covered, 13 vacant batches, 14 the switch and the order of suggestions, 15 second coach and days a week) and `docs/PLAN_absolute_weekly_schedule_2026-12-29.md` (rules 5.2, example month 5.3, points for the builder 5.8, ten answers 7.1, 18 accepted defaults 7.3; needed for L3 and L4).
 If two files do not agree: Bathri's own words win, then this file, then the 17 file, then the plan file. Never ask again what is decided there.
@@ -18,6 +18,19 @@ If two files do not agree: Bathri's own words win, then this file, then the 17 f
 > make sure this upgrade schedule is adding things which works perfectly along with the already action center. […] we are just completely follow this upgrade weekly schedule, but even though we have a monthly schedule, right? So we can just use the monthly schedule for the checking the if anything problem is there or not. So you can use it for the action center. […] Only there is a 1 or 2% is the problem. We will fix that those issues. Okay, once we know the exceptions, we will fix based on the things.
 
 > we are changing most of the things because those changes should be connected with everything. So everything should work like a real-time thing. When we add something, we should spread on everywhere that actually connected, interlinked, dependent. Even if it is independent, it should change perfectly and updated everywhere. So everything is a real-time. […] for every single thing.
+
+### What Bathri decided for task L (never ask again)
+
+- One coach for each student is the aim. A second coach only when it is impossible otherwise: Individual 1 class, Squad 2, Group 3 a month. First Individual, then Squad, then Group.
+- A place is found in this order: the student's own times, a free seat in an existing batch (Squad, Group), a new slot with a free coach, else the Admin asks the parent.
+- Monthly quota: most academies 8, some 12, some 10, 11 or 15 (then the weightage). Tournaments on or off. The days a week are worked out from that and shown beside the monthly quota.
+- Class length: one for the whole academy (1 h, 1 h 30, 2 h); 1 hour is the normal case.
+- The Absolute Schedule is a tab in the existing Action Center page. No new page.
+- The "Absolute schedule" button is at every change of a class. OFF = compensation class.
+- Absolute vacant batches are added (choose batch type and level, green = the coach's preferred time, another colour = ask the coach first, copy the free times). Today's Vacant batches and the monthly scheduler stay.
+- The look: the sample page is agreed; the tab must look like it, in the app's own tokens, looks and components. New wishes go into the sample page first. The heatmaps must be easy to read in dark mode too, in every look, also when somebody switches while the page is open: after a change of a colour, check it again in the app.
+- Real time: L4 needs a test for Gemini with two open windows, every kind of change, and how long it takes (section 4).
+- The golden snapshot is recorded; nobody records it again without a new yes. Putting any part live and turning it on for a real month need a yes each.
 
 ## 3. The week leads, the month checks, Action Center solves
 
@@ -103,7 +116,7 @@ Not proven yet: a break, a student who leaves, holidays, coach leave (they need 
   - [x] L2e. All numbers in `web/shared/weeklyPlan.ts` (`rowsOf`, `cellsOf`, `totalsOf`, `coverageOf`, `monthOf`, `shownClasses`, `summaryOf`, `weekNeed`, `weekNeedText`; types at its top). *(Done 2026-12-30, `f2a478d`; Gemini: types and 16 tests passed.)*
   - [x] L2f. The two routes `GET` and `POST /api/weekly-plan`, the fingerprint, migration `20261231258000_weekly_plan_routes.sql`. *(Done 2026-12-30, `948aaf8`, `4038722`, `491bee3`; Gemini: types, security registry and all 104 tests passed, nothing skipped. `web/` is free again.)* What the page has to do with them: 17 file, section 10, "Built in L2f".
   - [x] L2g part 1, the look. *(Done 2026-12-30, cycle 20: `docs/absolute_schedule_sample.html`, new inside the Action Center page, in the app's own tokens and all seven looks, with the view "Absolute vacant batches". Rules of the look: 17 file, section 10, "The look". Pictures: `docs/samples/absolute_schedule/`.)*
-  - [ ] L2g part 2, the tab "Absolute Schedule" in the app, only to look at. **Gemini tested it: all passed (cycle 24). The code was corrected once more afterwards, so tick it after the short report `GEMINI_REPORT_2026-12-30_L2g2.md` (`HANDOVER.md`, section 4, point 1).** What was built and why: 17 file, section 10, "Built in L2g part 2" and "The look"; code: `web/src/features/weeklyPlan/`. The view "Absolute vacant batches" is not in it: it is L4v.
+  - [x] L2g part 2, the tab "Absolute Schedule" in the app, only to look at. *(Done 2026-12-30, cycle 24; Gemini: two reports, no failure.)* What was built and why: 17 file, section 10, "Built in L2g part 2" and "The look"; code: `web/src/features/weeklyPlan/`. The view "Absolute vacant batches" is not in it: it is L4v.
   - [ ] L2h. All suites, golden snapshot, docs. Tell Bathri the two numbers (complete fixed weeks, half times needed), ask for the release.
 - [ ] **L2. The week, only to look at (the task as Bathri got it).** Tables; the search "fixed weekly times only" for the whole academy; the drawer with heatmap, filters, numbers, coverage and the details (without changing); the five 60-minute places of the engine. Then tell Bathri two numbers from the demo data: how many students get a complete fixed week, how many need a half time. Ask for a yes, then release.
 - [ ] **L3. The maker as a trial run:** the four checks (5.8, point 4), merging / splitting / trimming off, every case of 5.3 as a test, compared with the old way, nothing saved. Also the monthly check (section 3): the month the maker makes goes through today's rule checks, and what they find becomes cards in Action Center.
