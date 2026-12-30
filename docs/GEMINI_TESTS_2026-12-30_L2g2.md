@@ -111,6 +111,7 @@ Before each point except 5: `zzClear()`; then the `zzRefuse` line in window B, i
 | 5 | at once after point 4, no `zzClear()`, no save: `zzRefuse('POST', 0)`, then click once into window A, then once on an empty place at the top of window B | do not change it | 30 s | coming back is enough: `POST … 200`, SEARCHING, WEEK. No click on a button |
 | 6 | open `http://127.0.0.1:3301/__engine?is=fail` in a new tab of **window A**, close the tab | `8` | 2 minutes | exactly **one** `POST … 200`, SEARCHING, then FAILED and "Search again"; no second POST, the old week stays |
 | 7 | open `http://127.0.0.1:3301/__engine?is=ok` in a new tab of **window A**, close the tab, press "Search again" in window B | – | 30 s | SEARCHING, then WEEK |
+| 7b | `zzRefuse('POST', 2)` | `12` | 40 s, but first: when the red line with "repeats" appears, click "Search again" once, within 4 seconds | `POST REFUSED` twice, about 10 s after the second one SEARCHING and `POST … 200`, then WEEK. No second click |
 | 8 | nothing. **After** saving, at once: in window A use the menu (not the address line, that deletes the pasted block) Schedule → Action Center → Absolute Schedule | `10` | 2 minutes | at least one `POST` line in total, at most two for each window, none later than 30 s after window A is back on the page; both windows end with WEEK |
 
 - A line `GET weekly-plan 429` (without the word REFUSED) means the real limit was reached. The window must then recover by itself too: write it down, wait two minutes, do the point again.
@@ -151,6 +152,7 @@ Commit: …   Memory free at the start: … GB   Browser: …
 | 5 follows again | | |
 | 6 the engine fails | | |
 | 7 Search again | | |
+| 7b click while it waits | | |
 | 8 no circle, two windows | | |
 
 ## The lists of zzShow()

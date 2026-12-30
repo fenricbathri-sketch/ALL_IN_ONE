@@ -81,7 +81,7 @@ If two files do not agree: Bathri's own words win, then this file, then the 17 f
 | Monthly quota of the academy | 8.1 | 14.6 |
 | Class length and step 90 minutes | 6.8 | 13.3 |
 
-Not proven yet: a break, a student who leaves, holidays, coach leave (they need the real engine: L2h or L4); every change of the fixed week itself (L4).
+Not proven yet: a break, a student who leaves, holidays, coach leave (they need the real engine: L2h or L4); a new student, a coach stopped, back or with another level, batch type settings, opening hours, tournaments on or off (tried by nobody in two windows); every change of the fixed week itself (L4).
 
 ## 5. The steps
 

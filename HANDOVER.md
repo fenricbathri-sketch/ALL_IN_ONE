@@ -34,7 +34,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
      absolute-week, in the order of HANDOVER.md, section 4:
      a) Work in Gemini's short report docs/fixes/GEMINI_REPORT_2026-12-30_L2g2.md: section 4, point 1. Correct
         what failed, tick L2g. If the report is not there, tell me first: Gemini has to test before you go on.
-     b) Then, in the same chat when a) was only a tick, L2h: section 4, point 2.
+     b) Then, in a chat of its own, L2h: section 4, point 2.
      Done, do not do it again: L0, L1, L2a to L2f, L2g part 1 (the look), the tab in the app with its advisor,
      UI review, tests, docs and the big Gemini report, the shared check every 10 seconds, the stand-in.
    - The heatmaps must look good and be easy to read in dark mode too, in every look, also when I switch while
@@ -77,7 +77,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 8. SAVE AFTER EVERY STEP. Write what you did and found into the file the task names, tick the step, and commit.
    Never keep a finding only in the chat.
 
-9. STOP IN TIME. Do one big step for each chat (the short report with L2h), then stop. Stop earlier when
+9. STOP IN TIME. Do one big step for each chat (Gemini's report, or L2h), then stop. Stop earlier when
    the chat gets long, and at once when I write "stop": start nothing new, never leave a release half done, save
    the half-finished step with everything that is still missing in it, and update HANDOVER.md as its section 7
    says. Rewrite the prompt in its section 1 for the next cycle (model and effort, my yes, the step to start at),
@@ -130,7 +130,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 |---|---|---|
 | L2a to L2f and the look: tables, class length, calendar file, search, numbers, routes, sample page | `40f1732` to `b4b1951` (each one: archive, end) | tested by Gemini, 2026-12-30 |
 | **The tab in the app (L2g part 2)** | `5fdb0c0`, corrected in `c0af6e6`, `91c8ca9`, `9d5af34`, `dce03e4`, `f71d78c` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2g.md`) |
-| **A refused or lost request is repeated by itself (cycle 24)** | `dc246d2`, `4a1d3f0`, `ec418bb` | tried by Claude in the stand-in; **its test has not run** |
+| **A refused or lost request is repeated by itself (cycle 24)** | `dc246d2`, `4a1d3f0`, `ec418bb` | tried by Claude in the stand-in; **its test has not run**. Tried by Claude only, not in Gemini's file: "Try again" after the last repeat, access removed during a search |
 | Corrections in both migrations of task L (`257000`: a change taken back is searched again; `258000`: fingerprint 0.1 s instead of 4.6 s) | `c0af6e6`, `91c8ca9` | tested by Gemini, 2026-12-30 (200 students: 0.09 s) |
 | The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a`, `dce03e4` | seen in the browser: 10.4 s after an own save (before: up to 19); tested by Gemini |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
@@ -146,7 +146,7 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 - [ ] **1. Gemini's short report about the tab (L2g part 2).** The big report is worked in (cycle 24). What to do:
   1. Read `docs/fixes/GEMINI_REPORT_2026-12-30_L2g2.md`. If it is not there, stop and give Bathri the prompt below again.
   2. Correct what failed; write into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, what it was. After a correction only the failed points run again.
-  3. All passed: tick L2g part 2 there and this point here. It is small, so go on with point 2 in the same chat. Not proven by it, because the stand-in has no real engine: a break, a student who leaves, holidays, coach leave. They belong to L2h on the real engine or to L4.
+  3. All passed: tick L2g part 2 there and this point here, update this file, stop. L2h is a chat of its own. Not proven by it, because the stand-in has no real engine: a break, a student who leaves, holidays, coach leave. They belong to L2h on the real engine or to L4.
 - [ ] **2. L2h**, then ask Bathri for the release. All suites, golden snapshot and the KPI gate as a new test file for Gemini (commands: section 5, "Release"); the numbers from the **demo data**: how many students get a complete fixed week, how many need a half time (read-only; how to get them is not decided: ask the `advisor` first, because the search needs the new engine code, which is not live). Also the reminders "Only Bathri can do these" below.
 
 **Gemini has one file open:** `docs/GEMINI_TESTS_2026-12-30_L2g2.md`. The prompt for it:
