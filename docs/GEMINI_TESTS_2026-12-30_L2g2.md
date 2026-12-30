@@ -4,7 +4,7 @@ You test one correction of the Clevermate app and write one report. You repair n
 
 - **Folder:** `C:\Users\Bathrinath\Downloads\Clevermate` (Windows 11). Use **Git Bash** for all commands.
 - **Branch:** `absolute-week`. Do not switch it.
-- **Your report:** a new file, `docs/fixes/GEMINI_REPORT_2026-12-30_L2g2.md`, in the form of section 7. Write each result into it **right after the step**. Leave the older reports as they are.
+- **Your report:** a new file, `C:\Users\Bathrinath\Downloads\Clevermate\docs\fixes\GEMINI_REPORT_2026-12-30_L2g2.md`, in the form of section 7. Write each result into it **right after the step**. Leave the older reports as they are.
 - **You need a browser with two windows side by side** for sections 5 and 6. Without one, do section 4, write "not run: no browser" for the rest, and tell Bathri.
 
 ## 1. What is tested
@@ -38,7 +38,7 @@ netstat -ano | grep LISTEN | grep -E ":330[01] "
 cd web
 ```
 
-Must be: branch `absolute-week`; the line `code is right`; `git status` prints nothing; at least 3 GB memory free; `netstat` prints nothing. Anything else: stop, write it into the report and tell Bathri. All commands below run in the folder `web`.
+Must be: branch `absolute-week`; the line `code is right`; `git status` prints nothing; at least 3 GB memory free; `netstat` prints nothing. Anything else: stop, write it into the report and tell Bathri. (If only the memory line gives an error, read the free memory in the Task Manager and go on.) All commands below run in the folder `web`; in a new terminal repeat the lines with `cd` and `export T` first.
 
 ## 4. Step 1: types and unit tests (a few seconds each, longest wait 5 minutes)
 
@@ -98,20 +98,26 @@ window.zzName = 'B';
 
 ## 6. Step 3: the page
 
-"Change the quota to 10" always means in window A: Settings → Academy configuration → Monthly classes → **Classes per student per month** → `10` → Save. If a box "Confirm the configuration change" opens, do what it asks for and press "Save configuration". **Each time take the number the point names; it must be different from the one that is there.** Wait one minute between two points, so that the real limit of 120 requests a minute is not reached.
+"Change the quota to 10" always means in window A: Settings → Academy configuration → Monthly classes → **Classes per student per month** → `10` → Save. If a box "Confirm the configuration change" opens, do what it asks for and press "Save configuration". The number must be different from the one that is there. When it is already there (a point is done a second time): save `9`, wait until window B shows WEEK, then start the point again. Wait one minute between two points (not between 4 and 5), so that the real limit of 120 requests a minute is not reached.
 
-Before each point: `zzClear()`; then the `zzRefuse` line in window B, if there is one; then click once on an empty place at the top of window B, less than 20 seconds before you save.
+Before each point except 5: `zzClear()`; then the `zzRefuse` line in window B, if there is one; then click once on an empty place at the top of window B, less than 20 seconds before you save.
 
 | | In window B first | Quota | Then touch nothing for | Must come out |
 |---|---|---|---|---|
 | 1 | `zzRefuse('GET', 1)` | `10` | 40 s | `GET REFUSED`, red line with "repeats"; about 5 s later `POST weekly-plan/search 200`, SEARCHING, then WEEK **without** a red line |
 | 2 | `zzRefuse('POST', 1)` | `12` | 40 s | `POST REFUSED`, OLD + red line with "repeats"; about 5 s later `POST … 200`, SEARCHING, WEEK without a red line |
 | 3 | `zzRefuse('POST', 2, 'cut')` | `8` | 60 s | `POST CUT`, about 5 s later `POST CUT`, about 10 s later `POST … 200`, SEARCHING, WEEK |
-| 4 | `zzRefuse('POST', 99)` | `10` | 3 minutes | `POST REFUSED` six times, about 5, 10, 20, 40 and 60 s apart, then **no more**; at the end OLD + red line **without** "repeats". The old week stays on the screen the whole time |
-| 5 | right after point 4, without `zzClear()`: `zzRefuse('POST', 0)`, then click once into window A, then once on an empty place at the top of window B | do not change it | 30 s | coming back is enough: `POST … 200`, SEARCHING, WEEK. No click on a button |
-| 6 | open `http://127.0.0.1:3301/__engine?is=fail` in a third tab, close it | `8` | 2 minutes | exactly **one** `POST … 200`, SEARCHING, then FAILED and "Search again"; no second POST, the old week stays |
-| 7 | open `http://127.0.0.1:3301/__engine?is=ok`, close it, press "Search again" in window B | – | 30 s | SEARCHING, then WEEK |
-| 8 | nothing; now window A too shows the Absolute Schedule, right after saving: menu Schedule → Action Center → Absolute Schedule | `10` | 2 minutes | at least one and at most two `POST` lines for each window, none later than 30 s after window A is back on the page; both windows end with WEEK |
+| 4 | `zzRefuse('POST', 99)` | `10` | 4 minutes | `POST REFUSED` six times, about 5, 10, 20, 40 and 60 s apart, then **no more**; at the end OLD + red line **without** "repeats". The old week stays on the screen the whole time |
+| 5 | at once after point 4, no `zzClear()`, no save: `zzRefuse('POST', 0)`, then click once into window A, then once on an empty place at the top of window B | do not change it | 30 s | coming back is enough: `POST … 200`, SEARCHING, WEEK. No click on a button |
+| 6 | open `http://127.0.0.1:3301/__engine?is=fail` in a new tab of **window A**, close the tab | `8` | 2 minutes | exactly **one** `POST … 200`, SEARCHING, then FAILED and "Search again"; no second POST, the old week stays |
+| 7 | open `http://127.0.0.1:3301/__engine?is=ok` in a new tab of **window A**, close the tab, press "Search again" in window B | – | 30 s | SEARCHING, then WEEK |
+| 8 | nothing. **After** saving, at once: in window A use the menu (not the address line, that deletes the pasted block) Schedule → Action Center → Absolute Schedule | `10` | 2 minutes | at least one `POST` line in total, at most two for each window, none later than 30 s after window A is back on the page; both windows end with WEEK |
+
+- SEARCHING may stand just before or just after its `POST … 200`: both are right.
+- Print the list in **window A**. A click into the console of window B can count as coming back to the window.
+- `GET REFUSED` in point 1 must stand after the `PUT` of window A. If it stands before, the point does not count: do it again.
+- In point 5 lines `POST REFUSED` before you typed `zzRefuse('POST', 0)` do not count.
+- Still SEARCHING at the end of a point: wait up to 2 minutes more. WEEK by then = passed; note the time.
 
 Copy the output of `zzShow()` of every point into the report. The first line of A is the save (`PUT …`); up to 12 seconds until window B reacts are right. If the row says "about 5 s", 4 to 8 seconds are right; for 10, 20, 40 and 60 seconds allow up to 4 seconds more.
 

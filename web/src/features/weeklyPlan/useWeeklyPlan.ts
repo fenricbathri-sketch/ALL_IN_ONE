@@ -38,13 +38,15 @@ export function useWeeklyPlan(): WeeklyPlanState {
   const alive = useRef(false);
   const running = useRef(false);
   const repeats = useRef(0);
+  /** The repeats have ended without an answer. A mark of its own: the load after the last refused search works and starts the count again. */
+  const gaveUp = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const latest = useLatest();
   const setBusy = (b: Busy) => {
     busyNow.current = b;
     setBusyState(b);
   };
-  const later = (fn: () => void, ms: number) => {
+  const later = (fn: () => unknown, ms: number) => {
     window.clearTimeout(timer.current);
     if (alive.current) timer.current = window.setTimeout(fn, ms);
   };
@@ -60,24 +62,34 @@ export function useWeeklyPlan(): WeeklyPlanState {
     if (other) asked.current = false;
   };
 
-  /** Loads again a little later; false: it was tried often enough. */
-  const repeat = (): boolean => {
+  /** Asks again a little later; false: it was tried often enough. */
+  const repeat = (what: () => unknown): boolean => {
     const ms = repeatIn(repeats.current);
-    if (ms === null) return false;
+    if (ms === null) {
+      gaveUp.current = true;
+      return false;
+    }
     repeats.current += 1;
-    later(load, ms);
+    later(what, ms);
     return true;
+  };
+  /** The repeats start again from the first one, and one more automatic search is allowed. */
+  const fresh = () => {
+    asked.current = false;
+    repeats.current = 0;
+    gaveUp.current = false;
   };
 
   const search = useRef<(auto: boolean, tries?: number) => Promise<void>>(async () => undefined);
-  const load = useCallback(async () => {
+  /** true: it failed and has said so. */
+  const load = useCallback(async (): Promise<boolean> => {
     // while the engine wakes up, the search that waits has the timer; it loads by itself afterwards
-    if (busyNow.current === 'waking') return;
+    if (busyNow.current === 'waking') return false;
     const mine = latest();
     window.clearTimeout(timer.current);
     try {
       const a = await apiFetch<PlanAnswer>('/api/weekly-plan');
-      if (!mine() || !alive.current) return;
+      if (!mine() || !alive.current) return false;
       setWeekStart(a.config.basics?.week_starts_on);
       setData(a);
       setBusyState(busyNow.current);
@@ -86,13 +98,17 @@ export function useWeeklyPlan(): WeeklyPlanState {
       const next = nextStep(a, asked.current, busyNow.current);
       // Before a search it is not over yet: loads that work and searches that are refused would go round for ever
       if (next !== 'search') repeats.current = 0;
+      if (!a.out_of_date) gaveUp.current = false;
       if (next === 'poll') later(load, POLL_MS);
       else if (next === 'search') void search.current(true);
+      return false;
     } catch (e) {
-      if (!mine() || !alive.current) return;
+      if (!mine() || !alive.current) return false;
       setBusyState(busyNow.current);
-      if (running.current) later(load, POLL_MS);
-      say(e, running.current || (didNotArrive(e) && repeat()));
+      const lost = didNotArrive(e); // a refusal (signed out, no access any more) is an answer: asking again changes nothing
+      if (lost && running.current) later(load, POLL_MS);
+      say(e, lost && (running.current || repeat(load)));
+      return true;
     }
   }, [latest]);
 
@@ -103,6 +119,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
     try {
       const r = await apiFetch<Started>('/api/weekly-plan/search', { method: 'POST', body: { auto } });
       repeats.current = 0;
+      gaveUp.current = false;
       if (r.started || r.reason === 'search_running') searchRuns(!r.started);
     } catch (e) {
       if (!alive.current) return;
@@ -111,15 +128,16 @@ export function useWeeklyPlan(): WeeklyPlanState {
         return later(() => void search.current(auto, tries + 1), WAKE_MS);
       }
       setBusy(null);
-      if (auto && e instanceof ApiError && searchNotAsked(e.status) && repeat()) {
-        asked.current = false; // the load that comes later asks again, if the data still needs it
+      // By itself: load first, it asks again if the data still needs it. After a click: the same search once more
+      if (e instanceof ApiError && searchNotAsked(e.status) && repeat(auto ? load : () => search.current(false))) {
+        asked.current = false;
         return say(e, true);
       }
       // 409: another window was quicker. Its search is the answer to this question too
       if (e instanceof ApiError && e.code === 'search_running') searchRuns(true);
       else {
-        await load();
-        if (alive.current) say(e);
+        const told = await load();
+        if (alive.current && !told) say(e);
         return;
       }
     }
@@ -139,12 +157,11 @@ export function useWeeklyPlan(): WeeklyPlanState {
       asked.current = false;
     };
   }, [load]);
-  // The repeats have ended without an answer: somebody who comes back to the window, or a connection that is back, starts them again
+  // Somebody who comes back to the window, or a connection that is back, starts the ended repeats again
   useEffect(() => {
     const back = () => {
-      if (repeatIn(repeats.current) !== null) return;
-      repeats.current = 0;
-      asked.current = false;
+      if (!gaveUp.current) return;
+      fresh();
       void load();
     };
     window.addEventListener('focus', back);
@@ -155,11 +172,14 @@ export function useWeeklyPlan(): WeeklyPlanState {
     };
   }, [load]);
   // Registered before the listener that loads: the data has changed, so one more automatic search is allowed
-  useLiveVersion(() => {
-    asked.current = false;
-    repeats.current = 0;
-  }, ['students', 'config', 'schedule', 'accounts']);
+  useLiveVersion(fresh, ['students', 'config', 'schedule', 'accounts']);
   useLiveVersion(load, ['weekly_plan', 'schedule', 'config', 'students', 'accounts']);
 
-  return { data, state: pageState(data, !!error, busy), error, reload: load, searchAgain: () => void search.current(false) };
+  /** "Try again" in the red line. */
+  const reload = async () => {
+    if (gaveUp.current) fresh();
+    await load();
+  };
+
+  return { data, state: pageState(data, !!error, busy), error, reload, searchAgain: () => void search.current(false) };
 }
