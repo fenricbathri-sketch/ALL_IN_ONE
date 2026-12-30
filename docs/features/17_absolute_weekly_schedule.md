@@ -301,7 +301,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 4. Nothing found: the tab says why, and shows the nearest free times outside the student's own ones, marked **"ask the family"**. When the Admin changes the student's times, the suggestions follow by themselves.
 - Checked in the code, 2026-12-30: the solver already takes only the student's own times (`student_day_starts`) and prefers a free seat to a new class (`SEAT_FIRST`, `seats_first`), **also when the seat is at the student's 2nd or 3rd choice**. That fits these words; the search (L2d) keeps it.
 
-**Every current student is on the page:** covered, partly covered ("1 of 2 days"), not covered, on a break. A new student is there at once, with the number of weekly days needed (8 a month = 2 a week, or 1 and the Sunday). Choosing a student marks their own times in the heatmap and in Absolute vacant batches. All of it can be finished here, without going to another tab of the Action Center.
+**Every current student is on the page:** covered, partly covered ("1 of 2 days"), not covered, on a break. A new student is there at once, with the number of weekly days needed (section 15). Choosing a student marks their own times in the heatmap and in Absolute vacant batches. All of it can be finished here, without going to another tab of the Action Center.
 
 **The switch "Absolute schedule", every place** (the plan named only Add class, Action Center, Change, Move student, Reschedule of students):
 
@@ -316,4 +316,28 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 
 L4 starts with searching the code for every other way to change a class; a change without the switch or one of the two fixed answers is a mistake.
 
-**Second coach, one question open:** Bathri's words of 2026-12-30 on Individual and Squad can be read both ways ("individual must that kind of 2 coaches, and squad is also like that", "group may be fitted to 2 people"). Asked the same day. Until the answer the accepted rule stays (plan 7.3, question 1): one coach first; a second one for a whole weekly time only when an Admin confirms; never a third.
+## 15. Second coach, days a week from the monthly number, weights, compensation (Bathri, 2026-12-30; settled, not built)
+
+**Second coach** ("the individual can attend one class maximum to a second [coach], but the squad can attend two classes […] Our ultimate work is to deliver a single [coach] […] only in the situation when the things comes impossible, we have to go with the second"):
+- **One coach for each student is the aim.** A second one only when it is impossible otherwise, never a third.
+- Most classes a month with the second coach: **Individual 1** (new, before: no limit), **Squad 2, Group 3** (as before). It is the setting that exists, `cover_max_classes`, one number for each batch type; the search reads it and has no number of its own.
+- In the fixed week this means a time with weight 0.25, 0.50 or 0.75. **A whole weekly day is 4 classes, more than any of these numbers:** the app never takes a second coach for it by itself; it only shows it as a proposal, and an Admin confirms (plan 7.3, question 1, accepted).
+- The tests of L2d use 1 / 2 / 3. The number of Individual in Settings, and in the standard for new academies, changes with the release of L2, not before: today's monthly Build reads it too, so Individuals may then get fewer classes from a Build. Tell Bathri at the release.
+- **Who comes first when coach hours are scarce:** Individual, then Squad, then Group (as decided 2026-12-20).
+
+**Days a week come from the academy and the student, never from a fixed text.** The page shows two things beside each other: **"Monthly quota 8"** and **"Absolute schedule 2 days a week"**. Worked out for each student: monthly number, minus the Sundays when the academy has tournaments **and** this student plays (level, batch type), divided by 4. The rest is the weight of one more day:
+
+| Monthly quota | No tournament | With the Sunday tournament |
+|---|---|---|
+| **8 (Bathri: about 90 % of the academies)** | 2 days | Sunday + 1 day |
+| 12 | 3 days | Sunday + 2 days |
+| 10 | 2 days + 1 day with 0.50 | Sunday + 1 day + 1 day with 0.50 |
+| 11 | 2 days + 1 day with 0.75 | Sunday + 1 day + 1 day with 0.75 |
+| 15 | 3 days + 1 day with 0.75 | Sunday + 2 days + 1 day with 0.75 |
+
+- **Weights are needed for certain** (10, 11, 15 …), not only when L2 shows somebody needs them: 0.25 = 1st week, 0.50 = 1st and 3rd, 0.75 = 1st to 3rd, other weeks when these are full. Tests for every number from 1 to 28, tournaments on and off.
+- **Normal case for design, samples and tests:** quota 8, class length 1 hour, tournaments off; then 12 with and without tournaments, then the odd numbers.
+
+**Absence and compensation:** the Admin opens the vacant batches, chooses type and level, and puts the student into a free seat of an existing batch **with "Absolute schedule" OFF**: this is a compensation class, one date only. The week does not change. An Individual gets a free time of a coach.
+
+**The monthly scheduler stays** as it is, as a second way beside the week. Nothing of it is removed without a yes of its own.

@@ -33,10 +33,21 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
      (first L2c2, the calendar file, then L2d, the search).
    - Yes: correct the calendar file (a class ends one class length after its start) and record the golden
      snapshot again for this one change only.
-   - The look of the sample page is approved. Make the design even better and more attractive.
+   - The look of the sample page is approved. Make the design even better and more attractive, with the
+     skills /unslop:unslop and /frontend-design.
    - Put the Absolute Schedule into the existing Action Center page, as a tab there. No new page.
    - The class length is flexible (1 h, 1 h 30, 2 h), one length for the whole academy. 99 % of the
      academies use 1 hour, so that is the normal case.
+   - Monthly quota: most academies use 8, some 12, some 10, 11 or 15 (then the weightage). Tournaments may
+     be on or off. The days a week are worked out from that and shown beside the monthly quota.
+   - One coach for each student is the aim. A second coach only when it is impossible otherwise: Individual
+     1 class, Squad 2, Group 3 a month. First Individual, then Squad, then Group.
+   - A place is found in this order: the student's own times, a free seat in an existing batch (Squad,
+     Group), a new slot with a free coach, else the Admin asks the parent.
+   - The "Absolute schedule" button is at every change of a class. OFF = compensation class.
+   - Add the Absolute vacant batches (choose batch type and level, green = the coach's preferred time,
+     another colour = ask the coach first, copy the free times). Today's Vacant batches and the monthly
+     scheduler stay as they are.
    - Task J (monthly quota) is live and tested. Do not do it again.
    - Not yet: putting any part of task L live (no push of it, no db:migrate on the live database), and
      turning it on for a real month. Ask me first.
@@ -272,7 +283,7 @@ stays when the type changes, Attendance shows the same numbers. A second reviewe
 **It has its own file: `ABSOLUTE_WEEKLY_SCHEDULE.md`** (in this folder). Read it completely; the steps L0 to L6, what is ticked, the connection with Action Center, "everything updates everywhere" and the models are there. Here only the next step is named.
 
 - [ ] **Next steps of task L: L2c2 (calendar file, small, first), then L2d, the search.** L1, L2a, L2b, L2c done 2026-12-30 (cycle 14). Before writing L2d, read completely: the 17 file, section 10; `scheduler/app/engine_v2/solver/model.py` and `cpsat.py`; `scheduler/bench/schedule_quality.py`; plan file, section 3.9. It is one piece of work: start it in a fresh chat.
-- [x] **Bathri's answers of 2026-12-30** are in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 3 (top): look approved, make it more attractive; calendar file yes; one class length for the academy is enough, 1 hour is the normal case; the Absolute Schedule becomes **a tab of the Action Center page**, no drawer, no new page; everything quick and by itself. **One question is open:** may Individual and Squad have a second coach (17 file, section 14, end)? Later the same day they asked for **Absolute vacant batches** (free times by batch type and level, two colours, copy): 17 file, section 13; design in L2g part 1, building in L4v. Skills for the look: `unslop:unslop` and `frontend-design`. Also new: the switch in every place, all students on the page, the order of suggestions (17 file, section 14).
+- [x] **Bathri's answers of 2026-12-30** are in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 3 (top): look approved, make it more attractive; calendar file yes; one class length for the academy is enough, 1 hour is the normal case; the Absolute Schedule becomes **a tab of the Action Center page**, no drawer, no new page; everything quick and by itself. No question is open: the second coach (Individual 1, Squad 2, Group 3 classes a month, only when nothing else works), days a week and weights are settled in the 17 file, section 15. Later the same day they asked for **Absolute vacant batches** (free times by batch type and level, two colours, copy): 17 file, section 13; design in L2g part 1, building in L4v. Skills for the look: `unslop:unslop` and `frontend-design`. Also new: the switch in every place, all students on the page, the order of suggestions (17 file, section 14).
 
 Mark each task `[x]` with the date and one line of result.
 
