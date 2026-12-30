@@ -386,7 +386,7 @@ L4 starts with searching the code for every other way to change a class; a chang
 
 **The monthly scheduler stays** as it is, as a second way beside the week. Nothing of it is removed without a yes of its own.
 
-## 16. The maker (L3a, begun 2026-12-30, repaired in cycle 29; never run by Claude, tests: `scheduler/tests/test_weekly_maker.py`)
+## 16. The maker (L3a, begun 2026-12-30, repaired in cycles 29 and 30; never run by Claude, tests: `scheduler/tests/test_weekly_maker.py`)
 
 `scheduler/app/engine_v2/weekly_maker.py`, `make_month(month, week, records, rules, config, today, frozen, choices, numbers)`. It only calculates: no clock, no database, nothing saved. The same data gives the same month, and the choices that come out give it again when they are put in. **In one picture:** `docs/samples/absolute_schedule/maker.svg`.
 
@@ -420,7 +420,7 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 **Decided in cycle 30** (after a helper traced every test by hand; each has a test):
 - *The order of the choices is data* (`nr`). Two choices can want the same student, seat or coach; without the order the next run gives another month, and an Admin's decision could fall out. A person's choice wins over the app's, also over an older one; the class the app moved then goes without this student. **The live table `weekly_choices` has no such column, and choices saved together have the same `created_at`: the migration that first saves choices (L4) must add `nr`.**
 - *A choice that no longer fits leaves no trace:* the month is made once more without it.
-- *One held class counts for one date of a student.* Its own day is the normal case. Who came along when a class was moved: the date it stands for. Who was given this day for a lost date of their own: that date. So a class of the 9th that is held on the 16th does not use up the 16th, when the 16th itself was lost.
+- *One held class counts for one date of a student.* Its own day is the normal case. Who was given this day for a lost date of their own: that date (asked first). Who came along when a class was moved: the date it stands for. So a class of the 9th that is held on the 16th does not use up the 16th, when the 16th itself was lost.
 - *A break in the week and in the record is the same arithmetic,* also after a change in the same month: what comes back owes what was left, minus the dates in between (counted on the weekday before the break). Back on another weekday: 5 and 22 are "2 of 2".
 - *What was given goes on in full,* also when the next time owes less and is replaced once more.
 - *Known and accepted:* an Admin gives one student a day on which the class itself was lost because its coach was away, it is held, and later the leave is taken back. Then that day counts as the normal class of this day, and the choice is shown as "no longer fits".
