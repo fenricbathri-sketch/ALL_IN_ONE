@@ -320,3 +320,41 @@ Mark each task `[x]` with the date and one line of result.
 | 18 | 2026-12-30 | Started at L2d, "What is missing", point 4 a. Done: points 4 a to c and 5 (tests for several classes at once, the bench, the test file and the prompt for Gemini), an address in the engine that starts the search, L2e written (all numbers of the heatmap in one file, with tests). Bathri said stop: the chat fills too fast. Finished work moved to an archive file, a rule "read only what the step needs". Only syntax and type checks, nothing was run, nothing pushed |
 | 19 | 2026-12-30 | Started at L2f, point 1. Gemini's first report came in during the session: everything passed, L2c2, L2d and L2e ticked, point 6 of L2d not needed. L2f written (two routes, fingerprint and names in migration 258000, 32 tests, permission matrix, security review: nothing found), test file and prompt 2 for Gemini. Only syntax and type checks, nothing pushed |
 | 20 | 2026-12-30 | Started at L2g part 1, the look. Gemini's second report came in during the session: everything passed, L2f ticked. The sample page is new: inside the Action Center page, the app's tokens and seven looks, boxes whose colour now follows the number, one square for each student, a phone view without moving sideways, and the view "Absolute vacant batches" that can be tried. Four points where the sample was not like the design corrected. Nothing in `web/` or `scheduler/` changed, nothing pushed |
+
+## Findings of L1 to L2g (moved here from `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, in cycle 24)
+
+- **2026-12-30, L2g part 2, first look in the app (cycle 22), all corrected, tests still to run:**
+  - **Speed:** the fingerprint of the data (`weekly_plan_input_hash`) took 4.6 s with 200 students, at every look and every 3 seconds during a search. The database worked all student rows out again for every student. Now 0.1 s with exactly the same value (migration 258000, not live). Measured with 200 students: page data 0.13 to 0.19 s, a filter 0.02 s (built version).
+  - **A change that was taken back** stayed "out of date" until somebody pressed a button, because the database refused every data it had ever searched. Now only the newest search and the newest proposal count (migration 257000, not live).
+  - The message jumped to "Search again" for a moment while a search was being asked for.
+  - Every automatic search popped up as "Weekly plan · search" in every window. Now it is only in the list of changes, as "Absolute Schedule · search".
+  - Filters: cut off on the phone, two to four rows elsewhere. High contrast: the stripes of closed boxes were louder than the classes.
+  - The stand-in let four values of `.env` into the app's process (see `web/scripts/stand-in-guard.cjs`).
+  - Seen once, not found again with a recorder: the page stood on "Schedule issues" for some seconds. Probably a click in the visible test window; it is in Gemini's list.
+- **2026-12-30, L2d (cycle 16):** the search was read against the design before its first run and six more mistakes were found by reading alone (list in L2d). All are corrected and most have a test. None of it was run: the tests can still show others.
+- **2026-12-30, L2c2 (cycle 15):** a recording of the golden snapshot also moves the day it was made (16 answers name it). So after a recording compare the old and the new file value by value, never only the number of different answers.
+- **2026-12-29, L1 (a):** tables, keys, routes, row rules and 5.8 points 1 to 3 are in the 17 file, sections 8 to 12. `egm-draft` was read and followed, but without its approval question after each section: Bathri decided these points already (plan 7.1, 7.3).
+- **2026-12-29, L1 (b):** `docs/absolute_schedule_sample.html` is written (heatmap, filters, numbers, details, ON / OFF, Move, Delete, Add class with the switch, Undo, dark, keyboard), not looked at in a browser. The skill `dataviz` was read for it: the colour stays with the type when the filter changes, every strip also has its letter and number, text is never in the type colour.
+- **2026-12-30, tests:** golden snapshot and another group of scheduler tests side by side ended with "Memory allocation still failed": too little memory, not a difference. One after the other.
+- **2026-12-30, L2b:** the migration was tried only on the in-memory database (12 tests of its own, 97 with the neighbours; it may run twice). Its rewritten functions were compared line by line with the ones before: only the lines of this step differ. The browser side of the start step is `HoursCard.tsx` (now also 180).
+- **2026-12-30, L2c, answered by Bathri with yes on the same day, see L2c2:** in the calendar file (`outputs/coach_ics.py`, coach and student download) a class saved with a start time only **ends at its start time**: length zero in the phone's calendar. The mistake is older than task L and is live. The right answer (one class length) is one line, but it changes 12 recorded answers of the golden snapshot, and recording again needs Bathri's yes. So it is left as it was; only the fallback for a time that cannot be read uses the class length now.
+- **2026-12-30, L2g part 1 (cycle 20):** the approved sample drew a box with one type completely full and a box with several almost white, so 1 class looked like more than 5. Corrected (17 file, section 10, "The look", point 1).
+- **2026-12-30, L2g part 1:** the sample did four things differently from the design: Tournament as a type of its own, "Individual 1 hour, others 2 hours", a level apart allowed when joining a batch, and quota 12 as the normal case. All four now follow the 17 file (quota 8, 1 hour, no tournament; same level only; own coach first).
+
+## Rows of `HANDOVER.md`, section 3 and log, moved here in cycle 24
+
+| Part | Commit | State |
+|---|---|---|
+| Tables and database functions, migration `20261231257000` | `40f1732` | tested in memory only (cycle 14) |
+| Class length in the engine (L2c) | `611c6b3` | tested (cycle 14) |
+| Calendar file, golden snapshot recorded (L2c2) | `4c22f03` | tested by Gemini, 2026-12-30 |
+| The search for one fixed week, its address, its bench (L2d) | `7db9827` to `3a8c5fe` | tested by Gemini, 2026-12-30 |
+| Rows, boxes, numbers and "covered": `web/shared/weeklyPlan.ts` (L2e) | `f2a478d` | tested by Gemini, 2026-12-30 |
+| The two routes, the fingerprint, migration `20261231258000` (L2f) | `948aaf8`, `4038722`, `491bee3` | tested by Gemini, 2026-12-30 |
+| The look: sample page in the frame, tokens and looks of the app, two views (L2g part 1) | `a273597`, `2645198`, `1e3be70` | tried in a browser: 1440, 768, 390, all seven looks; only a sample, no app code |
+| Heatmap in four colour steps, dark mode as clear as light (sample page) | `b4b1951` | looked at in light and dark; contrast measured in the browser in all seven looks: at least 4.8 : 1 |
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 21 | 2026-12-30 | Started at L2g part 2, the tab in the app. Done: the heatmap in four colour steps, dark mode as clear as light (sample page, all looks measured); the tab written (page, states, links, search by itself); the shared check every 10 seconds; a stand-in for the whole app written. Bathri said stop before its first start: nothing of the app code was opened in a browser or tested, only types. Nothing pushed |
+| 22 | 2026-12-30 | Started at L2g part 2, point 1 a. Done: the stand-in runs and is closed against `.env` and the internet; the tab looked at in every state, size and look; the UI review; corrected: the slow fingerprint (4.6 s to 0.1 s), a change taken back, the jumping message, the pop-up, filters, touch sizes, stripes in High contrast. Stopped by Bathri before the advisor (c2): tests, Gemini file and docs are open. Only types checked, nothing pushed, nothing live |
