@@ -3,7 +3,7 @@
 **Cycle 27 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2h is done (cycle 26): all suites and the short test passed, the two numbers are known (39 of 52 complete, 0 half times). Next: the release of L2, the tab only to look at, after Bathri's yes** (section 4, point 3). Nothing is pushed, nothing is live. No program is running.
+**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2h is done, the release of L2 (the tab only to look at) is prepared to the last command (cycle 27); it waits only for Bathri's yes** (section 4, point 3). Nothing is pushed, nothing is live. No program is running.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
@@ -26,7 +26,7 @@ are in them: follow them, do not ask me about them again, do nothing twice.
 
 NEXT STEP: release L2, the tab only to look at (HANDOVER.md, section 4, point 3). Only this step, then stop.
 ALLOWED: work on this computer, on this branch.
-ASK ME FIRST: push, live database, new golden snapshot, turning it on for a real month.
+ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
 At the end tell me in simple words: what is done, what is left, what you need from me.
 Then give me the next prompt in this same short form.
@@ -105,6 +105,7 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 - [ ] **3. Release L2 (the tab, only to look at).** Prepared completely in cycle 27; **waits only for Bathri's yes.** Do exactly the seven steps of `docs/DEPLOYMENT.md`, end of section 5, "Absolute Weekly Schedule" (picture: `docs/samples/absolute_schedule/release_order.svg`). No test again: no code changed since Gemini's last test (`e79083c`). Found in cycle 27:
   - The first push is `2b15d11`, not the newest engine commit `d490832`: that one would bring the routes before their tables. Checked: engine equal to the tested one, no tab, only fast-forwards.
   - **Forgotten until now, belongs to the release:** Individual at most 1 class a month with a second coach (Bathri, 2026-12-30). One field in Settings, step 7. For the week it changes no number of today: all 39 complete students have one coach, and a second one helps nobody.
+  - A helper (`egm:egm-implementation-readiness`) checked the steps against the code: no replaced function of the database lost anything; the first take-back text was unsafe, corrected and tried in a throw-away copy.
   - After the live check: write the seconds of the first live search into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, tick L2, then stop. If it takes much longer than 18 seconds, tell Bathri before L3 (what can be done: section 7 there, "Small research").
 
 **The prompt for Gemini stays short, because every rule is in the test file** (example, `docs/GEMINI_TESTS_2026-12-30_L2h2.md`, finished):
@@ -277,4 +278,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 24 | 2026-12-30 | Started at section 4, point 1: Gemini's report about the tab (L2g part 2): everything passed. Done: its times written down; a mistake behind a remark found, tried and corrected (a window stayed old after one refused or lost request), with four smaller ones; a picture of the live update; a short test file for Gemini, whose report came in the same session without a failure: L2g ticked. The prompt of section 1 made short, its rules and decisions moved into the files. Nothing pushed, nothing live |
 | 25 | 2026-12-30 | Started at section 4, point 2: L2h. Done: program for the two numbers (tried on made-up data, waits for Bathri's yes), code review, docs, eight more changes tried in two windows, the test file for Gemini written and corrected. Waiting for Gemini and for the yes. Nothing pushed, nothing live |
 | 26 | 2026-12-30 | Started at section 4, point 2: Gemini's report about L2h. Done: no failure, its numbers compared with its logs; eight small corrections on the page after a helper's review, tried in the stand-in; a small research about long searches; a picture of the release order; a short test file for Gemini. It passed completely; the two numbers read with Bathri's yes; L2h ticked. Waiting for the yes to the release. Nothing pushed, nothing live |
-| 27 | 2026-12-30 | Started at section 4, point 3: the release of L2 |
+| 27 | 2026-12-30 | Started at section 4, point 3: the release of L2. Done: Gemini's short test confirmed, both GitHub copies unchanged, exact release and take-back steps written and checked by the advisor and a helper, one forgotten setting found. Waiting for the yes. Nothing pushed, nothing live |
