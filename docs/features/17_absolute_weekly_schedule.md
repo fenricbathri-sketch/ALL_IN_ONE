@@ -8,7 +8,17 @@ Marks: **[Bathri]** asked for by them, **[mine]** my proposal, they see it in th
 
 > i need a Absolute weekvschedule as a drawer and also when we click the any part it will show below we can change. […] the bsolute weekvschedule should look like Heatmap visualization with i already told you the structure rows must be the time(slots) - columns is a days of 7. this should be customizable too. even some academies set their per slot may 1.30hrs or 2 hours that time too, it should work properly.  everything is customizable and i told you we can see the heatmap as a only either I or S or G and also it shows the full week numbers, day numbers, covered all students with schedule based on the monthly quota for a one absolute perfect contribution.
 
-## 2. The drawer
+## 2. Where it is: a tab of the Action Center page
+
+**[Bathri, 2026-12-30]** "set this absolute schedule in already existing page, i suggest to put in Action center page." This replaces the drawer of 2026-12-29:
+- **A section of its own on the Action Center page**, tab "Absolute Schedule", address `/schedule/attention?section=weekly`, beside Absences, On hold and the others (`SECTIONS` in `web/src/features/schedule/ActionCenter.tsx`). No new page, no menu entry, no drawer over a page. The problems and the week they come from are now in one place.
+- The student's profile and timetable and Today only **link** to it: `?section=weekly&student=<student id>` marks this student's times. Back returns to where one came from.
+- The week belongs to no month: the page's month picker is not shown in this tab. The page still opens on the tab it opens on today.
+- **Where this file or the plan still says "drawer", read "the tab Absolute Schedule".** Small boxes (a question, a form) still use `components/ui/Overlay.tsx`. The sketch below stays right without its [x].
+
+**[Bathri, 2026-12-30]** The look of the sample page is approved, and it must become "even more good and attractive": step L2g, part 1.
+
+### As first asked on 2026-12-29 (the place is replaced by the points above, the content stays)
 
 - **[Bathri]** A drawer over the page (use `components/ui/Overlay.tsx`: nothing behind it may be seen or scrolled). Opens from: Action Center, Schedule (menu entry "Absolute Schedule"), a student's profile and timetable (then this student's times are marked), Today when somebody is not covered. **[mine]** Wide on a computer, full screen on a phone. It has its own address, so Back closes it and a link opens it.
 
@@ -96,7 +106,7 @@ From texts A and B, the answers and the words above. Tick a point only when it i
 - [ ] Never above the monthly quota; the 5th weekday only for a lost class (rules 2 to 5)
 - [ ] Weeks 1, 0.75, 0.50, 0.25; seats counted for each week (5.5, point 2)
 - [ ] List of all students: name, ID, batch type, day, time, coach, weight, ON / OFF, Delete
-- [ ] Drawer from Action Center and from the Absolute Schedule / student pages
+- [ ] Tab "Absolute Schedule" in the Action Center; links from the student pages and Today
 - [ ] Heatmap: time slots × seven days, batch type colours, any filter mix, own types
 - [ ] Slots of 30, 60, 90, 120 and 180 minutes, mixed lengths, different hours per day
 - [ ] Week, day, row and month numbers, live with the filter
@@ -223,12 +233,12 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 | `POST /api/weekly-plan/preview`, `/apply` (L4) | Admin, Super Admin | the check with the list of dates; save; Undo as every change set |
 | coaches, families | | no route to the plan. They see their own classes as today |
 
-### The drawer in L2 (only to look at)
+### The tab in L2 (only to look at)
 
-- **Address:** a key on the page that is open, `?weekly=1` or `?weekly=<student id>`, so the page behind it stays and Back closes it. Mounted once for the staff, in the app's frame. New folder `web/src/features/weeklyPlan/`.
+- **Address:** `/schedule/attention?section=weekly`, with `&student=<student id>` to mark one student (section 2). Loaded only when the tab is opened, so the Action Center does not get slower. New folder `web/src/features/weeklyPlan/`.
 - Follows the counters `weekly_plan`, `schedule`, `config`, `students`, `accounts`.
 - A line at the top: "This is a proposal, only to look at. Classes are still made the old way." ON / OFF, Weeks, Move, Delete, Add and Change coach are **not there**, not greyed out.
-- Action Center, the student's profile and timetable and Today get **a link only**: no card and no red mark, because the proposal is not the real week yet.
+- The student's profile and timetable and Today get **a link only**, the other tabs of the Action Center nothing: no card, no number on the tab and no red mark, because the proposal is not the real week yet.
 - States: searching, no proposal yet, failed (message and "Search again"), out of date, no students, no rights.
 - 200 students: `GET` under 1 second on the test database, a filter under 100 ms.
 

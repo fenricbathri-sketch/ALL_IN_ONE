@@ -4,7 +4,7 @@
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** Task J is released and tested on the live site (2026-12-29, cycle 13). One task is open:
-1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). L0 and L1 are done (open: Bathri's answer to "Is the look right?" about `docs/absolute_schedule_sample.html`). L2a, L2b (tables, only in the in-memory database) and L2c (class length in the engine) are done. **Go on at L2d, the search, in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; everything about the task is in that file.**
+1. **Task L: build the Absolute Weekly Schedule** with the heatmap drawer. Allowed ("all 18 accepted , and Build B also"). L0 and L1 are done, the look is approved (2026-12-30). It becomes a tab of the Action Center page, no drawer. L2a, L2b (tables, only in the in-memory database) and L2c (class length in the engine) are done. **Go on at L2c2 (calendar file), then L2d (the search), in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; everything about the task is in that file.**
 
 **The newest version of this file is on the branch `absolute-week`** (the folder stands on it: check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
 
@@ -28,9 +28,15 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
    HANDOVER.md, add a line to its log with the step you start at, and commit it.
 
 3. MY YES for this session:
-   - Yes: go on building task L (Absolute Weekly Schedule with the heatmap drawer) on this computer,
+   - Yes: go on building task L (Absolute Weekly Schedule with the heatmap) on this computer,
      on the branch absolute-week, from the first point that is not ticked in ABSOLUTE_WEEKLY_SCHEDULE.md
-     (L2d, the search).
+     (first L2c2, the calendar file, then L2d, the search).
+   - Yes: correct the calendar file (a class ends one class length after its start) and record the golden
+     snapshot again for this one change only.
+   - The look of the sample page is approved. Make the design even better and more attractive.
+   - Put the Absolute Schedule into the existing Action Center page, as a tab there. No new page.
+   - The class length is flexible (1 h, 1 h 30, 2 h), one length for the whole academy. 99 % of the
+     academies use 1 hour, so that is the normal case.
    - Task J (monthly quota) is live and tested. Do not do it again.
    - Not yet: putting any part of task L live (no push of it, no db:migrate on the live database), and
      turning it on for a real month. Ask me first.
@@ -41,11 +47,13 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 5. CONNECTED. The Absolute Weekly Schedule leads. The month is made from it and is used to find problems,
    and problems go to the Action Center we have. Every change must show up by itself everywhere it
-   matters. Test that with two open windows for every kind of change.
+   matters, quickly, like real time. Test that with two open windows for every kind of change, and
+   measure how long it takes.
 
 6. LIMITS. Do not start a task marked ON HOLD. For a task marked THINKING ONLY build nothing.
 
 7. TEST everything yourself, also in a real browser through the Playwright MCP, with made-up data first.
+   I do the reminders that only I can do later: do not repeat them each time.
    Do not give me test steps. Ask me only for things that only I can do or decide.
 
 8. SAVE AFTER EVERY STEP. Write what you did and found into the file the task names, tick the step in
@@ -263,8 +271,8 @@ stays when the type changes, Attendance shows the same numbers. A second reviewe
 
 **It has its own file: `ABSOLUTE_WEEKLY_SCHEDULE.md`** (in this folder). Read it completely; the steps L0 to L6, what is ticked, the connection with Action Center, "everything updates everywhere" and the models are there. Here only the next step is named.
 
-- [ ] **Next step of task L: L2d, the search.** L1, L2a, L2b, L2c done 2026-12-30 (cycle 14). Before writing it, read completely: the 17 file, section 10; `scheduler/app/engine_v2/solver/model.py` and `cpsat.py`; `scheduler/bench/schedule_quality.py`; plan file, section 3.9. It is one piece of work: start it in a fresh chat.
-- [ ] **Two questions wait for Bathri** (do not wait for the answers): (1) is the look of `docs/absolute_schedule_sample.html` right? (2) may the calendar file be corrected (a class ends at its start time there; `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, L2c)? With a yes: change `scheduler/app/outputs/coach_ics.py`, add the test, record the golden snapshot again with the reason.
+- [ ] **Next steps of task L: L2c2 (calendar file, small, first), then L2d, the search.** L1, L2a, L2b, L2c done 2026-12-30 (cycle 14). Before writing L2d, read completely: the 17 file, section 10; `scheduler/app/engine_v2/solver/model.py` and `cpsat.py`; `scheduler/bench/schedule_quality.py`; plan file, section 3.9. It is one piece of work: start it in a fresh chat.
+- [x] **Bathri's answers of 2026-12-30** are in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 3 (top): look approved, make it more attractive; calendar file yes; one class length for the academy is enough, 1 hour is the normal case; the Absolute Schedule becomes **a tab of the Action Center page**, no drawer, no new page; everything quick and by itself. No question is open.
 
 Mark each task `[x]` with the date and one line of result.
 
@@ -306,7 +314,8 @@ is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5
 **When nothing is open** (a task ON HOLD does not count as open)**,** a session does only this: ask for new wishes, check that the live site answers, remind Bathri of the list below, update this file. Do not run all tests
 again when no code changed since the last run (section 3), and do not make up work. New wishes of Bathri go here as the next tasks.
 
-**Only Bathri can do these, remind them:**
+**Only Bathri can do these.** They said on 2026-12-30 they will do them later: do not repeat the list at the end of every session; name it again before a release and before real data comes in.
+
 - **Change the deletion PIN** (Settings → Deletion & archive → Change deletion PIN). It is a very easy number: the security test hit it by chance on 2026-12-29. Every coach can delete their own classes with it. Never write a PIN here.
 - **Check and publish January** when the plan is right: Schedule → Month plans → Publish & lock. December 2026 and January 2027 are only drafts, so no coach sees a
   scheduled class in My classes and nobody can finish one. December is optional: few days are left, and its past classes would show as "Not submitted".
@@ -450,4 +459,4 @@ The app has no button that removes one draft month; it is only a draft and may b
 | 11 | 2026-12-29 | Task K, thinking only: started at step K2b; K2b to K10 done: advisor, outside research, two more measurements, rules with an example month, six reviews, picture, opinion given. Waiting for Bathri's answer (K11). No code changed, nothing pushed |
 | 12 | 2026-12-29 | Task K finished: last scope review, Bathri accepted the 18 defaults and said yes to building. Task J tested to the end (J5, J6): five outdated tests and one text corrected. Yes to its release given, **not released** because the chat was cleared. Heatmap drawer asked for and designed (`docs/features/17_absolute_weekly_schedule.md`), task L written into its own file `ABSOLUTE_WEEKLY_SCHEDULE.md` (Action Center, the month as the check, everything updates everywhere), new prompt in section 1. Nothing pushed |
 | 13 | 2026-12-29 | Task J released and tested on the live site (J7 to J9). Task L: branch `absolute-week` made (L0), tables, keys, routes and row rules designed (L1 a), sample page written but not looked at (L1 b). Stopped by Bathri there |
-| 14 | 2026-12-29/30 | Started at L1 (b), point 1. Done: L1 (b) (sample page tried and completed), L2a (design checked by the advisor and three reviewers), L2b (tables and search functions, in memory only), L2c (class length instead of 60 minutes in the engine). Found: a class length of its own for each batch type cannot be planned today; the calendar file gives classes of no length. Next: L2d. Nothing pushed |
+| 14 | 2026-12-29/30 | Started at L1 (b), point 1. Done: L1 (b) (sample page tried and completed), L2a (design checked by the advisor and three reviewers), L2b (tables and search functions, in memory only), L2c (class length instead of 60 minutes in the engine). Found: a class length of its own for each batch type cannot be planned today; the calendar file gives classes of no length. Bathri's answers written down (place: tab of the Action Center). Next: L2c2, then L2d. Nothing pushed |
