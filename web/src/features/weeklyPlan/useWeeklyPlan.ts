@@ -1,16 +1,17 @@
 /**
  * Loads the fixed week and keeps it right (docs/features/17_absolute_weekly_schedule.md, section 10, "Built in L2f").
- *   - follows the shared change counters, no timer of its own. The one exception: while a search runs, every 3 seconds, each
- *     request only after the answer of the one before
+ *   - follows the shared change counters, no timer of its own. Two exceptions, each request only after the answer of the one
+ *     before: every 3 seconds while a search runs, and a few repeats after a request that failed (repeatIn)
  *   - asks for a search by itself when the data has changed, once for the same data; the server refuses a second one too
  *   - a load that fails keeps the week that is on the screen
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, apiFetch } from '../../lib/api';
+import { didNotArrive } from '../../lib/reads';
 import { useLatest } from '../../lib/useLatest';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { setWeekStart } from '../../../shared/week';
-import { nextStep, pageState, type Busy, type PageState, type PlanAnswer } from './logic';
+import { nextStep, pageState, repeatIn, searchNotAsked, type Busy, type PageState, type PlanAnswer } from './logic';
 
 const POLL_MS = 3_000;
 const WAKE_MS = 5_000;
@@ -22,7 +23,8 @@ type Started = { started: boolean; reason?: 'already_searched' | 'search_running
 export interface WeeklyPlanState {
   data: PlanAnswer | null;
   state: PageState;
-  error: { text: string; forbidden: boolean } | null;
+  /** repeats: the app asks again by itself. */
+  error: { text: string; forbidden: boolean; repeats: boolean } | null;
   reload: () => Promise<void>;
   searchAgain: () => void;
 }
@@ -35,6 +37,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
   const asked = useRef(false);
   const alive = useRef(false);
   const running = useRef(false);
+  const repeats = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   const latest = useLatest();
   const setBusy = (b: Busy) => {
@@ -45,7 +48,8 @@ export function useWeeklyPlan(): WeeklyPlanState {
     window.clearTimeout(timer.current);
     if (alive.current) timer.current = window.setTimeout(fn, ms);
   };
-  const say = (e: any) => setError({ text: String(e?.message || 'The week could not be loaded.'), forbidden: e instanceof ApiError && e.status === 403 });
+  const say = (e: any, again = false) =>
+    setError({ text: String(e?.message || 'The week could not be loaded.'), forbidden: e instanceof ApiError && e.status === 403, repeats: again });
 
   /**
    * A search runs now. Only asking for the week saves its answer, so a load that fails must not end the asking. `other`: it was not
@@ -54,6 +58,15 @@ export function useWeeklyPlan(): WeeklyPlanState {
   const searchRuns = (other: boolean) => {
     running.current = true;
     if (other) asked.current = false;
+  };
+
+  /** Loads again a little later; false: it was tried often enough. */
+  const repeat = (): boolean => {
+    const ms = repeatIn(repeats.current);
+    if (ms === null) return false;
+    repeats.current += 1;
+    later(load, ms);
+    return true;
   };
 
   const search = useRef<(auto: boolean, tries?: number) => Promise<void>>(async () => undefined);
@@ -71,13 +84,15 @@ export function useWeeklyPlan(): WeeklyPlanState {
       setError(null);
       running.current = a.last_search?.state === 'running';
       const next = nextStep(a, asked.current, busyNow.current);
+      // Before a search it is not over yet: loads that work and searches that are refused would go round for ever
+      if (next !== 'search') repeats.current = 0;
       if (next === 'poll') later(load, POLL_MS);
       else if (next === 'search') void search.current(true);
     } catch (e) {
       if (!mine() || !alive.current) return;
       setBusyState(busyNow.current);
-      say(e);
       if (running.current) later(load, POLL_MS);
+      say(e, running.current || (didNotArrive(e) && repeat()));
     }
   }, [latest]);
 
@@ -87,6 +102,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
     setError(null);
     try {
       const r = await apiFetch<Started>('/api/weekly-plan/search', { method: 'POST', body: { auto } });
+      repeats.current = 0;
       if (r.started || r.reason === 'search_running') searchRuns(!r.started);
     } catch (e) {
       if (!alive.current) return;
@@ -95,6 +111,10 @@ export function useWeeklyPlan(): WeeklyPlanState {
         return later(() => void search.current(auto, tries + 1), WAKE_MS);
       }
       setBusy(null);
+      if (auto && e instanceof ApiError && searchNotAsked(e.status) && repeat()) {
+        asked.current = false; // the load that comes later asks again, if the data still needs it
+        return say(e, true);
+      }
       // 409: another window was quicker. Its search is the answer to this question too
       if (e instanceof ApiError && e.code === 'search_running') searchRuns(true);
       else {
@@ -122,6 +142,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
   // Registered before the listener that loads: the data has changed, so one more automatic search is allowed
   useLiveVersion(() => {
     asked.current = false;
+    repeats.current = 0;
   }, ['students', 'config', 'schedule', 'accounts']);
   useLiveVersion(load, ['weekly_plan', 'schedule', 'config', 'students', 'accounts']);
 

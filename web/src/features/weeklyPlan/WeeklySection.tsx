@@ -34,6 +34,8 @@ export const WeeklySection: React.FC = () => {
   return <Waiting plan={plan} body={state.body} message={data?.last_search?.message ?? null} />;
 };
 
+const errorText = (e: WeeklyPlanState['error']): string => (e ? `${e.text}${e.repeats ? ' The app tries again by itself.' : ''}` : '');
+
 /** Everything before there is a week to show. */
 const Waiting: React.FC<{ plan: WeeklyPlanState; body: PageState['body']; message: string | null }> = ({ plan, body, message }) => {
   const again = (label: string) => <Button variant="primary" onClick={plan.searchAgain}>{label}</Button>;
@@ -44,7 +46,7 @@ const Waiting: React.FC<{ plan: WeeklyPlanState; body: PageState['body']; messag
   if (body === 'error') {
     return (
       <Card>
-        <EmptyState title={plan.error?.forbidden ? 'Only Admins can see the Absolute Schedule' : 'The fixed week could not be loaded'} message={plan.error?.text}
+        <EmptyState title={plan.error?.forbidden ? 'Only Admins can see the Absolute Schedule' : 'The fixed week could not be loaded'} message={errorText(plan.error)}
           action={plan.error?.forbidden ? undefined : <Button onClick={() => void plan.reload()}>Try again</Button>} />
       </Card>
     );
@@ -60,7 +62,7 @@ const Waiting: React.FC<{ plan: WeeklyPlanState; body: PageState['body']; messag
   return (
     <Card>
       <EmptyState title={body === 'failed' ? 'The search did not finish' : 'No fixed week yet'}
-        message={<>{body === 'failed' ? `${failText(message)} Nothing was changed.` : 'The app searches one weekly time for each student: their own times, a free seat, a coach of their level.'}{plan.error && <span className="block mt-1 text-danger-700">{plan.error.text}</span>}</>}
+        message={<>{body === 'failed' ? `${failText(message)} Nothing was changed.` : 'The app searches one weekly time for each student: their own times, a free seat, a coach of their level.'}{plan.error && <span className="block mt-1 text-danger-700">{errorText(plan.error)}</span>}</>}
         action={again(body === 'failed' ? 'Search again' : 'Search now')} />
     </Card>
   );
@@ -79,7 +81,7 @@ const Notes: React.FC<{ plan: WeeklyPlanState; data: PlanAnswer }> = ({ plan, da
       {note === 'waking' && <Alert tone="warning">The scheduling engine is waking up. The search for a new proposal starts by itself.</Alert>}
       {note === 'old' && <Alert tone="warning" className={row}><span>Students, coaches or settings have changed since this proposal.</span>{again}</Alert>}
       {note === 'failed' && <Alert tone="warning" className={row}><span>{failText(data.last_search?.message)}{data.out_of_date ? '' : ' The week below still fits the data.'}</span>{again}</Alert>}
-      {plan.error && <Alert tone="danger" className={row}><span>{plan.error.text}</span><Button size="sm" onClick={() => void plan.reload()}>Try again</Button></Alert>}
+      {plan.error && <Alert tone="danger" className={row}><span>{errorText(plan.error)}</span><Button size="sm" onClick={() => void plan.reload()}>Try again</Button></Alert>}
     </div>
   );
 };

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  boxKey, countText, failText, heatStep, NEUTRAL, nextBox, nextStep, pageState, playersOf, reasonText, typeColours, usualQuota, weeklyLink,
+  boxKey, countText, failText, heatStep, NEUTRAL, nextBox, nextStep, pageState, playersOf, reasonText, repeatIn, searchNotAsked, typeColours, usualQuota, weeklyLink,
   type PlanAnswer, type PlanStudent,
 } from '../../src/features/weeklyPlan/logic';
 import type { StudentWeek, WeeklyClass } from '../../shared/weeklyPlan';
@@ -39,6 +39,24 @@ test('next step: one search by itself for changed data, never a circle', () => {
 test('next step: nobody to plan for = no search', () => {
   assert.equal(nextStep(answer({ out_of_date: true, students: [] }), false, null), 'rest');
   assert.equal(nextStep(answer({ out_of_date: true, students: [pupil('a', { on_break: true })] }), false, null), 'rest');
+});
+
+test('a request that failed is repeated, slower each time, and not for ever', () => {
+  const waits: number[] = [];
+  for (let n = 0; ; n++) {
+    const ms = repeatIn(n);
+    if (ms === null) break;
+    waits.push(ms);
+    assert.ok(waits.length < 20, 'it must end');
+  }
+  assert.ok(waits.length >= 3 && waits[0] <= 5_000, 'the first one soon');
+  assert.ok(waits.every((ms, i) => i === 0 || ms > waits[i - 1]), 'each wait longer than the one before');
+  assert.ok(waits.reduce((a, b) => a + b, 0) > 60_000, 'longer than the minute of "Too many requests"');
+});
+
+test('a search is repeated only when the question did not get through, never after an answer', () => {
+  assert.deepEqual([0, 429].map(searchNotAsked), [true, true]);
+  assert.deepEqual([400, 401, 403, 409, 423, 500, 502, 503, 504].filter(searchNotAsked), []);
 });
 
 test('what is shown before there is a week', () => {

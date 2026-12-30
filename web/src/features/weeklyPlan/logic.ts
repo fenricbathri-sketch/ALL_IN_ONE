@@ -36,6 +36,16 @@ export function nextStep(a: PlanAnswer, asked: boolean, busy: Busy): 'poll' | 's
   return 'rest';
 }
 
+/** How long to wait before a request that failed is repeated. */
+const REPEAT_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
+/**
+ * The change counters report a change only once, so a request that failed on the way must be repeated or the window stays old. `done`:
+ * repeats since the last success or the last change of the data. null: enough, now only a person or the next change asks again.
+ */
+export const repeatIn = (done: number): number | null => REPEAT_MS[done] ?? null;
+/** A search the app asked for by itself is repeated only when the question did not get through; an answer of the engine is an answer. */
+export const searchNotAsked = (status: number): boolean => status === 0 || status === 429;
+
 export interface PageState {
   body: 'loading' | 'error' | 'searching' | 'waking' | 'failed' | 'none' | 'empty' | 'plan';
   /** Above a proposal that is shown. */
