@@ -385,3 +385,23 @@ L4 starts with searching the code for every other way to change a class; a chang
 **Absence and compensation:** the Admin opens the vacant batches, chooses type and level, and puts the student into a free seat of an existing batch **with "Absolute schedule" OFF**: this is a compensation class, one date only. The week does not change. An Individual gets a free time of a coach.
 
 **The monthly scheduler stays** as it is, as a second way beside the week. Nothing of it is removed without a yes of its own.
+
+## 16. The maker (L3a, begun 2026-12-30; written, never run)
+
+`scheduler/app/engine_v2/weekly_maker.py`, `make_month(month, week, records, rules, config, today, frozen, choices, numbers)`. It only calculates: no clock, no database, nothing saved. The same data gives the same month, and the choices that come out give it again when they are put in.
+
+**It does not call `run_existing_schedule`, although the plan file (5.8, point 9) says so.** That function guesses the week from last month's dates, knows one time a weekday for each student, joins two classes of one coach at one time, and gives a student who is short classes on any day, also with `place_new=False` (`engine/scheduler.py`, the loop over `topups`). Answer 7 forbids that. To change it would be a change of the live Build. The aim, one rule book, is kept in another way: the maker asks the same small functions (`closures.py`, `student_status.py`, `PlacementState`, `NewPlacementCoachRules`, `join_compatibility`). Golden snapshot: not touched, no Build imports the file.
+
+**In:** rows like the tables of section 8 (`WeeklyClass` with `Term` and `Place`, `Choice`), the raw student records, and the classes that must stay (`frozen`). **Out:** the dated classes, the choices in force and the withdrawn ones, one line for each ticked date (`ticks`), problems, and for each student `given` of `of`.
+
+**The order**
+1. *What a time owes.* Normally its ticked dates. `replaced` in this month: what the old time still had to give; with another number of weeks, its own ticked dates since the start of the row. `added` in this month: its full number, also with a 5th date. `joined`, `returned`: only the ticked dates that are left.
+2. *The month's number* `of` = monthly number minus the ticked dates before somebody joined, in a break, or after they left. A holiday or a coach's leave does not make it smaller: 11 of 12.
+3. *Hard stop:* over the monthly number the last dates fall away.
+4. *A lost class* (holiday, coach on leave, a day without regular classes) goes as a whole to the 5th date: key `wk:<class>:<lost date>:r`, choice `other_date`. In use already, or the coach is not free: no.
+5. *One student* who could not come along or still misses a date: a date of the same weekly class without a tick, the 5th first; choice `student_date`. One class has one session on one date, so they join when it is there.
+6. What is left is a problem: `lost`, `missing`, `over`, `choice` (a person's choice no longer fits; the app then chooses nothing else).
+
+Choices that exist are tried before new ones, so nothing new takes their seat. A new date is always after today. A time whose successor starts in this month hands its lost dates over (`carried`). A coach's recorded break does not cancel their classes (they wait for the handover, as in a Build), but nothing new is put on such a day.
+
+**Left out on purpose:** the coach of a Sunday, too few players, a seat in another class (L3b); the four checks (L3c); one-time changes such as a substitute, for whom the class is not lost (L3d); a monthly number that changes inside a month (L4; `numbers` is its place).
