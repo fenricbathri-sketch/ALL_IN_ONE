@@ -26,12 +26,13 @@ The answer has only the engine's codes (student ID, coach key, batch type code),
 """
 import time
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.config import canonical_coach_name, level_id, level_number, may_start_class
 from app.engine.batch_builder import ClassMember, EngineClass
+from app.engine.coach_capacity import busy_of_class, clash
 from app.engine.coach_load import cover_limit
 from app.engine.dynamic_scheduler import PlacementState
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name
@@ -179,11 +180,21 @@ class Week:
         kind = EXACT
         for row in w.rows:
             fits, _ = row.join_compatibility(s.level, s.btype, self.config)
-            if fits is None or not self.state.seat_allowed(row):
+            if fits is None or not self._beside(row, s):
                 return None
             if fits == "adjacent":
                 kind = APART
         return kind
+
+    def _beside(self, row: EngineClass, s: Any) -> bool:
+        """A coach with several classes at once: may this class stand beside the others with the student in it? Not only the number of
+        students: a student one level apart would also bring a second level to that time ("only the same level at once")."""
+        if not self.state.parallel:
+            return True
+        grown = busy_of_class(row, self.state.duration)
+        grown = replace(grown, levels=tuple(sorted({*grown.levels, s.level})), students=grown.students + 1)
+        others = [busy_of_class(c, self.state.duration) for c in self.state.coach_day[(row.coach_key, row.date)] if c is not row]
+        return clash(row.coach_key, grown, others, self.config) is None
 
     def may_leave(self, w: Weekly) -> bool:
         """A type that starts no class under its smallest size keeps enough students, or the class goes completely."""
