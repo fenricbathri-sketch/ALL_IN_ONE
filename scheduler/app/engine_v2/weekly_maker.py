@@ -307,8 +307,8 @@ class _Maker:
         return d < self.today or (class_id, d) in self.frozen
 
     def _settle_held(self) -> None:
-        """For which ticked date of the student every held class counts: for one date only. Its own day is the normal case. Who came along
-        when the class was moved: the date it stands for. Who was given this day for a lost date of their own: that date."""
+        """For which ticked date of the student every held class counts: for one date only. Its own day is the normal case. Who was given this
+        day for a lost date of their own: that date. Who came along when the class was moved: the date it stands for."""
         chosen: Dict[Tuple[str, str, str], Optional[str]] = {}
         for c in (self.given[n] for n in self.in_order):
             if c.what == "student_date":
@@ -318,11 +318,11 @@ class _Maker:
                 key, stood = (class_id, d, sid), row.stands_for
                 ticks = {x for p in self.mine.get(sid, []) if p.cls.id == class_id for x in self._ticked(p) if p.first <= x <= p.last}
                 counts: Optional[str] = d
-                if stood is not None and stood in ticks and not self.away(sid, stood) and (class_id, stood, sid) not in self.own_date:
-                    counts = stood
-                elif key in chosen and (d not in ticks or stood or self.cannot_run(self.by_id[class_id], d)):
+                if key in chosen and (d not in ticks or stood or self.cannot_run(self.by_id[class_id], d)):
                     # (on a normal date of theirs, on which the class did run, they would have come anyway: the choice gave nothing)
                     counts = self.by_choice[key] = chosen[key]
+                elif stood is not None and stood in ticks and not self.away(sid, stood) and (class_id, stood, sid) not in self.own_date:
+                    counts = stood
                 if counts in ticks and (class_id, sid, counts) not in self.held_for:
                     self.held_for[(class_id, sid, counts)] = d
                 else:
@@ -828,13 +828,17 @@ class _Maker:
                 self.out.choices.append(c)
 
     def _sort_choices(self, blocked: Set[Tuple[str, Optional[str], Optional[str]]]) -> None:
-        """What becomes of the choices that were not used: a problem (a person's that does not fit any more), or withdrawn."""
+        """What becomes of the choices that were not used: a problem (a person's that does not fit any more), or withdrawn. A person's for one
+        student whose day was held stays, also when nothing is open for it any more: it is what happened."""
         for n, c in enumerate(self.given):
             if n in self.used_choices:
                 continue
             if c.made_by == "person" and (c.class_id, c.class_date, c.student) in blocked:
                 self.out.choices.append(c)
                 self.out.problems.append(Problem("choice", c.student, c.class_id, c.class_date or c.new_date, "no_longer_fits"))
+            elif c.made_by == "person" and c.what == "student_date" and (c.class_id, c.new_date) in self.frozen \
+                    and c.student in self.frozen[(c.class_id, c.new_date)].students:
+                self.out.choices.append(c)
             else:
                 self.out.withdrawn.append(c)
 
@@ -887,5 +891,5 @@ def make_month(month: str, week: Sequence[WeeklyClass], records: Dict[str, Dict[
         # Once more without them: a choice that is gone may leave no trace, or the month could not be made again from the ones that stay
         gone = {id(c) for c in out.withdrawn}
         withdrawn, in_force = withdrawn + out.withdrawn, [c for c in in_force if id(c) not in gone]
-    out.withdrawn = sorted(withdrawn, key=_choice_order)
+    out.withdrawn = sorted((c for c in withdrawn if c not in out.choices), key=_choice_order)      # (not what was found again)
     return out

@@ -238,7 +238,7 @@ def look(out, week, people, doc, today, frozen, given, number_of):
             missing = sum(p.count for p in out.problems if p.kind == "missing" and p.student == s)
             assert count.given + mine.count("lost") + missing >= number_of(s), ("a date fell away below the monthly number", s, count, mine)
     # No choice disappears without a word
-    assert sorted(map(repr, given)) == sorted(map(repr, [c for c in out.choices + out.withdrawn if c in given]))
+    assert sorted(repr(replace(c, nr=0)) for c in given) == sorted(repr(replace(c, nr=0)) for c in out.choices + out.withdrawn if c in given)
 
 
 def given_day(row, out):
@@ -799,6 +799,26 @@ def test_who_was_on_a_break_when_the_class_was_lost(plan):
     out = plan([weekly("s", SAT, place(ME), place(YOU))], people, [holiday(jan(9)), holiday(jan(16))])
     assert days(out, ME, "s") == days(out, YOU, "s") == [2, 23, 30] and (number(out), number(out, YOU)) == ("3 of 3", "3 of 4")
     assert out.choices == [moved("s", jan(9), jan(30)), alone("s", ME, jan(16), jan(30))] and problems(out) == [("lost", YOU, "s", 16, 1)]
+
+
+@pytest.mark.parametrize("weeks,closures,mine,count,trouble,own", [
+    (FIRST | SECOND, (2,), [9, 30], "2 of 4", [], alone("s", ME, None, jan(30))),
+    (SECOND | THIRD | FOURTH, (2, 16), [9, 23, 30], "3 of 4", [("lost", YOU, "s", 16, 1)], alone("s", ME, jan(16), jan(30)))])
+def test_a_date_of_ones_own_in_a_class_that_stands_for_another(plan, weeks, closures, mine, count, trouble, own):
+    """The class of the 2nd goes to the 30th. ME has other weeks from the 10th on and joins it for something else: a date that is missing, or the
+    16th. When the 30th is over it still counts for that, and the choice stays."""
+    week = [weekly("s", SAT, place(ME, last=jan(9), ended="weeks", name="s1"), place(ME, jan(10), weeks=weeks, how="replaced", after="s1"), place(YOU))]
+    out = plan(week, [person(1, 4), person(2, 4)], [holiday(jan(d)) for d in closures])
+    assert days(out, ME, "s") == mine and (number(out), problems(out)) == (count, trouble)
+    assert out.choices == [moved("s", jan(2), jan(30)), own]
+
+
+def test_a_persons_date_on_a_day_above_the_number(plan):
+    """3 a month, four Saturdays: the 23rd falls away. The 9th is lost and an Admin gives the 23rd for it. The choice stays when it is over."""
+    choice = alone("s", ME, jan(9), jan(23), made_by="person")
+    out = plan([weekly("s", SAT, place(ME))], [person(1, 3)], [holiday(jan(9))], choices=[choice])
+    assert days(out, ME, "s") == [2, 16, 23] and number(out) == "3 of 3" and out.choices == [choice]
+    assert problems(out) == [("over", ME, None, None, 1)]
 
 
 def test_a_choice_that_is_gone_leaves_no_trace(plan):
