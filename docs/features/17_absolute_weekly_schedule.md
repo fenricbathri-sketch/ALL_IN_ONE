@@ -254,6 +254,21 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - States: searching, no proposal yet, failed (message and "Search again"), out of date, no students, no rights.
 - 200 students: `GET` under 1 second on the test database, a filter under 100 ms.
 
+### The look (L2g part 1, 2026-12-30): `docs/absolute_schedule_sample.html`
+
+The page opens by double click and works without the app. Its top bar changes look, quota, tournament, class length, "the real week / a proposal, only to look at" and the state. **Part 2 builds the tab from "a proposal, only to look at".** Pictures before and after: `docs/samples/absolute_schedule/`. Its rules, all chosen by Claude, Bathri can correct them:
+
+1. **Colour of a box.** Exactly one type chosen: the whole box in this type's colour, darker = more. Otherwise always strips at the bottom, also with only one type in the box; the strips grow with the number of classes (16 to 26 px). Before, a box with 1 class was louder than a box with 5.
+2. **Letter tile** (I, S, G, C, own types): the same mark in filter, box, card and list. Colour = `--cm-chart-1` … in the order of the academy's types, mixed 25 to 60 % into the surface. The app had no colour for a batch type before. More than 8 types: the colour repeats nothing, the ninth and later are neutral.
+3. **Tournament:** neutral strip, letter T, one class for all types (section 11, point 6).
+4. **The roll call:** beside "47 / 50" one small square for each student in the type's colour, the missing ones at the end as red outlines. More than 120 students: smaller squares. For the eye only (`aria-hidden`), the number and the link "3 not covered" say the same.
+5. **"Monthly quota 8" and "Absolute schedule 2 days a week"** stand beside each other in the numbers at the top, and again with each chosen student (section 15).
+6. **Two views inside the one tab:** "Fixed week" and "Absolute vacant batches". No second tab in the Action Center, so everything can be finished in one place (section 14).
+7. **Vacant batches:** first batch type, then level; before that no heatmap. The colour is the coach's answer, never the batch type: green = free seat or preferred time, amber = ask the coach, no colour = new coach; always with word and symbol. The number = how many choices. A blue line = a day the student can come. After one time is chosen, the other times of that day are taken out.
+8. **Width:** the heatmap measures its own width (container query), because at 768 the menu of the app leaves it only 450 px. On a phone the whole week fits without moving it sideways: short day names, no column "Week", strips in two rows.
+9. Text contrast measured in all seven looks, both views: at least 5.1 : 1. After a change of the percentages in points 1, 2 or 7 measure again.
+10. Closed rows of the morning stay. "View → Hide empty rows" takes them away.
+
 ## 11. The rows of the heatmap, exactly
 
 1. Start times of every weekday in use = `opens + n × step` as long as a class of the academy's length still fits before `closes`; windows "only with permission" count as open; plus the tournament starts of Sunday. A Sunday without regular classes shows only its tournament rows. The rows are all of them together, sorted.
