@@ -1,7 +1,7 @@
 /**
  * The ONE refresh check of the whole app (the earlier scheduler's "ScheduleChanged" events, M0.10; optimisation pass 2026-11-22).
- * Netlify functions can't hold an event stream open, so the app asks for one row of change counters every 30 s while
- * the tab is visible and in use (less often when idle, H1b), on focus, and right after its own writes — straight from
+ * Netlify functions can't hold an event stream open, so the app asks for one row of change counters every 10 s while
+ * somebody works in the tab (less often when idle, H1b), on focus, and right after its own writes — straight from
  * Supabase (public.live_version(), active
  * accounts only), not through a web function. Each screen says which counters it follows and reloads only when one of
  * them moved. No screen runs a timer of its own any more.
@@ -20,7 +20,10 @@ import { duringRefresh } from './sharedCache';
 export type LiveKind = 'schedule' | 'config' | 'accounts' | 'attendance' | 'class_logs' | 'coach_attendance' | 'curriculum' | 'audit' | 'fees' | 'records' | 'students' | 'sessions' | 'weekly_plan';
 type Versions = Partial<Record<LiveKind, number | null>>;
 const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'class_logs', 'coach_attendance', 'curriculum', 'audit', 'fees', 'records', 'students', 'sessions', 'weekly_plan'];
-const POLL_MS = 30_000;
+/** While somebody is working in the tab. Through our own web function (an older database) it stays at IDLE_MS, to spare the server. */
+const POLL_MS = 10_000;
+/** A minute after the last click or key. */
+const IDLE_MS = 30_000;
 /** Focus and visibilitychange arrive together: one check covers both. */
 const MIN_GAP_MS = 4_000;
 
@@ -131,23 +134,28 @@ const onWake = () => void poll();
 const onOwnWrite = () => void poll(true);
 
 /**
- * Idle back-off (Group H, H1b): a tab nobody is using checks less often — every 30 s while someone is using it, every
- * 2 min after 5 idle minutes, every 5 min after 30 — and checks at once when they come back. Every check is a request
- * to Supabase (egress), and an open screen reloads its data after each change it sees.
+ * Idle back-off (Group H, H1b): a tab nobody is using checks less often — every 10 s while someone is using it (owner
+ * 2026-12-30: "like real time"; one small row from Supabase, neither the web server nor the engine is woken), every 30 s
+ * after one idle minute, every 2 min after 5, every 5 min after 30 — and checks at once when they come back. Every check
+ * is a request to Supabase (egress), and an open screen reloads its data after each change it sees.
  */
 const IDLE_STEPS: [idleMs: number, gapMs: number][] = [
   [30 * 60_000, 5 * 60_000],
   [5 * 60_000, 2 * 60_000],
+  [60_000, IDLE_MS],
 ];
 let lastActivity = Date.now();
-const gapNow = () => IDLE_STEPS.find(([idle]) => Date.now() - lastActivity >= idle)?.[1] ?? POLL_MS;
+/** Exported for its test. */
+export const checkGap = (idleMs: number, throughServer: boolean): number =>
+  Math.max(IDLE_STEPS.find(([idle]) => idleMs >= idle)?.[1] ?? POLL_MS, throughServer ? IDLE_MS : 0);
+const gapNow = () => checkGap(Date.now() - lastActivity, viaApi);
 const onTick = () => {
   if (Date.now() - lastPoll >= gapNow() - 1_000) void poll();
 };
 const onActivity = () => {
-  const wasIdle = Date.now() - lastActivity >= IDLE_STEPS[IDLE_STEPS.length - 1][0];
+  const wasIdle = Date.now() - lastActivity >= 60_000;
   lastActivity = Date.now();
-  if (wasIdle && Date.now() - lastPoll >= POLL_MS) void poll();
+  if (wasIdle && Date.now() - lastPoll >= gapNow()) void poll();
 };
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 
@@ -215,7 +223,7 @@ export function useChangedAt(load: () => unknown, kinds: LiveKind[] = ['schedule
   return at;
 }
 
-/** After an own write: check right away (others' screens pick it up within 30 s). */
+/** After an own write: check right away (others' screens pick it up within 10 s while they are used, 30 s after a quiet minute). */
 export const refreshLiveVersion = () => void poll(true);
 
 /**
