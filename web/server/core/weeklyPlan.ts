@@ -162,7 +162,7 @@ export async function settleSearch(read: PlanRead): Promise<boolean> {
   if (r.status >= 400 || !task) return old ? giveUp(TEXT.slow) : false;
   if (task.task_type !== 'weekly_plan_search') return giveUp(TEXT.restarted);
   if (task.status === 'failed') {
-    console.error('[weekly-plan] the search failed in the engine:', String(task.error || '').slice(0, 500));
+    console.error(`[weekly-plan] the search ${s.task_id} failed in the engine; its own log says why`);   // the error itself can name a student
     return giveUp(TEXT.failed);
   }
   if (task.status !== 'completed') return old ? giveUp(TEXT.slow) : false;                     // a finished answer counts however late it is fetched
