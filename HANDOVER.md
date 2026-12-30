@@ -3,11 +3,11 @@
 **Cycle 27 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule** with its heatmap, a tab of the Action Center page. **L2h is done, the release of L2 (the tab only to look at) is prepared to the last command (cycle 27); Bathri said yes on 2026-12-30 (both pushes, the two migrations, the setting of Individual). The release is running; which step is done: compare the two GitHub copies and `npm run db:migrate:dry`** (section 4, point 3). Nothing is pushed, nothing is live. No program is running.
+**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule**. **L2, the tab only to look at, is LIVE since 2026-12-30 (cycle 27) and looked at on the live site.** Next: **L3, the maker as a trial run** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). No program is running.
 
-**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`, do not switch to `main`; `main` has an older copy).
+**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there; `main` = what is live.
 
-**Warning:** a push of `main` or `npm run db:migrate` from this branch would release task L: neither without a new yes from Bathri.
+**Warning:** the next part of task L goes live only with a new yes from Bathri. A small fix of the live site is made on `main`, then merged into `absolute-week`.
 
 **Read only what the step needs (Bathri, 2026-12-30: the chat fills too fast).** At the start: this file and `ABSOLUTE_WEEKLY_SCHEDULE.md`, nothing else (CLAUDE.md is loaded by itself). Each open step there names its own files. Read a long file in parts: find the place with a search first, then read only those lines. Never open again what is described here. Do not print whole files or long test output into the chat.
 
@@ -18,13 +18,13 @@ Bathri is the owner of the academy and of this app; the words of the project are
 **It stays this short (Bathri, 2026-12-30: "why everytime this much of big prompt").** Only the model line, NEXT STEP, ALLOWED and ASK ME FIRST change. Rules go into section 2, decisions into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 2, finished work into section 3: never into the prompt.
 
 ```
-Model and effort I set: Opus 5.6, medium. If you are not running on it, tell me first.
+Model and effort I set: Opus 5.6, xhigh. If you are not running on it, tell me first.
 Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
 
-NEXT STEP: release L2, the tab only to look at (HANDOVER.md, section 4, point 3). Only this step, then stop.
+NEXT STEP: L3, the maker as a trial run, nothing saved (ABSOLUTE_WEEKLY_SCHEDULE.md, section 5). Cut it into parts first, then only the first part, then stop.
 ALLOWED: work on this computer, on this branch.
 ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
@@ -66,7 +66,7 @@ Then give me the next prompt in this same short form.
 - Never put real names, phones, family codes, keys or PINs in files, tests, commits or this file.
 - Never read `.env*`, `.ssh` or credentials. `gh` and `git remote` are blocked. Do not work around a refused command. "The automatic check" in this file is Claude Code's own check of each command.
 - A migration goes live only after a dry run; if it would change or remove existing rows in a way the task did not ask for, ask first.
-- Live migrations are never edited (all up to `20261231256000`). A fix is a new, later file.
+- Live migrations are never edited (all up to `20261231258000`). A fix is a new, later file.
 - Leave these untracked files alone, they are not Claude's: `.claude/`, `.vscode/`, `ACADEMY_TEST_PLAN.md`,
   `CLAUDE_CODE_FULL_PROJECT_FIX.md`, `CLAUDE_CODE_LOGICAL_FIXES.md`, `docs/qa/`, root `package-lock.json`. Stage files by name, never `git add -A`.
 
@@ -74,9 +74,9 @@ Then give me the next prompt in this same short form.
 
 ## 3. What is done
 
-Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last live code commit `19e82f1`; `main` on both GitHub copies `79f54c5`; live database: all migrations up to `20261231256000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
+Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last live code commit `3418bea`; `main` on both GitHub copies `acefc81`; live database: all migrations up to `20261231258000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
 
-**On the branch `absolute-week`, nothing pushed, nothing live:**
+**Task L, step L2: all of this is live since 2026-12-30 (`acefc81`):**
 
 | Part | Commit | State |
 |---|---|---|
@@ -88,6 +88,8 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | run once on the demo data, 2026-12-30 |
 | Eight small corrections on the page (cycle 26) | `3f87869`, `3418bea` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2h2.md`) |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
+
+**Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
 
 **Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together: passed on `b4a3b4e`** (Gemini, 2026-12-30: web 77 + 501 + 558, engine 1499 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 167).
 
@@ -102,11 +104,8 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
   1. **Done (cycle 26):** Gemini's report worked in, no failure (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7). Left over: its section 9 B, the real mouse. Not needed for the release; only when Bathri wants to do it or allows Claude to move the mouse. **New:** eight small corrections on the page (`3f87869`), so a short test for Gemini, `docs/GEMINI_TESTS_2026-12-30_L2h2.md` (10 minutes): passed completely on `e79083c` (`docs/fixes/GEMINI_REPORT_2026-12-30_L2h2.md`).
   2. **Done (Bathri: "yes you can"): 39 of 52 complete, 0 half times, 18 seconds; the 13 others have too few days** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7). The task was: the two numbers from the **demo data**: how many students get a complete fixed week, how many need a half time. One command, read-only (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, first finding). Look at the seconds too: while a search runs, other tasks in the engine's queue wait (one worker). If it is long, tell Bathri before the release.
   3. Done: ticked, numbers told, release asked at the end of cycle 26.
-- [ ] **3. Release L2 (the tab, only to look at).** Prepared completely in cycle 27; **waits only for Bathri's yes.** Do exactly the seven steps of `docs/DEPLOYMENT.md`, end of section 5, "Absolute Weekly Schedule" (picture: `docs/samples/absolute_schedule/release_order.svg`). No test again: no code changed since Gemini's last test (`e79083c`). Found in cycle 27:
-  - The first push is `2b15d11`, not the newest engine commit `d490832`: that one would bring the routes before their tables. Checked: engine equal to the tested one, no tab, only fast-forwards.
-  - **Forgotten until now, belongs to the release:** Individual at most 1 class a month with a second coach (Bathri, 2026-12-30). One field in Settings, step 7. For the week it changes no number of today: all 39 complete students have one coach, and a second one helps nobody.
-  - A helper (`egm:egm-implementation-readiness`) checked the steps against the code: no replaced function of the database lost anything; the first take-back text was unsafe, corrected and tried in a throw-away copy.
-  - After the live check: write the seconds of the first live search into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, tick L2, then stop. If it takes much longer than 18 seconds, tell Bathri before L3 (what can be done: section 7 there, "Small research").
+- [x] **3. Release L2.** Done 2026-12-30 (cycle 27), with Bathri's yes, in the right order: engine `2b15d11`, clean dry run, migrations 257000 and 258000, website `acefc81`, live check, Individual "Most classes from a second coach" = 1 (settings version 17). Steps and how to take it back: `docs/DEPLOYMENT.md`, end of section 5. Seconds of the search: `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7.
+- [ ] **4. L3, the maker as a trial run** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; it names what to read in the plan file: 5.3, 5.8). Big: ask the advisor, cut it into L3a, L3b … there first. Nothing is saved and nothing on the live site changes.
 
 **The prompt for Gemini stays short, because every rule is in the test file** (example, `docs/GEMINI_TESTS_2026-12-30_L2h2.md`, finished):
 
@@ -176,7 +175,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231259000` (`20261231257000_weekly_plan.sql` and `20261231258000_weekly_plan_routes.sql` are written on the branch `absolute-week` and not live). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231259000` (`20261231257000_weekly_plan.sql` and `20261231258000_weekly_plan_routes.sql` are live since 2026-12-30). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -219,18 +218,18 @@ Three checks fail there only because it has no file storage and no login blockin
 
 ## 6. Text for the Multi-Branch project
 
-Up to date on 2026-12-29.
+Up to date on 2026-12-30.
 
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
-Sync from Clevermate. Its last code commit is 19e82f1 (repository fenricbathri-sketch/ALL_IN_ONE).
+Sync from Clevermate. Its last code commit is 3418bea (repository fenricbathri-sketch/ALL_IN_ONE).
 Read docs/branch/README.md, "The family app", first. Keep this order:
 1. Sync normally up to 222bb12 (four older commits are still waiting) and run the tests.
 2. Run: git merge -s ours e2ceda6
    Use exactly e2ceda6, never main. This marks Clevermate's 6 family commits as already
    here, because this project has its own copy of the family app.
-3. Sync the rest as usual, up to 19e82f1: commits that change only documents, 1 sign-in fix (4422cc9),
+3. Sync the rest as usual, up to 3418bea: commits that change only documents, 1 sign-in fix (4422cc9),
    "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), three corrected
    texts (80bb939), the fix of Edit on a waiting class (c90869a, its test e205315), the workspace by
    account type (e062ddb), one shared full-colour layer behind every box (251c926, dd76f2d) and a text in Change role
@@ -239,6 +238,9 @@ Read docs/branch/README.md, "The family app", first. Keep this order:
    server/lib/overlays.test.ts names them. The migration 20261231255000 re-creates the whole function account_delete
    to change one message: if this project has its own version, keep it and change only the message. Keep this project's
    branch rules: a person sees only their own classes and students, in their own branches.
+   Then the tab "Absolute Schedule" (40f1732 to 3418bea, only to look at): engine first, then the migrations 20261231257000 and
+   20261231258000 (seven new tables, no row changed), then the website. Order: docs/DEPLOYMENT.md, end of section 5. If this project
+   has its own versions of the functions 257000 re-creates (live_version, Clear all, Force delete), keep them and add only the weekly lines.
 4. Keep this project's own FAMILY_TOKEN_PEPPER, and never allow CLEV as an academy code.
 Run all tests. Ask me before you change the live database or push to main.
 ```
@@ -278,4 +280,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 24 | 2026-12-30 | Started at section 4, point 1: Gemini's report about the tab (L2g part 2): everything passed. Done: its times written down; a mistake behind a remark found, tried and corrected (a window stayed old after one refused or lost request), with four smaller ones; a picture of the live update; a short test file for Gemini, whose report came in the same session without a failure: L2g ticked. The prompt of section 1 made short, its rules and decisions moved into the files. Nothing pushed, nothing live |
 | 25 | 2026-12-30 | Started at section 4, point 2: L2h. Done: program for the two numbers (tried on made-up data, waits for Bathri's yes), code review, docs, eight more changes tried in two windows, the test file for Gemini written and corrected. Waiting for Gemini and for the yes. Nothing pushed, nothing live |
 | 26 | 2026-12-30 | Started at section 4, point 2: Gemini's report about L2h. Done: no failure, its numbers compared with its logs; eight small corrections on the page after a helper's review, tried in the stand-in; a small research about long searches; a picture of the release order; a short test file for Gemini. It passed completely; the two numbers read with Bathri's yes; L2h ticked. Waiting for the yes to the release. Nothing pushed, nothing live |
-| 27 | 2026-12-30 | Started at section 4, point 3: the release of L2. Done: Gemini's short test confirmed, both GitHub copies unchanged, exact release and take-back steps written and checked by the advisor and a helper, one forgotten setting found. Waiting for the yes. Nothing pushed, nothing live |
+| 27 | 2026-12-30 | Started at section 4, point 3: the release of L2. Done: Gemini's short test confirmed, both GitHub copies unchanged, exact release and take-back steps written and checked by the advisor and a helper, one forgotten setting found. **Bathri said yes: L2 is live**, checked on the live site. Next: L3 |

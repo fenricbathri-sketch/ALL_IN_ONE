@@ -215,7 +215,7 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
   6. The mobile app must be built with `APP_API_SERVERS=CLEV=https://<site>`: an app built without it does not know this server.
   7. Super Admin: Records → Mobile app → App settings → "Families can sign in to the app". It is **off** until then.
   Undo: turn that switch off, or deploy the version before; the new tables can stay.
-- **Absolute Weekly Schedule, only to look at (L2; written 2026-12-30, NOT live yet).** `docs/features/17_absolute_weekly_schedule.md`. Migrations
+- **Absolute Weekly Schedule, only to look at (L2; LIVE since 2026-12-30, all seven steps done).** `docs/features/17_absolute_weekly_schedule.md`. Migrations
   `20261231257000_weekly_plan.sql` and `20261231258000_weekly_plan_routes.sql`: seven new tables, their functions, one new refresh counter;
   they replace `live_version`, the functions of Clear all and of the Force deletes (account, students), and two checks of the academy settings
   (start times may be up to 180 minutes apart, before 120). No new variable. The tab changes no class, no student and no month.
