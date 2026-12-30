@@ -118,7 +118,7 @@ test('200 students: the fingerprint takes under a second and still sees a change
     for (const [list, assist] of [[DEMO_COACHES, false], [DEMO_ASSIST_COACHES, true]] as const) {
       for (const c of list) coaches.push({ profile_id: await big.createAccount({ role: 'coach', username: c.username, fullName: c.name }), level: c.level, engine_key: c.name.toUpperCase(), ...hours, ...(assist ? { assist: true } : {}) });
     }
-    await big.service(`update public.profiles set is_demo = true where id = any ($1::uuid[])`, [coaches.map((c) => c.profile_id)]);
+    await big.db.query(`update public.profiles set is_demo = true where id in (${coaches.map((c) => `'${c.profile_id}'`).join(', ')})`);
     await big.service(`select public.demo_seed($1, $2::jsonb)`, [boss, JSON.stringify({ coaches, students, batches, morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] } })]);
     const count = (await big.service<{ n: number }>(`select count(*)::int as n from public.students where status = 'current' and student_code is not null`))[0].n;
     assert.ok(count >= 200, `the made-up academy has ${count} students`);
