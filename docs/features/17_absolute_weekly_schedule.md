@@ -402,7 +402,7 @@ L4 starts with searching the code for every other way to change a class; a chang
 5. *One student* who could not come along or still misses a date: a date of the same weekly class without a tick, the 5th first; choice `student_date`. One class has one session on one date, so they join when it is there.
 6. What is left is a problem: `lost`, `missing`, `over`, `choice` (a person's choice no longer fits; the app then chooses nothing else).
 
-Choices that exist are tried before new ones, so nothing new takes their seat. A **new** date is always after today; a date that was decided before also stays on its own day, before the class starts. A time whose successor starts in this month hands its lost dates over (`carried`). A coach's recorded break does not cancel their classes (they wait for the handover, as in a Build), but nothing new is put on such a day.
+Choices that exist are tried before new ones, so nothing new takes their seat: a person's first, then the app's in the order in which they were made (`Choice.nr`). A **new** date is always after today; a date that was decided before also stays on its own day, before the class starts. A time whose successor starts in this month hands its lost dates over (`carried`). A coach's recorded break does not cancel their classes (they wait for the handover, as in a Build), but nothing new is put on such a day.
 
 **Decided in cycle 29 (the advisor was asked; each has a test):**
 - *A person's date for one student wins over the move of the whole class.* Who has a `student_date` of their own is not taken along to the 5th date.
@@ -416,6 +416,14 @@ Choices that exist are tried before new ones, so nothing new takes their seat. A
 - *An additional date of a person* (`student_date` without a lost date) counts as long as the student is below their number for this month. Above it, it is a `choice` problem: that would be a compensation class.
 - *A person's date on another weekday without an hour of its own* takes the class's usual hour and coach. The coach's hours of that day are still checked; the student's are not, because a person decided it.
 - *Who has left gets no problem.* The line of the date still says what happened.
+
+**Decided in cycle 30** (after a helper traced every test by hand; each has a test):
+- *The order of the choices is data* (`nr`). Two choices can want the same student, seat or coach; without the order the next run gives another month, and an Admin's decision could fall out. A person's choice wins over the app's, also over an older one; the class the app moved then goes without this student. **The live table `weekly_choices` has no such column, and choices saved together have the same `created_at`: the migration that first saves choices (L4) must add `nr`.**
+- *A choice that no longer fits leaves no trace:* the month is made once more without it.
+- *One held class counts for one date of a student.* Its own day is the normal case. Who came along when a class was moved: the date it stands for. Who was given this day for a lost date of their own: that date. So a class of the 9th that is held on the 16th does not use up the 16th, when the 16th itself was lost.
+- *A break in the week and in the record is the same arithmetic,* also after a change in the same month: what comes back owes what was left, minus the dates in between (counted on the weekday before the break). Back on another weekday: 5 and 22 are "2 of 2".
+- *What was given goes on in full,* also when the next time owes less and is replaced once more.
+- *Known and accepted:* an Admin gives one student a day on which the class itself was lost because its coach was away, it is held, and later the leave is taken back. Then that day counts as the normal class of this day, and the choice is shown as "no longer fits".
 
 **Checked against others** (cycle 29, small research): the calendar standards also name a moved class by its **first** date (RFC 5545, 3.8.4.4, RECURRENCE-ID; RFC 8984, 4.3.5). They do not agree what happens to a moved date when the weekly time itself changes later; here such a choice is `withdrawn`, never lost without a word. The tests "cut at any day", "put the choices in again", "other order of the input" and "a checker of its own" come from the same research (Hughes, "How to Specify It!"; metamorphic testing).
 
