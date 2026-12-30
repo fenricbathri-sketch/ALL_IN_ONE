@@ -139,6 +139,21 @@ export function useWeeklyPlan(): WeeklyPlanState {
       asked.current = false;
     };
   }, [load]);
+  // The repeats have ended without an answer: somebody who comes back to the window, or a connection that is back, starts them again
+  useEffect(() => {
+    const back = () => {
+      if (repeatIn(repeats.current) !== null) return;
+      repeats.current = 0;
+      asked.current = false;
+      void load();
+    };
+    window.addEventListener('focus', back);
+    window.addEventListener('online', back);
+    return () => {
+      window.removeEventListener('focus', back);
+      window.removeEventListener('online', back);
+    };
+  }, [load]);
   // Registered before the listener that loads: the data has changed, so one more automatic search is allowed
   useLiveVersion(() => {
     asked.current = false;

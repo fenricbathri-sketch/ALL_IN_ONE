@@ -242,7 +242,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - **`GET /api/weekly-plan`** answers `out_of_date: true` also when there is no proposal yet.
 - **The page** sends `POST { auto: true }` when `out_of_date` is true and `last_search.state` is not `running`. It counts `{ started: false, reason }` (`already_searched`, `search_running`) as normal, never as an error. Since cycle 22 `already_searched` means: the newest search or the newest proposal has this data. An older one does not count, so a change that is taken back is searched again by itself. After `already_searched` it does not ask again until the data changes.
 - **503 `scheduler_waking`** = the engine sleeps. Nothing was saved; the page says so and tries again after some seconds. 502 = the engine refused; `last_search.message` says it, and only a person searches again. 409 `search_running` comes only for the button.
-- While `last_search.state` is `running`: ask again every 3 seconds, never before the last answer is there. In every other state no timer of its own, only the counters.
+- While `last_search.state` is `running`: ask again every 3 seconds, never before the last answer is there. In every other state no timer of its own, only the counters (since cycle 24 also a few repeats after a request that failed).
 - `coaches` has everybody with coach hours, also stopped ones (`active: false`), so an older proposal keeps its names. The filter offers only active ones.
 
 ### The tab in L2 (only to look at)
@@ -254,12 +254,12 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - States: searching, no proposal yet, failed (message and "Search again"), out of date, no students, no rights.
 - 200 students: `GET` under 1 second on the test database, a filter under 100 ms.
 
-### Built in L2g part 2 (2026-12-30, cycles 21 to 23; looked at in the app, tests written, not run)
+### Built in L2g part 2 (2026-12-30, cycles 21 to 24; looked at in the app; tested by Gemini, only the repeats of cycle 24 not yet)
 
 | File | What |
 |---|---|
 | `web/src/features/weeklyPlan/logic.ts` | every decision without React: `nextStep` (poll, search, rest), `pageState` (what is shown), colour steps, colours of the types, words, arrow keys, `weeklyLink()` |
-| `…/useWeeklyPlan.ts` | loading, the automatic search once for the same data, every 3 seconds only while a search runs, waiting for a sleeping engine (12 tries of 5 seconds) |
+| `…/useWeeklyPlan.ts` | loading, the automatic search once for the same data, every 3 seconds only while a search runs, waiting for a sleeping engine (12 tries of 5 seconds), repeats after a request that failed |
 | `…/WeeklySection.tsx` | the tab: states, numbers, filters, View menu |
 | `…/WeekHeat.tsx`, `…/WeekDetails.tsx`, `…/parts.tsx`, `…/weeklyPlan.css` | heatmap and legend; class cards and "not covered"; small marks; styles, every class begins with `wk-` |
 
@@ -268,6 +268,8 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - **Connected in:** `ActionCenter.tsx` (section, loaded only when opened, no number), `SchedulePage.tsx` (no month bar there), links in `StudentProfilePage.tsx` (tab Schedule), `PersonSchedule.tsx`, `today/ScheduleCard.tsx`; counter `weekly_plan` in `useLiveVersion.ts`.
 - **Different from the sample, on purpose:** the monthly quota shown is the one most students have, "n have another"; no "can come Mon, Tue" and no "best free time" (the route does not send them; L4v); why a student is not covered, and the possible second coach; "Search again" also in the View menu, because a newly published month alone does not make a proposal out of date.
 - **A search is followed to its end (cycle 23):** only a `GET` saves the engine's answer, so the page goes on asking also when the load right after its question fails. When another window's search was running (`search_running`), one more automatic search is allowed after it, because that search may have older data.
+- **A request that failed is repeated (cycle 24):** a change counter reports a change only once, so a load or an automatic search that got "too many requests" or no answer left the window old until a click. Now it is repeated after 5, 10, 20, 40 and 60 seconds (`repeatIn`), then only the next change, a click, a connection that is back, or somebody who comes back to the window asks again. Not built, not needed for a few windows: the server's own waiting time (`Retry-After`) and random delays; all waits together are longer than the minute of the limit. A real refusal (403) and an answer of the engine are never repeated. The red line says "The app tries again by itself."
+- **All of it in one picture:** `docs/samples/absolute_schedule/live_update.svg` (a change in window A, how window B follows, a lost request, a failed search).
 - **Real time, advisor 2026-12-30:** the shared check asks every 10 seconds while a window is used (counted from the last check, also from one on focus or after an own save). It reads one small row directly from Supabase and wakes neither the web server nor the engine. No Supabase Realtime: that would be a second system.
 
 ### The look (L2g part 1, 2026-12-30): `docs/absolute_schedule_sample.html`
