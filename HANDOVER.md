@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 14 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 15 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** Task J is released and tested on the live site (2026-12-29, cycle 13). One task is open:
@@ -63,9 +63,10 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 
 6. LIMITS. Do not start a task marked ON HOLD. For a task marked THINKING ONLY build nothing.
 
-7. TEST everything yourself, also in a real browser through the Playwright MCP, with made-up data first.
-   I do the reminders that only I can do later: do not repeat them each time.
-   Do not give me test steps. Ask me only for things that only I can do or decide.
+7. TESTS go to Gemini. Do not run tests yourself, only syntax checks. Write the tests and a complete,
+   detailed test file (docs/GEMINI_TESTS_<date>.md) and give me one prompt for Gemini that points to it.
+   When a report of Gemini is there, read it first, check each finding in the code, then correct.
+   Ask me only for things that only I can do or decide.
 
 8. SAVE AFTER EVERY STEP. Write what you did and found into the file the task names, tick the step in
    HANDOVER.md, and commit. Never keep a finding only in the chat.
@@ -87,7 +88,7 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
 **From Bathri (2026-12-28)**
 - The current live data is **demo data for testing**. Claude may add, change and remove records on the live site to test, without asking
   each time. What counts is that everything works properly.
-- Claude tests by itself and does not hand test steps back.
+- **Tests go to Gemini (Bathri, 2026-12-30, replaces "Claude tests by itself"):** "if you are going to do a test, just write in any file and give it to me a prompt and i will give it to gemini […] make sure the prompt is detailed." Claude writes the tests and a complete test file (`docs/GEMINI_TESTS_<date>.md`), does syntax checks only, and works in the report Gemini writes. A step is ticked as done only after that report.
 - Simple words in every answer.
 - Claude may push to both GitHub copies (allowed 2026-12-18) when Bathri asks, or when a task in section 4 says to release.
 - One academy only. Multi-Branch is a different project: never edit it, its database or its Railway project from here.
@@ -471,3 +472,4 @@ The app has no button that removes one draft month; it is only a draft and may b
 | 12 | 2026-12-29 | Task K finished: last scope review, Bathri accepted the 18 defaults and said yes to building. Task J tested to the end (J5, J6): five outdated tests and one text corrected. Yes to its release given, **not released** because the chat was cleared. Heatmap drawer asked for and designed (`docs/features/17_absolute_weekly_schedule.md`), task L written into its own file `ABSOLUTE_WEEKLY_SCHEDULE.md` (Action Center, the month as the check, everything updates everywhere), new prompt in section 1. Nothing pushed |
 | 13 | 2026-12-29 | Task J released and tested on the live site (J7 to J9). Task L: branch `absolute-week` made (L0), tables, keys, routes and row rules designed (L1 a), sample page written but not looked at (L1 b). Stopped by Bathri there |
 | 14 | 2026-12-29/30 | Started at L1 (b), point 1. Done: L1 (b) (sample page tried and completed), L2a (design checked by the advisor and three reviewers), L2b (tables and search functions, in memory only), L2c (class length instead of 60 minutes in the engine). Found: a class length of its own for each batch type cannot be planned today; the calendar file gives classes of no length. Bathri's answers written down (place: tab of the Action Center). Next: L2c2, then L2d. Nothing pushed |
+| 15 | 2026-12-30 | Started at L2c2 (calendar file), then L2d. New rule: tests are written down and go to Gemini |
