@@ -218,7 +218,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - One JSON value, not rows: nobody changes a part of it. L6 turns the accepted one into rows. Kept: the newest ten, and the accepted one always. `kept` and `questions` are empty in L2; they are for the first real week (plan 7.3, question 7).
 - **Life of a search:** `POST` saves a row `running` (a unique index allows one), starts the task in the engine's queue (the way of `web/server/routes/planning.ts`, task type `weekly_plan_search`, `emits_change=False`) and answers at once. `GET` looks a running task up and saves its answer. Not known any more (the engine was restarted) or older than 10 minutes = `failed`, with a message.
 - While a search runs, the drawer asks again every 3 seconds. This is the only exception to "no own timer", as for a Build.
-- **By itself:** the drawer sends `POST { auto: true }` when the newest good proposal does not fit today's `input_hash`; never as a side effect of `GET`. The server refuses it when a row with this hash is there, in whatever state, so it can never go round in a circle. The button "Search again" sends `auto: false`.
+- **By itself:** the drawer sends `POST { auto: true }` when the newest good proposal does not fit today's `input_hash`; never as a side effect of `GET`. The server refuses it when the newest search or the newest good proposal has this hash, in whatever state it ended, so it can never go round in a circle (since cycle 22; an older row does not count, so a change that is taken back is searched again). The button "Search again" sends `auto: false`.
 - **`input_hash`** (SHA-256, made in the database since L2f) holds what the search reads: students (code, type, level, monthly number, usual and preferred times and how strict, preferred coach, state, break, start date only as "in / not in"), coaches (state, hours, levels, priority, limits), batches, the settings and engine rules, the number of the search program. Never a version counter, never today's date.
 
 | Database function (server's key only) | What |
@@ -254,7 +254,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - States: searching, no proposal yet, failed (message and "Search again"), out of date, no students, no rights.
 - 200 students: `GET` under 1 second on the test database, a filter under 100 ms.
 
-### Built in L2g part 2 (2026-12-30, cycles 21 and 22; looked at in the app, not tested)
+### Built in L2g part 2 (2026-12-30, cycles 21 to 23; looked at in the app, tests written, not run)
 
 | File | What |
 |---|---|
@@ -267,7 +267,8 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - **Address:** `section=weekly`, `student`, and the filters `w_types`, `w_coach`, `w_level`, `w_show` (own names, because the Action Center uses `type`, `coach`, `level`, `view` for other things). Changing the section takes them out of the address, all in one step.
 - **Connected in:** `ActionCenter.tsx` (section, loaded only when opened, no number), `SchedulePage.tsx` (no month bar there), links in `StudentProfilePage.tsx` (tab Schedule), `PersonSchedule.tsx`, `today/ScheduleCard.tsx`; counter `weekly_plan` in `useLiveVersion.ts`.
 - **Different from the sample, on purpose:** the monthly quota shown is the one most students have, "n have another"; no "can come Mon, Tue" and no "best free time" (the route does not send them; L4v); why a student is not covered, and the possible second coach; "Search again" also in the View menu, because a newly published month alone does not make a proposal out of date.
-- **Real time, advisor 2026-12-30:** the shared check asks every 10 seconds while a window is used. It reads one small row directly from Supabase and wakes neither the web server nor the engine. No Supabase Realtime: that would be a second system.
+- **A search is followed to its end (cycle 23):** only a `GET` saves the engine's answer, so the page goes on asking also when the load right after its question fails. When another window's search was running (`search_running`), one more automatic search is allowed after it, because that search may have older data.
+- **Real time, advisor 2026-12-30:** the shared check asks every 10 seconds while a window is used (counted from the last check, also from one on focus or after an own save). It reads one small row directly from Supabase and wakes neither the web server nor the engine. No Supabase Realtime: that would be a second system.
 
 ### The look (L2g part 1, 2026-12-30): `docs/absolute_schedule_sample.html`
 
