@@ -16,20 +16,23 @@ returns text language sql stable security definer set search_path = '' as $$
     select t.today, (date_trunc('month', t.today::timestamp) + interval '2 months' - interval '1 day')::date as last_day,
            to_char(date_trunc('month', t.today::timestamp) + interval '1 month', 'YYYY-MM') as next_month
     from (select public.ist_today() as today) t
+  ),
+  -- Each view is read once. Joined directly, the planner worked the rows of all students out again for every student: 4 seconds for 200
+  engine_rows as materialized (select v.student_id, v.data_json::jsonb as data from scheduler.students v),
+  counted as materialized (
+    select s.student_code from public.students s cross join d
+    where s.status = 'current' and not public.student_on_break(s.id, d.today) and (s.start_date is null or s.start_date <= d.last_day)
   ), pupils as (
     select v.student_id as code, (
         select jsonb_object_agg(f.key, case when f.key = 'schedule_prefs' and jsonb_typeof(f.value) = 'object'
                                             then f.value - array['temporary_overrides', 'source', 'source_note'] else f.value end)
-        from jsonb_each(v.data_json::jsonb) f
+        from jsonb_each(v.data) f
         where f.key = any (array['student_id', 'student_level', 'batch_type', 'batch', 'rating', 'assigned_batch_id', 'region_timezone',
           'schedule_prefs', 'required_classes', 'own_monthly_classes', 'mon_pref', 'tue_pref', 'wed_pref', 'thu_pref', 'fri_pref', 'sat_pref',
           'sun_pref', 'tournament_pref', 'preferred_days', 'preferred_time', 'requirement_mode', 'requirement_exception', 'availability',
           'is_morning_available', 'preferred_times', 'preferred_coach', 'standing_exceptions', 'linked_student_id', 'is_active',
           'level_unresolved', 'batch_type_unresolved', 'status'])) as fields
-    from scheduler.students v
-    join public.students s on s.student_code = v.student_id
-    cross join d
-    where s.status = 'current' and not public.student_on_break(s.id, d.today) and (s.start_date is null or s.start_date <= d.last_day)
+    from engine_rows v join counted c on c.student_code = v.student_id
   )
   select encode(sha256(convert_to(jsonb_build_object(
       'program', p_program,

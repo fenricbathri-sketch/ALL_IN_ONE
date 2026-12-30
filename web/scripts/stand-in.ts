@@ -354,7 +354,7 @@ async function control(route: string, params: [string, string][]): Promise<Reply
     const set = Object.entries(p).flatMap(([k, v]) => (NUMBERS.includes(k) && /^\d+$/.test(v) ? [`${k} = ${v}`] : k === 'tournaments' ? [`tournaments_enabled = ${v === 'on'}`, `sunday_tournaments_enabled = ${v === 'on'}`] : []));
     if (set.length) await query({ kind: 'service' }, `update public.academy_settings set ${set.join(', ')}, version = version + 1 where id = 1`);
   } else if (route === '/__types') {
-    for (let i = 1; i <= Number(p.add || 0); i++) await query({ kind: 'service' }, `insert into public.academy_batch_types (code, name, engine_code, min_size, max_size, one_on_one, sort_order, under_size_policy) values ('X${i}', 'Extra ${i}', 'X${i}', 1, 4, false, ${100 + i}, 'warn')`);
+    for (const [i, code] of [...'BCDEFHJKLMNOPQ'].slice(0, Number(p.add || 0)).entries()) await query({ kind: 'service' }, `insert into public.academy_batch_types (code, name, engine_code, min_size, max_size, one_on_one, sort_order) values ('${code}', 'Extra ${code}', '${code}', 1, 4, false, ${100 + i}) on conflict do nothing`);
     await query({ kind: 'service' }, 'update public.academy_settings set version = version + 1 where id = 1');
   } else if (route === '/__stop') setTimeout(stop, 200);
   else return { status: 404 };

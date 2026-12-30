@@ -16,7 +16,7 @@ import {
   cellsOf, COACH_NEEDED, coachNeeded, coverageOf, freeSeats, monthOf, ROW_SIZES, rowsOf, shownClasses, summaryOf, totalsOf, weekdaysInOrder, weekNeed, weekNeedText,
   type PlanUnit, type WeeklyClass, type WeeklyPlan,
 } from '../../../shared/weeklyPlan';
-import { boxKey, playersOf, typeColours, usualQuota, type PageState, type PlanAnswer } from './logic';
+import { boxKey, failText, playersOf, typeColours, usualQuota, type PageState, type PlanAnswer } from './logic';
 import { useWeeklyPlan, type WeeklyPlanState } from './useWeeklyPlan';
 import { HeatWaiting, Legend, WeekHeat, type Choice } from './WeekHeat';
 import { ClassList, MissingList, studentMeta, type Lookup } from './WeekDetails';
@@ -60,7 +60,7 @@ const Waiting: React.FC<{ plan: WeeklyPlanState; body: PageState['body']; messag
   return (
     <Card>
       <EmptyState title={body === 'failed' ? 'The search did not finish' : 'No fixed week yet'}
-        message={<>{body === 'failed' ? `${message ?? ''} Nothing was changed.`.trim() : 'The app searches one weekly time for each student: their own times, a free seat, a coach of their level.'}{plan.error && <span className="block mt-1 text-danger-700">{plan.error.text}</span>}</>}
+        message={<>{body === 'failed' ? `${failText(message)} Nothing was changed.` : 'The app searches one weekly time for each student: their own times, a free seat, a coach of their level.'}{plan.error && <span className="block mt-1 text-danger-700">{plan.error.text}</span>}</>}
         action={again(body === 'failed' ? 'Search again' : 'Search now')} />
     </Card>
   );
@@ -78,7 +78,7 @@ const Notes: React.FC<{ plan: WeeklyPlanState; data: PlanAnswer }> = ({ plan, da
       {note === 'searching' && <Alert tone="warning">Something has changed since this proposal. A new one is being searched, this one stays until then.</Alert>}
       {note === 'waking' && <Alert tone="warning">The scheduling engine is waking up. The search for a new proposal starts by itself.</Alert>}
       {note === 'old' && <Alert tone="warning" className={row}><span>Students, coaches or settings have changed since this proposal.</span>{again}</Alert>}
-      {note === 'failed' && <Alert tone="warning" className={row}><span>The last search did not finish. {data.last_search?.message}{data.out_of_date ? '' : ' The week below still fits the data.'}</span>{again}</Alert>}
+      {note === 'failed' && <Alert tone="warning" className={row}><span>{failText(data.last_search?.message)}{data.out_of_date ? '' : ' The week below still fits the data.'}</span>{again}</Alert>}
       {plan.error && <Alert tone="danger" className={row}><span>{plan.error.text}</span><Button size="sm" onClick={() => void plan.reload()}>Try again</Button></Alert>}
     </div>
   );
@@ -215,7 +215,7 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
           <Chip on={!chosen.length} onClick={() => change({ w_types: '' })}>All</Chip>
           {types.map((t) => <Chip key={t.code} on={chosen.includes(t.code)} onClick={() => toggle(t.code)}><Tile code={t.code} colour={colours.get(t.code)} />{t.name}</Chip>)}
         </div>
-        <Select aria-label="Coach" className="w-40 max-md:w-[calc(50%-4px)]" value={coach} onChange={(e) => change({ w_coach: e.target.value })}>
+        <Select aria-label="Coach" className="w-36 max-md:w-[calc(50%-4px)]" value={coach} onChange={(e) => change({ w_coach: e.target.value })}>
           <option value="">All coaches</option>
           {data.coaches.filter((c) => c.active || c.id === coach).map((c) => <option key={c.id} value={c.id}>{displayCoachName(c.name)}</option>)}
           {week.classes.some(coachNeeded) && <option value={COACH_NEEDED}>Coach needed</option>}
@@ -224,13 +224,13 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
           <option value="">All levels</option>
           {[...config.levels].filter((l) => l.active || String(l.number) === level).sort((a, b) => a.sort_order - b.sort_order).map((l) => <option key={l.number} value={l.number}>{levelLabel(l.number)}</option>)}
         </Select>
-        <Select aria-label="The numbers show" className="w-36 max-md:w-auto max-md:flex-1" value={unit} onChange={(e) => change({ w_show: e.target.value === 'classes' ? '' : e.target.value })}>
+        <Select aria-label="The numbers show" className="w-42 max-md:w-auto max-md:flex-1" value={unit} onChange={(e) => change({ w_show: e.target.value === 'classes' ? '' : e.target.value })}>
           <option value="classes">Show classes</option>
           <option value="students">Show students</option>
           <option value="seats">Show free seats</option>
         </Select>
         <div className="contents md:flex md:items-start md:gap-2 md:ml-auto">
-          <div className="md:w-48 max-md:order-last max-md:w-full">
+          <div className="md:w-40 max-md:order-last max-md:w-full">
             <PersonPicker kind="student" value={student} placeholder="Find a student" aria-label="Find a student" onChange={(id) => (id ? choose({ kind: 'student', id }) : change({ student: '' }))} />
           </div>
           <ViewMenu size={size} onSize={(s) => { setSize(s); if (choice?.kind === 'cell' || choice?.kind === 'row') setChoice(null); }} view={view} onView={setView} onSearch={plan.state.note === 'searching' || plan.state.note === 'waking' ? null : plan.searchAgain} />
@@ -300,8 +300,8 @@ const ViewMenu: React.FC<{ size: number | null; onSize: (s: number | null) => vo
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [open]);
-  const tick = (key: keyof View, label: string) => (
-    <label className="flex items-center gap-2 min-h-7 cursor-pointer"><input type="checkbox" className="w-4 h-4 accent-primary" checked={view[key]} onChange={(e) => onView({ ...view, [key]: e.target.checked })} />{label}</label>
+  const tick = (key: keyof View, label: string, where = '') => (
+    <label className={cx('flex items-center gap-2 min-h-7 cursor-pointer', where)}><input type="checkbox" className="w-4 h-4 accent-primary" checked={view[key]} onChange={(e) => onView({ ...view, [key]: e.target.checked })} />{label}</label>
   );
   return (
     <div ref={box} className="relative" onKeyDown={(e) => { if (e.key === 'Escape' && open) { setOpen(false); button.current?.focus(); } }}>
@@ -316,7 +316,7 @@ const ViewMenu: React.FC<{ size: number | null; onSize: (s: number | null) => vo
           </label>
           {tick('hideEmpty', 'Hide empty rows')}
           {tick('h24', '24 hours')}
-          {tick('side', 'Week numbers at the side')}
+          {tick('side', 'Week numbers at the side', 'max-md:hidden')}
           {tick('months', 'Month numbers below')}
           {onSearch && <Button size="sm" variant="ghost" className="justify-self-start -ml-3" icon={<RotateCw className="w-4 h-4" aria-hidden />} onClick={() => { setOpen(false); onSearch(); }}>Search again</Button>}
         </div>

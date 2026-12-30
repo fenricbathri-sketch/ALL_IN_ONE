@@ -67,6 +67,9 @@ export const NEUTRAL = 'var(--cm-heat-none)';
 
 // ── Words ────────────────────────────────────────────────────────────────────
 
+/** Why a search failed. The server's sentence can end with "Search again.": the page has a button for that. */
+export const failText = (message: string | null | undefined): string => message?.replace(/\s*Search again\.$/, '') || 'The last search did not finish.';
+
 /** Why a student is not covered. undefined: the proposal does not know them, they came later. */
 export function reasonText(reason: ShortReason | undefined, state: StudentWeek['state']): string {
   if (state === 'over') return 'The fixed week gives more classes than the monthly quota.';
