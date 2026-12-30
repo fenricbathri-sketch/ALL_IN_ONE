@@ -30,7 +30,8 @@ export const weeklyPlanRoutes: RouteDef[] = [
         students: weekStudents(read.students, deps.today()).map((s) => ({
           id: s.id, code: s.code, name: s.name, batch_type: s.batch_type, level: s.level, monthly: s.monthly, on_break: s.on_break,
         })),
-        coaches: names.coaches, batches: names.batches, config,
+        coaches: names.coaches.map((c) => ({ id: c.id, name: c.name, active: c.active })),
+        batches: names.batches.map((b) => ({ id: b.id, name: b.name })), config,
       });
     },
   },

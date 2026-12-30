@@ -343,3 +343,5 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/waiting-lists/prepare` | — | — | ✓ | ✓ | Send an offer / prepare a swap: the engine checks every change (a change set preview); the entry becomes "offered" (audited) |
 | `GET` | `/api/waiting-lists/reoptimise` | — | — | ✓ | ✓ | Better places for students already placed (merge a one-student class, the 1st-choice time), within the churn budget (read-only) |
 | `POST` | `/api/waiting-lists/reoptimise/prepare` | — | — | ✓ | ✓ | Prepare a better place: the engine checks every change (a change set preview of kind reoptimise; apply / undo through the change-set routes) |
+| `GET` | `/api/weekly-plan` | — | — | ✓ | ✓ | Absolute Schedule: the newest proposal for the fixed week, the last search, names for the page (no contact data) |
+| `POST` | `/api/weekly-plan/search` | — | — | ✓ | ✓ | Absolute Schedule: search one fixed week for the whole academy (a queued engine task; changes no class) |
