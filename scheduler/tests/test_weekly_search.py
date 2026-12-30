@@ -24,6 +24,8 @@ from bench.bench_v1 import synthetic_academy
 from tests import made_up_academy as academy
 from tests.test_absolute_v3_rules import fresh_db  # noqa: F401
 from tests.test_clevermate_profile import coach
+from tests.test_parallel_classes import document as several_at_once
+from tests.test_parallel_classes import staff as trainers
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 CAPS = ["mon_max", "tue_max", "wed_max", "thu_max", "fri_max", "sat_max", "sun_max"]
@@ -122,8 +124,29 @@ def with_proposals(plan):
     return plan
 
 
+def one_at_a_time(doc):
+    return (doc.get("coach_rules") or {}).get("one_class_at_a_time", True)
+
+
+def _together(classes, minutes, doc, where):
+    """A coach's classes of one weekday, [(start, type, levels, students)], when several at once are allowed: every minute on its own.
+    Every coach follows the academy's rules here (no coach in these tests has own ones)."""
+    rules = doc["coach_rules"]
+    for minute in {start for start, *_ in classes}:                 # the number of classes can only grow where one starts
+        now = [c for c in classes if c[0] <= minute < c[0] + minutes]
+        if len(now) < 2:
+            continue
+        assert len(now) <= rules["max_parallel_classes"], ("too many classes at once", where, minute)
+        assert all(kind["can_run_parallel"] and not kind["one_on_one"] for _, kind, _, _ in now), ("a class that needs the coach alone", where, minute)
+        if rules["parallel_same_level_only"]:
+            assert len(set().union(*(levels for _, _, levels, _ in now))) == 1, ("two levels at once", where, minute)
+        if rules["max_students_at_once"]:
+            assert sum(n for *_, n in now) <= rules["max_students_at_once"], ("too many students at once", where, minute)
+
+
 def check(plan, records, coaches, cfg, doc, proposals=False):
-    """Every hard rule, from the answer and the raw records only. proposals: the plan already holds the accepted ones."""
+    """Every hard rule, from the answer and the raw records only. proposals: the plan already holds the accepted ones. When the academy
+    lets a coach have several classes at once, the proposals are not put together: two new classes at one time could be one or two."""
     minutes, mixed = doc["class_minutes"], doc["scheduling"]["level_mixing"] != "straight"
     people, staff = {r["student_id"]: r for r in records}, {c["coach_name"].upper(): c for c in coaches}
     types = {b["engine_code"]: b for b in doc["batch_types"]}
@@ -163,12 +186,15 @@ def check(plan, records, coaches, cfg, doc, proposals=False):
             assert s["student_level"] in who["qualified_levels_priority"], ("the coach does not teach the level", c)
             assert _inside(s["availability"].get(day), start, minutes), ("outside the student's times", c)
             second[p["student"]][c["coach"]] += len(_weeks(p["weeks"]))
-        coach_day[(c["coach"], c["weekday"])].append(start)
+        coach_day[(c["coach"], c["weekday"])].append((start, kind, set(levels), len(places)))
         coach_week[c["coach"]] += 1
     assert max(student_day.values(), default=0) <= 1, "two classes on one day"
-    for (name, day), at in coach_day.items():
-        at.sort()
-        assert all(b - a >= minutes for a, b in zip(at, at[1:])), ("a coach in two classes", name, day)
+    for (name, day), classes in coach_day.items():
+        at = sorted(start for start, *_ in classes)
+        if one_at_a_time(doc):
+            assert all(b - a >= minutes for a, b in zip(at, at[1:])), ("a coach in two classes", name, day)
+        else:
+            _together(classes, minutes, doc, (name, day))
         assert len(at) <= staff[name.upper()][CAPS[day]], ("above the coach's day", name, day)
     for name, n in coach_week.items():
         assert n <= (staff[name.upper()].get("max_per_week") or 99)
@@ -190,7 +216,8 @@ def check(plan, records, coaches, cfg, doc, proposals=False):
                 extra = sum(len(_weeks(p["weeks"])) for p in s["second_coach"])
                 assert given[s["student"]] + extra == people[s["student"]]["required_classes"], "a proposal makes the week complete"
                 assert len({p["coach"] for p in s["second_coach"]}) == 1
-        check(with_proposals(plan), records, coaches, cfg, doc, proposals=True)          # all proposals fit together
+        if one_at_a_time(doc):
+            check(with_proposals(plan), records, coaches, cfg, doc, proposals=True)      # all proposals fit together
 
 
 def busy(use, n=40, coaches=6, seed=1, **settings):
@@ -454,6 +481,59 @@ def test_only_the_students_own_times(use):
     assert find(records, staff, use(document(), staff)).plan["short"][0]["reason"] == "no_time"
 
 
+# ── A coach with several classes at once ─────────────────────────────────────
+
+def at_monday_six(use, people, types=("POD",), mixing="straight", **rules):
+    """One coach (Level 3 and 4) with one hour a week, Monday 6 PM. people: (first number, how many, code, level), each needs that hour."""
+    doc = several_at_once(types, rules, level_mixing=mixing, monthly_quota=4)
+    doc["tournaments"].update(enabled=False, sunday_enabled=False)
+    staff = trainers({"Monday": ["18:00-19:00"]})[:1]
+    records = [pupil(n, level, code, days=["Monday"], number=4) for first, many, code, level in people for n in range(first, first + many)]
+    cfg = use(doc, staff)
+    found = find(records, staff, cfg)
+    check(found.plan, records, staff, cfg, doc)
+    assert found.info["removed_by_check"] == 0, "the search built something its own last check refuses"
+    assert all((c["weekday"], c["start"]) == (0, "18:00") for c in found.plan["classes"])
+    return found.plan, {r["student_id"]: r for r in records}
+
+
+def _sizes(plan):
+    return sorted(len(c["students"]) for c in plan["classes"])
+
+
+@pytest.mark.parametrize("pods,alone,classes,covered", [
+    (12, False, 3, 12), (16, False, 3, 15),                            # never a fourth class
+    (12, True, 1, 5),                                                  # "one class at a time": the switch wins
+])
+def test_several_classes_at_once(use, pods, alone, classes, covered):
+    plan, _ = at_monday_six(use, [(1, pods, "POD", 3)], one_class_at_a_time=alone)
+    assert (len(plan["classes"]), sum(_sizes(plan)), len(plan["short"])) == (classes, covered, pods - covered)
+    assert {s["reason"] for s in plan["short"]} <= {"no_seat"}
+
+
+def test_the_most_students_at_once(use):
+    plan, _ = at_monday_six(use, [(1, 12, "POD", 3)], max_students_at_once=8)
+    assert sum(_sizes(plan)) == 8 and len(plan["classes"]) >= 2 and len(plan["short"]) == 4
+
+
+def test_one_on_one_needs_the_coach_alone(use):
+    """Also when somebody ticked "may run beside another class" for the one-on-one type. Who gets the hour is not the question here."""
+    plan, people = at_monday_six(use, [(1, 10, "POD", 3), (50, 1, "SOLO", 3)], types=("POD", "SOLO"))
+    kinds = {people[p["student"]]["batch_type"] for c in plan["classes"] for p in c["students"]}
+    assert len(kinds) == 1, "the one-on-one class or Pod classes, never both"
+    assert (len(plan["classes"]), sum(_sizes(plan))) == ((1, 1) if kinds == {"SOLO"} else (2, 10))
+
+
+@pytest.mark.parametrize("same_level_only,covered", [(True, 8), (False, 10)])
+def test_a_neighbouring_level_joins_no_class_beside_another_one(use, same_level_only, covered):
+    """Mixed levels and several classes at once. 8 students of Level 3 need two classes and leave two free seats: a Level 4 student who
+    takes one brings a second level to that hour."""
+    plan, people = at_monday_six(use, [(1, 8, "POD", 3), (40, 2, "POD", 4)], mixing="mixed", parallel_same_level_only=same_level_only)
+    assert sum(_sizes(plan)) == covered and len(plan["classes"]) >= 2
+    levels = {people[p["student"]]["student_level"] for c in plan["classes"] for p in c["students"]}
+    assert levels == ({"Level 3"} if same_level_only else {"Level 3", "Level 4"})
+
+
 # ── Who is in it ─────────────────────────────────────────────────────────────
 
 def test_breaks_left_and_later_starts(use):
@@ -518,3 +598,19 @@ def test_the_task_is_there_and_reads_only(fresh_db, monkeypatch):  # noqa: F811
     text = json.dumps(out)
     assert "Pupil" not in text and numbers(out["plan"]) == {"MU0001": 8, "MU0002": 8}
     assert out["info"]["program"] == W.PROGRAM
+
+
+def test_the_address_that_starts_it(fresh_db, monkeypatch):  # noqa: F811
+    """The web server's call: a queued task, nothing to send. Asked again while the first one still waits, it is the same task."""
+    import queue
+    from fastapi.testclient import TestClient
+    from app import main as m
+    from app.engine.engine_queue import engine_queue
+    waiting = queue.Queue()                          # (nothing takes a task out of this one, so none runs here)
+    monkeypatch.setattr(engine_queue, "_task_queue", waiting)
+    monkeypatch.setattr(engine_queue, "_tasks", {})
+    web = TestClient(m.app)
+    first, again = web.post("/api/v2/weekly-plan/search"), web.post("/api/v2/weekly-plan/search")
+    assert first.status_code == again.status_code == 200, first.text
+    assert (first.json()["task"]["task_type"], first.json()["program"]) == ("weekly_plan_search", W.PROGRAM)
+    assert first.json()["task"]["task_id"] == again.json()["task"]["task_id"]

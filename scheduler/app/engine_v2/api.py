@@ -14,6 +14,7 @@ coaches (web/server/routes/enginePrefs.ts).
   POST /api/v2/action-center/fix      one fix by reference: its classes as ops + the before / after (H6; nothing applied)
   POST /api/v2/vacant-batches/board   Group J: every Group / Squad batch with an open seat + its targeted students (nothing applied)
   POST /api/v2/vacant-batches/plan    Group J: one student into one vacant batch as apply-many ops (suggested / manual override)
+  POST /api/v2/weekly-plan/search     Absolute Weekly Schedule: one fixed week for the whole academy as a queued task (nothing saved)
   POST /api/v2/handover/pool|evaluate|suggest   coach break handover: classes, one coach tested, suggestions (read-only)
 """
 from typing import Any, Dict, List, Optional
@@ -502,6 +503,18 @@ def sandbox_api(req: SandboxRequest):
     task = engine_queue.enqueue_task("v2_sandbox", {"month": req.month, "changes": req.changes,
                                                      "scope": "sandbox:" + req.month + ":" + __import__("json").dumps(req.changes, sort_keys=True, default=str)})
     return {"task": task.to_dict()}
+
+
+# ─── Absolute Weekly Schedule: the search for one fixed week (docs/features/17_absolute_weekly_schedule.md, section 10) ───
+# POST /api/v2/weekly-plan/search   nothing to send -> a queued task (weekly_search.py) on the engine's own data; read-only. The web
+#                                   server asks /api/engine/tasks/{id} for the answer, turns the codes into its ids and saves it
+@router.post("/api/v2/weekly-plan/search")
+@read_only_request
+def weekly_plan_search_api():
+    from app.engine.engine_queue import engine_queue
+    from app.engine_v2.weekly_search import PROGRAM
+    task = engine_queue.enqueue_task("weekly_plan_search", {"month": clock.today().strftime("%Y-%m"), "scope": "weekly_plan"})
+    return {"task": task.to_dict(), "program": PROGRAM}
 
 
 # ─── "Smallest change" explanations (Group H, H9 upgrade 8) ───
