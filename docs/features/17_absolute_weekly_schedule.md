@@ -262,3 +262,28 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - Halves are stored and shown from the first day. Whether an Admin can choose them in L4 or later depends on the count of L2 (plan 5.8, point 6).
 - OFF for a whole batch: later (answer 6). The tables need no change for it.
 - The old Build stays as it is until L6 and reads none of these tables.
+
+## 13. Absolute vacant batches: "which times are free?" (Bathri, 2026-12-30; not built)
+
+**What Bathri asked** (dictated; "backend batches" is read as "vacant batches", "code" as "coach"):
+> Please stay as it is, and also add the absolute [vacant] batches individually so that we can easily find these are the places […] if the student asks what are the slots available, so admin just go and copy the [vacant] batches […] if we click with the squad batches, it should show only the squad batches […] if you open with the individual, so individual is the main part. […] it should ask the which level and which batch. […] it automatically have the priority table of the particular level […] there is a 2 different steps, the preference time of the coach and the availability […] If the coach is agree, we can just go with. […] we can add a new coach on that slot […] it should show preference with a very good green color, and maybe the light green color. I mean, like other color.
+
+**[Bathri]**
+- Today's tab "Vacant batches" (by month) stays exactly as it is. This is a **second one, for the fixed week**, also in the Action Center page, with the same heatmap (time slots x days).
+- The Admin first chooses **batch type** and **level**. Only that type is shown.
+- The coaches come from the **priority table of that level** (`coach_level_priority_effective`), in its order.
+- Two steps for a coach: **green** = free and inside the preferred hours (`coach_scheduling.preferred_availability`); **a second, clearly different colour** = free, inside the general hours (`general_availability`) but not the preferred ones: "ask the coach first".
+- No coach of the list is free: the time can still be planned with a new coach.
+- The free times can be **copied** and sent to the student or family.
+- Weekdays are what is searched; the Sunday is the tournament and is only mentioned.
+
+**[mine], defaults, Bathri can correct them**
+- Squad, Group and own types that share a class: first **free seats in batches that are there** ("2 of 4 free"), then times where a **new batch** could start. Individual: always a new time.
+- A box says how many choices there are; a click shows below: batch, coach, colour, free seats, and "Add student" with the switch "Absolute schedule" ON.
+- The Admin says how many weekdays are needed (monthly number / 4, minus the Sunday). Times are marked that go together: other days, same coach first, inside the coach's limits for a day, week and month. A time that is free alone but not together with the chosen one is taken out.
+- The copied text has days and times only: no coach names, no other students. Only green times are copied, unless the Admin adds others.
+- Colour is never the only sign: also a word or mark ("Preferred", "Ask coach", "New coach").
+- When somebody else takes a time, it goes from every open window by itself. Before saving it is checked once more.
+- Hours, levels, priority and the week are only read; nothing is stored twice.
+
+**When it is true:** a free time may be told to a family only when the fixed week is the real one (L4, L6). While the week is only a proposal, this view says so and has no copy button.
