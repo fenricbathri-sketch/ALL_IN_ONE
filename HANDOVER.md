@@ -112,11 +112,11 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 - [x] **3. Release L2.** Done 2026-12-30 (cycle 27), with Bathri's yes, in the right order: engine `2b15d11`, clean dry run, migrations 257000 and 258000, website `acefc81`, live check, Individual "Most classes from a second coach" = 1 (settings version 17). Steps and how to take it back: `docs/DEPLOYMENT.md`, end of section 5. Seconds of the search: `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7.
 - [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. **Go on at L3a, point 5** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5): Gemini's report. Points 1 to 4 are done (cycle 30). The advisor was asked twice, the design is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (example, `docs/GEMINI_TESTS_2026-12-30_L2h2.md`, finished):
+**The prompt for Gemini stays short, because every rule is in the test file** (this one is for L3a, **not given to Gemini yet or its report not worked in yet**):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
-Read docs/GEMINI_TESTS_2026-12-30_L2h2.md completely, then do exactly what it says, in its order.
+Read docs/GEMINI_TESTS_2026-12-30_L3a.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.

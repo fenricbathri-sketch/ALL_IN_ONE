@@ -395,7 +395,7 @@ L4 starts with searching the code for every other way to change a class; a chang
 **In:** rows like the tables of section 8 (`WeeklyClass` with `Term` and `Place`, `Choice`), the raw student records, and the classes that must stay (`frozen`). **Out:** the dated classes, the choices in force and the withdrawn ones, one line for each ticked date (`ticks`), problems, and for each student `given` of `of`.
 
 **The order**
-1. *What a time owes.* Normally its ticked dates. `replaced` in this month: what the old time still had to give; with another number of weeks, its own ticked dates since the start of the row. `added` in this month: its full number, also with a 5th date. `joined`, `returned`: only the ticked dates that are left.
+1. *What a time owes.* Normally its ticked dates. `replaced` in this month: what the old time still had to give; with another number of weeks, its own ticked dates since the start of the row. `added` in this month: its full number, also with a 5th date. `joined`, and `returned` from a break of last month: only the ticked dates that are left. Back from a break inside this month: what was left before it, minus the dates in between.
 2. *The month's number* `of` = monthly number minus the ticked dates before somebody joined, in a break, or after they left. A holiday or a coach's leave does not make it smaller: 11 of 12. Always `given` ≤ `of` ≤ the monthly number, unless more was held before the number went down.
 3. *Hard stop:* over the monthly number the last dates fall away.
 4. *A lost class* (holiday, coach on leave, a day without regular classes) goes as a whole to the 5th date: key `wk:<class>:<lost date>:r`, choice `other_date`. In use already, or the coach is not free: no.
@@ -422,6 +422,7 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *A choice that no longer fits leaves no trace:* the month is made once more without it.
 - *One held class counts for one date of a student.* Its own day is the normal case. Who was given this day for a lost date of their own: that date (asked first). Who came along when a class was moved: the date it stands for. So a class of the 9th that is held on the 16th does not use up the 16th, when the 16th itself was lost.
 - *A break in the week and in the record is the same arithmetic,* also after a change in the same month: what comes back owes what was left, minus the dates in between (counted on the weekday before the break). Back on another weekday: 5 and 22 are "2 of 2".
+- *A person's date for one student stays in force once that day was held,* also when nothing is open for it any more: it is what happened.
 - *What was given goes on in full,* also when the next time owes less and is replaced once more.
 - *Known and accepted:* an Admin gives one student a day on which the class itself was lost because its coach was away, it is held, and later the leave is taken back. Then that day counts as the normal class of this day, and the choice is shown as "no longer fits".
 
