@@ -485,7 +485,13 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--cm-primary);margi
 .chip{display:inline-flex;gap:8px;align-items:center;height:var(--cm-control-h);padding:0 12px 0 8px;border:1px solid var(--cm-border);border-radius:var(--cm-radius-md);background:var(--cm-surface);color:var(--cm-fg-muted);transition:background-color var(--cm-dur-fast) var(--cm-ease)}
 .chip:first-child:not(.one){padding:0 12px}.chip:hover{background:var(--cm-surface-muted)}.chip[aria-pressed=true]{color:var(--cm-fg);font-weight:500;box-shadow:inset 0 0 0 1px var(--cm-fg);border-color:var(--cm-fg)}
 
-/* the heatmap */
+/* the heatmap: four steps of the type's colour. Light: more = darker. Dark: more = brighter, the last step with dark numbers */
+:root{--heat-1:18%;--heat-2:38%;--heat-3:58%;--heat-4:78%;--heat-ink:var(--cm-fg);--heat-none:color-mix(in oklab,var(--cm-fg) 50%,var(--cm-surface))}
+:root[data-theme=dark]{--heat-1:22%;--heat-2:42%;--heat-3:64%;--heat-4:100%;--heat-ink:var(--cm-bg);--heat-none:color-mix(in oklab,var(--cm-fg) 62%,var(--cm-surface))}
+.h1{background:color-mix(in oklab,var(--c) var(--heat-1),var(--cm-surface))!important}
+.h2{background:color-mix(in oklab,var(--c) var(--heat-2),var(--cm-surface))!important}
+.h3{background:color-mix(in oklab,var(--c) var(--heat-3),var(--cm-surface))!important}
+.h4{background:color-mix(in oklab,var(--c) var(--heat-4),var(--cm-surface))!important;color:var(--heat-ink)}
 .heat{container-type:inline-size;background:var(--cm-surface);border:1px solid var(--cm-border);border-radius:var(--cm-radius-lg);padding:8px 12px 8px}
 .h{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3px;font-variant-numeric:tabular-nums}
 .h col.c0{width:84px}.h col.c9{width:60px}
@@ -502,12 +508,12 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--cm-primary);margi
 .cell .s{display:flex;flex-wrap:wrap;gap:1px;height:var(--h,18px);padding:1px}
 .cell .s i{flex:1 1 16px;display:grid;place-items:center;font-style:normal;font-size:.75rem;font-weight:600;line-height:1;border-radius:2px;min-height:14px}
 .cell .s i:first-child{border-bottom-left-radius:5px}.cell .s i:last-child{border-bottom-right-radius:5px}
-.cell.empty{background:none;box-shadow:inset 0 0 0 1px var(--cm-surface-muted)}.cell.empty .n{color:var(--cm-fg-subtle);font-weight:400}
+.cell.empty{background:none;box-shadow:inset 0 0 0 1px var(--cm-border)}.cell.empty .n{color:var(--cm-fg-subtle);font-weight:400}
 .can .cell.empty:is(:hover,:focus-visible) .n::before{content:"+"}.can .cell.empty:is(:hover,:focus-visible) .n span{display:none}.cell.empty:hover{box-shadow:inset 0 0 0 1px var(--cm-border-strong)}
 .cell[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--cm-fg)}.cell[aria-pressed=true] .s{padding:2px}.cell.mark{box-shadow:inset 0 0 0 3px var(--cm-primary)}.cell.mark .s{padding:3px}
 .cell .tail{position:absolute;top:0;left:20%;right:20%;height:3px;border-radius:0 0 3px 3px;background:var(--cm-fg-subtle)}
 .cell .wm{position:absolute;top:4px;right:4px}.wm{width:16px;height:16px;border-radius:50%;background:var(--cm-danger-600);color:var(--cm-on-solid);font-size:.75rem;font-weight:600;display:inline-grid;place-items:center;line-height:1}
-.closed{height:52px;border-radius:var(--cm-radius-sm);background:repeating-linear-gradient(135deg,var(--cm-surface-muted) 0 1px,transparent 1px 7px)}.closed.k{background-color:var(--cm-surface);background-image:repeating-linear-gradient(135deg,var(--cm-border-strong) 0 1px,transparent 1px 5px);display:inline-block;width:20px;height:12px;vertical-align:-2px;box-shadow:inset 0 0 0 1px var(--cm-border)}
+.closed{height:52px;border-radius:var(--cm-radius-sm);background:repeating-linear-gradient(135deg,var(--cm-border) 0 1px,transparent 1px 9px) var(--cm-bg)}.closed.k{background-color:var(--cm-bg);background-image:repeating-linear-gradient(135deg,var(--cm-border-strong) 0 1px,transparent 1px 5px);display:inline-block;width:20px;height:12px;vertical-align:-2px;box-shadow:inset 0 0 0 1px var(--cm-border)}
 .out{display:block;font-size:.75rem;color:var(--cm-warning-800);line-height:1.2;font-family:var(--cm-font-sans);font-weight:400}
 .legend{display:flex;gap:4px 20px;flex-wrap:wrap;color:var(--cm-fg-muted);font-size:.75rem;margin:8px 2px 24px;align-items:center}.legend>span{display:inline-flex;gap:6px;align-items:center}
 .ramp{display:inline-flex;gap:2px}.ramp i{width:16px;height:12px;border-radius:2px}
@@ -701,7 +707,7 @@ function rows(){
   return [...base,...own].sort((a,b)=>a.t-b.t);
 }
 const inRow=(k,r)=>r.t<=k.t&&k.t<r.end;
-const tint=(t,n,max)=>`color-mix(in oklab,${col(t)} ${Math.round((t.v?25:14)+(t.v?35:20)*Math.min(1,n/Math.max(1,max)))}%,var(--cm-surface))`;
+const heat=(n,max)=>'h'+Math.min(4,Math.max(1,Math.ceil(4*n/Math.max(3,max)))),hue=t=>t.v?col(t):'var(--heat-none)';
 const brk=(R,i)=>i&&R[i].t>R[i-1].t+Math.max(LEN,60)?'brk':'';
 const rowHead=(r,press)=>`<th scope="row"><button data-f="r${r.t}" aria-pressed="${press}" aria-label="${hm(r.t)}, all days${r.out?', outside opening hours':''}" onclick="pick({k:'row',t:${r.t}})">${tm(r.t)}${r.out?'<span class="out" title="outside opening hours">not open</span>':''}</button></th>`;
 const dayHead=d=>`<span class="long">${DAYS[d]}</span><span class="short">${DAYS[d].slice(0,3)}</span>`;
@@ -760,7 +766,7 @@ function drawWeek(){
       const mk=marked&&a.some(k=>active(k).some(x=>x.id===marked)),warn=a.some(k=>!k.coach),tail=V.some(k=>k.d===d&&k.t<r.t&&!inRow(k,r)&&k.t+k.m>r.t);
       const lab=`${DAYS[d]} ${hm(r.t)}: ${a.length?n+' '+name:'open, no class'}${by.length?' ('+by.map(x=>x.ty.n+' '+x.n).join(', ')+')':''}${warn?', coach needed':''}${tail?', an earlier class is still running':''}${mk?', '+S(marked).n+' is here':''}`;
       const key=r.t+'_'+d;cells.push(key);
-      h+=`<td><button class="cell ${a.length?'':'empty'} ${mk?'mark':''}" data-g="${i}_${j}" data-f="c${key}" data-key="${key}" tabindex="-1" aria-label="${esc(lab)}" title="${esc(lab)}" aria-pressed="${sel?.k==='cell'&&sel.t===r.t&&sel.d===d}" onclick="pick({k:'cell',t:${r.t},d:${d}})" style="${one?'background:'+tint(by[0].ty,n,maxOne):`--h:${Math.round(16+10*n/maxAll)}px`}">${tail?'<span class="tail"></span>':''}${warn?'<span class="wm" aria-hidden="true">!</span>':''}<span class="n"><span>${a.length?n:'·'}</span></span>${by.length&&!one?`<span class="s">${by.map(x=>`<i style="background:${tint(x.ty,x.n,maxOne)}">${x.ty.c}${x.n}</i>`).join('')}</span>`:''}</button></td>`;
+      h+=`<td><button class="cell ${a.length?'':'empty'} ${one?heat(n,maxOne):''} ${mk?'mark':''}" data-g="${i}_${j}" data-f="c${key}" data-key="${key}" tabindex="-1" aria-label="${esc(lab)}" title="${esc(lab)}" aria-pressed="${sel?.k==='cell'&&sel.t===r.t&&sel.d===d}" onclick="pick({k:'cell',t:${r.t},d:${d}})" style="${one?'--c:'+hue(by[0].ty):`--h:${Math.round(16+10*n/maxAll)}px`}">${tail?'<span class="tail"></span>':''}${warn?'<span class="wm" aria-hidden="true">!</span>':''}<span class="n"><span>${a.length?n:'·'}</span></span>${by.length&&!one?`<span class="s">${by.map(x=>`<i class="${heat(x.n,maxOne)}" style="--c:${hue(x.ty)}">${x.ty.c}${x.n}</i>`).join('')}</span>`:''}</button></td>`;
     });
     h+=(NUMW?`<td class="sum wkc">${sum(V.filter(k=>inRow(k,r)))}</td>`:'')+'</tr>';
   });
@@ -769,7 +775,7 @@ function drawWeek(){
   const foot=(label,f)=>`<tr><th scope="row">${label}</th>${O.map(d=>`<td>${sum(V.filter(k=>k.d===d),f)}</td>`).join('')}${NUMW?`<td class="wkc">${sum(V,f)}</td>`:''}</tr>`;
   heatShell(h+`<tfoot>${foot('Week',val)}${NUMM?foot('Month',monthVal):''}</tfoot>`);
   if(!cells.includes(focusCell))focusCell=cells[0];
-  $('#legend').innerHTML=`<span>few <span class="ramp">${[0,.33,.66,1].map(x=>`<i style="background:${tint(shown[0]||TYPES[0],x,1)}"></i>`).join('')}</span> many ${name}</span>${V.some(tourn)?`<span>${lt('T')} tournament, all types</span>`:''}<span><span class="closed k"></span> closed</span><span>· open, no class</span>${V.some(k=>!k.coach)?'<span><b class="wm">!</b> coach needed</span>':''}${marked?`<span><span class="ramp"><i style="box-shadow:inset 0 0 0 2px var(--cm-primary)"></i></span> ${esc(S(marked).n)}</span>`:''}`;
+  $('#legend').innerHTML=`<span>few <span class="ramp">${[1,2,3,4].map(x=>`<i class="h${x}" style="--c:${hue(shown[0]||TYPES[0])}"></i>`).join('')}</span> many ${name}</span>${V.some(tourn)?`<span>${lt('T')} tournament, all types</span>`:''}<span><span class="closed k"></span> closed</span><span>· open, no class</span>${V.some(k=>!k.coach)?'<span><b class="wm">!</b> coach needed</span>':''}${marked?`<span><span class="ramp"><i style="box-shadow:inset 0 0 0 2px var(--cm-primary)"></i></span> ${esc(S(marked).n)}</span>`:''}`;
   details(R,M);
 }
 const wtxt=w=>w===15?'every week':ORD.filter((_,i)=>w&W4[i]).join(', ').replace(/, ([^,]*)$/,' and $1')+' week';
