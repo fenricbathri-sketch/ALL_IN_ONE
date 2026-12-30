@@ -808,9 +808,9 @@ def _choice_order(c: Choice) -> tuple:
 def make_month(month: str, week: Sequence[WeeklyClass], records: Dict[str, Dict[str, Any]], rules: Any, config: Any, today: str,
                frozen: Iterable[Dated] = (), choices: Iterable[Choice] = (), numbers: Optional[Dict[str, int]] = None) -> Month:
     """
-    month: "2027-01". records: {student ID: raw record}. rules: CachedRules(NewPlacementCoachRules(…)), as the search builds them.
-    today: "2027-01-10"; dates before it are only taken over from `frozen`. frozen: the classes of this month's weekly plan that were held,
-    have started or have attendance, with the students who count for them. numbers: the monthly number where it is not the one in the
-    record (a number that changed inside this month, L4).
+    month: year and month (YYYY-MM). records: {student ID: raw record}. rules: CachedRules(NewPlacementCoachRules(…)), as the search
+    builds them. today: YYYY-MM-DD; dates before it are only taken over from `frozen`. frozen: the classes of this month's weekly plan
+    that were held, have started or have attendance, with the students who count for them. numbers: the monthly number where it is not
+    the one in the record (a number that changed inside this month, L4).
     """
     return _Maker(month, week, records, rules, config, today, frozen, choices, numbers).make()
