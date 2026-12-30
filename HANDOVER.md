@@ -99,7 +99,7 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 - [x] **1. Gemini's reports about the tab (L2g part 2).** Done 2026-12-30 (cycle 24): both worked in, no failure, L2g ticked.
 - [ ] **2. L2h (half done, cycle 25).** Done: the test file (all suites, golden snapshot, KPI gate, eight changes in two windows, coming back with a real mouse), read by two helpers and corrected; docs; code review; the program for the two numbers. **Still to do, in this order:**
   1. Gemini's report `docs/fixes/GEMINI_REPORT_2026-12-30_L2h.md`: work it in, also "anything strange". The Postgres part was not run for a while: a failure there can be older than this branch (compare with `main`). A change in `web/` or `scheduler/` means the affected suites run again.
-  2. The two numbers from the **demo data**: how many students get a complete fixed week, how many need a half time. One command, read-only (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, first finding). **Only with Bathri's yes: asked in cycle 25, no answer yet.** Look at the seconds too.
+  2. The two numbers from the **demo data**: how many students get a complete fixed week, how many need a half time. One command, read-only (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, first finding). **Only with Bathri's yes: asked in cycle 25, no answer yet.** Look at the seconds too: while a search runs, other tasks in the engine's queue wait (one worker). If it is long, tell Bathri before the release.
   3. Tick L2h, tell Bathri the two numbers and the ones of the bench, name "Only Bathri can do these" below, and ask for the release.
 
 **Gemini has `docs/GEMINI_TESTS_2026-12-30_L2h.md` open.** The prompt stays short, because every rule is in the test file:
