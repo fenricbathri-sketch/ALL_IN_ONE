@@ -265,9 +265,10 @@ The page opens by double click and works without the app. Its top bar changes lo
 5. **"Monthly quota 8" and "Absolute schedule 2 days a week"** stand beside each other in the numbers at the top, and again with each chosen student (section 15).
 6. **Two views inside the one tab:** "Fixed week" and "Absolute vacant batches". No second tab in the Action Center, so everything can be finished in one place (section 14).
 7. **Vacant batches:** first batch type, then level; before that no heatmap. The colour is the coach's answer, never the batch type: green = free seat or preferred time, amber = ask the coach, no colour = new coach; always with word and symbol. The number = how many choices. A blue line = a day the student can come. After one time is chosen, the other times of that day are taken out.
-8. **Width:** the heatmap measures its own width (container query), because at 768 the menu of the app leaves it only 450 px. On a phone the whole week fits without moving it sideways: short day names, no column "Week", strips in two rows.
+8. **Width:** the heatmap measures its own width (container query), because at 768 the menu of the app leaves it only 450 px. On a phone the whole week fits without moving it sideways: short day names, no column "Week", strips in two rows. The student rows below measure their own width too (under 720 px in two lines).
 9. Text contrast measured in all seven looks, both views: at least 5.1 : 1. After a change of the percentages in points 1, 2 or 7 measure again.
-10. Closed rows of the morning stay. "View → Hide empty rows" takes them away.
+10. **Mistakes made once in the sample, not to be repeated in L4v:** the text to copy has every free time, or, once times are chosen, exactly the chosen ones; a day that is not a day of the student says "ask the family" in the box, in the choice and before saving; the rows come from the start times of all days, never from "View → Rows" of the other view; a quota of 10, 11 or 15 needs one more day (the one with fewer weeks).
+11. Closed rows of the morning stay. "View → Hide empty rows" takes them away.
 
 ## 11. The rows of the heatmap, exactly
 

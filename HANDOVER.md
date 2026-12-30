@@ -38,8 +38,9 @@ Work in the folder c:\Users\Bathrinath\Downloads\Clevermate.
      Done, do not do it again: L0, L1, L2a to L2f, L2g part 1 (the look).
    - If I give you wishes for the look together with this prompt, put them into the sample page first.
    - The golden snapshot is recorded. Without a new yes from me nobody records it again.
-   - The look of the sample page is approved and made better. Build the tab with it, in the app's own
-     tokens, looks and components.
+   - I approved the look of the sample page and asked to make it better. The better version was shown to me at
+     the end of cycle 20. When this prompt comes without wishes for it, I agree with it: build the tab with it,
+     in the app's own tokens, looks and components.
    - The Absolute Schedule is a tab in the existing Action Center page. No new page.
    - The class length is flexible (1 h, 1 h 30, 2 h), one length for the whole academy; 1 hour is the normal case.
    - Monthly quota: most academies 8, some 12, some 10, 11 or 15 (then the weightage). Tournaments on or off.
@@ -129,7 +130,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | The search for one fixed week, its address, its bench (L2d) | `7db9827` to `3a8c5fe` | tested by Gemini, 2026-12-30 |
 | Rows, boxes, numbers and "covered": `web/shared/weeklyPlan.ts` (L2e) | `f2a478d` | tested by Gemini, 2026-12-30 |
 | The two routes, the fingerprint, migration `20261231258000` (L2f) | `948aaf8`, `4038722`, `491bee3` | tested by Gemini, 2026-12-30 |
-| The look: sample page in the frame, tokens and looks of the app, two views (L2g part 1) | `a273597`, `2645198` | tried in a browser: 1440, 768, 390, all seven looks, contrast at least 5.1 : 1; only a sample, no app code |
+| The look: sample page in the frame, tokens and looks of the app, two views (L2g part 1) | `a273597`, `2645198` and the last commit of cycle 20 | tried in a browser: 1440, 768, 390, all seven looks, contrast at least 5.1 : 1; only a sample, no app code |
 
 **Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications. All suites together belong to L2h.
 

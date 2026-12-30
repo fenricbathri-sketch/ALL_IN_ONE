@@ -546,6 +546,8 @@ pre{margin:0;white-space:pre-wrap;font-family:var(--cm-font-sans);background:var
 
 /* narrow places: the heatmap measures its own width, so it also works beside the menu of the app */
 @container (max-width:640px){.h{border-spacing:2px}.h col.c0{width:64px}.h col.c9{width:40px}.h .long{display:none}.h .short{display:inline}.tm small{display:block;margin:0;line-height:1.1}.h tbody th button{padding:0 2px}.h .l,.h tfoot th{padding-left:2px}.h tfoot th{white-space:normal;line-height:1.1}.fc .w span{display:none}.fc .w .ic{width:16px;height:16px}.out{font-size:.6875rem}}
+.det{container-type:inline-size}
+@container (max-width:720px){.st{grid-template-columns:minmax(0,1fr) auto;padding:10px 0}.acts{grid-column:1/-1;justify-content:flex-start}.acts .btn:first-child{margin-left:-10px}}
 @container (max-width:460px){.h col.c0{width:50px}.out{font-size:.6875rem;letter-spacing:-.01em}.h col.c9,.h .wkc{display:none}.cell,.closed,.sk,.h tbody th button{height:56px}.cell .s{height:auto}.cell .s i{font-size:.6875rem;min-height:16px}.cell .wm{top:2px;right:2px;width:14px;height:14px;font-size:.6875rem}.tm{font-size:.75rem}}
 @media(max-width:1023px){.page{padding:20px 24px 96px}}
 @media(max-width:767px){.shell{display:block}.side{display:none}.page{padding:16px 16px 96px}.try{padding:8px 16px}
@@ -554,7 +556,7 @@ pre{margin:0;white-space:pre-wrap;font-family:var(--cm-font-sans);background:var
 .fig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}.fig b{font-size:1.125rem;line-height:1.3}.fig div:last-child{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}
 #weekview .bar{gap:8px}#types{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px;width:calc(100% + 32px)}#types .chip{flex:none;padding:0 10px 0 8px}#weekview .bar>select{flex:1 1 0;min-width:0}
 .pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}.pills span{white-space:nowrap}
-.st{grid-template-columns:minmax(0,1fr) auto;padding:10px 0}.acts{grid-column:1/-1;justify-content:flex-start}.sw{height:36px;border-radius:18px;width:64px}.sw::before{top:6px;width:24px;height:24px}.sw[aria-checked=true]::before{transform:translateX(32px)}
+.sw{height:36px;border-radius:18px;width:64px}.sw::before{top:6px;width:24px;height:24px}.sw[aria-checked=true]::before{transform:translateX(32px)}
 .opt{grid-template-columns:minmax(0,1fr) auto}.opt .tag{grid-column:1/-1;justify-self:start}.menu{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{.try,.side,.top,.tabs,.pills{display:none}.shell{display:block}}
@@ -810,7 +812,10 @@ function options(d,t){
   o.sort((a,b)=>R[a.how]-R[b.how]||same(b)-same(a)||(a.rank||0)-(b.rank||0));
   return o.length?o:[{how:'new',co:''}];
 }
-const maxDays=()=>fr.days||need(fr.stu?S(fr.stu).q-has(fr.stu,1):quota(T(fr.c)),TOUR&&!fr.stu&&fr.lv>=3&&'SG'.includes(fr.c)).days||1;
+/* one more day when the monthly number is no multiple of four (10, 11, 15) */
+const daysOf=n=>n.days+(n.rest?1:0);
+const maxDays=()=>fr.days||daysOf(need(fr.stu?S(fr.stu).q-has(fr.stu,1):quota(T(fr.c)),TOUR&&!fr.stu&&fr.lv>=3&&'SG'.includes(fr.c)))||1;
+const askFamily=d=>fr.stu&&!S(fr.stu).days.includes(d);
 const clash=d=>picks.length>=maxDays()?'enough times are chosen':picks.some(p=>p.d===d)?'another time on this day is chosen':fr.stu&&sameDay(fr.stu,d)?'the student already comes on this day':'';
 const levels=c=>[...new Set(students.filter(s=>s.c===c).map(s=>s.lv))].sort((a,b)=>a-b);
 function drawFree(){
@@ -819,42 +824,45 @@ function drawFree(){
     +(fr.c?`<select data-f="flv" aria-label="Level" onchange="fset({lv:+this.value||'',stu:''})"><option value="">Choose a level</option>${levels(fr.c).map(l=>`<option value="${l}" ${l===fr.lv?'selected':''}>Level ${l}</option>`).join('')}</select>`:'')
     +(fr.c&&fr.lv?`<select data-f="fst" aria-label="Student" onchange="fset({stu:this.value,days:0})"><option value="">A new student</option>${fit.map(s=>`<option value="${s.id}" ${s.id===fr.stu?'selected':''}>${esc(s.n)} ${s.id}, ${has(s.id,1)} of ${s.q}</option>`).join('')}</select><select data-f="fdn" aria-label="Weekdays needed" onchange="fset({days:+this.value})">${dn.map(n=>`<option value="${n}" ${n===maxDays()?'selected':''}>${plural(n,'weekday')}</option>`).join('')}</select>`:'');
   if(!fr.c||!fr.lv){nothing(`<h2>${fr.c?'Which level?':'Which batch type?'}</h2><p>${fr.c?`${T(fr.c).n}: choose the level above. The coaches come from the priority table of that level.`:'Choose the batch type, then the level. Then you see every free time of the week and which coach can take it.'}</p>`);return}
-  const O=order().filter(d=>d),R=rows().filter(r=>O.some(d=>starts(d).includes(r.t))),cells=[],own=fr.stu&&S(fr.stu);
+  const O=order().filter(d=>d),R=[...new Set(O.flatMap(starts))].sort((x,y)=>x-y).map(t=>({t})),cells=[],own=fr.stu&&S(fr.stu);
   let h=`<caption class="sr">Free times of the fixed week. Arrow keys move, Enter shows the coaches below.</caption><colgroup><col class="c0">${O.map(()=>'<col>').join('')}</colgroup><thead><tr><th scope="col" class="l">Time</th>${O.map(d=>`<th scope="col" style="height:32px">${dayHead(d)}</th>`).join('')}</tr></thead><tbody>`;
   R.forEach((r,i)=>{
     h+=`<tr class="${brk(R,i)}"><th scope="row"><span style="padding:0 6px;display:block;text-align:left;color:var(--cm-fg)">${tm(r.t)}</span></th>`;
     O.forEach((d,j)=>{
       const o=options(d,r.t);if(!o.length){h+='<td><div class="closed"><span class="sr">closed</span></div></td>';return}
       const p=picks.find(x=>x.d===d&&x.t===r.t),no=p?'':clash(d),[cl,icn,word]=HOW[o[0].how],n=o.filter(x=>x.how!=='new').length,mine=own&&own.days.includes(d),key=r.t+'_'+d;cells.push(key);
-      const txt=p?'Chosen':no?(picks.length>=maxDays()?'free':'other day'):o[0].how==='seat'?plural(o[0].free,'seat')+' free':word,lab=`${DAYS[d]} ${hm(r.t)}: ${p?'chosen':word+', '+plural(n,'choice')}${no?', not possible together: '+no:''}${mine?', the student can come':''}`;
+      const txt=p?'Chosen':no?(picks.length>=maxDays()?'free':'other day'):o[0].how==='seat'?plural(o[0].free,'seat')+' free':word,lab=`${DAYS[d]} ${hm(r.t)}: ${p?'chosen':word+', '+plural(n,'choice')}${no?', not possible together: '+no:''}${mine?', the student can come':own?', not a day of this student, ask the family':''}`;
       h+=`<td><button class="cell fc ${p?'got':no?'off':cl} ${mine?'own':''}" data-g="${i}_${j}" data-f="c${key}" data-key="${key}" tabindex="-1" aria-label="${esc(lab)}" title="${esc(lab)}" aria-pressed="${sel?.k==='free'&&sel.t===r.t&&sel.d===d}" onclick="pick({k:'free',t:${r.t},d:${d}})">${n&&!p&&!no?`<span class="n">${n}</span>`:''}<span class="w">${no?'':ic(p?'check':icn)}<span>${txt}</span></span></button></td>`;
     });h+='</tr>';
   });
   heatShell(h+'</tbody>');if(!cells.includes(focusCell))focusCell=cells[0];
   const tag=k=>`<span class="tag fc ${HOW[k][0]}">${ic(HOW[k][1])}${HOW[k][2]}</span>`;
-  $('#legend').innerHTML=`<span><b class="mono">2</b> two choices</span>${fr.c==='I'?'':`<span>${tag('seat')} in a batch that is there</span>`}<span>${tag('pref')} the coach likes this time</span><span>${tag('ask')} the coach is free, ask first</span><span>${tag('new')} no coach of this level is free</span>${own?'<span><span style="width:20px;height:3px;border-radius:2px;background:var(--cm-primary)"></span> the student can come</span>':''}${TOUR?'<span>Sunday: tournament</span>':''}`;
+  $('#legend').innerHTML=`<span><b class="mono">2</b> two choices</span>${fr.c==='I'?'':`<span>${tag('seat')} in a batch that is there</span>`}<span>${tag('pref')} the coach likes this time</span><span>${tag('ask')} the coach is free, ask first</span><span>${tag('new')} no coach of this level is free</span>${own?'<span><span style="width:20px;height:3px;border-radius:2px;background:var(--cm-primary)"></span> the student can come, without a line: ask the family</span>':''}${TOUR?'<span>Sunday: tournament</span>':''}`;
   freeDetails(tag);
 }
 function freeDetails(tag){
   const e=$('#det'),m=maxDays(),left=m-picks.length,s=fr.stu&&S(fr.stu);
   let h=`<div class="order"><span>Coaches for Level ${fr.lv}, in order:</span>${priority(fr.lv).map((c,i)=>`<span><span class="mono">${i+1}</span> <b>${c}</b></span>`).join('')}</div>`;
-  h+=`<div class="card"><div class="ch"><h3>${picks.length} of ${plural(m,'weekday')} chosen</h3>${picks.map((p,i)=>`<span class="tag" style="--b:var(--cm-surface-muted)">${DAYS[p.d]} ${hm(p.t)}, ${p.co||'new coach'} <button class="lnk" data-f="rm${i}" aria-label="Take out ${DAYS[p.d]} ${hm(p.t)}" onclick="picks.splice(${i},1);draw()">Take out</button></span>`).join('')||`<span class="muted">Choose a box, then a coach. Times that do not go together disappear.</span>`}<span class="sp"></span>${REAL?`<button class="btn s" data-f="copy" onclick="ask('copy')">${ic('copy')}Copy free times</button>`:''}</div>${box?.w==='copy'?copyHtml():''}`;
+  h+=`<div class="card"><div class="ch"><h3>${picks.length} of ${plural(m,'weekday')} chosen</h3>${picks.map((p,i)=>`<span class="tag" style="--b:var(--cm-surface-muted)">${DAYS[p.d]} ${hm(p.t)}, ${p.co||'new coach'} <button class="lnk" data-f="rm${i}" aria-label="Take out ${DAYS[p.d]} ${hm(p.t)}" onclick="picks.splice(${i},1);draw()">Take out</button></span>`).join('')||`<span class="muted">Choose a box, then a coach. Times that do not go together disappear.</span>`}<span class="sp"></span>${REAL?`<button class="btn s" data-f="copy" onclick="ask('copy')">${ic('copy')}Copy ${picks.length?'chosen':'free'} times</button>`:''}</div>${box?.w==='copy'?copyHtml():''}`;
   if(!REAL)h+=`<p class="muted" style="padding-bottom:8px">While the week is a proposal, do not promise these times to a family.</p>`;
-  else if(picks.length)h+=`<div class="box"><div class="row"><label class="f">Student <select data-f="fas" onchange="fr.stu=this.value;draw()"><option value="">Choose</option>${students.filter(x=>x.c===fr.c&&x.lv===fr.lv).map(x=>`<option value="${x.id}" ${x.id===fr.stu?'selected':''}>${esc(x.n)} ${x.id}, ${has(x.id,1)} of ${x.q}</option>`).join('')}</select></label>${absHtml(fr.once?false:true,'fr.once=!fr.once;draw()')}</div><p class="miss" role="alert">${esc(fr.err||'')}</p><button class="btn p" data-f="save" ${s?'':'disabled'} onclick="doFree()">${ic('seat')}Add student</button></div>`;
+  else if(picks.length)h+=`<div class="box"><div class="row"><label class="f">Student <select data-f="fas" onchange="fr.stu=this.value;draw()"><option value="">Choose</option>${students.filter(x=>x.c===fr.c&&x.lv===fr.lv).map(x=>`<option value="${x.id}" ${x.id===fr.stu?'selected':''}>${esc(x.n)} ${x.id}, ${has(x.id,1)} of ${x.q}</option>`).join('')}</select></label>${absHtml(fr.once?false:true,'fr.once=!fr.once;draw()')}</div>${s&&picks.some(p=>askFamily(p.d))?`<p class="miss">${picks.filter(p=>askFamily(p.d)).map(p=>DAYS[p.d]).join(' and ')}: not a day of ${esc(s.n)} (${s.days.map(d=>DAYS[d].slice(0,3)).join(', ')}). Ask the family before you save.</p>`:''}<p class="miss" role="alert">${esc(fr.err||'')}</p><button class="btn p" data-f="save" ${s?'':'disabled'} onclick="doFree()">${ic('seat')}Add student</button></div>`;
   h+='</div>';
   if(sel?.k==='free'){
     const o=options(sel.d,sel.t),no=clash(sel.d),got=picks.find(p=>p.d===sel.d&&p.t===sel.t);
-    h+=`<div class="card"><div class="ch"><h3>${DAYS[sel.d]} ${hm(sel.t)}</h3><span class="muted">${got?'chosen':no?'Not possible together: '+no:o[0].how==='new'?'Everybody of this level is busy or not here':plural(o.length,'choice')}</span></div>${got?'':o.map((x,i)=>`<div class="opt">${tag(x.how)}<span>${x.how==='seat'?`${x.co}, batch <span class="mono">${x.k}</span>, ${x.free} of ${T(fr.c).max} seats free`:x.how==='new'?'A new class. It needs a coach before it counts as covered.':`${x.co}, a new class <span class="muted">· number ${x.rank} for this level</span>`}${x.co&&picks.some(p=>p.co===x.co)?' <span class="ok">· same coach</span>':''}</span>${no||!REAL?'':`<button class="btn s" data-f="ch${i}" onclick="choose(${i})">Choose</button>`}</div>`).join('')}</div>`;
+    h+=`<div class="card"><div class="ch"><h3>${DAYS[sel.d]} ${hm(sel.t)}</h3><span class="muted">${got?'chosen':no?'Not possible together: '+no:o[0].how==='new'?'Everybody of this level is busy or not here':plural(o.length,'choice')}</span></div>${got?'':o.map((x,i)=>`<div class="opt">${tag(x.how)}<span>${x.how==='seat'?`${x.co}, batch <span class="mono">${x.k}</span>, ${x.free} of ${T(fr.c).max} seats free`:x.how==='new'?'A new class. It needs a coach before it counts as covered.':`${x.co}, a new class <span class="muted">· number ${x.rank} for this level</span>`}${x.co&&picks.some(p=>p.co===x.co)?' <span class="ok">· same coach</span>':''}${askFamily(sel.d)?' <span class="miss">· ask the family</span>':''}</span>${no||!REAL?'':`<button class="btn s" data-f="ch${i}" onclick="choose(${i})">Choose</button>`}</div>`).join('')}</div>`;
   }
   e.innerHTML=h;
 }
 function fset(o){Object.assign(fr,o);fr.err='';picks=[];sel=null;box=null;focusCell=null;draw()}
 function choose(i){const {d,t}=sel;picks.push({d,t,...options(d,t)[i]});sel=null;fr.err='';draw();($('[data-f=fas]')||$('[data-f=copy]'))?.focus({preventScroll:true});$('#said').textContent=`${DAYS[d]} ${hm(t)} chosen. ${picks.length} of ${maxDays()}.`}
+/* the chosen times once there are any, else every free time */
 function freeText(ask){
-  const L=order().filter(d=>d&&!clash(d)).map(d=>{const t=starts(d).filter(t=>{const h=options(d,t)[0].how;return h==='seat'||h==='pref'||(ask&&h==='ask')});return t.length?`${DAYS[d]}: ${t.map(hm).join(', ')}`:''}).filter(Boolean);
-  return `Free times for ${T(fr.c).n}, Level ${fr.lv}. One class lasts ${lenText()}.\n${L.join('\n')||'No free time at the moment.'}`;
+  const top=`${T(fr.c).n}, Level ${fr.lv}. One class lasts ${lenText()}.\n`;
+  if(picks.length)return `Times for ${top}${[...picks].sort((x,y)=>order().indexOf(x.d)-order().indexOf(y.d)).map(p=>`${DAYS[p.d]}: ${hm(p.t)}`).join('\n')}`;
+  const L=order().filter(d=>d&&!(fr.stu&&sameDay(fr.stu,d))).map(d=>{const t=starts(d).filter(t=>{const h=options(d,t)[0].how;return h==='seat'||h==='pref'||(ask&&h==='ask')});return t.length?`${DAYS[d]}: ${t.map(hm).join(', ')}`:''}).filter(Boolean);
+  return `Free times for ${top}${L.join('\n')||'No free time at the moment.'}`;
 }
-const copyHtml=()=>`<div class="box"><p><b>This text is copied.</b> <span class="muted">Days and times only, no coach and no other student.</span></p><pre id="ct">${esc(freeText(box.ask))}</pre><label class="f"><input type="checkbox" data-f="ca" ${box.ask?'checked':''} onchange="box.ask=this.checked;draw()"> Also the times where the coach must be asked first</label><div class="row"><button class="btn p" data-f="save" onclick="doCopy()">${ic('copy')}Copy</button>${cancel}</div></div>`;
+const copyHtml=()=>`<div class="box"><p><b>This text is copied.</b> <span class="muted">Days and times only, no coach and no other student.</span></p><pre id="ct">${esc(freeText(box.ask))}</pre>${picks.length?'':`<label class="f"><input type="checkbox" data-f="ca" ${box.ask?'checked':''} onchange="box.ask=this.checked;draw()"> Also the times where the coach must be asked first</label>`}<div class="row"><button class="btn p" data-f="save" onclick="doCopy()">${ic('copy')}Copy</button>${cancel}</div></div>`;
 async function doCopy(){const t=freeText(box.ask);try{await navigator.clipboard.writeText(t);box=null;draw();toast('Copied.')}catch{const r=document.createRange();r.selectNodeContents($('#ct'));getSelection().removeAllRanges();getSelection().addRange(r);toast('The browser does not allow copying here. The text is marked: press Ctrl C.')}}
 function doFree(){
   const s=S(fr.stu),names=picks.map(p=>`${DAYS[p.d]} ${hm(p.t)}`).join(' and ');
