@@ -112,7 +112,9 @@ From texts A and B, the answers and the words above. Tick a point only when it i
 - [ ] Week, day, row and month numbers, live with the filter
 - [ ] Covered 49 / 50, the missing one in Action Center
 - [ ] Click a part, change it below, preview with dates, Undo, audit row
-- [ ] Switch "Absolute schedule" in Add class, Action Center, Change, Move student, Reschedule of students
+- [ ] Switch "Absolute schedule" in every place of the table in section 14
+- [ ] Order of suggestions: student's own times, seat in a batch that is there, new class, "ask the family" (section 14)
+- [ ] Every current student is on the page, also a new one at once; a chosen student's own times are marked
 - [ ] Months follow the week by themselves, no Build, no Publish; the past never changes
 - [ ] Joiners, breaks, holidays, a coach who leaves, new number, 5th Sunday (7.3)
 - [ ] Four attendance numbers: Present, Absent, Compensation, Overall
@@ -287,3 +289,31 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - Hours, levels, priority and the week are only read; nothing is stored twice.
 
 **When it is true:** a free time may be told to a family only when the fixed week is the real one (L4, L6). While the week is only a proposal, this view says so and has no copy button.
+
+## 14. One place for the whole work, the button everywhere, and the order of suggestions (Bathri, 2026-12-30; not built)
+
+**What Bathri said** (dictated): "the absolute button for every single changes […] instead of going to action center, we just coming to the absolute weekly schedule" · "the student preference is the high importance for us. […] the coach availability on the student preference time, the second priority" · "If the squad batch student is come or the group batch student is come, try to fill the student already in existing batch. It's the first high priority […] if the student gets nothing […] then we can proceed with […] a new slot" · "If the no slot is free […] we will just ask the parent and we can change […] the student preference time" · "make sure the student will definitely come to absolute weekly schedule page, and the [vacant] batches is also show the availability of the student slot".
+
+**The order of suggestions (one rule for the search, the tab and Absolute vacant batches):**
+1. Only times the **student** can (own days and times). Never another time without asking.
+2. Squad, Group and own types that share a class: a **free seat in a batch that is there**, same type and level. The own coach's batches first, then the fullest.
+3. Else a **new class** at one of these times: a coach of the level's priority table, preferred hours before general hours. Individual starts here.
+4. Nothing found: the tab says why, and shows the nearest free times outside the student's own ones, marked **"ask the family"**. When the Admin changes the student's times, the suggestions follow by themselves.
+- Checked in the code, 2026-12-30: the solver already takes only the student's own times (`student_day_starts`) and prefers a free seat to a new class (`SEAT_FIRST`, `seats_first`), **also when the seat is at the student's 2nd or 3rd choice**. That fits these words; the search (L2d) keeps it.
+
+**Every current student is on the page:** covered, partly covered ("1 of 2 days"), not covered, on a break. A new student is there at once, with the number of weekly days needed (8 a month = 2 a week, or 1 and the Sunday). Choosing a student marks their own times in the heatmap and in Absolute vacant batches. All of it can be finished here, without going to another tab of the Action Center.
+
+**The switch "Absolute schedule", every place** (the plan named only Add class, Action Center, Change, Move student, Reschedule of students):
+
+| Place | Switch |
+|---|---|
+| Add class (Day Planner, Week, this tab), Change of a class (time, day, coach), Move student, Reschedule of a class or a student | yes, nothing preset |
+| Action Center: missing classes, coach needed, suggested coach | yes; on "no complete week" preset ON |
+| Vacant batches of the month: Add, Manual; Waiting list: accept an offer | yes. Today a suggested fill repeats by itself and a manual one does not (Q95, Q87): the switch now says it openly |
+| Taking a student out of a class | yes: "every week" or "only this date" |
+| Absence, compensation, holiday, short leave of a coach | no switch: always only this date |
+| Student form: new student, batch type, level, monthly number, own times, break, left | no switch: this is always "from now on"; what follows for the week is shown and goes to "not covered" |
+
+L4 starts with searching the code for every other way to change a class; a change without the switch or one of the two fixed answers is a mistake.
+
+**Second coach, one question open:** Bathri's words of 2026-12-30 on Individual and Squad can be read both ways ("individual must that kind of 2 coaches, and squad is also like that", "group may be fitted to 2 people"). Asked the same day. Until the answer the accepted rule stays (plan 7.3, question 1): one coach first; a second one for a whole weekly time only when an Admin confirms; never a third.
