@@ -31,7 +31,7 @@ Changed files: `useWeeklyPlan.ts`, `logic.ts` and `WeeklySection.tsx` in `web/sr
 cd /c/Users/Bathrinath/Downloads/Clevermate
 export T="$TEMP/clevermate-gemini-1230-L2g2"; mkdir -p "$T"
 git branch --show-current
-git merge-base --is-ancestor 4a1d3f0 HEAD && git diff --quiet 4a1d3f0 -- web scheduler && echo "code is right"
+git merge-base --is-ancestor ec418bb HEAD && git diff --quiet ec418bb -- web scheduler && echo "code is right"
 git status --short web scheduler
 python -c "import psutil; v=psutil.virtual_memory(); print(round(v.available/2**30,1), 'GB memory free')"
 netstat -ano | grep LISTEN | grep -E ":330[01] "
@@ -113,6 +113,7 @@ Before each point except 5: `zzClear()`; then the `zzRefuse` line in window B, i
 | 7 | open `http://127.0.0.1:3301/__engine?is=ok` in a new tab of **window A**, close the tab, press "Search again" in window B | – | 30 s | SEARCHING, then WEEK |
 | 8 | nothing. **After** saving, at once: in window A use the menu (not the address line, that deletes the pasted block) Schedule → Action Center → Absolute Schedule | `10` | 2 minutes | at least one `POST` line in total, at most two for each window, none later than 30 s after window A is back on the page; both windows end with WEEK |
 
+- A line `GET weekly-plan 429` (without the word REFUSED) means the real limit was reached. The window must then recover by itself too: write it down, wait two minutes, do the point again.
 - SEARCHING may stand just before or just after its `POST … 200`: both are right.
 - Print the list in **window A**. A click into the console of window B can count as coming back to the window.
 - `GET REFUSED` in point 1 must stand after the `PUT` of window A. If it stands before, the point does not count: do it again.
