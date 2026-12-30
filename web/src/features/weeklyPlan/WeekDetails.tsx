@@ -41,7 +41,7 @@ const Name: React.FC<{ id: string; look: Lookup }> = ({ id, look }) => {
   if (!s) return <span className="text-fg-muted">Student no longer active</span>;
   return (
     <>
-      <button type="button" className="font-medium text-left underline decoration-border-strong underline-offset-[3px] hover:decoration-current cursor-pointer" onClick={() => look.onStudent(id)}>
+      <button type="button" className="max-md:min-h-11 max-md:min-w-11 font-medium text-left underline decoration-border-strong underline-offset-[3px] hover:decoration-current cursor-pointer" onClick={() => look.onStudent(id)}>
         {displayStudentName(s.name)}
       </button>
       {s.code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{s.code}</span>}

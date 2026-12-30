@@ -119,6 +119,15 @@ Claude cannot change its own model or effort: Bathri sets them before the prompt
 
 (date, step, what was found)
 
+- **2026-12-30, L2g part 2, first look in the app (cycle 22), all corrected, tests still to run:**
+  - **Speed:** the fingerprint of the data (`weekly_plan_input_hash`) took 4.6 s with 200 students, at every look and every 3 seconds during a search. The database worked all student rows out again for every student. Now 0.1 s with exactly the same value (migration 258000, not live). Measured with 200 students: page data 0.13 to 0.19 s, a filter 0.02 s (built version).
+  - **A change that was taken back** stayed "out of date" until somebody pressed a button, because the database refused every data it had ever searched. Now only the newest search and the newest proposal count (migration 257000, not live).
+  - The message jumped to "Search again" for a moment while a search was being asked for.
+  - Every automatic search popped up as "Weekly plan · search" in every window. Now it is only in the list of changes, as "Absolute Schedule · search".
+  - Filters: cut off on the phone, two to four rows elsewhere. High contrast: the stripes of closed boxes were louder than the classes.
+  - The stand-in let four values of `.env` into the app's process (see `web/scripts/stand-in-guard.cjs`).
+  - Seen once, not found again with a recorder: the page stood on "Schedule issues" for some seconds. Probably a click in the visible test window; it is in Gemini's list.
+
 - **2026-12-30, L2g part 2 (cycle 21):** in the dark sample 1, 2 and 3 classes had almost the same colour, and closed boxes looked like empty ones. Now four fixed steps, brighter = more in dark, dark numbers on the last one. The grey of tournaments was too weak in the High contrast look (3.8 : 1), corrected (5.5 : 1).
 - **2026-12-30, L2g part 2:** the keys of the Action Center (Enter = use the best fix, U = undo) also worked while another section was open, on a list nobody saw. Enter on a box of the heatmap could have opened a plan. Now they work only while "All plans" is on the screen.
 - **2026-12-30, L2g part 2:** "out of date" does not always mean that a new search runs (data changed and changed back, or the last search failed). The page says "is being searched" only when a search really runs, else it offers "Search again".

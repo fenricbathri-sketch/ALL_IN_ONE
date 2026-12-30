@@ -195,7 +195,7 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
           <p className="col-span-2 max-md:col-span-1 flex flex-wrap gap-x-3 text-sm">
             <span>students covered</span>
             {missing.length > 0
-              ? <button type="button" className="font-medium text-danger-700 underline underline-offset-[3px] decoration-border-strong hover:decoration-current cursor-pointer" onClick={() => choose({ kind: 'missing' })}>{missing.length} not covered</button>
+              ? <button type="button" className="max-md:min-h-11 max-md:-my-3 font-medium text-danger-700 underline underline-offset-[3px] decoration-border-strong hover:decoration-current cursor-pointer" onClick={() => choose({ kind: 'missing' })}>{missing.length} not covered</button>
               : <span className="text-success-700">everybody has a complete week</span>}
           </p>
         </div>
@@ -215,16 +215,16 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
           <Chip on={!chosen.length} onClick={() => change({ w_types: '' })}>All</Chip>
           {types.map((t) => <Chip key={t.code} on={chosen.includes(t.code)} onClick={() => toggle(t.code)}><Tile code={t.code} colour={colours.get(t.code)} />{t.name}</Chip>)}
         </div>
-        <Select aria-label="Coach" className="w-36 max-md:w-[calc(50%-4px)]" value={coach} onChange={(e) => change({ w_coach: e.target.value })}>
+        <Select aria-label="Coach" className="w-36 max-md:w-[calc(50%-4px)] max-md:h-11" value={coach} onChange={(e) => change({ w_coach: e.target.value })}>
           <option value="">All coaches</option>
           {data.coaches.filter((c) => c.active || c.id === coach).map((c) => <option key={c.id} value={c.id}>{displayCoachName(c.name)}</option>)}
           {week.classes.some(coachNeeded) && <option value={COACH_NEEDED}>Coach needed</option>}
         </Select>
-        <Select aria-label="Level" className="w-32 max-md:w-[calc(50%-4px)]" value={level} onChange={(e) => change({ w_level: e.target.value })}>
+        <Select aria-label="Level" className="w-32 max-md:w-[calc(50%-4px)] max-md:h-11" value={level} onChange={(e) => change({ w_level: e.target.value })}>
           <option value="">All levels</option>
           {[...config.levels].filter((l) => l.active || String(l.number) === level).sort((a, b) => a.sort_order - b.sort_order).map((l) => <option key={l.number} value={l.number}>{levelLabel(l.number)}</option>)}
         </Select>
-        <Select aria-label="The numbers show" className="w-42 max-md:w-auto max-md:flex-1" value={unit} onChange={(e) => change({ w_show: e.target.value === 'classes' ? '' : e.target.value })}>
+        <Select aria-label="The numbers show" className="w-42 max-md:w-auto max-md:flex-1 max-md:h-11" value={unit} onChange={(e) => change({ w_show: e.target.value === 'classes' ? '' : e.target.value })}>
           <option value="classes">Show classes</option>
           <option value="students">Show students</option>
           <option value="seats">Show free seats</option>
@@ -305,7 +305,7 @@ const ViewMenu: React.FC<{ size: number | null; onSize: (s: number | null) => vo
   );
   return (
     <div ref={box} className="relative" onKeyDown={(e) => { if (e.key === 'Escape' && open) { setOpen(false); button.current?.focus(); } }}>
-      <Button ref={button} icon={<SlidersHorizontal className="w-4 h-4" aria-hidden />} aria-expanded={open} onClick={() => setOpen(!open)}>View</Button>
+      <Button ref={button} className="max-md:h-11" icon={<SlidersHorizontal className="w-4 h-4" aria-hidden />} aria-expanded={open} onClick={() => setOpen(!open)}>View</Button>
       {open && (
         <div className="absolute right-0 top-full mt-1 z-10 w-64 max-w-[calc(100vw-2rem)] grid gap-2 p-3.5 text-sm bg-surface-raised border border-border rounded-lg shadow-md">
           <label className="flex items-center justify-between gap-2">Rows

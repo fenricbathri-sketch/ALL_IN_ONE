@@ -91,7 +91,7 @@
   .wk-out { font-size: .6875rem; }
 }
 @container (max-width: 560px) {
-  .wk-row { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
+  .wk-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding: 4px 0 8px; }
   .wk-row .wk-weeks { grid-column: 1 / -1; grid-row: 2; }
 }
 @container (max-width: 460px) {
@@ -100,7 +100,7 @@
   .wk-cell, .wk-closed, .wk-wait, .wk-table tbody th button { height: 56px; }
   .wk-closed.wk-key { height: 12px; }
   .wk-strips { height: auto; }
-  .wk-strips i { font-size: .6875rem; min-height: 16px; }
+  .wk-strips i { flex: 1 1 auto; font-size: .6875rem; letter-spacing: -.03em; min-height: 16px; }
   .wk-cell .wk-warn { top: 2px; right: 2px; width: 14px; height: 14px; font-size: .6875rem; }
   .wk-time { font-size: .75rem; }
 }
