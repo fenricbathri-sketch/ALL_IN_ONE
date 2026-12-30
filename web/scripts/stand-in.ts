@@ -39,6 +39,8 @@ process.on('unhandledRejection', give);
 
 console.log('Making the database (about 15 seconds) …');
 const t = await createTestDb();
+// A date is sent as "2030-01-31", as Supabase does. As a time of day it made the Break form end in an empty page
+t.db.parsers[1082] = (v) => v;
 const rows = async <T = any>(sql: string): Promise<T[]> => (await t.db.query<T>(sql)).rows;
 
 // ── The academy ──────────────────────────────────────────────────────────────
