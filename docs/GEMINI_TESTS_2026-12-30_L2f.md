@@ -43,17 +43,17 @@ cd web
 | Must be | If not |
 |---|---|
 | branch `absolute-week` | stop, write it into the report |
-| last commit of the folder `web`: `4038722` | stop, write it into the report |
+| last commit of the folder `web`: `491bee3` | stop, write it into the report |
 | `git status` prints nothing | stop, write down what it prints |
 | at least 2 GB free on `C:` and 4 GB memory free | ask Bathri to free space or to close old Claude chats and browser windows, then go on |
 
-All commands below run in the folder `web`. After each one, also run `echo "exit code: ${PIPESTATUS[0]}"` and write the code down. **0 = passed.**
+All commands below run in the folder `web`. Copy each line completely: the exit code is only right when it is printed in the same line. **0 = passed.** In a new terminal, set `T` again and go into `web`.
 
 ## 4. Step 1: types and the security registry (longest wait 10 minutes)
 
 ```bash
-npm run lint 2>&1 | tee "$T/lint.log"
-npx tsx scripts/security-offline.ts 2>&1 | tee "$T/security.log"
+npm run lint 2>&1 | tee "$T/lint.log"; echo "exit code: ${PIPESTATUS[0]}"
+npx tsx scripts/security-offline.ts 2>&1 | tee "$T/security.log"; echo "exit code: ${PIPESTATUS[0]}"
 ```
 
 - The first one prints no line with `error`.
@@ -62,8 +62,8 @@ npx tsx scripts/security-offline.ts 2>&1 | tee "$T/security.log"
 ## 5. Step 2: the two routes with stand-ins (longest wait 5 minutes)
 
 ```bash
-npx tsx --test server/lib/weeklyPlanRoutes.test.ts 2>&1 | tee "$T/routes.log"
-npx tsx --test server/lib/weeklyPlan.test.ts 2>&1 | tee "$T/numbers.log"
+npx tsx --test server/lib/weeklyPlanRoutes.test.ts 2>&1 | tee "$T/routes.log"; echo "exit code: ${PIPESTATUS[0]}"
+npx tsx --test server/lib/weeklyPlan.test.ts 2>&1 | tee "$T/numbers.log"; echo "exit code: ${PIPESTATUS[0]}"
 ```
 
 - Must come out: `fail 0` in both; 25 tests in the first, 16 in the second.
@@ -72,8 +72,8 @@ npx tsx --test server/lib/weeklyPlan.test.ts 2>&1 | tee "$T/numbers.log"
 ## 6. Step 3: the fingerprint in the database (longest wait 15 minutes each)
 
 ```bash
-npx tsx --test scripts/db/weeklyPlanInput.test.ts 2>&1 | tee "$T/input.log"
-npx tsx --test scripts/db/weeklyPlan.test.ts 2>&1 | tee "$T/plan.log"
+npx tsx --test scripts/db/weeklyPlanInput.test.ts 2>&1 | tee "$T/input.log"; echo "exit code: ${PIPESTATUS[0]}"
+npx tsx --test scripts/db/weeklyPlan.test.ts 2>&1 | tee "$T/plan.log"; echo "exit code: ${PIPESTATUS[0]}"
 ```
 
 - Must come out: `fail 0` in both; 7 tests in the first, 12 in the second.
@@ -83,9 +83,9 @@ npx tsx --test scripts/db/weeklyPlan.test.ts 2>&1 | tee "$T/plan.log"
 ## 7. Step 4: neighbours that know every table and every function (longest wait 20 minutes each)
 
 ```bash
-npx tsx --test scripts/db/roles.test.ts 2>&1 | tee "$T/roles.log"
-npx tsx --test scripts/db/purge.test.ts 2>&1 | tee "$T/purge.log"
-npx tsx --test server/lib/egress.test.ts server/lib/fixedValues.test.ts server/lib/engineProxyPath.test.ts 2>&1 | tee "$T/neighbours.log"
+npx tsx --test scripts/db/roles.test.ts 2>&1 | tee "$T/roles.log"; echo "exit code: ${PIPESTATUS[0]}"
+npx tsx --test scripts/db/purge.test.ts 2>&1 | tee "$T/purge.log"; echo "exit code: ${PIPESTATUS[0]}"
+npx tsx --test server/lib/egress.test.ts server/lib/fixedValues.test.ts server/lib/engineProxyPath.test.ts 2>&1 | tee "$T/neighbours.log"; echo "exit code: ${PIPESTATUS[0]}"
 ```
 
 - Must come out: `fail 0` in all three.

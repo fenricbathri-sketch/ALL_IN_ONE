@@ -219,7 +219,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - **Life of a search:** `POST` saves a row `running` (a unique index allows one), starts the task in the engine's queue (the way of `web/server/routes/planning.ts`, task type `weekly_plan_search`, `emits_change=False`) and answers at once. `GET` looks a running task up and saves its answer. Not known any more (the engine was restarted) or older than 10 minutes = `failed`, with a message.
 - While a search runs, the drawer asks again every 3 seconds. This is the only exception to "no own timer", as for a Build.
 - **By itself:** the drawer sends `POST { auto: true }` when the newest good proposal does not fit today's `input_hash`; never as a side effect of `GET`. The server refuses it when a row with this hash is there, in whatever state, so it can never go round in a circle. The button "Search again" sends `auto: false`.
-- **`input_hash`** (SHA-256, made by the server) holds what the search reads: students (code, type, level, monthly number, usual and preferred times and how strict, preferred coach, state, break, start date only as "in / not in"), coaches (state, hours, levels, priority, limits), batches, the settings and engine rules, the number of the search program. Never a version counter, never today's date.
+- **`input_hash`** (SHA-256, made in the database since L2f) holds what the search reads: students (code, type, level, monthly number, usual and preferred times and how strict, preferred coach, state, break, start date only as "in / not in"), coaches (state, hours, levels, priority, limits), batches, the settings and engine rules, the number of the search program. Never a version counter, never today's date.
 
 | Database function (server's key only) | What |
 |---|---|
@@ -234,6 +234,16 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 | `POST /api/weekly-plan/search` | Admin, Super Admin | search; 409 when one runs, 502 when the engine does not take it |
 | `POST /api/weekly-plan/preview`, `/apply` (L4) | Admin, Super Admin | the check with the list of dates; save; Undo as every change set |
 | coaches, families | | no route to the plan. They see their own classes as today |
+
+### Built in L2f (2026-12-30), and what the page has to do with it
+
+- **The fingerprint** is made in the database (`weekly_plan_input_hash`), from the same views the engine reads, so the data of all students does not travel at every look. Not in it: names, notes, version counters, holidays, leave, temporary changes, today's date. **Known limit:** the search also reads the last published month (Sundays written in the academy's Excel, hours of coaches without a table of their own); a new published month alone does not make a proposal out of date.
+- **Who is counted:** a student who starts after the end of the next month is not in the week yet: not searched, not on the page, not in the numbers. When the month comes near, the fingerprint changes by itself.
+- **`GET /api/weekly-plan`** answers `out_of_date: true` also when there is no proposal yet.
+- **The page** sends `POST { auto: true }` when `out_of_date` is true and `last_search.state` is not `running`. It counts `{ started: false, reason }` (`already_searched`, `search_running`) as normal, never as an error. After `already_searched` it does not ask again until the data changes.
+- **503 `scheduler_waking`** = the engine sleeps. Nothing was saved; the page says so and tries again after some seconds. 502 = the engine refused; `last_search.message` says it, and only a person searches again. 409 `search_running` comes only for the button.
+- While `last_search.state` is `running`: ask again every 3 seconds, never before the last answer is there. In every other state no timer of its own, only the counters.
+- `coaches` has everybody with coach hours, also stopped ones (`active: false`), so an older proposal keeps its names. The filter offers only active ones.
 
 ### The tab in L2 (only to look at)
 
