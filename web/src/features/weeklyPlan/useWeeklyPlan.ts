@@ -47,6 +47,15 @@ export function useWeeklyPlan(): WeeklyPlanState {
   };
   const say = (e: any) => setError({ text: String(e?.message || 'The week could not be loaded.'), forbidden: e instanceof ApiError && e.status === 403 });
 
+  /**
+   * A search runs now. Only asking for the week saves its answer, so a load that fails must not end the asking. `other`: it was not
+   * started by this question and may have older data, so one more automatic search is allowed after it (the server refuses the same data).
+   */
+  const searchRuns = (other: boolean) => {
+    running.current = true;
+    if (other) asked.current = false;
+  };
+
   const search = useRef<(auto: boolean, tries?: number) => Promise<void>>(async () => undefined);
   const load = useCallback(async () => {
     // while the engine wakes up, the search that waits has the timer; it loads by itself afterwards
@@ -77,7 +86,8 @@ export function useWeeklyPlan(): WeeklyPlanState {
     if (!tries) setBusy('asking');
     setError(null);
     try {
-      await apiFetch<Started>('/api/weekly-plan/search', { method: 'POST', body: { auto } });
+      const r = await apiFetch<Started>('/api/weekly-plan/search', { method: 'POST', body: { auto } });
+      if (r.started || r.reason === 'search_running') searchRuns(!r.started);
     } catch (e) {
       if (!alive.current) return;
       if (e instanceof ApiError && e.code === 'scheduler_waking' && tries < WAKE_TRIES) {
@@ -86,7 +96,8 @@ export function useWeeklyPlan(): WeeklyPlanState {
       }
       setBusy(null);
       // 409: another window was quicker. Its search is the answer to this question too
-      if (!(e instanceof ApiError && e.code === 'search_running')) {
+      if (e instanceof ApiError && e.code === 'search_running') searchRuns(true);
+      else {
         await load();
         if (alive.current) say(e);
         return;

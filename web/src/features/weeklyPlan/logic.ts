@@ -91,12 +91,12 @@ export function countText(w: StudentWeek): string {
   return `${w.given} of ${need}, ${w.state === 'over' ? `${w.given - need} too many` : `${need - w.given} missing`}`;
 }
 
-/** The monthly quota most of these students have, and how many have another one. */
+/** The monthly quota most of these students have, and how many have another one. A student without any quota has not "another": the list "not covered" names them. */
 export function usualQuota(students: WeeklyStudent[]): { quota: number | null; others: number } {
   const count = new Map<number, number>();
   for (const s of students) if (s.monthly) count.set(s.monthly, (count.get(s.monthly) ?? 0) + 1);
   const [top] = [...count].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
-  return top ? { quota: top[0], others: students.length - top[1] } : { quota: null, others: 0 };
+  return top ? { quota: top[0], others: [...count.values()].reduce((n, x) => n + x, 0) - top[1] } : { quota: null, others: 0 };
 }
 
 /** The students who play a tournament in this week: their Sunday counts towards the monthly quota. */

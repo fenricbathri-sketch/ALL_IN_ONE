@@ -24,6 +24,8 @@ const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'clas
 const POLL_MS = 10_000;
 /** A minute after the last click or key. */
 const IDLE_MS = 30_000;
+/** How often the clock looks whether a check is due. Not how often it asks: with 10 s here, a check on focus or after an own write moved the next one to up to 19 s. */
+const TICK_MS = 2_000;
 /** Focus and visibilitychange arrive together: one check covers both. */
 const MIN_GAP_MS = 4_000;
 
@@ -161,7 +163,7 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as con
 
 function start() {
   if (timer !== undefined) return;
-  timer = window.setInterval(onTick, POLL_MS);
+  timer = window.setInterval(onTick, TICK_MS);
   window.addEventListener('focus', onWake);
   window.addEventListener('cm-own-write', onOwnWrite);
   document.addEventListener('visibilitychange', onWake);

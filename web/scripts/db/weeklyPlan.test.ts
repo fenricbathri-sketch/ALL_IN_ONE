@@ -99,6 +99,7 @@ test('an automatic search never runs twice in a row for the same input, also aft
   const s = await start(true, 'h2');
   await finish(s.id, 'failed', {}, 'The engine was restarted.');
   assert.equal((await start(true, 'h2')).error, 'already_searched');
+  assert.equal((await start(true, 'h1')).error, 'already_searched', 'the newest good proposal still counts after a failure');
   const r = await read();
   assert.equal(r.last_search.message, 'The engine was restarted.');
   assert.equal(r.proposal.input_hash, 'h1', 'the last good proposal stays visible');

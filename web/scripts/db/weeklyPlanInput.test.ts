@@ -3,6 +3,7 @@
  *   - only the server's key may call the two functions; a coach is refused the names by the function itself
  *   - the fingerprint changes with everything that can change a weekly time, and with nothing else
  *   - the names: coaches and batches, no contact data
+ *   - 200 students: under a second (it was 4.6 s, asked at every look and every 3 seconds during a search)
  * Made-up names only.
  */
 import { test, before, after } from 'node:test';
@@ -10,6 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createTestDb, MIGRATIONS_DIR, TestDb } from './harness';
+import { buildDemoData, DEMO_ASSIST_COACHES, DEMO_COACHES, demoCoachAvailability } from '../demo/data';
 
 let t: TestDb;
 let owner: string, admin: string, coach: string, a: string, b: string;
@@ -103,4 +105,38 @@ test('the migration may run a second time', async () => {
   await t.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '20261231258000_weekly_plan_routes.sql'), 'utf8'));
   assert.equal(await hash(), h);
   await assert.rejects(t.as(admin, `select public.weekly_plan_input_hash(1)`), /permission denied/);
+});
+
+test('200 students: the fingerprint takes under a second and still sees a change of one of them', async () => {
+  // A database of its own with the made-up academy, the way scripts/stand-in.ts fills it
+  const big = await createTestDb();
+  try {
+    const boss = await big.createAccount({ role: 'super_admin', fullName: 'zz Owner' });
+    const { students, batches } = buildDemoData();
+    const hours = demoCoachAvailability();
+    const coaches = [];
+    for (const [list, assist] of [[DEMO_COACHES, false], [DEMO_ASSIST_COACHES, true]] as const) {
+      for (const c of list) coaches.push({ profile_id: await big.createAccount({ role: 'coach', username: c.username, fullName: c.name }), level: c.level, engine_key: c.name.toUpperCase(), ...hours, ...(assist ? { assist: true } : {}) });
+    }
+    await big.service(`update public.profiles set is_demo = true where id = any ($1::uuid[])`, [coaches.map((c) => c.profile_id)]);
+    await big.service(`select public.demo_seed($1, $2::jsonb)`, [boss, JSON.stringify({ coaches, students, batches, morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] } })]);
+    const count = (await big.service<{ n: number }>(`select count(*)::int as n from public.students where status = 'current' and student_code is not null`))[0].n;
+    assert.ok(count >= 200, `the made-up academy has ${count} students`);
+
+    const print = async () => (await big.service<{ h: string }>(`select public.weekly_plan_input_hash(1) as h`))[0].h;
+    const times: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const from = performance.now();
+      await print();
+      times.push(Math.round(performance.now() - from));
+    }
+    console.log(`fingerprint of ${count} students: ${times.join(', ')} ms`);
+    assert.ok(Math.min(...times) < 1_000, `took ${times.join(', ')} ms`);
+
+    const was = await print();
+    await big.service(`update public.students set availability = '{"1": [["17:00", "18:00"]]}'::jsonb where id = (select id from public.students where status = 'current' and student_code is not null order by student_code desc limit 1)`);
+    assert.notEqual(await print(), was, 'one changed student changes it');
+  } finally {
+    await big.close();
+  }
 });
