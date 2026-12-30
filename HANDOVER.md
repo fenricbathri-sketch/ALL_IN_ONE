@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 27 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 28 · last updated 2026-12-30.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** One task is open: **task L, the Absolute Weekly Schedule**. **L2, the tab only to look at, is LIVE since 2026-12-30 (cycle 27) and looked at on the live site.** Next: **L3, the maker as a trial run** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). No program is running.
@@ -281,3 +281,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 25 | 2026-12-30 | Started at section 4, point 2: L2h. Done: program for the two numbers (tried on made-up data, waits for Bathri's yes), code review, docs, eight more changes tried in two windows, the test file for Gemini written and corrected. Waiting for Gemini and for the yes. Nothing pushed, nothing live |
 | 26 | 2026-12-30 | Started at section 4, point 2: Gemini's report about L2h. Done: no failure, its numbers compared with its logs; eight small corrections on the page after a helper's review, tried in the stand-in; a small research about long searches; a picture of the release order; a short test file for Gemini. It passed completely; the two numbers read with Bathri's yes; L2h ticked. Waiting for the yes to the release. Nothing pushed, nothing live |
 | 27 | 2026-12-30 | Started at section 4, point 3: the release of L2. Done: Gemini's short test confirmed, both GitHub copies unchanged, exact release and take-back steps written and checked by the advisor and a helper, one forgotten setting found. **Bathri said yes: L2 is live**, checked on the live site. Next: L3 |
+| 28 | 2026-12-30 | Started at section 4, point 4: L3, the maker as a trial run |
