@@ -301,8 +301,13 @@ class _Maker:
         if row is not None and sid in row.students:
             return row.date
         to = self.own_date.get((class_id, d, sid))
-        held = self.frozen.get((class_id, to)) if to else None
-        return to if held is not None and sid in held.students else None
+        return to if to and self.came_extra(class_id, sid, to) else None
+
+    def came_extra(self, class_id: str, sid: str, d: str) -> bool:
+        """Was the student in the held class of this date, although it is no ticked date of theirs?"""
+        row = self.frozen.get((class_id, d))
+        return row is not None and sid in row.students and not any(
+            p.cls.id == class_id and p.first <= d <= p.last and d in self._ticked(p) for p in self.mine.get(sid, []))
 
     def total(self, sid: str) -> int:
         """The student's dates in this month so far."""
@@ -453,13 +458,6 @@ class _Maker:
         def use() -> None:
             nonlocal need
             need, part.used = need - 1, part.used + 1
-        if part.before is not None or part.full or part.handed:
-            # Held on a date without a tick (a 5th one, or another week), and not in place of a ticked one: this time has given it. For any
-            # other time it was an additional date of a person, and every ticked date still comes
-            for had in self.frozen_of[cls.id]:
-                if sid in had.students and part.first <= had.date <= part.last and had.date not in ticks \
-                        and (cls.id, had.date, sid) not in self.counted:
-                    use()
         lost: List[Tuple[str, str]] = part.lost                               # (what a break handed over comes first)
         for d in ticks:
             row = self.frozen.get((cls.id, d))
@@ -491,6 +489,13 @@ class _Maker:
             self._tick(part, d, "enough", why)
         part.lost = lost[:need]
         need -= len(part.lost)
+        if part.before is not None or part.full or part.handed:
+            # Held on a date without a tick (a 5th one, or another week), and not in place of a ticked one: it was given for a missing date.
+            # Never instead of a ticked date that is still to come: then it was an additional date of a person
+            for had in self.frozen_of[cls.id]:
+                if need > 0 and sid in had.students and part.first <= had.date <= part.last and had.date not in ticks \
+                        and (cls.id, had.date, sid) not in self.counted:
+                    use()
         if part.after:                                                        # what is open goes over to the new time
             self._carry(part)
         elif part.back is not None:
@@ -754,7 +759,7 @@ class _Maker:
         """A choice whose class was held is done: it stays as it is and stops nothing."""
         for n, c in enumerate(self.given):
             row = self.frozen.get((c.class_id, c.new_date))
-            if row is not None and (c.student in row.students if c.what == "student_date" else row.stands_for == c.class_date):
+            if self.came_extra(c.class_id, c.student or "", c.new_date) if c.what == "student_date" else row and row.stands_for == c.class_date:
                 self.used_choices.add(n)
                 self.out.choices.append(c)
 
