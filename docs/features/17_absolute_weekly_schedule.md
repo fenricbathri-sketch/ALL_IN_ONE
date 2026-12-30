@@ -240,7 +240,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - **The fingerprint** is made in the database (`weekly_plan_input_hash`), from the same views the engine reads, so the data of all students does not travel at every look. Not in it: names, notes, version counters, holidays, leave, temporary changes, today's date. **Known limit:** the search also reads the last published month (Sundays written in the academy's Excel, hours of coaches without a table of their own); a new published month alone does not make a proposal out of date.
 - **Who is counted:** a student who starts after the end of the next month is not in the week yet: not searched, not on the page, not in the numbers. When the month comes near, the fingerprint changes by itself.
 - **`GET /api/weekly-plan`** answers `out_of_date: true` also when there is no proposal yet.
-- **The page** sends `POST { auto: true }` when `out_of_date` is true and `last_search.state` is not `running`. It counts `{ started: false, reason }` (`already_searched`, `search_running`) as normal, never as an error. After `already_searched` it does not ask again until the data changes.
+- **The page** sends `POST { auto: true }` when `out_of_date` is true and `last_search.state` is not `running`. It counts `{ started: false, reason }` (`already_searched`, `search_running`) as normal, never as an error. Since cycle 22 `already_searched` means: the newest search or the newest proposal has this data. An older one does not count, so a change that is taken back is searched again by itself. After `already_searched` it does not ask again until the data changes.
 - **503 `scheduler_waking`** = the engine sleeps. Nothing was saved; the page says so and tries again after some seconds. 502 = the engine refused; `last_search.message` says it, and only a person searches again. 409 `search_running` comes only for the button.
 - While `last_search.state` is `running`: ask again every 3 seconds, never before the last answer is there. In every other state no timer of its own, only the counters.
 - `coaches` has everybody with coach hours, also stopped ones (`active: false`), so an older proposal keeps its names. The filter offers only active ones.
@@ -254,7 +254,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 - States: searching, no proposal yet, failed (message and "Search again"), out of date, no students, no rights.
 - 200 students: `GET` under 1 second on the test database, a filter under 100 ms.
 
-### Built in L2g part 2 (2026-12-30, cycle 21; types checked, not opened, not tested)
+### Built in L2g part 2 (2026-12-30, cycles 21 and 22; looked at in the app, not tested)
 
 | File | What |
 |---|---|
