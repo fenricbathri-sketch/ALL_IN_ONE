@@ -3,9 +3,9 @@
 **Cycle 32 · last updated 2026-12-31.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Two things are open. **(1) The corrections of Gemini's big test (run 9, F01 to F07)** are finished on local `main` and merged into `absolute-week` (cycle 32). Their tests were never run: Gemini's run 10 (`docs/GEMINI_TESTS_2026-12-31_RUN10.md`). They are **not pushed, not live**; the release needs a yes from Bathri (section 4, point 5). **(2) Task L, the Absolute Weekly Schedule**: L2, the tab only to look at, is live since 2026-12-30. L3a is done and tested; **next L3b** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). L3b to L3f, L4, L4v, L5 and L6 are not built. No program is running.
+**Where we are now.** Two things are open. **(1) The corrections of Gemini's big test (run 9, F01 to F07)** are finished on local `main` and merged into `absolute-week` (cycle 32). Their tests were never run: Gemini's run 10 (`docs/GEMINI_TESTS_2026-12-31_RUN10.md`). They are **not pushed, not live**; the release needs a yes from Bathri (section 4, point 5: exact list). Bathri wrote "stop" at the end of cycle 32; everything is committed, nothing is half changed. **(2) Task L, the Absolute Weekly Schedule**: L2, the tab only to look at, is live since 2026-12-30. L3a is done and tested; **next L3b** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). L3b to L3f, L4, L4v, L5 and L6 are not built. No program is running.
 
-**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there; `main` = what is live.
+**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. Live is `acefc81` (= `origin/main`); local `main` is four commits ahead of it (the corrections of run 9), not pushed.
 
 **Warning:** the next part of task L goes live only with a new yes from Bathri. A small fix of the live site is made on `main`, then merged into `absolute-week`.
 
@@ -23,12 +23,13 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, raise the cycle in HANDOVER.md and commit (its section 7).
+Right after reading, before any other work, raise the cycle in HANDOVER.md (32 becomes 33), add its
+log line and commit (its section 7).
 
-NEXT STEP: first Gemini's report docs/fixes/GEMINI_REPORT_2026-12-31_RUN10.md (not there: tell me, go on);
-when it is clean, ask me about its release (HANDOVER.md, section 4, point 5).
+NEXT STEP: first HANDOVER.md, section 4, point 5, a) to d), in that order: Gemini's report of run 10
+(not there: tell me, go on); when it is clean, ask me about the release.
 Then build L3b (ABSOLUTE_WEEKLY_SCHEDULE.md, section 5). Only L3b, then stop.
-ALLOWED: work on this computer, on this branch.
+ALLOWED: work on this computer, on this branch; corrections of run 9 on local main, then merged. No push.
 ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
 I often delete the whole chat. So after each point, and before you stop, save everything in these two
@@ -93,7 +94,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | run once on the demo data, 2026-12-30 |
 | Eight small corrections on the page (cycle 26) | `3f87869`, `3418bea` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2h2.md`) |
 | L3a, the maker: `scheduler/app/engine_v2/weekly_maker.py`, `scheduler/tests/test_weekly_maker.py` (on the branch only, **not live**) | `03ca346`, `8b65a60`, `1473a08`, `87fef3d`, `d8b2d32` | tested by Gemini, 2026-12-30: 133 of 133, golden snapshot 4 of 4 (`GEMINI_REPORT_2026-12-30_L3a.md`). One older test of the search failed once; the test was wrong, corrected in `13bb6d2`: 10 of 10 (`GEMINI_REPORT_2026-12-31_L3a2.md`) |
-| **Corrections of run 9 (F01 to F07 and small remarks)**, migration `20261231259000`. On local `main`, **not pushed, not live** | `01381ad`, `e30eacf`, `6b400cd`, `2c98d86`, merge `6156de9` | types clean; every finding tried by Claude in the stand-in; two reviewers, their points corrected. **The tests were never run** |
+| **Corrections of run 9 (F01 to F07 and small remarks)**, migration `20261231259000`. On local `main`, **not pushed, not live** | `01381ad`, `e30eacf`, `6b400cd`, `2c98d86`, merge `6156de9` | section 4, point 5. **The tests were never run** |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
@@ -109,9 +110,29 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 - [x] **1 to 3. Gemini's reports about the tab, L2h, release of L2.** Done 2026-12-30 (cycles 24 to 27); their text: archive, end.
 - [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31). **Go on at L3b** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
 
-- [ ] **5. The corrections of run 9 (cycle 32).** What was wrong and what was decided: `docs/DECISIONS.md`, the five lines of 2026-12-31. In short: two people edit one student and nobody's change is lost; a class ends after it starts; a failed reload is repeated on every page; changes are shown in words; New batch says why it waits; texts and tabs fit; and the small remarks. **To do:** a) work in Gemini's report of run 10; b) ask Bathri about the release: first the migration `20261231259000` (dry run first; it changes no row), then push `main` (not `absolute-week`: L3a stays there). The website without the migration cannot save a student. c) Ask Bathri once whether the other forms get the same protection (list in the first of the five lines).
+- [ ] **5. The corrections of run 9 (cycle 32). Do this first, before L3b.** Decisions: `docs/DECISIONS.md`, the five lines of 2026-12-31. The code is finished; do not build it again.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (this one is for run 10; the file was compared with the code by a helper):
+  **Done and committed:**
+
+  | Finding | What is different now | Main files (in `web/`) |
+  |---|---|---|
+  | F01 two people, one student | Different fields: both stay. Same field: nothing saved, a box with "Use theirs" / "Keep mine". Preferred times the same way. Contacts sends only changed fields | migration `20261231259000`, `StudentForm.tsx`, `studentChanges.ts`, `StudentConflict.tsx`, `ContactsPage.tsx`, `server/routes/people.ts`, `enginePrefs.ts` |
+  | F02 class log | The end is after the start (over midnight up to 3 hours), in the form and in the database. Escape closes an untouched form, otherwise it asks | `BatchModal.tsx`, `dateUtils.ts`, `useLeaveForm.ts`, `PersonPicker.tsx` |
+  | F03 messages | Words, no `[object Object]`; a corrected field loses its error | `auditText.ts`, `recentChange.ts` |
+  | F04 New batch | Off until the batches are loaded, with the reason beside it | `BatchesPage.tsx` |
+  | F05 old pages | A reload that failed is repeated on every page; Settings follows other windows; the mouse counts as "in use" | `missedReloads.ts`, `useLiveVersion.ts`, `AcademyConfigSettings.tsx` |
+  | F06, F07 | Texts and tabs are not cut off | `StudentForm.tsx`, `FinishClassForm.tsx`, `ui/Misc.tsx` |
+  | Small remarks | Start date not before joining date; empty quota refused; direct attendance keeps the picked students; month arrows, Reason `*`; messages do not cover the buttons of a side panel | `AttendancePage.tsx`, `DirectEntry.tsx`, `MonthBar.tsx`, `ui/Toast.tsx` |
+
+  **Checked by Claude:** types clean on both branches; the findings tried in the stand-in; two reviewers, their points corrected. **Never run:** every automatic test, also the new ones (`server/lib/run9Fixes.test.ts`, `scripts/db/noSilentOverwrite.test.ts`). **Not tried in the browser:** a class over midnight, messages beside a panel on a phone, dark mode, staff contacts, the `*` at Reason, the repeat when the internet comes back, Refresh after Build in Month plans. All but the last two are steps in Gemini's file.
+
+  **To do, in this order:**
+  - [ ] a) Gemini's report of run 10, `docs/fixes/GEMINI_REPORT_2026-12-31_RUN10.md`. Not there: tell Bathri, go on with L3b. A helper was checking the test file against the code when Bathri wrote "stop", so it is **not checked**: when step 13, 20 or 26 fails, look first whether the file describes it right.
+  - [ ] b) Correct real faults on `main` (make every fault happen again before correcting it), then merge `main` into `absolute-week`. Ask the `advisor` once at the end; that call was still open.
+  - [ ] c) Report clean: ask Bathri for the release. After the yes: both GitHub copies unchanged (section 5), dry run, migration `20261231259000` (it changes no row), then push `main` only, never `absolute-week` (L3a stays there), then the live check. The website without the migration cannot save a student.
+  - [ ] d) Ask Bathri once: should the other forms get the same protection as the student form? Coach rules, a batch's student list, class logs, accounts, outside tournament results, compensation requests.
+
+**The prompt for Gemini stays short, because every rule is in the test file** (this one is for run 10; can be given to Gemini now):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
@@ -269,7 +290,7 @@ Run all tests. Ask me before you change the live database or push to main.
 5. Keep it short: when section 3 has more than about 15 rows, move the oldest to `docs/HANDOVER_ARCHIVE_2026-12-30.md`; the same for finished steps, their descriptions and test notes. This file should stay under about 35 KB, `ABSOLUTE_WEEKLY_SCHEDULE.md` too: both are read completely in every session.
 6. Leftover `zz_test_` records on the live site: list them here, or write "none".
 7. Commit this file by name, but do not push it: a commit that changes only documents waits for the next release, because every push to the official copy restarts the live site.
-8. **Make the prompt of section 1 ready for the next cycle,** every time, also when Bathri stops in the middle: change only the model line (table in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 6), NEXT STEP, ALLOWED and ASK ME FIRST (only what Bathri really wrote). It must stay under 20 lines. Then give Bathri the prompt exactly as it stands there.
+8. **Make the prompt of section 1 ready for the next cycle,** every time, also when Bathri stops in the middle: change only the model line (table in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 6), NEXT STEP, ALLOWED, ASK ME FIRST (only what Bathri really wrote) and the two cycle numbers. It must stay under 20 lines. Then give Bathri the prompt exactly as it stands there.
 
 **Leftover test records on the live site:** the inactive account `zz_test_h8kf8` (Admin + Coach; Coaches → Past) and the student CMI1009 (`zz_test_One`, in Students → Deleted). The database keeps both because
 attendance records belong to them: four, all reversed, they count for nothing. Only a Force delete removes them. Also the account's seven class logs `zz_test_Class A`, `B`, `C` of 2026-12-28 and `zz_test_Scheduled 1` to `4` of
@@ -287,4 +308,4 @@ Cycles 1 to 27: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 29 | 2026-12-30 | Started at section 4, point 4: L3a, point 1. Done: points 1 to 3 (maker read against its design, advisor asked, mistakes corrected; 58 tests with dates typed by hand; syntax and types clean), small research, draft of the test file for Gemini. **Stopped by Bathri in point 4:** the helper that traces the tests was ended before it answered, the test file is not read by the two helpers, no picture. Nothing run, nothing pushed, nothing live |
 | 30 | 2026-12-30 | Started at section 4, point 4: L3a, point 4 a. Done: all tests traced by a helper, ten mistakes of the program corrected (each with a test), the checker of the tests made stricter, the test file for Gemini read by two helpers and corrected, a small research for L3b, the picture `maker.svg`. Waiting for Gemini. Nothing run, nothing pushed, nothing live |
 | 31 | 2026-12-31 | Started at section 4, point 4: L3a, point 5, Gemini's report. Done: the maker passed completely, L3a ticked; one older test failed because the test was wrong, corrected, short test file for Gemini. Next: L3b. Nothing pushed, nothing live |
-| 32 | 2026-12-31 | Started with Gemini's two reports (short one: all passed; big one: F01 to F07). Bathri: "do something what you want to do" to the proposal, so the 7 first and L3b in the next chat. Done: all seven and the small remarks corrected and tried in the stand-in, read by two reviewers and corrected again, merged; tests and Gemini's file for run 10 written. Not run: the tests. Nothing pushed, nothing live |
+| 32 | 2026-12-31 | Started with Gemini's two reports (short one: all passed; big one: F01 to F07). Bathri: "do something what you want to do" to the proposal, so the 7 first and L3b in the next chat. Done: all seven and the small remarks corrected and tried in the stand-in, read by two reviewers and corrected again, merged; tests and Gemini's file for run 10 written. **Stopped by Bathri** while a helper checked that file; everything is committed. Not run: the tests. Nothing pushed, nothing live |
