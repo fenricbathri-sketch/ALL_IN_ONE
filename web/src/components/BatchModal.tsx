@@ -10,7 +10,8 @@ import { ClassStudentsField } from './classForm/ClassStudentsField';
 import { apiFetch } from '../lib/api';
 import type { PersonOption } from '../features/people/api';
 import { TopicPicker } from './classForm/TopicPicker';
-import { askConfirm, Overlay, useDialogFocus } from './ui';
+import { Overlay, useDialogFocus } from './ui';
+import { useLeaveForm } from '../lib/useLeaveForm';
 
 /** What the form hands back on save: the class fields plus its "Syllabus Covered" topics. */
 export type BatchFormData = Omit<Batch, 'id' | 'user_id' | 'created_at' | 'updated_at'> & {
@@ -289,16 +290,8 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     }
   };
 
-  // Escape and a click outside (F02, 2026-12-31): an untouched form closes, a form with something in it asks first
-  const asking = useRef(false);
-  const leave = async () => {
-    if (isSubmitting || asking.current) return;
-    if (!touched.current) return onClose();
-    asking.current = true;
-    const yes = await askConfirm({ title: 'Close without saving?', message: 'What you filled in here is not saved yet.', confirmLabel: 'Close without saving' });
-    asking.current = false;
-    if (yes) onClose();
-  };
+  const askLeave = useLeaveForm(() => touched.current, onClose);
+  const leave = () => { if (!isSubmitting) void askLeave(); };
   const touch = () => { touched.current = true; };
 
   const boxRef = useDialogFocus(isOpen);

@@ -49,6 +49,8 @@ test('no false alarm: the same new value, another spelling, the order of the day
   assert.equal((await save({ clevermate_credit: '2.50' }, { clevermate_credit: null })).ok, true);
   assert.equal((await save({ clevermate_credit: '3' }, { clevermate_credit: '2.5' })).ok, true, '2.50 is 2.5');
   assert.deepEqual((await save({ clevermate_credit: '4' }, { clevermate_credit: '2.5' })).details, { current: { clevermate_credit: 3 } });
+  await save({ standing_exceptions: ['Sunday 09:00 AM', 'Monday 06:00 PM', 'Sunday  09:00 AM'] }, {});
+  assert.equal((await save({ standing_exceptions: ['Friday 06:00 PM'] }, { standing_exceptions: ['Sunday 09:00 AM', 'Monday 06:00 PM', 'Sunday  09:00 AM'] })).ok, true, 'as typed, stored without doubles');
   assert.equal((await save({ lichess_username: '' }, { lichess_username: 'second_person' })).ok, true, 'emptied');
   assert.equal((await save({ lichess_username: 'back' }, { lichess_username: '' })).ok, true, 'empty is empty');
 });
@@ -69,6 +71,8 @@ test('classes do not start before the joining date; an older student with such d
   assert.ok((await save({ full_name: 'Made Up New', level: 3, batch_type: 'G', availability: WEEK, joining_date: '2030-03-10', start_date: '2030-03-09' }, {}, admin, null)).details.start_date);
   await t.service(`update public.students set start_date = '2030-01-01' where id = $1`, [id]);
   assert.equal((await save({ level: 4 }, { level: 5 })).ok, true);
+  assert.equal((await save({ level: 5, start_date: '2030-01-01', joining_date: '2030-03-01' }, {})).ok, true, 'a window from before the update sends every field');
+  assert.ok((await save({ start_date: '2030-01-02' }, {})).details.start_date);
 });
 
 test('preferred times: nobody saves over times they have not seen', async () => {
@@ -89,6 +93,8 @@ test('a class log ends after it starts; over midnight up to three hours; an olde
   await t.db.exec(`alter table public.batches disable trigger batches_times`);
   await t.service(`update public.batches set end_time = '06:00 PM' where id = $1`, [row.id]);
   await t.db.exec(`alter table public.batches enable trigger batches_times`);
+  await t.as(coach, `update public.batches set homework = 'zz', start_time = '7:00 PM', end_time = '18:00' where id = $1`, [row.id]); // the same times, written another way
+  await assert.rejects(t.as(coach, `update public.batches set end_time = '05:00 PM' where id = $1`, [row.id]), /end time must be after/);
   await t.as(coach, `update public.batches set class_status = 'completed', start_time = '07:00 PM', end_time = '06:00 PM' where id = $1`, [row.id]);
   assert.equal(await one(`select class_status from public.batches where id = $1`, [row.id]), 'completed');
 });

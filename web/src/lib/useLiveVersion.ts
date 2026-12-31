@@ -169,6 +169,7 @@ const onTick = () => {
 const onActivity = () => {
   const wasIdle = Date.now() - lastActivity >= 60_000;
   lastActivity = Date.now();
+  reloads.used();
   if (wasIdle && Date.now() - lastPoll >= gapNow()) void poll();
 };
 /** Moving the mouse counts too (2026-12-31): somebody who reads and points waited up to 30 s for another person's change. */
@@ -178,6 +179,7 @@ function start() {
   if (timer !== undefined) return;
   timer = window.setInterval(onTick, TICK_MS);
   window.addEventListener('focus', onWake);
+  window.addEventListener('online', onWake);
   window.addEventListener('cm-own-write', onOwnWrite);
   document.addEventListener('visibilitychange', onWake);
   ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, onActivity, { passive: true, capture: true }));
@@ -192,6 +194,7 @@ function stop() {
   last = null;
   reloads.stop();
   window.removeEventListener('focus', onWake);
+  window.removeEventListener('online', onWake);
   window.removeEventListener('cm-own-write', onOwnWrite);
   document.removeEventListener('visibilitychange', onWake);
   ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, onActivity, { capture: true } as EventListenerOptions));

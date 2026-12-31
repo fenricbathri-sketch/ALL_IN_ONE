@@ -7,17 +7,17 @@ import { missedReloads, REPEAT_MS } from '../../src/lib/missedReloads';
 import { classTimesError } from '../../src/lib/dateUtils';
 import { changeText, valueText, weekText } from '../../src/lib/auditText';
 import { toRecentChange } from '../../src/features/schedule/recentChange';
-import { changedFields, startFrom, type Opened } from '../../src/features/students/studentChanges';
+import { changedFields, isChanged, startFrom, type Opened } from '../../src/features/students/studentChanges';
 import { readFailed, readsOf } from '../../src/lib/reads';
 
 /** Timers by hand, and reloads that answer what the test says. */
 function bench(answers: boolean[]) {
   const runs: [string[], string[]][] = [], waits: number[] = [];
-  let due: (() => void) | null = null;
+  let due: (() => void) | null = null, clock = 0;
   const m = missedReloads<string>(async (kinds, missed) => { runs.push([kinds, missed]); return answers.shift() ?? true; },
-    { set: (fn, ms) => { due = fn; waits.push(ms); return 1; }, clear: () => { due = null; } });
+    { set: (fn, ms) => { due = fn; waits.push(ms); return 1; }, clear: () => { due = null; }, now: () => clock });
   const tick = async () => { const f = due; due = null; f?.(); await new Promise((r) => setImmediate(r)); };
-  return { m, runs, waits, tick, waiting: () => due !== null };
+  return { m, runs, waits, tick, waiting: () => due !== null, later: (ms: number) => { clock += ms; } };
 }
 
 test('F05: a reload that failed is repeated until it arrives', async () => {
@@ -36,7 +36,9 @@ test('F05: it stops after a few repeats; the next change and coming back to the 
   for (let i = 0; i < 6; i++) await b.tick();
   assert.deepEqual([b.runs.length, b.waits], [1 + REPEAT_MS.length, REPEAT_MS]);
   await b.m.round(['b']);
-  assert.deepEqual([b.runs.at(-1), b.waiting()], [[['b'], ['a']], false], 'the old one goes along, no new row of repeats');
+  assert.deepEqual([b.runs.at(-1), b.waits.at(-1), b.waiting()], [[['b'], ['a']], 60_000, true], 'the old one goes along, and one more repeat waits');
+  await b.tick();
+  assert.equal(b.waiting(), false);
   b.m.wake();
   await new Promise((r) => setImmediate(r));
   assert.deepEqual([b.runs.at(-1), b.waiting()], [[[], ['b', 'a']], true]);
@@ -45,6 +47,33 @@ test('F05: it stops after a few repeats; the next change and coming back to the 
   const n = b.runs.length;
   b.m.wake();
   assert.equal(b.runs.length, n, 'nothing is owed after the last page closed');
+});
+
+test('F05: many changes while everything fails do not use up the last repeat', async () => {
+  const b = bench([false, false, false, false, false, true]);
+  for (let i = 0; i < 5; i++) await b.m.round(['students']); // each one takes the place of the repeat that was waiting
+  assert.equal(b.waiting(), true);
+  await b.tick();
+  assert.deepEqual([b.runs.length, b.runs.at(-1), b.waiting()], [6, [[], ['students']], false]);
+});
+
+test('F05: somebody uses the window after the last repeat: tried again, at most once a minute', async () => {
+  const b = bench([false, false, false, false, false, true]);
+  const use = async () => { b.m.used(); await new Promise((r) => setImmediate(r)); };
+  await b.m.round(['a']);
+  await use();
+  assert.equal(b.runs.length, 1, 'a repeat is waiting: not needed');
+  for (let i = 0; i < 3; i++) await b.tick();
+  await use();
+  assert.equal(b.runs.length, 4, 'only just tried');
+  b.later(60_000);
+  await use(); await use();
+  assert.equal(b.runs.length, 5);
+  b.later(60_000);
+  await use();
+  b.later(60_000);
+  await use();
+  assert.equal(b.runs.length, 6, 'it arrived: nothing is owed');
 });
 
 test('F05: two listeners at the same time both hear of a failed read', async () => {
@@ -89,4 +118,9 @@ test('F01: the form sends what was changed, with what it was', () => {
   // "Keep mine": sent again, compared with the other person's value exactly as it is stored
   const kept = startFrom(opened, { availability: { 0: [['18:00', '19:00']], 1: [] } }, { availability: { 0: [['18:00', '19:00']] } });
   assert.deepEqual(changedFields(kept, same).seen.availability, { 0: [['18:00', '19:00']] });
+  // a level an import filled in is confirmed by Save, also when it was right
+  const unsure: Opened = { fields: opened.fields, seen: { ...opened.seen, joining_date: '2030-01-01', level_unresolved: true } };
+  assert.deepEqual(changedFields(unsure, same), { fields: { level: 3 }, seen: { level: 3 } });
+  // closing asks only when something was typed: not for the date the form filled in, nor for the days in another order
+  assert.deepEqual([isChanged(opened, { ...same, availability: { 1: [], 0: [['17:00', '18:00']] } as any }), isChanged(opened, { ...same, level: 4 })], [false, true]);
 });

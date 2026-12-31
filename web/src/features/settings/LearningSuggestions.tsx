@@ -54,7 +54,7 @@ export const LearningSuggestions: React.FC = () => {
         if (!id) throw new Error('This student has no student record to save to.');
         const { prefs } = await apiFetch<{ prefs: Record<string, any> | null }>(`/api/students/${id}/time-preferences`);
         const note = `Strictness set from the decision history (${pending.s.text.split(':')[1]?.trim().split('.')[0] || 'learning'}).`.slice(0, 300);
-        await apiFetch(`/api/students/${id}/time-preferences`, { method: 'PUT', body: { ...(prefs || {}), strictness: pending.s.suggested, source_note: note } });
+        await apiFetch(`/api/students/${id}/time-preferences`, { method: 'PUT', body: { ...(prefs || {}), strictness: pending.s.suggested, source_note: note, seen: prefs?.updated_at ?? null } });
         setMsg({ tone: 'success', text: `${pending.s.student_name}: strictness is now "${pending.s.suggested}".` });
       }
       setPending(null);

@@ -21,12 +21,17 @@ export function changedFields(opened: Opened, now: StudentFields): { fields: Stu
   const fields: Record<string, unknown> = {}, seen: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(now)) {
     const before = opened.seen[k];
-    if (same(opened.fields[k as FieldKey], v) && !(empty(before) && !empty(v))) continue;
+    // a level "to confirm" (filled in by an import) is confirmed by saving the form, also when it was right
+    const confirms = k === 'level' && opened.seen.level_unresolved === true;
+    if (!confirms && same(opened.fields[k as FieldKey], v) && !(empty(before) && !empty(v))) continue;
     fields[k] = v;
     seen[k] = before ?? null;
   }
   return { fields: fields as StudentFields, seen };
 }
+
+/** Something was typed or picked since the form opened: closing it would lose that. */
+export const isChanged = (opened: Opened, now: StudentFields): boolean => Object.entries(now).some(([k, v]) => !same(opened.fields[k as FieldKey], v));
 
 /** After a save, or once the other person's values are known: the form starts from these now, so its own save is never a conflict.
     `stored` = exactly as the database has them, when the form writes them another way (all seven days of a week). */

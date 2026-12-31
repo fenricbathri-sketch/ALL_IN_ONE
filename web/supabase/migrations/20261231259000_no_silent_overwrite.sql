@@ -13,6 +13,9 @@ create or replace function app_private.student_field_text(p_key text, p_value js
 returns text language plpgsql stable set search_path = '' as $$
 declare v text;
 begin
+  if p_key = 'standing_exceptions' and jsonb_typeof(p_value) = 'array' then -- stored without doubles, in any order
+    return coalesce((select string_agg(distinct x, '|' order by x) from (select regexp_replace(btrim(e), '\s+', ' ', 'g') x from jsonb_array_elements_text(p_value) e) y where x <> ''), '');
+  end if;
   if p_value is null or jsonb_typeof(p_value) in ('object', 'array') then return coalesce(p_value::text, ''); end if;
   v := regexp_replace(btrim(coalesce(p_value #>> '{}', '')), '\s+', ' ', 'g');
   if p_key = 'batch_type' then return coalesce(public.batch_type_code(v), v); end if;
@@ -53,7 +56,9 @@ begin
     end if;
   end if;
 
-  if p_fields ? 'start_date' or p_fields ? 'joining_date' then
+  -- only when one of the two is really changed: a window opened before this update sends every field of the student
+  if nullif((v_now || p_fields) ->> 'start_date', '') is distinct from (v_now ->> 'start_date')
+     or nullif((v_now || p_fields) ->> 'joining_date', '') is distinct from (v_now ->> 'joining_date') then
     v_start := public.try_date(nullif((v_now || p_fields) ->> 'start_date', ''));
     v_join := coalesce(public.try_date(nullif((v_now || p_fields) ->> 'joining_date', '')), public.try_date(v_now ->> 'joining_date'), public.ist_today());
     if v_start < v_join then
@@ -99,6 +104,12 @@ begin
     return new; -- a time written in some older way: not this rule's business
   end;
   if v_end > v_start or (v_end < v_start and v_end - v_start + interval '24 hours' <= interval '3 hours') then return new; end if;
+  if tg_op = 'UPDATE' then
+    begin -- the same times in another writing ("7:00 PM" comes back as "07:00 PM"): not changed
+      if v_start = old.start_time::time and v_end = old.end_time::time then return new; end if;
+    exception when others then null;
+    end;
+  end if;
   raise exception 'The end time must be after the start time.' using errcode = 'P0001';
 end $$;
 revoke execute on function public.batches_times_guard() from public, anon, authenticated;

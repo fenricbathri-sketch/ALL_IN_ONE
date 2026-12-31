@@ -22,7 +22,8 @@ import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors, formatFideRating } from '..
 import { lifecycle } from './lifecycle';
 import { apiFetch } from '../../lib/api';
 import { EMPTY_PREFS, PreferredTimes, TimePrefs } from './PreferredTimes';
-import { changedFields, type Opened, startFrom } from './studentChanges';
+import { changedFields, isChanged, type Opened, startFrom } from './studentChanges';
+import { useLeaveForm } from '../../lib/useLeaveForm';
 import { StudentConflict } from './StudentConflict';
 import { academyZone, zoneLabel } from '../../../shared/zone';
 import { levelForRating, levelLabel } from '../../../shared/levels';
@@ -128,10 +129,16 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
   const [prefs, setPrefs] = useState<TimePrefs>(EMPTY_PREFS);
   const [prefsDirty, setPrefsDirty] = useState(false);
   const [prefErrors, setPrefErrors] = useState<Record<string, string>>({});
+  // Shown only once they are here: typed into the empty fields before, they were replaced by the late answer
+  const [prefsState, setPrefsState] = useState<'loading' | 'ready' | 'failed'>(editing ? 'loading' : 'ready');
   const loadPrefs = (id: string) => apiFetch<{ prefs: TimePrefs }>(`/api/students/${id}/time-preferences`)
     .then((r) => setPrefs({ ...EMPTY_PREFS, ...r.prefs, temporary_overrides: (r.prefs.temporary_overrides || []).map((o) => ({ ...o, availability: normalizeAvailability(o.availability) })) }));
+  const firstPrefs = (id: string) => {
+    setPrefsState('loading');
+    loadPrefs(id).then(() => setPrefsState('ready'), () => setPrefsState('failed'));
+  };
   useEffect(() => {
-    if (editing) void loadPrefs(editing.id).catch(() => undefined);
+    if (editing) firstPrefs(editing.id);
   }, [editing]);
   useEffect(() => {
     if (!editing) return;
@@ -261,11 +268,13 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     }
   };
 
+  const leave = useLeaveForm(() => prefsDirty || (creditLoaded && f.credit.trim() !== creditOriginal) || isChanged(opened, asFields(f, availability, ownQuota)), onClose);
+
   const availErrors = Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith('availability.')));
   return (
     <Drawer
       open
-      onClose={onClose}
+      onClose={() => { if (!busy) void leave(); }}
       size="lg"
       title={editing ? `Edit student · ${editing.full_name}` : 'Add student'}
       description={editing?.student_code ? `Student ID ${editing.student_code}` : 'The Student ID is given automatically when you save.'}
@@ -337,7 +346,14 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
               onNoPreference={() => set('time_preference', 'none')} />
           ) : <p className="text-sm text-fg-muted">Loading the academy hours…</p>}
         </Field>
-        {config && (
+        {prefsState === 'loading' && <p className="text-sm text-fg-muted">Loading the preferred times…</p>}
+        {prefsState === 'failed' && (
+          <Alert tone="warning">
+            The preferred times could not be loaded, so they can’t be changed now.
+            <Button size="sm" variant="ghost" className="ml-2" onClick={() => editing && firstPrefs(editing.id)}>Try again</Button>
+          </Alert>
+        )}
+        {config && prefsState === 'ready' && (
           <PreferredTimes config={config} value={prefs} childName={f.full_name} errors={prefErrors} allowMorning={f.time_preference === 'morning'}
             onChange={(v) => { setPrefs(v); setPrefsDirty(true); setPrefErrors({}); }} />
         )}

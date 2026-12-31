@@ -12,15 +12,18 @@ export interface MissedReloads<K> {
   round(kinds: K[]): Promise<void>;
   /** Somebody came back: what is still owed is tried at once, and the repeats start again from the first. */
   wake(): void;
+  /** Somebody is using the window: what is still owed after the last repeat is tried again, at most once a minute. */
+  used(): void;
   /** Nothing is open any more. */
   stop(): void;
 }
 
 /** `run` starts the reloads and answers whether everything arrived. `missed` = seen before, so nobody has to be told again. */
 export function missedReloads<K>(run: (kinds: K[], missed: K[]) => Promise<boolean>,
-  timers = { set: (fn: () => void, ms: number): unknown => setTimeout(fn, ms), clear: (t: unknown) => clearTimeout(t as number) }): MissedReloads<K> {
+  timers = { set: (fn: () => void, ms: number): unknown => setTimeout(fn, ms), clear: (t: unknown) => clearTimeout(t as number), now: () => Date.now() }): MissedReloads<K> {
   const owed = new Set<K>();
   let tries = 0;
+  let lastRun = 0;
   let timer: unknown = null;
   /** Rounds started before stop() must not bring anything back. */
   let life = 0;
@@ -34,6 +37,7 @@ export function missedReloads<K>(run: (kinds: K[], missed: K[]) => Promise<boole
     const mine = life;
     cancel();
     owed.clear();
+    lastRun = timers.now();
     const arrived = await run(kinds, missed).catch(() => false);
     if (mine !== life) return;
     if (arrived) {
@@ -41,11 +45,12 @@ export function missedReloads<K>(run: (kinds: K[], missed: K[]) => Promise<boole
       return;
     }
     [...kinds, ...missed].forEach((k) => owed.add(k));
-    if (timer !== null || tries >= REPEAT_MS.length) return;
+    // The repeats are used up. After a new change there is still one more: this round has cancelled the one that was waiting
+    if (timer !== null || (tries >= REPEAT_MS.length && !kinds.length)) return;
     timer = timers.set(() => {
       timer = null;
       void round([]);
-    }, REPEAT_MS[tries++]);
+    }, REPEAT_MS[Math.min(tries++, REPEAT_MS.length - 1)]);
   };
   return {
     round,
@@ -53,6 +58,9 @@ export function missedReloads<K>(run: (kinds: K[], missed: K[]) => Promise<boole
       if (!owed.size) return;
       tries = 0;
       void round([]);
+    },
+    used: () => {
+      if (owed.size && timer === null && timers.now() - lastRun >= 60_000) void round([]);
     },
     stop: () => {
       life++;

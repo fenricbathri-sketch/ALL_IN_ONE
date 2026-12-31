@@ -8,7 +8,8 @@ import { engine, engineFiles, MonthState, scheduling } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { addMonths, monthLabel } from './shared';
 import { BuildScheduleDialog, BuildSummaryCard, withLiveFigures } from './BuildScheduleDialog';
-import { reloadAllViews, useLiveVersion } from '../../lib/useLiveVersion';
+import { refreshAll } from '../../lib/refresh';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { ResyncNotice } from './ResyncNotice';
 import { CoachNeeded, coachNeeded } from './ClassMarkers';
 import { StudentName, StudentNames } from '../students/StudentPanel';
@@ -232,7 +233,7 @@ export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
                   if (!v) return;
                   void act('use', () => engine.useBaseline(month, v.version), (r) => {
                     setUseV(null);
-                    void reloadAllViews();
+                    void refreshAll();
                     return `Version ${r?.version ?? v.version} is this month's plan again.${r?.changes_set_aside ? ` ${r.changes_set_aside} later change${r.changes_set_aside === 1 ? ' was' : 's were'} set aside.` : ''}`;
                   }).finally(() => setUseV(null));
                 }}
@@ -326,7 +327,7 @@ export const MonthPlans: React.FC<{ month: string }> = ({ month }) => {
                 life={life}
                 students={eff?.total_students}
                 onClose={() => setBuildOpen(false)}
-                onBuilt={() => void reloadAllViews()}
+                onBuilt={() => void refreshAll()}
               />
             </div>
           );
