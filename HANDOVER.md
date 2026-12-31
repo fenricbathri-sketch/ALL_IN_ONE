@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 31 · last updated 2026-12-31.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 32 · last updated 2026-12-31.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** One task is open: **task L, the Absolute Weekly Schedule**. **L2, the tab only to look at, is LIVE since 2026-12-30 (cycle 27) and looked at on the live site.** Now: **L3, the maker as a trial run, cut into L3a to L3f. L3a is done and tested (cycle 31). L3b to L3f, L4, L4v, L5 and L6 are not built.** Go on at `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5, L3b. Small and beside it: one corrected test waits for Gemini (`docs/GEMINI_TESTS_2026-12-31_L3a2.md`). Nothing of L3 is pushed or live. No program is running.
@@ -292,3 +292,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 29 | 2026-12-30 | Started at section 4, point 4: L3a, point 1. Done: points 1 to 3 (maker read against its design, advisor asked, mistakes corrected; 58 tests with dates typed by hand; syntax and types clean), small research, draft of the test file for Gemini. **Stopped by Bathri in point 4:** the helper that traces the tests was ended before it answered, the test file is not read by the two helpers, no picture. Nothing run, nothing pushed, nothing live |
 | 30 | 2026-12-30 | Started at section 4, point 4: L3a, point 4 a. Done: all tests traced by a helper, ten mistakes of the program corrected (each with a test), the checker of the tests made stricter, the test file for Gemini read by two helpers and corrected, a small research for L3b, the picture `maker.svg`. Waiting for Gemini. Nothing run, nothing pushed, nothing live |
 | 31 | 2026-12-31 | Started at section 4, point 4: L3a, point 5, Gemini's report. Done: the maker passed completely, L3a ticked; one older test failed because the test was wrong, corrected, short test file for Gemini. Next: L3b. Nothing pushed, nothing live |
+| 32 | 2026-12-31 | Started with Gemini's two reports (short one: all passed; big one: 7 findings F01 to F07). Bathri: fix the 7 first, L3b in the next chat. Fixes are made on local `main`, then merged into `absolute-week` |
