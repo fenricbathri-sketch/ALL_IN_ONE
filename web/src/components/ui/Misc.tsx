@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Inbox, Loader2 } from 'lucide-react';
 import { cx } from './cx';
 
@@ -94,9 +94,28 @@ export interface TabItem<T extends string> {
   hidden?: boolean;
 }
 
+/**
+ * The row the tabs stand in (F07, 2026-12-31: the last tab was cut off with nothing to show that there is more). On a phone one
+ * row to swipe, with the chosen tab in sight; from tablet width on, tabs that do not fit go to a second row.
+ */
+const TabRow: React.FC<{ as?: 'div' | 'nav'; className?: string; children: React.ReactNode }> = ({ as: Row = 'div', className, children }) => {
+  const row = useRef<HTMLElement | null>(null);
+  const shown = useRef<Element | null>(null);
+  useEffect(() => {
+    const box = row.current, tab = box?.querySelector('[aria-selected="true"]') ?? null;
+    if (!box || !tab || tab === shown.current) return; // only when another tab was chosen: a swipe is not pulled back
+    shown.current = tab;
+    const b = box.getBoundingClientRect(), t = tab.getBoundingClientRect();
+    // only sideways: scrollIntoView would move the page as well
+    if (t.left < b.left) box.scrollLeft -= b.left - t.left;
+    else if (t.right > b.right) box.scrollLeft += t.right - b.right;
+  });
+  return <Row ref={row as never} role="tablist" className={cx('flex gap-1 overflow-x-auto overflow-y-hidden md:flex-wrap md:overflow-visible', className)}>{children}</Row>;
+};
+
 export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: TabItem<T>[]; value: T; onChange: (id: T) => void; className?: string }) {
   return (
-    <div role="tablist" className={cx('flex gap-1 border-b border-border overflow-x-auto overflow-y-hidden mb-4', className)}>
+    <TabRow className={cx('border-b border-border mb-4', className)}>
       {tabs
         .filter((t) => !t.hidden)
         .map((t) => (
@@ -114,7 +133,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: { t
             {t.count ? <span className="text-xs px-1.5 rounded-full bg-surface-muted text-fg-muted tabular-nums">{t.count}</span> : null}
           </button>
         ))}
-    </div>
+    </TabRow>
   );
 }
 
@@ -167,9 +186,9 @@ export const PageBand: React.FC<{
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
     {tabs && (
-      <nav role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden -mb-px">
+      <TabRow as="nav" className="-mb-px">
         {tabs}
-      </nav>
+      </TabRow>
     )}
   </div>
 );

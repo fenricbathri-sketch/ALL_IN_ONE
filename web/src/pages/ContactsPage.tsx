@@ -209,6 +209,8 @@ const ContactForm: React.FC<{ kind: ContactKind; row: Row; required: boolean; on
       ? { full_name: r.full_name, date_of_birth: r.date_of_birth || '', gender: r.gender || '', email: r.email || '', parent_phone: r.parent_phone || '', student_phone: r.student_phone || '' }
       : { full_name: r.full_name, designation: r.designation || '', date_of_birth: r.date_of_birth || '', gender: r.gender || '', email: r.email || '', personal_phone: r.personal_phone || '', emergency_contacts: (r.emergency_contacts || []) as EmergencyContact[] }
   );
+  /** As the form opened: only what was changed is sent, so a name or number somebody else corrected meanwhile stays (F01, 2026-12-31). */
+  const [opened] = useState(f);
   const [photoPath, setPhotoPath] = useState<string | undefined>(undefined);
   const [photoPreview, setPhotoPreview] = useState<string | null>(row.photo_url);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -254,7 +256,7 @@ const ContactForm: React.FC<{ kind: ContactKind; row: Row; required: boolean; on
     setBusy(true);
     setMsg('');
     try {
-      await apiFetch(`/api/contacts/${kind === 'student' ? 'students' : 'staff'}/${row.id}`, { method: 'PUT', body: { ...f, ...(photoPath !== undefined ? { photo_path: photoPath } : {}) } });
+      await apiFetch(`/api/contacts/${kind === 'student' ? 'students' : 'staff'}/${row.id}`, { method: 'PUT', body: { ...Object.fromEntries(Object.entries(f).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(opened[k]))), ...(photoPath !== undefined ? { photo_path: photoPath } : {}) } });
       onSaved();
     } catch (e) {
       if (handleLockError(e)) return;

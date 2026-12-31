@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { X } from 'lucide-react';
 import { PersonPicker } from './people/PersonPicker';
 import { Batch, BatchType, ClassStatus, Syllabus, WeekdayThemeConfig } from '../types';
-import { to12Hour, to24Hour, calculateEndTime } from '../lib/dateUtils';
+import { to12Hour, to24Hour, calculateEndTime, classTimesError } from '../lib/dateUtils';
 import { ClassTopic, Curriculum, fetchClassTopics, fetchCurriculum, topicSummary } from '../lib/curriculum';
 import { listStudentNames } from '../lib/students';
 import { StudentIndex, buildStudentIndex, splitStudentNames, tidyClassName } from '../lib/studentNames';
@@ -11,6 +11,7 @@ import { apiFetch } from '../lib/api';
 import type { PersonOption } from '../features/people/api';
 import { TopicPicker } from './classForm/TopicPicker';
 import { Overlay, useDialogFocus } from './ui';
+import { useLeaveForm } from '../lib/useLeaveForm';
 
 /** What the form hands back on save: the class fields plus its "Syllabus Covered" topics. */
 export type BatchFormData = Omit<Batch, 'id' | 'user_id' | 'created_at' | 'updated_at'> & {
@@ -62,6 +63,8 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   const [classStatus, setClassStatus] = useState<ClassStatus>('scheduled');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string>('');
+  /** Something was typed, picked or clicked in the form (not what the form filled in itself while it was loading). */
+  const touched = useRef(false);
   // Requirement 3: students by ID; names kept as typed (old logs, demo trial students); the text is rebuilt only when changed
   const [studentIds, setStudentIds] = useState<string[]>([]);
   const [picked, setPicked] = useState<Map<string, { name: string; level: number | null }>>(new Map());
@@ -110,6 +113,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
       setClassStatus('scheduled');
     }
     setValidationError('');
+    touched.current = false;
   }, [editingBatch, isOpen, workDate]);
 
   // An existing class: its linked students (IDs) and, for an older log, the typed names matched to the Students list;
@@ -253,6 +257,13 @@ export const BatchModal: React.FC<BatchModalProps> = ({
       return;
     }
 
+    const wrongTimes = classTimesError(startTime24, endTime24);
+    // an older class with such times can still get its homework or status: the times are looked at when they are new or changed
+    if (wrongTimes && !(editingBatch && to24Hour(editingBatch.start_time) === startTime24 && to24Hour(editingBatch.end_time) === endTime24)) {
+      setValidationError(wrongTimes);
+      return;
+    }
+
     setValidationError('');
     setIsSubmitting(true);
 
@@ -279,14 +290,17 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     }
   };
 
+  const askLeave = useLeaveForm(() => touched.current, onClose);
+  const leave = () => { if (!isSubmitting) void askLeave(); };
+  const touch = () => { touched.current = true; };
+
   const boxRef = useDialogFocus(isOpen);
   if (!isOpen) return null;
 
   const isDemo = classType === 'demo';
 
   return (
-    // no onClose here: Escape or a click outside must not throw away a long form
-    <Overlay id="batch-modal-backdrop" label={editingBatch ? 'Edit Batch' : 'Add New Batch'} className="items-end sm:items-center justify-center p-0 sm:p-4">
+    <Overlay onClose={leave} id="batch-modal-backdrop" label={editingBatch ? 'Edit Batch' : 'Add New Batch'} className="items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         ref={boxRef}
         tabIndex={-1}
@@ -321,7 +335,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pt-4 space-y-4">
+        <form onSubmit={handleSubmit} onInput={touch} onMouseDownCapture={(e) => { if ((e.target as HTMLElement).closest('button, [role="option"], label')) touch(); }} className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pt-4 space-y-4">
           {(instructor || allowDateChange) && (
             <div className="grid grid-cols-2 gap-3">
               {instructor && (

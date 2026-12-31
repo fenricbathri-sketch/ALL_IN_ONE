@@ -76,7 +76,14 @@ export const BatchesPage: React.FC = () => {
           </span>
           <RefreshButton size="md" title="Load the batches and students again" />
           <Link className="text-xs text-primary-700 hover:underline" to="/schedule/months">Month plans</Link>
-          <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing('new')}>New batch</Button>
+          {/* The form needs the students and coaches the engine sends: until they are here the button says why it waits (F04, 2026-12-31) */}
+          <Button variant="primary" icon={<Plus className="w-4 h-4" />} disabled={state.status !== 'ready'} onClick={() => setEditing('new')}
+            title={state.status === 'ready' ? undefined : 'The batches are not loaded yet'} aria-describedby={state.status === 'ready' ? undefined : 'new-batch-waits'}>New batch</Button>
+          {state.status !== 'ready' && (
+            <span id="new-batch-waits" className="text-xs text-fg-muted">
+              {state.status === 'waking' ? 'New batch opens as soon as the scheduler is awake.' : state.status === 'loading' ? 'New batch opens when the batches are loaded.' : 'New batch needs the list of batches, which could not be loaded.'}
+            </span>
+          )}
         </div>} />
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
       <EngineView state={state} reload={reload}>

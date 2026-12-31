@@ -302,7 +302,7 @@ const PreferenceDialog: React.FC<{ student: ActionStudent; onClose: () => void; 
             </Select>
           </Field>
           <Field label="New weekly availability" error={errors.availability}>
-            {config && av ? <AvailabilityEditor config={config} value={av} onChange={setAv} allowMorning={tp === 'morning'} onNoPreference={() => setTp('none')}
+            {config && av ? <AvailabilityEditor config={config} value={av} onChange={(v) => { setAv(v); setErrors({}); setErr(''); }} allowMorning={tp === 'morning'} onNoPreference={() => setTp('none')}
               errors={Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith('availability.')))} /> : <Skeleton lines={3} />}
           </Field>
           <Field label="Reason (optional)" htmlFor="pf-why"><Input id="pf-why" value={reason} maxLength={500} placeholder="e.g. new school timetable" onChange={(e) => setReason(e.target.value)} /></Field>

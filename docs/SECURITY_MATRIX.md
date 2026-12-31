@@ -303,7 +303,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/student-trash` | — | — | — | ✓ | Delete students so they can be restored: hidden everywhere, classes, seat and quotas kept; audited |
 | `POST` | `/api/student-trash/restore` | — | — | — | ✓ | Restore deleted students as they were (same status, seat, classes); a second Restore changes nothing |
 | `POST` | `/api/students` | — | — | ✓ | ✓ | Create a student (name, level, batch type, weekly availability required; Student ID given) |
-| `PATCH` | `/api/students/:id` | — | — | ✓ | ✓ | Edit a student (missing required details must be completed on edit) |
+| `PATCH` | `/api/students/:id` | — | — | ✓ | ✓ | Edit a student: the changed fields, and in `seen` what they were when the form opened (409 when somebody else changed one of them meanwhile) |
 | `GET` | `/api/students/:id/academic` | — | ✓ | ✓ | ✓ | Group I, I3a: the academic Student Profile for coaches and Admins (one database function, fixed columns: no contact, fee, note or evidence data); ?month=YYYY-MM&parts=header,syllabus,month,months,tournaments |
 | `POST` | `/api/students/:id/break` | — | — | ✓ | ✓ | Break: start, expected end, reason → On break, seat freed, schedule kept as the paused schedule |
 | `POST` | `/api/students/:id/break/:breakId/cancel` | — | — | ✓ | ✓ | Cancel a break that should not have been applied (kept in the history as cancelled; the seat comes back if free) |

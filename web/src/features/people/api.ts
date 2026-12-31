@@ -72,4 +72,6 @@ export interface StudentFields {
 }
 
 export const createStudent = (f: StudentFields) => apiFetch<{ id: string; student_code: string }>('/api/students', { method: 'POST', body: f });
-export const saveStudent = (id: string, f: StudentFields) => apiFetch<{ id: string; student_code: string }>(`/api/students/${id}`, { method: 'PATCH', body: f });
+/** `f` = the changed fields, `seen` = what they were when the form got the student: 409 "stale" when somebody else changed one of them since. */
+export const saveStudent = (id: string, f: StudentFields, seen: Record<string, unknown>) =>
+  apiFetch<{ id: string; student_code: string }>(`/api/students/${id}`, { method: 'PATCH', body: { ...f, seen } });

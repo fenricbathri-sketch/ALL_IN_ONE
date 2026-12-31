@@ -11,7 +11,7 @@ import { displayCoachName } from '../../shared/names';
 import { useLatest } from '../lib/useLatest';
 import { academyToday, zoned, zoneLabel } from '../../shared/zone';
 import { levelLabel } from '../../shared/levels';
-import { actionLabel, recordLabel, type AuditEvent, type AuditModule as Module } from '../lib/auditText';
+import { actionLabel, changeText, recordLabel, type AuditEvent, type AuditModule as Module } from '../lib/auditText';
 type LockKey = 'fees' | 'records' | 'contacts';
 
 /**
@@ -41,13 +41,7 @@ interface Counts { module: Module; total: number; hidden: number }
 export const istTime = (iso: string) =>
   `${zoned(iso, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} ${zoneLabel()}`;
 
-const short = (v: unknown): string => {
-  if (v === null || v === undefined || v === '') return '—';
-  if (typeof v === 'string') return v.length > 80 ? `${v.slice(0, 77)}…` : v;
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  if (Array.isArray(v)) return v.length ? short(v.map((x) => (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(', ')) : '—';
-  return short(JSON.stringify(v));
-};
+const short = (s: string): string => (s.length > 160 ? `${s.slice(0, 157)}…` : s);
 
 const Changes: React.FC<{ c: AuditEvent['changes'] }> = ({ c }) => {
   if (!c || typeof c !== 'object') return null;
@@ -55,12 +49,15 @@ const Changes: React.FC<{ c: AuditEvent['changes'] }> = ({ c }) => {
   if (!entries.length) return null;
   return (
     <ul className="text-xs space-y-0.5 mt-1">
-      {entries.slice(0, 8).map(([k, v]) => (
-        <li key={k} className="break-words">
-          <span className="text-fg-muted">{k.replace(/_/g, ' ')}:</span>{' '}
-          {v.changed ? 'changed' : <><span className="line-through decoration-fg-subtle text-fg-muted">{short(v.from)}</span> → <span className="text-fg">{short(v.to)}</span></>}
-        </li>
-      ))}
+      {entries.slice(0, 8).map(([k, v]) => {
+        const t = changeText(v);
+        return (
+          <li key={k} className="break-words">
+            <span className="text-fg-muted">{k.replace(/_/g, ' ')}:</span>{' '}
+            {t ? <><span className="line-through decoration-fg-subtle text-fg-muted">{short(t.from)}</span> → <span className="text-fg">{short(t.to)}</span></> : 'changed'}
+          </li>
+        );
+      })}
       {entries.length > 8 && <li className="text-fg-muted">+{entries.length - 8} more</li>}
     </ul>
   );

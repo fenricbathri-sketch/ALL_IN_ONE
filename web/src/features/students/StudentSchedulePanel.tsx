@@ -74,13 +74,13 @@ export const StudentSchedulePanel: React.FC<{ student: ActionStudent; onChanged:
         <Card>
           <CardHeader title="Level" subtitle="A level change re-checks their upcoming classes; the history is kept. The Student ID does not change." />
           <div className="grid sm:grid-cols-3 gap-2 items-end">
-            <Field label={`Now ${levelLabel(student.level)}`} htmlFor="lv-to">
+            <Field label={`Now ${levelLabel(student.level)}`} htmlFor="lv-to" required>
               <Select id="lv-to" value={level.to} onChange={(e) => setLevel({ ...level, to: e.target.value })}>
                 <option value="">Change to…</option>
                 {(config?.levels || []).filter((l) => l.active && l.number !== student.level).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}</option>)}
               </Select>
             </Field>
-            <Field label="Reason" htmlFor="lv-why"><Input id="lv-why" value={level.reason} placeholder="e.g. passed the level test" onChange={(e) => setLevel({ ...level, reason: e.target.value })} /></Field>
+            <Field label="Reason" htmlFor="lv-why" required><Input id="lv-why" value={level.reason} placeholder="e.g. passed the level test" onChange={(e) => setLevel({ ...level, reason: e.target.value })} /></Field>
             <Button disabled={!level.to || level.reason.trim().length < 3} onClick={() => setConfirm(true)}>Change level</Button>
           </div>
         </Card>

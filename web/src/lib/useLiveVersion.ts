@@ -16,13 +16,15 @@ import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from './api';
 import { getSupabase } from './supabase';
 import { duringRefresh } from './sharedCache';
+import { missedReloads } from './missedReloads';
+import { readsOf } from './reads';
 
 export type LiveKind = 'schedule' | 'config' | 'accounts' | 'attendance' | 'class_logs' | 'coach_attendance' | 'curriculum' | 'audit' | 'fees' | 'records' | 'students' | 'sessions' | 'weekly_plan';
 type Versions = Partial<Record<LiveKind, number | null>>;
 const KINDS: LiveKind[] = ['schedule', 'config', 'accounts', 'attendance', 'class_logs', 'coach_attendance', 'curriculum', 'audit', 'fees', 'records', 'students', 'sessions', 'weekly_plan'];
 /** While somebody is working in the tab. Through our own web function (an older database) it stays at IDLE_MS, to spare the server. */
 const POLL_MS = 10_000;
-/** A minute after the last click or key. */
+/** A minute after the last click, key or movement of the mouse. */
 const IDLE_MS = 30_000;
 /** How often the clock looks whether a check is due. Not how often it asks: with 10 s here, a check on focus or after an own write moved the next one to up to 19 s. */
 const TICK_MS = 2_000;
@@ -89,6 +91,18 @@ export async function reloadAllViews(also?: () => unknown): Promise<void> {
   await Promise.allSettled(loads);
 }
 
+/** Loads the screens that follow `kinds`; a read that failed on the way is asked for again (missedReloads.ts). */
+const reloads = missedReloads<LiveKind>(async (kinds, missed) => {
+  const failed = await readsOf(() => duringRefresh(() => {
+    [...listeners].forEach((l) => {
+      if (l.kinds.some((k) => kinds.includes(k))) (l.changed ?? l.fn)();
+      // a page that waits for its Refresh button has been told already
+      else if (!l.changed && l.kinds.some((k) => missed.includes(k))) l.fn();
+    });
+  }));
+  return !failed.length;
+});
+
 async function check(): Promise<void> {
   if (document.visibilityState !== 'visible' || !listeners.size) return;
   lastPoll = Date.now();
@@ -103,12 +117,7 @@ async function check(): Promise<void> {
     // A counter the database does not have yet (migration not applied) reads null both times: never a change
     const changed = KINDS.filter((k) => prev[k] !== last![k]);
     window.dispatchEvent(new CustomEvent<LiveKind[]>('cm-live-check', { detail: changed }));
-    if (!changed.length) return;
-    duringRefresh(() => {
-      listeners.forEach((l) => {
-        if (l.kinds.some((k) => changed.includes(k))) (l.changed ?? l.fn)();
-      });
-    });
+    if (changed.length) void reloads.round(changed); // not waited for: the next check must not wait for slow pages
   } catch {
     /* offline or signed out: try again next time */
   }
@@ -131,7 +140,10 @@ function poll(force = false): Promise<void> {
   });
   return inflight;
 }
-const onWake = () => void poll();
+const onWake = () => {
+  if (document.visibilityState === 'visible') reloads.wake();
+  void poll();
+};
 /** api.ts after a successful write of this person: check at once (the change shows everywhere in this tab). */
 const onOwnWrite = () => void poll(true);
 
@@ -157,14 +169,17 @@ const onTick = () => {
 const onActivity = () => {
   const wasIdle = Date.now() - lastActivity >= 60_000;
   lastActivity = Date.now();
+  reloads.used();
   if (wasIdle && Date.now() - lastPoll >= gapNow()) void poll();
 };
-const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+/** Moving the mouse counts too (2026-12-31): somebody who reads and points waited up to 30 s for another person's change. */
+const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
 
 function start() {
   if (timer !== undefined) return;
   timer = window.setInterval(onTick, TICK_MS);
   window.addEventListener('focus', onWake);
+  window.addEventListener('online', onWake);
   window.addEventListener('cm-own-write', onOwnWrite);
   document.addEventListener('visibilitychange', onWake);
   ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, onActivity, { passive: true, capture: true }));
@@ -177,7 +192,9 @@ function stop() {
   window.clearInterval(timer);
   timer = undefined;
   last = null;
+  reloads.stop();
   window.removeEventListener('focus', onWake);
+  window.removeEventListener('online', onWake);
   window.removeEventListener('cm-own-write', onOwnWrite);
   document.removeEventListener('visibilitychange', onWake);
   ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, onActivity, { capture: true } as EventListenerOptions));

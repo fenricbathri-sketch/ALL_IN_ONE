@@ -234,10 +234,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?:
               <option value="demo">Demo class (not in the daily report)</option>
             </Select>
           </Field>
-          <div>
-            <div className="text-xs font-medium text-fg mb-1">Syllabus covered</div>
-            <TopicPicker curriculum={curriculum} curriculumError={curriculumError} onRetry={loadCurriculum} value={topics} onChange={setTopics} suggestedLevel={suggestedLevel} />
-          </div>
+          <TopicPicker curriculum={curriculum} curriculumError={curriculumError} onRetry={loadCurriculum} value={topics} onChange={setTopics} suggestedLevel={suggestedLevel} />
           <Field label="Homework" htmlFor="fc-hw">
             <Textarea id="fc-hw" rows={2} value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="Enter homework" />
           </Field>

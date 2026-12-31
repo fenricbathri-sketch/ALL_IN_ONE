@@ -102,10 +102,10 @@ export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void }>
 
   const nav = (
     <div className="flex flex-wrap items-center gap-1">
-      <Button size="icon" variant="ghost" aria-label="Previous month" onClick={() => onMonth(addMonths(month, -1))}><ChevronLeft className="w-4 h-4" /></Button>
+      <Button size="icon" variant="ghost" aria-label="One month earlier" onClick={() => onMonth(addMonths(month, -1))}><ChevronLeft className="w-4 h-4" /></Button>
       <Button size="sm" variant={month === now ? 'primary' : 'secondary'} onClick={() => onMonth(now)}>This month</Button>
       <Button size="sm" variant={month === addMonths(now, 1) ? 'primary' : 'secondary'} onClick={() => onMonth(addMonths(now, 1))}>Next month</Button>
-      <Button size="icon" variant="ghost" aria-label="Next month" onClick={() => onMonth(addMonths(month, 1))}><ChevronRight className="w-4 h-4" /></Button>
+      <Button size="icon" variant="ghost" aria-label="One month later" onClick={() => onMonth(addMonths(month, 1))}><ChevronRight className="w-4 h-4" /></Button>
       <Input type="month" value={month} onChange={(e) => e.target.value && onMonth(e.target.value)} className="w-40" aria-label="Pick a month" />
     </div>
   );
@@ -115,9 +115,9 @@ export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void }>
       {compact ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex items-center gap-1 text-sm font-semibold text-fg">
-            <Button size="icon" variant="ghost" aria-label="Previous month" onClick={() => onMonth(addMonths(month, -1))}><ChevronLeft className="w-4 h-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label="One month earlier" onClick={() => onMonth(addMonths(month, -1))}><ChevronLeft className="w-4 h-4" /></Button>
             <CalendarDays className="w-4 h-4 text-primary-600" /> {monthLabel(month)} <span className="font-normal text-fg-muted hidden sm:inline">({span})</span>
-            <Button size="icon" variant="ghost" aria-label="Next month" onClick={() => onMonth(addMonths(month, 1))}><ChevronRight className="w-4 h-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label="One month later" onClick={() => onMonth(addMonths(month, 1))}><ChevronRight className="w-4 h-4" /></Button>
           </div>
           {figures && <div className="flex flex-wrap items-center gap-3 text-xs">{figures}</div>}
           <div className="ml-auto flex items-center gap-2">
