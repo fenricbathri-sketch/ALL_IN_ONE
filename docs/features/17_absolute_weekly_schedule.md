@@ -386,7 +386,7 @@ L4 starts with searching the code for every other way to change a class; a chang
 
 **The monthly scheduler stays** as it is, as a second way beside the week. Nothing of it is removed without a yes of its own.
 
-## 16. The maker (L3a, begun 2026-12-30, repaired in cycles 29 and 30; never run by Claude, tests: `scheduler/tests/test_weekly_maker.py`)
+## 16. The maker (L3a, begun 2026-12-30, repaired in cycles 29 and 30; tested by Gemini 2026-12-30: 133 of 133; tests: `scheduler/tests/test_weekly_maker.py`)
 
 `scheduler/app/engine_v2/weekly_maker.py`, `make_month(month, week, records, rules, config, today, frozen, choices, numbers)`. It only calculates: no clock, no database, nothing saved. The same data gives the same month, and the choices that come out give it again when they are put in. **In one picture:** `docs/samples/absolute_schedule/maker.svg`.
 

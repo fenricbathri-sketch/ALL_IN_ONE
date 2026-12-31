@@ -3,7 +3,7 @@
 **Cycle 31 · last updated 2026-12-31.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule**. **L2, the tab only to look at, is LIVE since 2026-12-30 (cycle 27) and looked at on the live site.** Now: **L3, the maker as a trial run, cut into L3a to L3f. L3a: the program is written, traced by hand and corrected (cycle 30), but nothing of it was ever run.** Left: Gemini runs `docs/GEMINI_TESTS_2026-12-30_L3a.md`, then its report is worked in. Go on at `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5, L3a, point 5. Nothing of L3 is pushed or live. No program is running.
+**Where we are now.** One task is open: **task L, the Absolute Weekly Schedule**. **L2, the tab only to look at, is LIVE since 2026-12-30 (cycle 27) and looked at on the live site.** Now: **L3, the maker as a trial run, cut into L3a to L3f. L3a is done and tested (cycle 31). L3b to L3f, L4, L4v, L5 and L6 are not built.** Go on at `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5, L3b. Small and beside it: one corrected test waits for Gemini (`docs/GEMINI_TESTS_2026-12-31_L3a2.md`). Nothing of L3 is pushed or live. No program is running.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there; `main` = what is live.
 
@@ -25,8 +25,8 @@ Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and t
 are in them: follow them, do not ask me about them again, do nothing twice.
 Right after reading, raise the cycle in HANDOVER.md and commit (its section 7).
 
-NEXT STEP: work in Gemini's report about L3a (ABSOLUTE_WEEKLY_SCHEDULE.md, section 5, L3a: point 5;
-the report: docs/fixes/GEMINI_REPORT_2026-12-30_L3a.md). No report there: tell me. Only L3a, then stop.
+NEXT STEP: first Gemini's short report, docs/fixes/GEMINI_REPORT_2026-12-31_L3a2.md (not there: tell me, go on).
+Then build L3b (ABSOLUTE_WEEKLY_SCHEDULE.md, section 5). Only L3b, then stop.
 ALLOWED: work on this computer, on this branch.
 ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
@@ -91,7 +91,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a`, `dce03e4` | seen in the browser: 10.4 s after an own save (before: up to 19); tested by Gemini |
 | Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | run once on the demo data, 2026-12-30 |
 | Eight small corrections on the page (cycle 26) | `3f87869`, `3418bea` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2h2.md`) |
-| L3a, the maker: `scheduler/app/engine_v2/weekly_maker.py`, `scheduler/tests/test_weekly_maker.py` (on the branch only, **not live**) | `03ca346`, `8b65a60`, `1473a08`, `87fef3d`, `d8b2d32` | **written, never run:** traced by hand in cycle 30, ten mistakes corrected, each with a test (17 file, section 16, "Decided in cycle 30"); 71 tests (133 cases); syntax and types clean. Test file for Gemini read by two helpers and corrected |
+| L3a, the maker: `scheduler/app/engine_v2/weekly_maker.py`, `scheduler/tests/test_weekly_maker.py` (on the branch only, **not live**) | `03ca346`, `8b65a60`, `1473a08`, `87fef3d`, `d8b2d32` | tested by Gemini, 2026-12-30: 133 of 133, golden snapshot 4 of 4 (`GEMINI_REPORT_2026-12-30_L3a.md`). One older test of the search failed once; the test was wrong, corrected in `13bb6d2`, never run |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
@@ -110,20 +110,20 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
   2. **Done (Bathri: "yes you can"): 39 of 52 complete, 0 half times, 18 seconds; the 13 others have too few days** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7). The task was: the two numbers from the **demo data**: how many students get a complete fixed week, how many need a half time. One command, read-only (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, first finding). Look at the seconds too: while a search runs, other tasks in the engine's queue wait (one worker). If it is long, tell Bathri before the release.
   3. Done: ticked, numbers told, release asked at the end of cycle 26.
 - [x] **3. Release L2.** Done 2026-12-30 (cycle 27), with Bathri's yes, in the right order: engine `2b15d11`, clean dry run, migrations 257000 and 258000, website `acefc81`, live check, Individual "Most classes from a second coach" = 1 (settings version 17). Steps and how to take it back: `docs/DEPLOYMENT.md`, end of section 5. Seconds of the search: `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7.
-- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. **Go on at L3a, point 5** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5): Gemini's report. Points 1 to 4 are done (cycle 30). The advisor was asked twice, the design is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
+- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31). **Go on at L3b** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (this one is for L3a, **not given to Gemini yet or its report not worked in yet**):
+**The prompt for Gemini stays short, because every rule is in the test file** (this one is for the corrected test after L3a, **its report is not worked in yet**):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
-Read docs/GEMINI_TESTS_2026-12-30_L3a.md completely, then do exactly what it says, in its order.
+Read docs/GEMINI_TESTS_2026-12-31_L3a2.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.
 At the end three lines: what passed, what failed, where the report is.
 ```
 
-All six reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`) are worked in. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
+All seven reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`, `…_L3a.md`) are worked in. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
 
 **Skills Bathri named, and where each fits.** Do not load all of them at the start: each one costs room.
 
@@ -291,4 +291,4 @@ Cycles 1 to 22: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 28 | 2026-12-30 | Started at section 4, point 4: L3, the maker as a trial run. Done: advisor asked, L3 cut into L3a to L3f, design (17 file, section 16), the program of L3a written, older findings moved to the archive. **Stopped by Bathri in the middle of L3a:** never run, tests and Gemini file missing (list in L3a). Nothing pushed, nothing live |
 | 29 | 2026-12-30 | Started at section 4, point 4: L3a, point 1. Done: points 1 to 3 (maker read against its design, advisor asked, mistakes corrected; 58 tests with dates typed by hand; syntax and types clean), small research, draft of the test file for Gemini. **Stopped by Bathri in point 4:** the helper that traces the tests was ended before it answered, the test file is not read by the two helpers, no picture. Nothing run, nothing pushed, nothing live |
 | 30 | 2026-12-30 | Started at section 4, point 4: L3a, point 4 a. Done: all tests traced by a helper, ten mistakes of the program corrected (each with a test), the checker of the tests made stricter, the test file for Gemini read by two helpers and corrected, a small research for L3b, the picture `maker.svg`. Waiting for Gemini. Nothing run, nothing pushed, nothing live |
-| 31 | 2026-12-31 | Started at section 4, point 4: L3a, point 5, Gemini's report |
+| 31 | 2026-12-31 | Started at section 4, point 4: L3a, point 5, Gemini's report. Done: the maker passed completely, L3a ticked; one older test failed because the test was wrong, corrected, short test file for Gemini. Next: L3b. Nothing pushed, nothing live |
