@@ -30,7 +30,7 @@ them. Don't add a second student form, a second break list or a second Action Ce
 
 | Owner's term | What already exists in Clevermate (check it in the code first) | What Step 7a adds |
 |---|---|---|
-| "Student & Coaches → Student → Add Student" | People → Students → **+ Student**: `web/src/features/students/StudentForm.tsx`, saved by `student_save()` (`20261123010000_people_model.sql`) | A **Clevermate details** block and per-format FIDE (A) |
+| "Student & Coaches → Student → Add Student" | People → Students → **+ Student**: `web/src/features/students/StudentForm.tsx`, saved by `student_save()` (`20261123010000_people_model.sql`) through `student_save_checked()` (`20261231259000`: two people never overwrite each other's change) | A **Clevermate details** block and per-format FIDE (A) |
 | "CleverMate Student ID" | `students.student_code` = Clevermate ID `CM00001…`, given automatically, never changed or reused (trigger + `next_clevermate_id()`) | **New format `CMI1001`** (A1, Q48); shown read-only in the new block; a unique index on `upper(student_code)` if it is missing |
 | "Time Zone" | `students.region_timezone` (free text, not used) | Default **IST** (A1) |
 | FIDE | `students.fide_id` + `fide_classical / fide_rapid / fide_blitz` (one ID, owner decision 2026-11-16); `tournament_records` keep their own FIDE values (features/02); `student_fide_ids` under the Records lock | Its own ID + rating per format, students and coaches (Q47 answered), "Unrated", the rating history (A2, B) |

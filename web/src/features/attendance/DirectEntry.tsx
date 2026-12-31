@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { PersonPicker } from '../../components/people/PersonPicker';
@@ -41,10 +41,13 @@ export const DirectEntry: React.FC = () => {
     sb.rpc('student_coach_directory')
       .then(({ data, error }) => (error ? setListsError(true) : setCoaches(((data || []) as CoachDirectoryEntry[]).filter((c) => c.active))), () => setListsError(true));
   }, [retry]);
+  /** The students on the list came with a class of the schedule; picked one by one they stay when only the date changes (2026-12-31). */
+  const fromClass = useRef(false);
   useEffect(() => {
     let live = true;   // a late answer for another date never fills this one
     setSessionId('');
-    setSelected(new Set());
+    if (fromClass.current) setSelected(new Set());
+    fromClass.current = false;
     setSessions([]);
     setSessionsError('');
     sessionsApi
@@ -56,7 +59,9 @@ export const DirectEntry: React.FC = () => {
 
   const session = sessions.find((s) => s.id === sessionId) || null;
   useEffect(() => {
-    if (session) setSelected(new Set(session.students.map((s) => s.id)));
+    if (!session) return;
+    fromClass.current = true;
+    setSelected(new Set(session.students.map((s) => s.id)));
   }, [session]);
 
   const list = [...(session?.students || []), ...students.filter((s) => selected.has(s.id) && !(session?.students || []).some((x) => x.id === s.id))];

@@ -205,7 +205,8 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
   useEffect(() => setQuota(initialQuota === null ? '' : String(initialQuota)), [initialQuota]);
 
   const saveQuota = async () => {
-    const n = Number(quota);
+    // an empty box is not 0 (2026-12-31): it took every class of the month from the student
+    const n = String(quota).trim() === '' ? NaN : Number(quota);
     if (!Number.isInteger(n) || n < 0 || n > 200) return setMsg({ tone: 'danger', text: 'Quota must be a whole number 0–200.' });
     setBusy(true);
     try {

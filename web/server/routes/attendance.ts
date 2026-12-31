@@ -435,7 +435,7 @@ export const attendanceRoutes: RouteDef[] = [
     summary: "Staff: set a student's monthly quota (manual override)",
     handler: async (ctx) => {
       const month = String(ctx.body?.month || '');
-      const quota = Number(ctx.body?.quota);
+      const quota = ctx.body?.quota === null || String(ctx.body?.quota ?? '').trim() === '' ? NaN : Number(ctx.body.quota); // empty is not 0
       if (!MONTH.test(month) || !Number.isInteger(quota)) throw new HttpError(400, 'Give a month (YYYY-MM) and a whole-number quota.');
       return ok({ success: true, ...(await rpc('set_monthly_quota', { p_actor: ctx.actor.id, p_student_id: uuid(ctx.body?.student_id, 'student id'), p_month: month, p_quota: quota })) });
     },
