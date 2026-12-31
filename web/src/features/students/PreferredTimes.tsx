@@ -25,6 +25,8 @@ export interface TimePrefs {
   source: 'confirmed' | 'inferred' | null;
   source_note: string | null;
   exists?: boolean;
+  /** When they were saved; sent back with a change, so nobody saves over another person's (F01). */
+  updated_at?: string;
 }
 
 export const EMPTY_PREFS: TimePrefs = {

@@ -90,7 +90,7 @@ export const Drawer: React.FC<BoxProps> = ({ open, onClose, title, description, 
   const width = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl' }[size];
   return (
     <Overlay onClose={onClose} label={typeof title === 'string' ? title : undefined} className="justify-end">
-      <div ref={ref} tabIndex={-1} className={cx('relative w-full h-full bg-surface border-l border-border shadow-lg flex flex-col outline-none', width)}>
+      <div ref={ref} tabIndex={-1} data-side-panel className={cx('relative w-full h-full bg-surface border-l border-border shadow-lg flex flex-col outline-none', width)}>
         <OverlayHeader title={title} description={description} onClose={onClose} />
         <div className="flex-1 min-h-0 px-5 py-4 overflow-y-auto overscroll-contain">{children}</div>
         {footer && <div className="shrink-0 px-5 py-3 border-t border-border flex flex-wrap justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}

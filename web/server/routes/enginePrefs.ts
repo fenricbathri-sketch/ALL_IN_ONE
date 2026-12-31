@@ -76,6 +76,14 @@ function prefsBody(b: any) {
   };
 }
 
+/** `seen` = when the times the form shows were saved (null: there were none); an older open window does not send it and is not checked. */
+function savePrefs(actor: string, student: string, body: any) {
+  const args = { p_actor: actor, p_student: student, p_prefs: prefsBody(body) };
+  if (!Object.prototype.hasOwnProperty.call(body, 'seen')) return rpc<any>('student_time_prefs_save', args);
+  if (body.seen !== null && Number.isNaN(Date.parse(String(body.seen)))) throw new HttpError(400, 'Send when the preferred times were saved.');
+  return rpc<any>('student_time_prefs_save_checked', { ...args, p_seen: body.seen });
+}
+
 export const enginePrefsRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -90,7 +98,7 @@ export const enginePrefsRoutes: RouteDef[] = [
     auth: 'staff',
     summary: 'Save a student\'s preferred times (validated and audited by the database; the engine follows on its next read)',
     handler: async (ctx) => {
-      const r = await rpc<any>('student_time_prefs_save', { p_actor: ctx.actor.id, p_student: uuid(ctx.params.id), p_prefs: prefsBody(ctx.body) });
+      const r = await savePrefs(ctx.actor.id, uuid(ctx.params.id), ctx.body);
       return ok({ success: true, prefs: r.prefs });
     },
   },

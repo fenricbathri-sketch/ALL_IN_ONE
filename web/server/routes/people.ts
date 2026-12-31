@@ -105,7 +105,7 @@ export const peopleRoutes: RouteDef[] = [
     auth: 'staff',
     summary: 'Create a student (name, level, batch type, weekly availability required; Student ID given)',
     handler: async (ctx) => {
-      const r = await rpc<{ id: string; student_code: string }>('student_save', { p_actor: ctx.actor.id, p_id: null, p_fields: pick(ctx.body, STUDENT_FIELDS) });
+      const r = await rpc<{ id: string; student_code: string }>('student_save_checked', { p_actor: ctx.actor.id, p_id: null, p_fields: pick(ctx.body, STUDENT_FIELDS), p_seen: {} });
       return ok({ success: true, id: r.id, student_code: r.student_code }, 201);
     },
   },
@@ -113,13 +113,13 @@ export const peopleRoutes: RouteDef[] = [
     method: 'PATCH',
     path: '/api/students/:id',
     auth: 'staff',
-    summary: 'Edit a student (missing required details must be completed on edit)',
+    summary: 'Edit a student: the changed fields, and in `seen` what they were when the form opened (409 when somebody else changed one of them meanwhile)',
     handler: async (ctx) => {
       const id = uuidParam(ctx.params.id);
       const fields = pick(ctx.body, STUDENT_FIELDS);
       const before = COUNT_FIELDS.some((k) => k in fields) ? await peopleDeps.countFields(id) : null;
-      const r = await peopleDeps.rpc<{ id: string; student_code: string }>('student_save', { p_actor: ctx.actor.id, p_id: id, p_fields: fields });
-      // The form sends every field: only a real change brings the published months up to date (in the background)
+      const r = await peopleDeps.rpc<{ id: string; student_code: string }>('student_save_checked', { p_actor: ctx.actor.id, p_id: id, p_fields: fields, p_seen: pick(ctx.body?.seen, STUDENT_FIELDS) });
+      // An older open window sends every field: only a real change brings the published months up to date (in the background)
       const changed = before && COUNT_FIELDS.some((k) => k in fields && String(fields[k] ?? '') !== String(before[k] ?? ''));
       if (changed) await peopleDeps.queueResync(monthsFrom(peopleDeps.today()), `Class count changed: ${r.student_code}`);
       return ok({ success: true, id: r.id, student_code: r.student_code });

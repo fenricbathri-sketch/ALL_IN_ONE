@@ -126,6 +126,17 @@ export function calculateEndTime(start24: string, durationMinutes: number = 60):
 }
 
 /**
+ * A class ends after it starts. Over midnight it may be up to three hours long (23:30 to 00:30, the end Finish class makes by itself).
+ * The database keeps the same rule: batches_times_guard in 20261231259000_no_silent_overwrite.sql.
+ */
+export function classTimesError(start24: string, end24: string): string | null {
+  const minutes = (t: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null);
+  const start = minutes(start24), end = minutes(end24);
+  if (start === null || end === null) return 'Please enter the start time and the end time.';
+  return end > start || (end < start && end + 24 * 60 - start <= 180) ? null : 'The end time must be after the start time.';
+}
+
+/**
  * Converts any time string (e.g. "06:00 AM", "6:00 PM", "12:00 AM", "12:30 PM", "05:00 PM", "17:00")
  * to total minutes from midnight (0 to 1439).
  * Ensures that AM times (morning) come first (0..719) and PM times (afternoon/night) follow (720..1439).

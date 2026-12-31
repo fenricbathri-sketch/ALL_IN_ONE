@@ -147,6 +147,7 @@ export const PersonPicker: React.FC<SingleProps | MultiProps> = (props) => {
         choose(options[active]);
       }
     } else if (e.key === 'Escape') {
+      if (open) e.stopPropagation(); // the first Escape closes this list, not the form around it
       setOpen(false);
     } else if (e.key === 'Backspace' && !q && selected.length) {
       remove(selected[selected.length - 1].id);

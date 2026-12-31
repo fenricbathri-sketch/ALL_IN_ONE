@@ -63,6 +63,9 @@ const BORDER: Record<ToastTone, string> = {
   danger: 'border-danger-300',
 };
 
+/** A side panel has its buttons at the bottom right: while one is open the messages wait at the bottom left, on a narrow screen under the panel's title. */
+const BESIDE_PANEL = '[body:has([data-side-panel])_&]:bottom-auto [body:has([data-side-panel])_&]:top-20 xl:[body:has([data-side-panel])_&]:top-auto xl:[body:has([data-side-panel])_&]:bottom-4 xl:[body:has([data-side-panel])_&]:right-auto xl:[body:has([data-side-panel])_&]:left-4';
+
 export const ToastHost: React.FC<{ aboveBottomBar?: boolean }> = ({ aboveBottomBar }) => {
   const [list, setList] = useState<ToastItem[]>(items);
   useEffect(() => {
@@ -73,7 +76,8 @@ export const ToastHost: React.FC<{ aboveBottomBar?: boolean }> = ({ aboveBottomB
     <div
       className={cx(
         'fixed right-4 z-[60] flex flex-col gap-2 w-[min(380px,calc(100vw-2rem))] pointer-events-none',
-        aboveBottomBar ? 'bottom-[calc(var(--cm-bottombar-height)+1rem)] md:bottom-4' : 'bottom-4'
+        aboveBottomBar ? 'bottom-[calc(var(--cm-bottombar-height)+1rem)] md:bottom-4' : 'bottom-4',
+        BESIDE_PANEL
       )}
       role="status"
       aria-live="polite"

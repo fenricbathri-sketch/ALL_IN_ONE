@@ -6,7 +6,7 @@
  * empty rating is "Unrated". DOB, photo and gender are Contact Details (behind the Contacts lock). The monthly quota is
  * filled in from the batch type (or the academy) and follows it; a number typed here is the student's own (null = none). Old records missing required details open here with those fields marked; they are completed on this save.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Drawer, Field, Input, Select, Textarea, Toggle } from '../../components/ui';
 import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
 import { PersonPicker } from '../../components/people/PersonPicker';
@@ -22,6 +22,8 @@ import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors, formatFideRating } from '..
 import { lifecycle } from './lifecycle';
 import { apiFetch } from '../../lib/api';
 import { EMPTY_PREFS, PreferredTimes, TimePrefs } from './PreferredTimes';
+import { changedFields, type Opened, startFrom } from './studentChanges';
+import { StudentConflict } from './StudentConflict';
 import { academyZone, zoneLabel } from '../../../shared/zone';
 import { levelForRating, levelLabel } from '../../../shared/levels';
 
@@ -42,51 +44,94 @@ const TIME_PREFS = [
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
+/** The form's own values for a student as the database has them (null: a new one). */
+const formValues = (r: (Partial<Student> & { clevermate_credit?: unknown }) | null, batchCode: (v?: string | null) => string) => ({
+  full_name: r?.full_name || '',
+  keep: Boolean(r?.name_keep_exact),
+  level: r?.level ? String(r.level) : '',
+  batch_type: batchCode(r?.batch_type),
+  time_preference: r?.time_preference || 'none',
+  preferred_coach_id: r?.preferred_coach_id || null,
+  assigned_coach_id: r?.assigned_coach_id || null,
+  chesscom: r?.chesscom_username || '',
+  lichess: r?.lichess_username || '',
+  fide_classical_id: r?.fide_classical_id || '',
+  fide_classical: r?.fide_classical != null ? String(r.fide_classical) : '',
+  fide_rapid_id: r?.fide_rapid_id || '',
+  fide_rapid: r?.fide_rapid != null ? String(r.fide_rapid) : '',
+  fide_blitz_id: r?.fide_blitz_id || '',
+  fide_blitz: r?.fide_blitz != null ? String(r.fide_blitz) : '',
+  region_timezone: r?.region_timezone || academyZone(),
+  credit: r?.clevermate_credit != null && r.clevermate_credit !== '' ? String(Number(r.clevermate_credit)) : '',
+  monthly_classes: r?.monthly_classes != null ? String(r.monthly_classes) : '',
+  joining_date: r?.joining_date || getTodayString(),
+  start_date: r?.start_date || '',
+  standing: (r?.standing_exceptions || []).join('\n'),
+  batch_id: r?.batch_id || '',
+  linked: r?.linked_student_id || null,
+});
+type FormState = ReturnType<typeof formValues>;
+/** Fields the form keeps under another name than the database. */
+const FORM_KEY: Record<string, keyof FormState> = {
+  name_keep_exact: 'keep', chesscom_username: 'chesscom', lichess_username: 'lichess', clevermate_credit: 'credit', standing_exceptions: 'standing', linked_student_id: 'linked',
+};
+const FIELD_OF = Object.fromEntries(Object.entries(FORM_KEY).map(([field, own]) => [own, field]));
+const cleanName = (v: string) => v.trim().replace(/\s+/g, ' ');
+
+/** What the form says, as the server takes it. The credit is not in it: it is sent only when it was changed. */
+const asFields = (f: FormState, availability: Availability | null, ownQuota: boolean): StudentFields => ({
+  full_name: cleanName(f.full_name),
+  name_keep_exact: f.keep,
+  level: Number(f.level),
+  batch_type: f.batch_type,
+  availability,
+  time_preference: f.time_preference as StudentFields['time_preference'],
+  preferred_coach_id: f.preferred_coach_id,
+  assigned_coach_id: f.assigned_coach_id,
+  batch_id: f.batch_id.trim() || null,
+  chesscom_username: extractUsername(f.chesscom, 'chesscom') || null,
+  lichess_username: extractUsername(f.lichess, 'lichess') || null,
+  joining_date: f.joining_date,
+  start_date: f.start_date || null,
+  fide_classical_id: f.fide_classical_id.trim() || null,
+  fide_classical: num(f.fide_classical),
+  fide_rapid_id: f.fide_rapid_id.trim() || null,
+  fide_rapid: num(f.fide_rapid),
+  fide_blitz_id: f.fide_blitz_id.trim() || null,
+  fide_blitz: num(f.fide_blitz),
+  region_timezone: f.region_timezone || academyZone(),
+  standing_exceptions: f.standing.split('\n').map((x) => x.trim()).filter(Boolean),
+  linked_student_id: f.linked,
+  monthly_classes: ownQuota ? Number(f.monthly_classes) : null,
+});
+
 export const StudentForm: React.FC<{ editing: Student | null; onClose: () => void; onSaved: (message: string) => void }> = ({ editing, onClose, onSaved }) => {
   // Set once the first Save created the student (so a retry after a refused preferred-times save edits that record)
   const [createdId, setCreatedId] = useState<string | null>(null);
   const { config } = useAcademyConfig();
   const types = useBatchTypes();
-  const [f, setF] = useState(() => ({
-    full_name: editing?.full_name || '',
-    keep: Boolean(editing?.name_keep_exact),
-    level: editing?.level ? String(editing.level) : '',
-    batch_type: types.find(editing?.batch_type)?.code ?? editing?.batch_type ?? '',
-    time_preference: editing?.time_preference || 'none',
-    preferred_coach_id: editing?.preferred_coach_id || null,
-    assigned_coach_id: editing?.assigned_coach_id || null,
-    chesscom: editing?.chesscom_username || '',
-    lichess: editing?.lichess_username || '',
-    fide_classical_id: editing?.fide_classical_id || '',
-    fide_classical: editing?.fide_classical != null ? String(editing.fide_classical) : '',
-    fide_rapid_id: editing?.fide_rapid_id || '',
-    fide_rapid: editing?.fide_rapid != null ? String(editing.fide_rapid) : '',
-    fide_blitz_id: editing?.fide_blitz_id || '',
-    fide_blitz: editing?.fide_blitz != null ? String(editing.fide_blitz) : '',
-    region_timezone: editing?.region_timezone || academyZone(),
-    credit: '',
-    monthly_classes: editing?.monthly_classes != null ? String(editing.monthly_classes) : '',
-    joining_date: editing?.joining_date || getTodayString(),
-    start_date: editing?.start_date || '',
-    standing: (editing?.standing_exceptions || []).join('\n'),
-    batch_id: editing?.batch_id || '',
-    linked: editing?.linked_student_id || null,
-  }));
+  const batchCode = (v?: string | null) => types.find(v)?.code ?? v ?? '';
+  const [f, setF] = useState(() => formValues(editing, batchCode));
   const [availability, setAvailability] = useState<Availability | null>(editing?.availability ? normalizeAvailability(editing.availability) : null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [creditLoaded, setCreditLoaded] = useState(!editing);
   const [creditOriginal, setCreditOriginal] = useState('');
+  const [ownQuota, setOwnQuota] = useState(editing?.monthly_classes != null);
+  // F01 (2026-12-31): what the form started from. The list behind it may load again meanwhile; this stays.
+  const [opened, setOpened] = useState<Opened>(() => ({ fields: asFields(f, availability, ownQuota), seen: { ...(editing || {}) } }));
+  /** Fields somebody else changed while this form was open, with their values of now. */
+  const [conflict, setConflict] = useState<Record<string, unknown> | null>(null);
+  const [prefsConflict, setPrefsConflict] = useState(false);
   // Preferred times (Group H, H2): saved after the student, only when changed
   const [prefs, setPrefs] = useState<TimePrefs>(EMPTY_PREFS);
   const [prefsDirty, setPrefsDirty] = useState(false);
   const [prefErrors, setPrefErrors] = useState<Record<string, string>>({});
+  const loadPrefs = (id: string) => apiFetch<{ prefs: TimePrefs }>(`/api/students/${id}/time-preferences`)
+    .then((r) => setPrefs({ ...EMPTY_PREFS, ...r.prefs, temporary_overrides: (r.prefs.temporary_overrides || []).map((o) => ({ ...o, availability: normalizeAvailability(o.availability) })) }));
   useEffect(() => {
-    if (!editing) return;
-    apiFetch<{ prefs: TimePrefs }>(`/api/students/${editing.id}/time-preferences`)
-      .then((r) => setPrefs({ ...EMPTY_PREFS, ...r.prefs, temporary_overrides: (r.prefs.temporary_overrides || []).map((o) => ({ ...o, availability: normalizeAvailability(o.availability) })) }))
-      .catch(() => undefined);
+    if (editing) void loadPrefs(editing.id).catch(() => undefined);
   }, [editing]);
   useEffect(() => {
     if (!editing) return;
@@ -96,13 +141,39 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       setF((x) => ({ ...x, credit: c }));
     }).catch(() => undefined).finally(() => setCreditLoaded(true));
   }, [editing]);
+  // The form is long: an answer at its end is brought into sight
+  const answer = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (message || conflict || prefsConflict) answer.current?.scrollIntoView({ block: 'nearest' });
+  }, [message, conflict, prefsConflict]);
+  /** A corrected field loses its mark, and the last one takes "Please fix the marked fields" with it. */
+  const clearErrors = (is: (key: string) => boolean) => {
+    const left = Object.fromEntries(Object.entries(errors).filter(([k]) => !is(k)));
+    if (Object.keys(left).length === Object.keys(errors).length) return;
+    setErrors(left);
+    if (!Object.keys(left).length) setMessage('');
+  };
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((x) => ({ ...x, [k]: v }));
-    setErrors((e) => {
-      const n = { ...e };
-      delete n[k as string];
-      return n;
-    });
+    clearErrors((e) => e === k || e === FIELD_OF[k] || (k === 'joining_date' && e === 'start_date'));
+  };
+  const changeAvailability = (v: Availability) => {
+    setAvailability(v);
+    clearErrors((e) => e === 'availability' || e.startsWith('availability.'));
+  };
+  /** The other person's values are known now: put into the form, or left alone. Either way the next Save is checked against them. */
+  const settle = (theirs: Record<string, unknown>, take: boolean) => {
+    const known = { ...theirs, ...('availability' in theirs ? { availability: normalizeAvailability(theirs.availability as Availability | null) } : {}) };
+    if (take) {
+      const values = formValues(theirs, batchCode);
+      setF((x) => ({ ...x, ...Object.fromEntries(Object.keys(theirs).filter((k) => k !== 'availability').map((k) => [FORM_KEY[k] ?? k, values[FORM_KEY[k] ?? (k as keyof FormState)]])) }));
+      if ('availability' in theirs) setAvailability(known.availability as Availability);
+      if ('monthly_classes' in theirs) setOwnQuota(theirs.monthly_classes != null);
+    }
+    if ('clevermate_credit' in theirs) setCreditOriginal(formValues(theirs, batchCode).credit);
+    setOpened((o) => startFrom(o, known, theirs));
+    setConflict(null);
+    setMessage('');
   };
 
   // An old record with missing details opens with those fields marked
@@ -121,14 +192,13 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
   const oneOnOne = types.list.find((b) => b.one_on_one);
   // The monthly quota is filled in as soon as the batch type is chosen; only a number typed here is saved as the student's own
   const usual = config && f.batch_type ? defaultMonthlyQuota(config, f.batch_type) : null;
-  const [ownQuota, setOwnQuota] = useState(editing?.monthly_classes != null);
   const shownQuota = ownQuota ? f.monthly_classes : usual ? String(usual.count) : '';
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setMessage('');
     const local: Record<string, string> = {};
-    const name = f.full_name.trim().replace(/\s+/g, ' ');
+    const name = cleanName(f.full_name);
     const chesscom = extractUsername(f.chesscom, 'chesscom');
     const lichess = extractUsername(f.lichess, 'lichess');
     if (!name) local.full_name = 'Enter the student’s name.';
@@ -140,57 +210,47 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     if (lichess && !USERNAME_PATTERN.test(lichess)) local.lichess_username = 'Letters, numbers, "_" and "-" (2–30).';
     Object.assign(local, fideFieldErrors(f));
     if (f.credit.trim() && !/^\d{1,8}(\.\d{1,2})?$/.test(f.credit.trim())) local.clevermate_credit = 'A number of 0 or more, with up to 2 decimals.';
+    // only when one of the two was changed: an older student is not stopped by it
+    if (f.start_date && f.joining_date && f.start_date < f.joining_date
+      && (!editing || f.start_date !== opened.fields.start_date || f.joining_date !== opened.fields.joining_date)) local.start_date = 'Not before the joining date.';
     if (Object.keys(local).length) {
       setErrors(local);
       setMessage('Please fix the marked fields.');
       return;
     }
-    const fields: StudentFields = {
-      full_name: name,
-      name_keep_exact: f.keep,
-      level: Number(f.level),
-      batch_type: f.batch_type,
-      availability,
-      time_preference: f.time_preference as StudentFields['time_preference'],
-      preferred_coach_id: f.preferred_coach_id,
-      assigned_coach_id: f.assigned_coach_id,
-      batch_id: f.batch_id.trim() || null,
-      chesscom_username: chesscom || null,
-      lichess_username: lichess || null,
-      joining_date: f.joining_date,
-      start_date: f.start_date || null,
-      fide_classical_id: f.fide_classical_id.trim() || null,
-      fide_classical: num(f.fide_classical),
-      fide_rapid_id: f.fide_rapid_id.trim() || null,
-      fide_rapid: num(f.fide_rapid),
-      fide_blitz_id: f.fide_blitz_id.trim() || null,
-      fide_blitz: num(f.fide_blitz),
-      region_timezone: f.region_timezone || academyZone(),
-      ...(creditLoaded && f.credit.trim() !== creditOriginal ? { clevermate_credit: f.credit.trim() } : {}),
-      standing_exceptions: f.standing.split('\n').map((x) => x.trim()).filter(Boolean),
-      linked_student_id: f.linked,
-      monthly_classes: ownQuota ? Number(f.monthly_classes) : null,
-    };
+    const credit = creditLoaded && f.credit.trim() !== creditOriginal ? { clevermate_credit: f.credit.trim() } : {};
+    const all: StudentFields = { ...asFields(f, availability, ownQuota), ...credit };
     setBusy(true);
+    setConflict(null);
+    setPrefsConflict(false);
     try {
       // A student created on an earlier try (preferred times refused) is updated now, never created a second time
       const savedId = editing?.id || createdId;
-      const r = savedId ? await saveStudent(savedId, fields) : await createStudent(fields);
-      if (!savedId && r.id) setCreatedId(r.id);
+      const change = changedFields({ ...opened, seen: { ...opened.seen, clevermate_credit: creditOriginal || null } }, all);
+      let r: { id: string; student_code: string } | null = null;
+      if (!savedId) r = await createStudent(all);
+      else if (Object.keys(change.fields).length) r = await saveStudent(savedId, change.fields, change.seen);
+      if (!savedId && r?.id) setCreatedId(r.id);
+      // Saved: when the form stays open (preferred times refused), its own values are where the next Save starts
+      setOpened((o) => startFrom(o, all as Record<string, unknown>));
+      if ('clevermate_credit' in credit) setCreditOriginal(f.credit.trim());
+      const id = savedId || r!.id;
       if (prefsDirty) {
         try {
-          await apiFetch(`/api/students/${r.id || savedId}/time-preferences`, { method: 'PUT', body: { ...prefs, source: prefs.source || 'confirmed' } });
+          await apiFetch(`/api/students/${id}/time-preferences`, { method: 'PUT', body: { ...prefs, source: prefs.source || 'confirmed', seen: prefs.updated_at ?? null } });
         } catch (perr) {
           // the student is saved; only the preferred times need fixing
-          if (perr instanceof ApiError && perr.details && typeof perr.details === 'object') setPrefErrors(perr.details as Record<string, string>);
+          if (perr instanceof ApiError && perr.code === 'stale') setPrefsConflict(true);
+          else if (perr instanceof ApiError && perr.details && typeof perr.details === 'object') setPrefErrors(perr.details as Record<string, string>);
           setMessage(`${name} was saved, but the preferred times were not: ${(perr as Error).message}`);
           setBusy(false);
           return;
         }
       }
-      onSaved(savedId ? `${name}’s details were saved.` : `${name} was added (${r.student_code}).`);
+      onSaved(!savedId ? `${name} was added (${r!.student_code}).` : r || prefsDirty ? `${name}’s details were saved.` : `Nothing was changed for ${name}.`);
     } catch (err) {
-      if (err instanceof ApiError && err.details && typeof err.details === 'object') {
+      if (err instanceof ApiError && err.code === 'stale' && err.details?.current) setConflict(err.details.current);
+      else if (err instanceof ApiError && err.details && typeof err.details === 'object') {
         // The server's field keys: availability.3 → shown under the availability editor
         const d = err.details as Record<string, string>;
         setErrors(d);
@@ -219,9 +279,9 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       <form id="student-form" onSubmit={submit} className="space-y-4" noValidate>
         <fieldset className="rounded-md border border-border p-3 space-y-2">
           <legend className="px-1 text-xs font-medium">Academy details</legend>
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className="grid sm:grid-cols-[1fr_1fr_1.6fr] gap-3">
             <Field label="Student ID" hint={editing?.student_code ? (editing.previous_codes?.length ? `Earlier ID: ${editing.previous_codes.join(', ')}` : 'Never changes') : 'CM + batch letter + level + number, e.g. CMI1001'}>
-              <Input value={editing?.student_code || 'Given automatically on save'} readOnly aria-label="Student ID" />
+              <Input value={editing?.student_code || 'Automatic'} readOnly aria-label="Student ID" />
             </Field>
             <Field label="Academy Credit" htmlFor="sf-credit" error={errors.clevermate_credit} hint="Typed by staff only; never calculated">
               <Input id="sf-credit" inputMode="decimal" value={f.credit} disabled={!creditLoaded} placeholder="e.g. 2.5" onChange={(e) => set('credit', e.target.value.replace(/[^\d.]/g, ''))} />
@@ -237,7 +297,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
           <Input id="sf-name" value={f.full_name} maxLength={120} placeholder="Enter student name" autoFocus onChange={(e) => set('full_name', e.target.value)} invalid={!!errors.full_name} />
         </Field>
         <Toggle checked={f.keep} onChange={(v) => set('keep', v)} label="Keep exact spelling" description="Show the name exactly as typed (e.g. R. K. Arjun, McDonald). Otherwise it is shown in Title Case." />
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-[1.6fr_1.1fr_1fr] gap-3">
           <Field label="Level" htmlFor="sf-level" required error={errors.level}>
             <Select id="sf-level" value={f.level} onChange={(e) => set('level', e.target.value)} invalid={!!errors.level}>
               <option value="">Choose a level</option>
@@ -273,7 +333,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
         </Field>
         <Field label="Weekly availability" required error={errors.availability} hint="A time window for each day the student can come; a day with no window is unavailable.">
           {config ? (
-            <AvailabilityEditor config={config} value={availability} onChange={setAvailability} allowMorning={f.time_preference === 'morning'} errors={availErrors}
+            <AvailabilityEditor config={config} value={availability} onChange={changeAvailability} allowMorning={f.time_preference === 'morning'} errors={availErrors}
               onNoPreference={() => set('time_preference', 'none')} />
           ) : <p className="text-sm text-fg-muted">Loading the academy hours…</p>}
         </Field>
@@ -314,8 +374,8 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
           })}
         </fieldset>
         <div className="grid sm:grid-cols-2 gap-3">
-          <Field label="Joining date" htmlFor="sf-join"><Input id="sf-join" type="date" min="2000-01-01" value={f.joining_date} onChange={(e) => set('joining_date', e.target.value)} /></Field>
-          <Field label="Classes start from" htmlFor="sf-start" hint="Only for a mid-month joiner: they get the classes that fit"><Input id="sf-start" type="date" value={f.start_date} onChange={(e) => set('start_date', e.target.value)} /></Field>
+          <Field label="Joining date" htmlFor="sf-join" error={errors.joining_date}><Input id="sf-join" type="date" min="2000-01-01" value={f.joining_date} onChange={(e) => set('joining_date', e.target.value)} /></Field>
+          <Field label="Classes start from" htmlFor="sf-start" error={errors.start_date} hint="Only for a mid-month joiner: they get the classes that fit"><Input id="sf-start" type="date" min={f.joining_date || undefined} invalid={!!errors.start_date} value={f.start_date} onChange={(e) => set('start_date', e.target.value)} /></Field>
         </div>
         <details className="rounded-md border border-border p-3">
           <summary className="text-sm font-medium cursor-pointer">More scheduling options</summary>
@@ -331,7 +391,21 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
             </Field>
           </div>
         </details>
+        <div ref={answer} className="space-y-2 empty:hidden">
+        {conflict && (
+          <StudentConflict theirs={conflict} mine={{ ...asFields(f, availability, ownQuota), clevermate_credit: f.credit } as Record<string, unknown>}
+            onTake={() => settle(conflict, true)} onKeep={() => settle(conflict, false)} />
+        )}
         {message && <Alert tone="danger">{message}</Alert>}
+        {prefsConflict && (editing || createdId) && (
+          <Alert tone="warning">
+            Your preferred times are still in the form, but they can’t be saved over the other person’s.
+            <Button size="sm" variant="ghost" className="ml-2" onClick={() => loadPrefs(editing?.id || createdId!).then(() => { setPrefsDirty(false); setPrefsConflict(false); setMessage(''); }).catch((e) => setMessage(e.message))}>
+              Show theirs (drops yours)
+            </Button>
+          </Alert>
+        )}
+        </div>
       </form>
     </Drawer>
   );
