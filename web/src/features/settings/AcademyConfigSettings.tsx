@@ -5,11 +5,12 @@
  * is audited and versioned; an older version goes through the same check. Nothing is moved automatically: affected classes appear in
  * the Action Center. Only settings that already do something are shown (docs/PLAN_DYNAMIC_ACADEMY.md §7).
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { History, RotateCcw, Save } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, Input, Spinner, StrictConfirm, Tabs } from '../../components/ui';
 import { ApiError, isUnanswered } from '../../lib/api';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { deleteMarked, outcomeText, type MarkedItem } from './deleteMarked';
 import { useAuth } from '../../app/AuthContext';
 import { AcademyConfig, configFromVersion, WEEKDAYS } from '../../../shared/academyConfig';
@@ -74,6 +75,20 @@ export const AcademyConfigSettings: React.FC = () => {
   }, [isSuperAdmin]);
 
   const dirty = useMemo(() => !!(config && draft && JSON.stringify(settingsOf(config)) !== JSON.stringify(settingsOf(draft))), [config, draft]);
+  // Another window or person saved a version (F05, 2026-12-31): shown at once when nothing is being changed here. Otherwise the
+  // draft stays and the page says so; the state is looked at after the answer, because somebody may have started typing meanwhile.
+  const now = useRef({ version: 0, dirty: false, busy: false });
+  now.current = { version: config?.version ?? 0, dirty, busy: saving || checking || confirmOpen };
+  useLiveVersion(() => loadAcademyConfig(true).then((c) => {
+    const here = now.current;
+    if (!here.version || here.busy || c.version <= here.version) return; // our own save shows its version by itself
+    if (!here.dirty) {
+      show(c);
+      setMsg(null);
+    } else {
+      setMsg({ tone: 'warning', text: `Someone else saved version ${c.version} while you were changing version ${here.version}. Your changes are still here, but they can't be saved over it. Load the newest version and make them again.`, stale: true });
+    }
+  }).catch(() => undefined), ['config']);
   // any edit invalidates the last check
   useEffect(() => setPreview(null), [draft]);
 
