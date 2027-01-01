@@ -22,7 +22,7 @@ from app.engine_v2.rules import BY_ID
 from app.engine_v2.solver.place import CachedRules
 from app.engine_v2.weekly_checks import (ABOVE, CLOSED, NOT_HERE, ON_BREAK, ON_LEAVE, SUNDAY, TOO_FEW, TWICE, TWO_AT_ONCE, check_month,
                                          make_checked_month)
-from app.engine_v2.weekly_maker import Count, Dated, Problem, make_month
+from app.engine_v2.weekly_maker import Choice, Count, Dated, Problem, make_month
 from app.models.coach import CoachModel
 from tests.test_weekly_maker import (BEFORE, LONG_AGO, ME, MON, FRI, SAT, SUN, THU, TUE, WED, YOU, away, days, holiday, jan, leave, moved, number, pair, person,
                                      place, plan, stopped, sunday_staff, three, tournament, unlike, weekly)  # noqa: F401
@@ -356,6 +356,14 @@ def test_a_decision_of_a_person_is_not_lost(checked):
     found = checked([weekly("sat", SAT, place(ME))], [person(1, 4)], [holiday(jan(9))], choices=decided,
                     change=lambda m: replace(m, choices=[replace(c, made_by="app") for c in m.choices]))
     assert _faults(found) == {"a choice is gone without a word"}
+
+
+def test_the_coach_of_a_sunday_is_stored_with_one_date_only(checked):
+    """The table allows a tournament_coach without new_date. The month is right, so nobody may refuse it."""
+    decided = [Choice("tournament_coach", "sun", None, class_date=jan(17), coach="TRAINER2", made_by="person")]  # type: ignore[arg-type]
+    found = checked([pair()], [person(1, 4), person(2, 4)], sundays=True, choices=decided)
+    assert not found.faults and found.month is found.made and decided[0] in found.month.choices
+    assert [r.coach for r in found.month.classes if r.date == jan(17)] == ["TRAINER2"]
 
 
 # ── An academy with every monthly number from 1 to 28 ────────────────────────

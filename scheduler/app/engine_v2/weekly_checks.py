@@ -371,7 +371,8 @@ class _Checks:
         term = next((t for t in cls.terms if _runs(t, r.date)), None)
         if term is None:
             return True
-        mine = [c for c in self.given.choices if (c.at, c.new_date) == (r.class_id, r.date)]
+        # (the coach of a Sunday may be stored with its class_date alone, the maker asks in the same way)
+        mine = [c for c in self.given.choices if (c.at, c.new_date or c.class_date) == (r.class_id, r.date)]
         coaches = {canonical_coach_name(c) if c else None for c in (term.coach, *(c.coach for c in mine if c.coach))}
         if r.kind != "regular" and self.coaches is not None:
             coaches.add(None)                                                 # (nobody could come: _every_date asks for the card)

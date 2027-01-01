@@ -1134,7 +1134,8 @@ class _Maker:
 
 
 def _choice_order(c: Choice) -> tuple:
-    return (c.class_date or c.new_date, c.new_date, c.class_id, c.student or "", c.what, c.target or "", c.coach or "")
+    # (new_date or "": the table allows a tournament_coach with its class_date alone)
+    return (c.class_date or c.new_date, c.new_date or "", c.class_id, c.student or "", c.what, c.target or "", c.coach or "")
 
 
 def make_month(month: str, week: Sequence[WeeklyClass], records: Dict[str, Dict[str, Any]], rules: Any, config: Any, today: str,
