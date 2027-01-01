@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 41 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 42 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now (cycle 41).** **(1) The corrections of run 9 (F01 to F07): released with Bathri's yes, 2027-01-01.** Migration `20261231259000` is applied to the live database (dry run first: no row changed), `907c19b` is pushed to both GitHub copies. **The new website is NOT live yet:** ten minutes after the push the site still served the old version (`assets/index-BnYF6vAt.js`; the new one is `index-CO50c4MY.js` or any other name). Bathri has to look at Railway → ALL_IN_ONE → Deployments (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a to L3d are done and tested. **L3e, the old and the new month side by side, is written completely** (engine, web server, page "Try as a month"); its tests wait for Gemini's run 14. L3f, L4, L4v, L5 and L6 are not built. No program is running, no edit is half made, everything is committed.
@@ -300,3 +300,4 @@ Cycles 1 to 39: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 40 | 2027-01-01 | Started at section 4, point 4: L3d a). Done: Gemini's run 13 worked in, nothing failed, L3d ticked; L3e a) to c) (advisor, engine, web server; 28 new tests, never run), d) written but never started, a small research for the page. **Stopped by Bathri** before the page (e). Nothing pushed, nothing live |
 | 41 | 2027-01-01 | Started with the release of runs 9 to 12 (Bathri's yes): migration 259000 live, `main` pushed to both copies, **the website did not deploy by itself**. Then L3e d), e), f): stand-in tried, the page built and looked at, picture, a helper's trace (seven corrections), Gemini's file for run 14 read by two helpers |
+| 42 | 2027-01-01 | Started with the live check (website still old; Bathri: Railway has blocked deployments for a while) and Gemini's report of run 14 |
