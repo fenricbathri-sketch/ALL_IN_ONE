@@ -8,6 +8,7 @@ Every month made by `plan` is looked at from four more sides:
   * the choices that come out, put in again, give exactly the same month;
   * the same input in another order gives exactly the same month;
   * made again from any later day, with the classes before that day held, it is the same month.
+Each of these months also goes through the four checks (app/engine_v2/weekly_checks.py): no fault, nothing left out.
 
 `plan(..., sundays=True)` is the whole maker (L3b): Sundays have a coach and need two players, and who is alone may sit in another class.
 Without it the Sundays are only dates, so one player is enough for the tests about dates.
@@ -27,6 +28,7 @@ import pytest
 from app.engine.coach_selector import NewPlacementCoachRules
 from app.engine.dynamic_scheduler import derive_all_coach_availability
 from app.engine_v2.solver.place import CachedRules
+from app.engine_v2.weekly_checks import check_month
 from app.engine_v2.weekly_maker import Choice, Dated, Place, Problem, Term, WeeklyClass, make_month
 from app.models.coach import CoachModel
 from tests.test_parallel_classes import document as several_at_once
@@ -291,6 +293,12 @@ def plan(use):  # noqa: F811
         turned = make_month(month, week[::-1], dict(reversed(list(records.items()))), rules, cfg, today, frozen[::-1], choices[::-1], numbers, staff[::-1] if staff else staff)
         assert not unlike(turned, out), "the order of what goes in changes the month"
 
+        def checks(m, now, kept):
+            """The month may be written as it is: the four checks find nothing."""
+            found = check_month(m, week, records, cfg, now, kept, numbers, staff)
+            assert found.faults == [] and found.month is m, ("the checks", now, [p for p in found.month.problems if p.kind == "rule"] if found.month else "")
+        checks(out, today, frozen)
+
         def seen(m):
             """Without what may differ when a part of the month is over."""
             return replace(m, classes=[replace(r, frozen=False) for r in m.classes], ticks=[], withdrawn=[],
@@ -299,6 +307,7 @@ def plan(use):  # noqa: F811
             if day.isoformat() > today:
                 past = [r for r in out.classes if r.date < day.isoformat() or r.frozen]
                 later = make_month(month, week, records, rules, cfg, day.isoformat(), past, out.choices, numbers, staff)
+                checks(later, day.isoformat(), past)
                 assert not unlike(seen(later), seen(out)), ("made again on", day)
         assert (week, records, frozen, choices) == untouched, "what was given has been changed"
         return out

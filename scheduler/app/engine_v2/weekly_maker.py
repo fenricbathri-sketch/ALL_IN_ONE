@@ -26,7 +26,8 @@ PlacementState, NewPlacementCoachRules and join_compatibility (seat, coach). The
 it guesses the week from last month's dates, knows one time a weekday for each student, joins two classes of one coach at one time, and fills
 a short student up on any day.
 
-Not here yet: the four checks (L3c); one-time changes on top (L3d, which must give `coaches`).
+What comes out is checked before anybody may save it: weekly_checks.py (L3c), make_checked_month. Not here yet: one-time changes on top (L3d,
+which must give `coaches`).
 """
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
@@ -135,7 +136,8 @@ class Dated:
 class Tick:
     """What became of one ticked date of one student. state: held (frozen), written, moved (to new_date), not_due (why: NOT_DUE), lost
     (why: LOST; a problem unless it is carried), carried (the time that replaced this one gives it), enough (the time has given what it
-    owed), over (above the monthly number), past (before today and not held: nothing is worked out again)."""
+    owed), over (above the monthly number), past (before today and not held: nothing is worked out again). Only weekly_checks.py says left_out
+    (why: the rule; new_date: the class that was left out was on that date)."""
     class_id: str
     student: str
     date: str
@@ -150,7 +152,8 @@ class Problem:
     """For a person; never for a student who has left. lost: a lost class without another date. missing: a changed time gives too few dates.
     choice: a person's choice no longer fits (its lost dates are named beside it: one card, not two). over: the week is above the monthly
     number, so many dates fell away (not when only this month had one too many). no_coach: nobody can run this Sunday tournament, or the coach
-    a person chose cannot; `why` names the reason for each coach."""
+    a person chose cannot; `why` names the reason for each coach. rule (only from weekly_checks.py): the class of `date`, or the seat of
+    `student` in it, was left out; `why` is the rule, `count` how many students it had."""
     kind: str
     student: Optional[str]
     class_id: Optional[str]
