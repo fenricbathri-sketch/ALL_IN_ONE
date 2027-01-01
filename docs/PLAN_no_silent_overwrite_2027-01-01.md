@@ -1,0 +1,36 @@
+# No silent overwriting in the other forms (HANDOVER.md, section 4, point 5 d)
+
+Bathri's yes: 2027-01-01, "yes for all". The student form has it since `20261231259000` (live). This file holds the findings and the progress for the other six. Live only with a yes of its own for that release.
+
+## Where the work is
+
+- **Folder `C:\Users\Bathrinath\Downloads\Clevermate-forms`, branch `forms-no-overwrite`**, made from `main` (`907c19b`) as a second working folder (git worktree). Not in the normal folder: Gemini tests there, and a change of `web/` or `scheduler/` would spoil its run. Not on `main` directly: a release of L3 goes through `main`, and untested forms must not go live with it.
+- Packages were installed there once with `npm ci --ignore-scripts` (for the type check only). No `.env` is there, and none belongs there.
+- When all is tested: `main` is moved forward to this branch, then merged into `absolute-week`. Then the folder can go: `git worktree remove ../Clevermate-forms`.
+- Documents (this file, HANDOVER, DECISIONS) are changed only on `absolute-week`, so that nothing clashes later.
+- Migration: `20261231261000_no_silent_overwrite_forms.sql`. One file for all forms, until it is live. `260000` is the view of L3f on the other branch.
+
+## The rule, the same as in the student form
+
+1. The form sends only what was changed, and for each of these fields what it was when the form got it (`seen`).
+2. The database compares under the lock of the row, in the transaction of the save. Different fields: both are kept. The same field, changed by somebody else to another value: nothing is saved, answer 409 `stale` with the values of now (`details.current`).
+3. Somebody else set it to the same value, or a Save is repeated after a lost answer: no conflict. So compare values, never `updated_at`.
+4. No `seen` (a window opened before the update, an import): saved as before.
+5. The form shows both values: "Use theirs" / "Keep mine". Then Save again.
+
+Shared parts, built once: `app_private.form_stale_fields(now, seen, fields)` in the database, `web/src/lib/formChanges.ts`, `web/src/components/FormConflict.tsx`.
+
+## The six forms, one tick box and one commit each, in this order
+
+- [ ] **1. Outside tournament results.** `records_save(actor, id, fields)` (`20261127000000`) already locks the row and puts only the sent fields on top, so only the comparison is missing. Route `PATCH /api/records/:id` (`web/server/routes/records.ts`), page Records.
+- [ ] **2. Compensation requests.** `compensation_request_update` (`20261214000000`) takes all four values by position: count, times, Sunday, note. It needs a checked one with `seen`; the refusals for cancelled requests and for fewer classes than already given stay. Route `PUT /api/compensation-requests/:id`; form `web/src/features/compensation/RequestDialog.tsx`. "Find classes" saves too.
+- [ ] **3. Coach rules.** `coach_rules_save` (`20261222000000`) calls `coach_scheduling_save`, then the two limits. The fields lie in two tables, `coach_scheduling` and `profiles` (exact name, FIDE): lock and compare both. Times through `availability_clean`, other names and daily limits are lists. The coach's own free times (`coach_own_availability_save`) are a second writer of the same row. Form: `CoachRuleForm` in `web/src/features/coaches/CoachRules.tsx`; it sends every field today.
+- [ ] **4. Accounts.** `updateUser` (`web/server/routes/accounts.ts`) reads the account, then writes `profiles` directly: the comparison must be in the database, in one step with the write. Only name, e-mail, phone, availability; role and status are sent only when changed. Afterwards it follows up sign-in and contact, and that must not happen after a conflict. The owner and last-Super-Admin guards answer through the text of the database error: keep these texts. Levels (`saveLevels`) send single add / remove steps: nothing to do.
+- [ ] **5. Class logs. The difficult one.** The browser writes `batches` itself (`web/src/lib/storage.ts`, `web/src/lib/classSave.ts`). `saveClassCore` takes "0 rows changed" for "does not exist yet": it inserts, gets `23505`, and then updates without any condition. So a condition on the update alone would still overwrite, and a repeat after a lost answer would be a false conflict (APP-01). Idea: a function with the rights of the caller (`security invoker`), so that row security, column rights and triggers stay as they are. The list of students (`class_log_link_students`) and the topics are two more writes that replace everything: both need `seen`.
+- [ ] **6. A batch's student list. Last, because the engine changes.** `BatchesPage.tsx` saves through `engine.saveBatch` to `POST /master/batches`, `save_master_batch` in `scheduler/app/routers/master.py:148`. The check belongs there, inside the write. Release order then: engine, migration, website. "One student, one batch": a saved list also takes students out of other batches.
+
+For each form, tests in `web/scripts/db/` (written, not run; they go into Gemini's run 16): the same field, different fields, the same value and a repeated Save, no `seen`, a coach is refused.
+
+## Progress
+
+(date, form, commit, what was found)
