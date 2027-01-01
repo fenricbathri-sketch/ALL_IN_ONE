@@ -358,3 +358,215 @@ Mark each task `[x]` with the date and one line of result.
 |---|---|---|
 | 21 | 2026-12-30 | Started at L2g part 2, the tab in the app. Done: the heatmap in four colour steps, dark mode as clear as light (sample page, all looks measured); the tab written (page, states, links, search by itself); the shared check every 10 seconds; a stand-in for the whole app written. Bathri said stop before its first start: nothing of the app code was opened in a browser or tested, only types. Nothing pushed |
 | 22 | 2026-12-30 | Started at L2g part 2, point 1 a. Done: the stand-in runs and is closed against `.env` and the internet; the tab looked at in every state, size and look; the UI review; corrected: the slow fingerprint (4.6 s to 0.1 s), a change taken back, the jumping message, the pop-up, filters, touch sizes, stripes in High contrast. Stopped by Bathri before the advisor (c2): tests, Gemini file and docs are open. Only types checked, nothing pushed, nothing live |
+
+## Findings of L1 (b) to L2h (moved here from `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, in cycle 28)
+
+- **2026-12-30, L2h (cycle 26), Gemini's report worked in** (`docs/fixes/GEMINI_REPORT_2026-12-30_L2h.md`; its numbers compared with its own logs, all right):
+  - No failure. Skipped tests are explained: the two "Postgres mode only" ran in the Postgres part, the 12 there read an empty SQLite database. So nothing had to be compared with `main`.
+  - Database part 2 ran out of memory once with three files side by side, then 218 of 218 one by one: the computer, not the app.
+  - "T still in the legend with tournaments off" was a mistake of the test script (it found any text that ends in T). Looked at in the stand-in: off = no T, on = T.
+  - **Not proven:** coming back to the window with a real mouse click after the last repeat (section 9 B of the test file). It needs the real mouse of this computer. Only imitated in cycle 24, there it worked; "Search again" helps in any case. It does not stop the release.
+  - The order of the release as a picture: `docs/samples/absolute_schedule/release_order.svg`.
+  - **Eight small corrections on the page** (`3f87869`; a helper read the files left out in cycle 25, each point was checked in the code, then seen in the stand-in): letters of batch types were cut off in narrow boxes (measured: 11 px hidden at 470 px, now nothing, also with 8 types); a filter made a box say "open, no class" although the filter hid one; the keyboard focus was lost after a name in "not covered"; Alt + Left did not go back; a screen reader did not hear a student's batch type; false gaps between rows when a window has its own longer step; "not in the proposal yet" for a student who is in it; "5 of 5 seats" above six names. The last three were not seen in the browser, only covered by unit tests.
+  - Left as it is: "not open" is written only when the class has a row of its own; otherwise the tooltip says it, as in the agreed sample.
+  - **Small research about the long search (38 s), for the time before the release and for L4, nothing built:** a CP-SAT run can be stopped from another thread (`stop_search`, about 0.01 s in a small trial) and lets other Python work go on meanwhile. Order to try, cheapest first: one shared time budget for both runs of the solver; wait a moment after a change and search only for the newest data; a queue with priorities that stops the preview for urgent work; a program of its own only when that is not enough. Repeatable answers need one worker and a *deterministic* limit; a result cut off by the clock is not repeatable. Sources: OR-Tools `sat_parameters.proto`, `cp_model.py`, `cp_model_helper.cc`. Decide after the seconds of the demo data are known.
+- **2026-12-30, L2h (cycle 25):**
+  - **The two numbers:** `cd scheduler && python -m bench.weekly_demo --env-file ../web/.env` (`scheduler/bench/weekly_demo.py`). It copies the engine's data in a read-only transaction, runs the new search on the copy, prints only numbers and deletes the copy. The engine itself was not pointed at the live database, because its start could write. It stops when the configuration or the number of people does not agree. Tried on a made-up academy only.
+  - **How long a search takes:** 38 seconds for 67 made-up students on Bathri's computer, when some students stay short (the solver then uses its full time, twice). The bench took 2.5. Look at the seconds of the demo data before the release: the engine has one worker (`engine_queue.py`), so a task in its queue waits while a search runs, and the page starts a search by itself after each change of data. The stand-in answers after a fixed 4 seconds: the times "new week" in section 4 say nothing about the real engine, only "noticed" does.
+  - **Code review before the release** (`main...HEAD`): nothing that must be corrected. Read: the engine, both migrations, the server, the shared numbers, the page's logic. `WeekHeat.tsx`, `WeekDetails.tsx`, `parts.tsx` and the CSS were not read again (tested in L2g).
+- **2026-12-30, L2g part 2 (cycle 24), Gemini's report worked in:** everything passed. Behind one remark ("Too many requests", then it recovered) was a real mistake, tried in the stand-in: when a load or an automatic search was refused or lost while no search ran, the window stayed on the old week until a click. Corrected, only on this page: `web/src/features/weeklyPlan/useWeeklyPlan.ts`, how it works: 17 file, "Built in L2g part 2". Tried after the correction: a load refused once, a search refused once, the connection cut twice, refused every time, a failing engine (one search, no circle), somebody who comes back after the last repeat, a click while a repeat waits, access removed during a search (before: it asked for ever). The first version of "coming back" did not work; found by trying it and by the reviewer who compared the test file with the code. A small research (SWR, TanStack Query, AWS, Google) says the same: keep the old data, wait longer each time, stop, start again when somebody comes back.
+  - The other remarks are right as they are: 9:00, 10:00 and 11:00 AM with 90 minutes are Sunday's tournament times; "read 0 of unknown rows" comes from the stand-in, which sends no number of rows for functions; a search somebody asks for by a click may pop up in other windows.
+- **2026-12-30, L2g part 2 (cycle 23), corrected, tests still to run:**
+  - Only a `GET` saves the engine's answer. When the load right after the question failed, the window stopped asking and the search stood on "running" until somebody clicked. Now it goes on asking (tried: the load was cut off once, the new week came by itself).
+  - A window that met another window's search could rest on "out of date", because that search may have had older data. Now one more automatic search is allowed after it; the server refuses the same data.
+  - "Within 10 seconds" was not true after a check on focus or after an own save: up to 19 s. Now 10.4 s measured.
+  - The stand-in sent dates with a time of day; the Break form ended in an empty page there. Not a mistake of the app.
+  - The jump to "Schedule issues": the code changes the address only after a click. A click on the open tab "Action Center" at the top does it, the same in every section. Left as it is; Gemini watches for it.
+  - **Two windows, tried once by Claude** (seconds after the save: noticed / new week): level 3.0 / 9.6 and 6.3 / 12.9; own monthly quota 1.2 / 7.8; a student's time taken out 10.1 / 16.8; coach hours 0.9 / 7.5; academy's quota 7.9 / 14.5; class length 90 minutes 8.8 / 15.5; a new name: no search, right. Gemini's table comes into section 4.
+- **2026-12-30, L2g part 2 (cycle 21):** in the dark sample 1, 2 and 3 classes had almost the same colour, and closed boxes looked like empty ones. Now four fixed steps, brighter = more in dark, dark numbers on the last one. The grey of tournaments was too weak in the High contrast look (3.8 : 1), corrected (5.5 : 1).
+- **2026-12-30, L2g part 2:** the keys of the Action Center (Enter = use the best fix, U = undo) also worked while another section was open, on a list nobody saw. Enter on a box of the heatmap could have opened a plan. Now they work only while "All plans" is on the screen.
+- **2026-12-30, L2g part 2:** "out of date" does not always mean that a new search runs (data changed and changed back, or the last search failed). The page says "is being searched" only when a search really runs, else it offers "Search again".
+- **2026-12-30, bench (cycle 19), tell Bathri with the release:** in the made-up, very busy academy 95 % (three weekday times) and 100 % (two) of the students get a complete fixed week, all but a few with one coach. The two numbers from the **demo data** are still open (L2h). With three times six students stay short, because their coaches are full (`no_seat`); for two of them a second coach helps.
+- **2026-12-30, L2f (cycle 19):** a search row is written only after the engine has answered once. A sleeping engine would otherwise use up the one automatic search for this data.
+- **2026-12-30, L2d (cycle 18):** the bench program of the made-up academy prints an arrow; on Windows it can stop with `UnicodeEncodeError` when its output goes into a file. The test file sets `PYTHONUTF8=1` for it.
+- **2026-12-29, L1 (b), cycle 14:** the sample page was tried and completed. Learned for the drawer (L2g): (1) a class whose last student is OFF must stay in the details, otherwise nobody can switch it ON again; (2) after each redraw the keyboard focus must stay where it was; (3) one tab stop for the whole heatmap, arrow keys inside; (4) a time that needs a coach does not count as covered, and its box has a mark; (5) the row "Day, month" follows what the colour shows (students: places a month; free seats: free places a month), only the two numbers at the top always count classes; (6) a switched-off row must not be made pale (contrast), the word OFF says it.
+- **2026-12-30, L2c, found by the advisor:** a search for free times may step by one class length only after a **free** time. After a taken one it must look again soon, or it misses the free time behind a class (90 minutes, class from 4:30 PM: 6:00 PM was missed). Corrected and tested; the search in L2d must not make the same mistake.
+
+## Moved here in cycle 32 (2026-12-31)
+
+### HANDOVER.md, section 4, points 1 to 3 (done)
+
+- [x] **1. Gemini's reports about the tab (L2g part 2).** Done 2026-12-30 (cycle 24): both worked in, no failure, L2g ticked.
+- [x] **2. L2h.** Done 2026-12-30 (cycle 26). Done: the test file (all suites, golden snapshot, KPI gate, eight changes in two windows, coming back with a real mouse), read by two helpers and corrected; docs; code review; the program for the two numbers. **What was still to do then:**
+  1. **Done (cycle 26):** Gemini's report worked in, no failure (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7). Left over: its section 9 B, the real mouse. Not needed for the release; only when Bathri wants to do it or allows Claude to move the mouse. **New:** eight small corrections on the page (`3f87869`), so a short test for Gemini, `docs/GEMINI_TESTS_2026-12-30_L2h2.md` (10 minutes): passed completely on `e79083c` (`docs/fixes/GEMINI_REPORT_2026-12-30_L2h2.md`).
+  2. **Done (Bathri: "yes you can"): 39 of 52 complete, 0 half times, 18 seconds; the 13 others have too few days** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7). The task was: the two numbers from the **demo data**: how many students get a complete fixed week, how many need a half time. One command, read-only (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7, first finding). Look at the seconds too: while a search runs, other tasks in the engine's queue wait (one worker). If it is long, tell Bathri before the release.
+  3. Done: ticked, numbers told, release asked at the end of cycle 26.
+- [x] **3. Release L2.** Done 2026-12-30 (cycle 27), with Bathri's yes, in the right order: engine `2b15d11`, clean dry run, migrations 257000 and 258000, website `acefc81`, live check, Individual "Most classes from a second coach" = 1 (settings version 17). Steps and how to take it back: `docs/DEPLOYMENT.md`, end of section 5. Seconds of the search: `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7.
+
+### Log, cycles 23 to 27
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 23 | 2026-12-30 | Started at L2g part 2, point 1, c2. Done: advisor (no circle, fingerprint right); corrected: a search is followed also when the load after it fails, one more search after a foreign one, the check really 10 s after focus or save, "have another" without students who have no quota, dates in the stand-in; tests written; Gemini file written, tried in the stand-in and read by two helpers; docs. Waiting for Gemini. Nothing pushed, nothing live |
+| 24 | 2026-12-30 | Started at section 4, point 1: Gemini's report about the tab (L2g part 2): everything passed. Done: its times written down; a mistake behind a remark found, tried and corrected (a window stayed old after one refused or lost request), with four smaller ones; a picture of the live update; a short test file for Gemini, whose report came in the same session without a failure: L2g ticked. The prompt of section 1 made short, its rules and decisions moved into the files. Nothing pushed, nothing live |
+| 25 | 2026-12-30 | Started at section 4, point 2: L2h. Done: program for the two numbers (tried on made-up data, waits for Bathri's yes), code review, docs, eight more changes tried in two windows, the test file for Gemini written and corrected. Waiting for Gemini and for the yes. Nothing pushed, nothing live |
+| 26 | 2026-12-30 | Started at section 4, point 2: Gemini's report about L2h. Done: no failure, its numbers compared with its logs; eight small corrections on the page after a helper's review, tried in the stand-in; a small research about long searches; a picture of the release order; a short test file for Gemini. It passed completely; the two numbers read with Bathri's yes; L2h ticked. Waiting for the yes to the release. Nothing pushed, nothing live |
+| 27 | 2026-12-30 | Started at section 4, point 3: the release of L2. Done: Gemini's short test confirmed, both GitHub copies unchanged, exact release and take-back steps written and checked by the advisor and a helper, one forgotten setting found. **Bathri said yes: L2 is live**, checked on the live site. Next: L3 |
+| 28 | 2026-12-30 | Started at section 4, point 4: L3, the maker as a trial run. Done: advisor asked, L3 cut into L3a to L3f, design (17 file, section 16), the program of L3a written, older findings moved to the archive. **Stopped by Bathri in the middle of L3a:** never run, tests and Gemini file missing (list in L3a). Nothing pushed, nothing live |
+| 29 | 2026-12-30 | Started at section 4, point 4: L3a, point 1. Done: points 1 to 3 (maker read against its design, advisor asked, mistakes corrected; 58 tests with dates typed by hand; syntax and types clean), small research, draft of the test file for Gemini. **Stopped by Bathri in point 4:** the helper that traces the tests was ended before it answered, the test file is not read by the two helpers, no picture. Nothing run, nothing pushed, nothing live |
+| 30 | 2026-12-30 | Started at section 4, point 4: L3a, point 4 a. Done: all tests traced by a helper, ten mistakes of the program corrected (each with a test), the checker of the tests made stricter, the test file for Gemini read by two helpers and corrected, a small research for L3b, the picture `maker.svg`. Waiting for Gemini. Nothing run, nothing pushed, nothing live |
+| 31 | 2026-12-31 | Started at section 4, point 4: L3a, point 5, Gemini's report. Done: the maker passed completely, L3a ticked; one older test failed because the test was wrong, corrected, short test file for Gemini. Next: L3b. Nothing pushed, nothing live |
+
+## Moved here in cycle 34 (2027-01-01) from HANDOVER.md, word for word
+
+**Section 3, the parts of L2 (all live since 2026-12-30, `acefc81`):**
+
+| Part | Commit | State |
+|---|---|---|
+| L2a to L2f and the look: tables, class length, calendar file, search, numbers, routes, sample page | `40f1732` to `b4b1951` (each one: archive, end) | tested by Gemini, 2026-12-30 |
+| **The tab in the app (L2g part 2)** | `5fdb0c0`, corrected in `c0af6e6`, `91c8ca9`, `9d5af34`, `dce03e4`, `f71d78c` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2g.md`) |
+| **A refused or lost request is repeated by itself (cycle 24)** | `dc246d2`, `4a1d3f0`, `ec418bb` | tested by Gemini, 2026-12-30 (`GEMINI_REPORT_2026-12-30_L2g2.md`). Tried by Claude only, not in Gemini's file: "Try again" after the last repeat, access removed during a search. Not proven: coming back to the window with a real click (only imitated) |
+| Corrections in both migrations of task L (`257000`: a change taken back is searched again; `258000`: fingerprint 0.1 s instead of 4.6 s) | `c0af6e6`, `91c8ca9` | tested by Gemini, 2026-12-30 (200 students: 0.09 s) |
+| The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a`, `dce03e4` | seen in the browser: 10.4 s after an own save (before: up to 19); tested by Gemini |
+| Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | run once on the demo data, 2026-12-30 |
+| Eight small corrections on the page (cycle 26) | `3f87869`, `3418bea` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2h2.md`) |
+
+**Section 4, point 5:**
+
+  - [x] a) Gemini's report of run 10 (2026-12-31): 31 of 32 browser steps passed. Two faults, both corrected 2027-01-01 in `f7c6c8a`: the chosen tab on a phone was cut off by 18 px on `/schedule/attention` (the row scrolled before the font and the numbers had their width; seen right in the stand-in on three pages); `noSilentOverwrite.test.ts` used a joining date in 2030, which the database refuses by its real date. A sideways scrollbar in Edit student at 390 could not be made to happen again (four widths): step 4 of run 11's browser part.
+  - **Left open when Bathri stopped cycle 33, so nobody thinks it was done:** the four corrections after the helper's review (`_coach_fits` with `stored`, `named` in `_sunday_coaches`, `stuck` in `too_small`, the last part of `_all_other_dates`) were traced by Claude only, not by a second reader; the `advisor` was not asked again at the end of L3b; the test file of run 11 was not read by a helper, and its browser steps 2 to 4 were not tried. When a step of it fails, look first whether the file describes it right.
+
+## Moved here in cycle 36
+
+**Section 4, point 5:**
+
+  - [x] b) Gemini's report of run 11 (2027-01-01): L3b and the golden snapshot passed completely, all four browser steps passed. Two faults of `web/`, both made to happen again and corrected on `main` in `3527338`, merged: (1) `noSilentOverwrite.test.ts`, "the days in another order": the database stores all seven days, the comparison took the week as it was sent. The real form always sends seven days, so nobody could meet it. (2) The sideways scrollbar in Edit student came between 401 and 458 px (and at 356): the row of times did not fit beside the day. Now measured right at ten widths from 320 to 1440; the cross had been squeezed to half, too. **Not run again by Gemini:** the whole test file (Claude saw every line of the one failed test pass, outside the test program). The new row was measured by Claude in all its other forms too, up to 1440 wide: change preference time, coach's scheduling rules, compensation request, coach's profile: all right. **One more fault found while measuring:** "Temporary changes" made the same form up to 77 px too wide on phones (a `fieldset` is never narrower than its content; the two dates did not fit side by side). Corrected on `main` in `1ba1149`, merged, right at 13 widths from 320 to 1440.
+
+**Log:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 32 | 2026-12-31 | Started with Gemini's two reports (short one: all passed; big one: F01 to F07). Bathri: "do something what you want to do" to the proposal, so the 7 first and L3b in the next chat. Done: all seven and the small remarks corrected and tried in the stand-in, read by two reviewers and corrected again, merged; tests and Gemini's file for run 10 written. **Stopped by Bathri** while a helper checked that file; everything is committed. Not run: the tests. Nothing pushed, nothing live |
+| 33 | 2027-01-01 | Started at section 4, point 5 a): Gemini's report of run 10. Done: its two faults corrected on `main` and merged; L3b written with 37 test cases, the advisor asked, traced by a helper (four mistakes corrected); Gemini's file for run 11. **Stopped by Bathri** while this file was being written; everything is committed. Waiting for Gemini. Nothing pushed, nothing live |
+| 34 | 2027-01-01 | Started at section 4, point 5 b): Gemini's report of run 11. Done: its two faults of `web/` and one more (temporary changes) corrected on `main` and merged, every form with the row of times measured; L3b ticked; L3c, the four checks, written with 82 test cases, traced twice by a helper (eleven findings worked in), a picture, a small research; Gemini's file for run 12, read by a helper (twelve places corrected). Waiting for Gemini. Nothing pushed, nothing live |
+| 35 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Bathri thought the test was finished, but only run 11 was: run 12 was never started. Gave the Gemini prompt again and stopped, as the prompt says. No code changed, no test run. Then Gemini did run 12 (14:25 to 14:46). Bathri asked to free drive C: 14.7 GB of caches and leftovers removed, among them `npm-cache`, old npx tools and test databases from before this day (they come back by themselves; the first `npx` or `npm install` is slower). Bathri named the skills again (`advisor`, `egm-*`, `deep-research`, `archify` …): they belong to L3d, see the table in section 4 |
+
+## Moved here in cycle 37: the five points of L3a (from ABSOLUTE_WEEKLY_SCHEDULE.md, section 5; point 3 stayed there)
+
+1. **Done 2026-12-30 (cycle 29).** Read against the design, the advisor asked, all six weak places settled and nine more mistakes corrected (list with every decision: 17 file, section 16, "Decided in cycle 29"). Checked by syntax and types only.
+2. **Done 2026-12-30 (cycle 29).** `scheduler/tests/test_weekly_maker.py`, 58 tests, dates typed by hand; all cases that were listed here are in it, and one for each decision of 17 file, section 16. Every month is also looked at by a checker of its own, made again from every later day, with the choices put in again and with the input in another order; 25 made-up weeks go the same way. Run by Gemini 2026-12-30, all passed. Not in it on purpose: "Sunday the 31st for Tuesday the 26th" (L3b).
+4. **Done 2026-12-30 (cycle 30).** A helper traced every test by hand: the typed dates were right, but the program had eight mistakes that no test showed, then two more in the corrections. All ten corrected, each with a test (17 file, section 16, "Decided in cycle 30"); the checker `look` reads the record and the calendar now. **71 tests, 133 cases** (counted by reading), last commit `d8b2d32`. The 25 made-up weeks could not be traced: mistakes are most likely there. Two helpers read the test file for Gemini, about ten corrections. Picture: `docs/samples/absolute_schedule/maker.svg`.
+5. **Done 2026-12-31 (cycle 31).** Gemini's report (`docs/fixes/GEMINI_REPORT_2026-12-30_L3a.md`): the maker without a failure. Neighbours 167 of 168: `test_the_address_that_starts_it` of the search (L2d) failed. Cause, by reading: the test put another queue in the place of the engine's, but the engine's worker looks its queue up every second and took the first task. The program is right (only waiting tasks are joined; the database keeps one search at a time). Test corrected in `13bb6d2`, **never run**: `docs/GEMINI_TESTS_2026-12-31_L3a2.md`, report `docs/fixes/GEMINI_REPORT_2026-12-31_L3a2.md`. L3b does not wait for it. "Anything strange": a restart in the middle of the first golden run, cause not named; run again completely, 4 passed. For every later test file: when a file in `scheduler/` changes: commit it, and put the new commit (twice in one line) and the number of cases into the test file before Gemini runs it again.
+
+## Moved here in cycle 38
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 36 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Done: all tests passed; its one fault ("10:00 AM" cut off on phones) measured in every look and both fonts, corrected on `main` in `907c19b`, merged; L3c ticked. L3d: the code it builds on read, findings and six proposals written down. **Stopped by Bathri** before the advisor was asked; no code of L3d exists. Nothing pushed, nothing live |
+| 37 | 2027-01-01 | Started at section 4, point 4: build L3d. Done: point 1 (the last two places read, the advisor asked, every decision written down), a small research about substitutes, point 2 (the substitute in maker and checks, 33 new test cases, never run). Point 3 read and written down step by step, no code. **Stopped by Bathri.** Nothing pushed, nothing live, no test run |
+
+## Moved here in cycle 40
+
+**The corrections of run 9 (HANDOVER.md, section 4, point 5), finished:**
+
+| Finding | What is different now | Main files (in `web/`) |
+|---|---|---|
+| F01 two people, one student | Different fields: both stay. Same field: nothing saved, a box with "Use theirs" / "Keep mine". Preferred times the same way. Contacts sends only changed fields | migration `20261231259000`, `StudentForm.tsx`, `studentChanges.ts`, `StudentConflict.tsx`, `ContactsPage.tsx`, `server/routes/people.ts`, `enginePrefs.ts` |
+| F02 class log | The end is after the start (over midnight up to 3 hours), in the form and in the database. Escape closes an untouched form, otherwise it asks | `BatchModal.tsx`, `dateUtils.ts`, `useLeaveForm.ts`, `PersonPicker.tsx` |
+| F03 messages | Words, no `[object Object]`; a corrected field loses its error | `auditText.ts`, `recentChange.ts` |
+| F04 New batch | Off until the batches are loaded, with the reason beside it | `BatchesPage.tsx` |
+| F05 old pages | A reload that failed is repeated on every page; Settings follows other windows; the mouse counts as "in use" | `missedReloads.ts`, `useLiveVersion.ts`, `AcademyConfigSettings.tsx` |
+| F06, F07 | Texts and tabs are not cut off | `StudentForm.tsx`, `FinishClassForm.tsx`, `ui/Misc.tsx` |
+| Small remarks | Start date not before joining date; empty quota refused; direct attendance keeps the picked students; month arrows, Reason `*`; messages do not cover the buttons of a side panel | `AttendancePage.tsx`, `DirectEntry.tsx`, `MonthBar.tsx`, `ui/Toast.tsx` |
+
+
+**Log:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 38 | 2027-01-01 | Started at section 4, point 4: L3d, point 3. Done: point 3 (the trial run in the engine, 71 new test cases), types of points 2 and 3 checked; point 4 written (two routes, ten tests, types checked), its line in `SECURITY_MATRIX.md` is missing. **Stopped by Bathri.** Advisor, helper and `archify` not used yet: they belong to points 5 and 6. Nothing pushed, nothing live, no test run |
+
+**Findings (ABSOLUTE_WEEKLY_SCHEDULE.md, section 7):**
+
+- **Small research about the long search (38 s), for the time before the release and for L4, nothing built:** a CP-SAT run can be stopped from another thread (`stop_search`, about 0.01 s in a small trial) and lets other Python work go on meanwhile. Order to try, cheapest first: one shared time budget for both runs of the solver; wait a moment after a change and search only for the newest data; a queue with priorities that stops the preview for urgent work; a program of its own only when that is not enough. Repeatable answers need one worker and a *deterministic* limit; a result cut off by the clock is not repeatable. Sources: OR-Tools `sat_parameters.proto`, `cp_model.py`, `cp_model_helper.cc`. Decide after the seconds of the demo data are known.
+- **2026-12-30, L2d (cycle 17), today's Build, not changed:** with several classes at once, "same level only" and Mixed levels together, today's Build can also let a student one level apart join one of two classes at the same time (`engine/dynamic_scheduler.py:280` asks only for the number of students). Found by reading, not tried. All three settings are not the standard. Correct it only when Bathri asks: it is part of the live engine.
+
+## Moved here in cycle 41 (2027-01-01)
+
+The row of the table of skills (HANDOVER.md, section 4) as it was:
+
+| Skill | When |
+|---|---|
+| `deep-research`, `archify` | used in task K and cycle 24 (`docs/samples/absolute_schedule/live_update.svg`). `deep-research` again in cycle 29 (how to test the maker; result: 17 file, section 16, "Checked against others") and in cycle 30 (who takes a Sunday, for L3b: same section): done. `archify`: `maker.svg` in cycle 30, `checks.svg` in cycle 34: done. `deep-research` in cycle 34: when to refuse a whole month; in cycle 37: a substitute for one day (both 17 file, section 16). Cycle 39: `archify`, `trial.svg`; `deep-research`, the old and the new month side by side, **for L3e, do not do it again** (17 file, section 16, "For L3e"). Cycle 40: `deep-research`, how to lay out the page (same section, "How others lay out such a page"): done. `archify` in cycle 41: `side_by_side.svg`, done. Next `archify`: L4 |
+
+Log:
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 39 | 2027-01-01 | Started at section 4, point 4: L3d. Done: all of it except the tests (security matrix, two helpers traced the code, eight corrections, picture `trial.svg`, docs, Gemini's run 13 read by two helpers, the advisor at the end: no fault found), a small research for L3e, L3e cut into points. **Stopped by Bathri** after the last point. Nothing pushed, nothing live, no test run |
+
+## Moved here in cycle 43
+
+**From `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5, L3e, word for word:**
+
+    Cut by Claude at the end of cycle 39 from what is known; correct it after the advisor. Commit after each point.
+    - [x] a) *(Done 2027-01-01, cycle 40: the advisor was asked, every decision stands in the 17 file, section 16, "Decided for L3e". Do not ask again.)* The task was: 17 file, section 16, "For L3e" and "Decided for L3d", and section 10, "The look". Then ask the advisor: what is compared with what, where it is worked out (the engine has both months: `try_month` in `weekly_trial.py` gives the new one with its classes, the old one is the saved month), which names may go out (Admins only), how much fits on the page. Write the decisions into the 17 file, "Decided for L3e".
+    - [x] b) Engine. *(Written 2027-01-01, `6c49f62`; syntax and types clean, **never run**.)* `scheduler/app/engine_v2/weekly_compare.py`, called by the task in `weekly_trial.py`; tests `tests/test_weekly_compare.py` (23 cases, new) and `tests/test_weekly_trial.py` (79, one is new, two changed).
+    - [x] c) Web server. *(Written 2027-01-01, `4173e42`; types clean, **never run**.)* `comparisonFrom` and `trialResult` in `web/server/core/weeklyPlan.ts`, types at the end of `web/shared/weeklyPlan.ts`, four new tests in `server/lib/weeklyPlanRoutes.test.ts` (39 then), `docs/SECURITY_MATRIX.md` is renewed.
+    - [x] d) *(Done 2027-01-01, cycle 41.)* The stand-in knows the trial run (`7c860e6`). Started for the first time; nothing had to be corrected. Through the real web server, every switch once: `ok` for this month and the next, `same` (no difference), `refused` (`side_by_side: null`), `unbuilt` (`saved: null`), `fail` (200, `failed`, fixed text), `sleep` (503 `scheduler_waking`), `restart` (404 `not_found`), a wrong month 400, a coach 403, nobody signed in 401. No student code and no name in any answer.
+    - [x] e) **The page.** *(Done 2027-01-01, cycle 41, looked at by Claude; its tests never ran: run 14.)* `web/src/features/weeklyPlan/`: `trialLogic.ts` (every decision and every word), `useTrial.ts`, `TrialView.tsx`, a switch "Fixed week" / "Try as a month" in `WeeklySection.tsx` (address `w_view=month`), styles `wk-seg`, `wk-sides`, `wk-pair`, `wk-same`; tests `web/server/lib/weeklyPlanTrial.test.ts` (19, new). Seen in the stand-in: nothing tried yet, waiting, running, done, no difference, refused, never built, failed, forgotten, waking up, a lost request, old, a newer proposal, this month; a failed run never took the last report away; the view changed while a run was on its way; a student and Back. Nothing wider than its place at 1440, 1024, 768, 434, 390, 360, 320; lowest contrast 6.15 : 1 in the seven looks.
+    - [x] f) *(Done 2027-01-01, cycle 41.)* 17 file, section 16 ("Built for L3e, point e, the page", "Corrected in cycle 41"), picture `docs/samples/absolute_schedule/side_by_side.svg`. A helper traced b) and c) by hand: no test should fail, seven faults no test caught are corrected (`9c6196c`), three small ones are written down there. Gemini's file `docs/GEMINI_TESTS_2027-01-01_RUN14.md`: two helpers read it, its steps were tried in the stand-in.
+    - [x] Gemini's report of run 14 *(worked in 2027-01-01, cycle 42; nothing failed, nothing to correct)*: compare 25, trial 79, maker 198, checks 91, changes 47, neighbours 168, golden snapshot 4; page 19, routes 39, security 77, unit 543, types, contrast, build. Three steps in the browser were "not proven" because of the tester's own script; Claude did them again in the stand-in: A1 and A2 as written; D1: no run starts by itself. What differed in D1 is decided so: once there is a newer proposal, the old report shows the general reason ("fewer classes than the monthly quota") instead of the exact one, which belongs to its own proposal (`whyText`).
+
+**From `HANDOVER.md`, section 3, the long rows:**
+
+| Part | Commit | State |
+|---|---|---|
+| **Corrections of run 9 (F01 to F07 and small remarks)**, migration `20261231259000` (live since 2027-01-01). Pushed to both copies 2027-01-01, **the website is not seen live yet** | `01381ad`, `e30eacf`, `6b400cd`, `2c98d86`, `f7c6c8a`, `3527338`, `1ba1149`, `907c19b` | tested by Gemini, runs 10 to 12. Run 12, the whole release list: types, 77 security, 510 unit, 565 database tests, contrast, build: all passed; 35 of 36 browser checks. The last one (a time cut off at 390 wide) is corrected in `907c19b`: four width values, measured by Claude at 17 widths; seen by Gemini at six widths in run 13: passed |
+| L3b, the Sundays and a seat in another class: `weekly_maker.py`, `effective_schedule_service.py`, two test files (on the branch only) | `420ad25` | tested by Gemini, 2027-01-01 (run 11): 170 of 170, 190 + 167 neighbours (one skipped: computer too busy), golden snapshot 4 of 4 |
+| L3c, the four checks before a month may be saved: `weekly_checks.py`, `test_weekly_checks.py`, and every month of `test_weekly_maker.py` goes through them (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested by Gemini, 2027-01-01 (run 12): 82 of 82, maker 170 of 170, neighbours 168, golden snapshot 4 of 4 |
+
+**From `HANDOVER.md`, section 8:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 40 | 2027-01-01 | Started at section 4, point 4: L3d a). Done: Gemini's run 13 worked in, nothing failed, L3d ticked; L3e a) to c) (advisor, engine, web server; 28 new tests, never run), d) written but never started, a small research for the page. **Stopped by Bathri** before the page (e). Nothing pushed, nothing live |
+
+## Moved here in cycle 44
+
+**From `HANDOVER.md`, section 8:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 41 | 2027-01-01 | Started with the release of runs 9 to 12 (Bathri's yes): migration 259000 live, `main` pushed to both copies, **the website did not deploy by itself**. Then L3e d), e), f): stand-in tried, the page built and looked at, picture, a helper's trace (seven corrections), Gemini's file for run 14 read by two helpers |
+| 42 | 2027-01-01 | Live check not possible: Railway has blocked deployments for a while. Gemini's run 14 worked in: nothing failed, three unproven steps done again in the stand-in, L3e ticked. Bathri: "yes for all" to the open questions (other forms; one trial run with the demo data). No code changed, nothing pushed |
+| 43 | 2027-01-01 | Live check not possible: still the old website. L3e g) done: one trial run with the demo data on a copy, the limits of the warnings stay. L3f written: the view, 9 tests (never run), docs, Gemini's file for run 15. **Stopped by Bathri** while two helpers were reading that file: no result of theirs. Nothing pushed, nothing live |
+
+**From `HANDOVER.md`, section 3:**
+
+| Part | Commit | State |
+|---|---|---|
+| L3a, the maker: `scheduler/app/engine_v2/weekly_maker.py`, `scheduler/tests/test_weekly_maker.py` (on the branch only, **not live**) | `03ca346`, `8b65a60`, `1473a08`, `87fef3d`, `d8b2d32` | tested by Gemini, 2026-12-30: 133 of 133, golden snapshot 4 of 4 (`GEMINI_REPORT_2026-12-30_L3a.md`). One older test of the search failed once; the test was wrong, corrected in `13bb6d2`: 10 of 10 (`GEMINI_REPORT_2026-12-31_L3a2.md`) |
+| L3b, the Sundays and a seat in another class (on the branch only) | `420ad25` | tested, run 11 |
+| L3c, the four checks before a month may be saved: `weekly_checks.py` (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested, run 12 |
+
+## Moved here in cycle 46
+
+**From `HANDOVER.md`, section 3:**
+
+| Part | Commit | State |
+|---|---|---|
+| L3d, point 2, a substitute for one day: `weekly_maker.py`, `weekly_checks.py`, both test files (on the branch only) | `89ccc60`, `f1467a4` | tested by Gemini, 2027-01-01 (run 13): maker 198 of 198, checks 91 of 91, golden snapshot 4 of 4 |
+| L3d, point 3, a proposal as one month, as a trial run: `weekly_trial.py`, its task and address; small changes in `weekly_search.py`, `effective_schedule_service.py` (an optional month that is not saved), one line in `bench/golden_snapshot.py` (on the branch only) | `8e8d236`, `f1467a4`, `a64f77a` | run 13: trial 78 of 78, changes 47 of 47, neighbours 168 of 168 |
+| L3d, point 4, the web server: two routes for a trial run, `web/server/core/weeklyPlan.ts`, `routes/weeklyPlan.ts`, `web/shared/weeklyPlan.ts`, `docs/SECURITY_MATRIX.md` (on the branch only) | `f244fa6`, `9b278cb`, `f1467a4` | run 13: routes 35 of 35, unit 520, security 77, types, build: all passed |
+| L3e: the two months side by side. Engine `weekly_compare.py`, web server `comparisonFrom`, page `TrialView.tsx`, `useTrial.ts`, `trialLogic.ts`, stand-in (on the branch only) | `6c49f62`, `4173e42`, `7c860e6`, `ea37e29`, `bb592c1`, `cd59017`, `9c6196c` | run 14 (2027-01-01): compare 25, trial 79, page 19, routes 39, unit 543, neighbours, golden snapshot 4, security 77, build: all passed; every state of the page seen |
+
+**From `HANDOVER.md`, section 4, the list of the reports:**
+
+All reports up to run 15 (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`, `…_L3a.md`, `GEMINI_REPORT_2026-12-31_L3a2.md`, `…_BIG.md`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there.
+
+**From `HANDOVER.md`, section 8:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 44 | 2027-01-01 | Live check not possible: still the old website (14:23 and 14:48 UTC). Gemini's file for run 15 checked by two helpers and corrected, ready. The advisor at the end of L3f: one gap in the view closed (`a5f01f9`). 5 d begun in a folder of its own: three of six forms written, no test run. Nothing pushed, nothing live |

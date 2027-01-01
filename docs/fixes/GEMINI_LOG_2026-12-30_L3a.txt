@@ -1,0 +1,105 @@
+==> C:/Users/BATHRI~1/AppData/Local/Temp/clevermate-gemini-1230-L3a/golden.log <==
+....                                                                     [100%]
+============================== warnings summary ===============================
+..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\Bathrinath\AppData\Local\Programs\Python\Python314\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+tests/test_golden_snapshot.py::test_a_difference_is_found
+  C:\Users\Bathrinath\Downloads\Clevermate\scheduler\app\main.py:801: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+tests/test_golden_snapshot.py::test_a_difference_is_found
+  C:\Users\Bathrinath\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\applications.py:4681: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4 passed, 3 warnings in 236.72s (0:03:56)
+
+==> C:/Users/BATHRI~1/AppData/Local/Temp/clevermate-gemini-1230-L3a/maker.log <==
+........................................................................ [ 54%]
+.............................................................            [100%]
+============================== warnings summary ===============================
+..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\Bathrinath\AppData\Local\Programs\Python\Python314\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+tests/test_weekly_maker.py::test_the_normal_month
+  C:\Users\Bathrinath\Downloads\Clevermate\scheduler\app\main.py:801: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+tests/test_weekly_maker.py::test_the_normal_month
+  C:\Users\Bathrinath\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\applications.py:4681: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+133 passed, 3 warnings in 29.54s
+
+==> C:/Users/BATHRI~1/AppData/Local/Temp/clevermate-gemini-1230-L3a/neighbours.log <==
+........................................................................ [ 42%]
+.................................................F...................... [ 85%]
+........................                                                 [100%]
+================================== FAILURES ===================================
+_______________________ test_the_address_that_starts_it _______________________
+tests\test_weekly_search.py:616: in test_the_address_that_starts_it
+    assert first.json()["task"]["task_id"] == again.json()["task"]["task_id"]
+E   AssertionError: assert 'TASK_0A83D46D' == 'TASK_241A8825'
+E     
+E     - TASK_241A8825
+E     + TASK_0A83D46D
+============================== warnings summary ===============================
+..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\Bathrinath\AppData\Local\Programs\Python\Python314\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+tests/test_weekly_search.py::test_a_busy_academy_breaks_no_rule[8-False-1]
+  C:\Users\Bathrinath\Downloads\Clevermate\scheduler\app\main.py:801: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+tests/test_weekly_search.py::test_a_busy_academy_breaks_no_rule[8-False-1]
+  C:\Users\Bathrinath\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\applications.py:4681: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_weekly_search.py::test_the_address_that_starts_it - Asserti...
+1 failed, 167 passed, 3 warnings in 232.35s (0:03:52)

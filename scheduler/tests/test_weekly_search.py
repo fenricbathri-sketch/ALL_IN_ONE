@@ -605,10 +605,12 @@ def test_the_address_that_starts_it(fresh_db, monkeypatch):  # noqa: F811
     import queue
     from fastapi.testclient import TestClient
     from app import main as m
-    from app.engine.engine_queue import engine_queue
-    waiting = queue.Queue()                          # (nothing takes a task out of this one, so none runs here)
-    monkeypatch.setattr(engine_queue, "_task_queue", waiting)
-    monkeypatch.setattr(engine_queue, "_tasks", {})
+    from app.engine import engine_queue as module
+    # A queue without a worker, so the first task surely still waits. The real one's worker looks up its queue every second:
+    # it also takes a task out of a queue that was only put in its place (seen once, 2026-12-30)
+    idle = object.__new__(module.EngineQueueManager)
+    idle._tasks, idle._task_queue, idle._current_task = {}, queue.Queue(), None
+    monkeypatch.setattr(module, "engine_queue", idle)
     web = TestClient(m.app)
     first, again = web.post("/api/v2/weekly-plan/search"), web.post("/api/v2/weekly-plan/search")
     assert first.status_code == again.status_code == 200, first.text
