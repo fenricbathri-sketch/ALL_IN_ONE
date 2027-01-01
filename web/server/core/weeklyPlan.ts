@@ -4,6 +4,9 @@
  *   planFrom       the engine's answer (student codes, coach keys, its own type codes) → the app's ids. All of it or an error
  *   startSearch    one search at a time: the row first, then the engine's task
  *   settleSearch   looks a running search up and saves its answer
+ * and of a trial run, the newest proposal as one month (section 16, "Decided for L3d"):
+ *   planTo         the way back: the app's ids → the engine's codes. All of it or an error
+ *   startTrial     starts the engine's task; trialResult asks for its answer. Nothing is saved
  * The engine saves nothing, and a proposal changes no class. Only Admins and Super Admins get here (routes/weeklyPlan.ts).
  */
 import { HttpError } from './http';
@@ -13,8 +16,12 @@ import { getAcademyConfig } from './config';
 import { schedulerFetch } from './scheduler';
 import { rpc } from './supabase';
 import { enginePost, identity } from './changeSets';
-import { allBatchTypes, type AcademyConfig } from '../../shared/academyConfig';
-import { summaryOf, type PlanSummary, type SecondCoachPlace, type ShortReason, type WeeklyClass, type WeeklyPlan, type WeeklyStudent } from '../../shared/weeklyPlan';
+import { allBatchTypes, usableBatchTypes, type AcademyConfig } from '../../shared/academyConfig';
+import { addMonths } from '../../shared/coachAttendance';
+import {
+  PAIR_KINDS, summaryOf, type Comparison, type MonthSide, type PlanSummary, type RuleLine, type SecondCoachPlace, type ShortReason, type StudentCompared, type TrialResult,
+  type UsualTime, type WeeklyClass, type WeeklyPlan, type WeeklyStudent,
+} from '../../shared/weeklyPlan';
 
 /** PROGRAM in scheduler/app/engine_v2/weekly_search.py; a unit test compares the two. */
 export const SEARCH_PROGRAM = 1;
@@ -28,6 +35,17 @@ const TEXT = {
   answer: 'The answer of the engine did not fit the data of the app. Search again.',
   refused: 'The engine did not take the search. Search again in a minute.',
 };
+/** Fixed texts: the engine's own can name a student. */
+const TRIAL = {
+  month: 'Only this month and the next one can be tried.',
+  none: 'There is no proposal for the fixed week yet. Search first.',
+  old: 'The proposal no longer fits the data of the app. Search again.',
+  refused: 'The engine did not take the trial run. Try again in a minute.',
+  gone: 'That trial run is no longer known to the engine (it restarted). Start it again.',
+  failed: 'The engine could not finish the trial run. Start it again.',
+  noAnswer: 'The engine gave no answer. Try again in a minute.',
+  answer: 'The answer of the engine did not fit the data of the app. Start the trial run again.',
+};
 
 export interface PlanStudent extends WeeklyStudent { code: string | null; name: string; level: number | null; start_date: string | null }
 export interface LastSearch {
@@ -40,7 +58,7 @@ export interface PlanRead {
   students: PlanStudent[];
 }
 export type SavedSummary = PlanSummary & { solver_status: string; seconds: number | null };
-export type Identity = Pick<Awaited<ReturnType<typeof identity>>, 'idByCode' | 'coachId'>;
+export type Identity = Pick<Awaited<ReturnType<typeof identity>>, 'idByCode' | 'coachId' | 'code' | 'coachKey'>;
 
 /** Everything reached outside this file, replaceable in tests (server/lib/weeklyPlanRoutes.test.ts). */
 export const weeklyPlanDeps = {
@@ -128,6 +146,81 @@ export function planFrom(answer: any, ids: Identity, config: AcademyConfig, stud
   return { plan, summary: { ...summaryOf(plan, students), solver_status: String(answer.info?.solver_status ?? ''), seconds: Number.isFinite(seconds) ? seconds : null } };
 }
 
+// ── A saved proposal → the engine's codes ───────────────────────────────────
+
+/** The classes of a proposal as the engine gave them. Throws when a student, a coach or a batch type has no code any more, or when the type
+ *  was hidden since (the engine plans only the types in use): a trial run without them would be another month. An empty proposal is none.
+ *  Its messages name ids, never a name. */
+export function planTo(plan: WeeklyPlan, ids: Identity, config: AcademyConfig) {
+  if (plan?.version !== 1) throw new Error(`version ${JSON.stringify(plan?.version)}`);
+  if (!plan.classes?.length) throw new Error('no classes');
+  const types = new Map(usableBatchTypes(config).map((b) => [b.code, b.engine_code]));
+  const classes = plan.classes.map((c) => {
+    const type = c.kind === 'regular' ? types.get(c.batch_type ?? '') : null;
+    if (type === undefined) throw new Error(`unknown batch type ${JSON.stringify(c.batch_type)}`);
+    const coach = ids.coachKey(c.coach_id);
+    if (c.kind === 'regular' && !coach) throw new Error(`no key for the coach ${c.coach_id}`);       // a Sunday gets its coach for each date
+    return {
+      key: c.key, kind: c.kind, batch_type: type, weekday: c.weekday, start: c.start, minutes: c.minutes, coach,
+      students: c.students.map((s) => {
+        const student = ids.code(s.student_id);
+        if (!student) throw new Error(`no code for the student ${s.student_id}`);
+        return { student, weeks: s.weeks };
+      }),
+    };
+  });
+  return { version: 1 as const, classes };
+}
+
+// ── The two months side by side → the app's ids ─────────────────────────────
+
+const MONTH_LONG = 1_000_000;                              // more than any count of one month: a number above it is no count
+const count = (v: unknown, what: string): number => whole(v, 0, MONTH_LONG, what);
+
+/** `side_by_side` of the engine's answer (weekly_compare.py). Takes only what it knows, and throws on anything that does not fit; its messages
+ *  name no person. A student without an id (deleted a moment ago) is counted, a coach without one is "gone". */
+export function comparisonFrom(raw: any, ids: Identity): TrialResult['side_by_side'] {
+  if (raw == null) return null;
+  if (raw.saved === null) return { saved: null };
+  if (typeof raw.saved?.published !== 'boolean') throw new Error('saved month');
+  const time = (t: any): UsualTime => {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t?.start)) || typeof t.sunday !== 'boolean') throw new Error(`start ${JSON.stringify(t?.start)}`);
+    const coach = t.coach == null ? null : ids.coachId(String(t.coach));
+    return { weekday: whole(t.weekday, 0, 6, 'weekday'), start: t.start, coach_id: coach, ...(t.coach != null && !coach ? { coach_gone: true } : {}), sunday: t.sunday, dates: count(t.dates, 'dates') };
+  };
+  // Missing is not "none": without this an answer without its differences would read "no difference"
+  const some = (v: any, what: string): Record<string, unknown> => { if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(what); return v; };
+  const pairs = (v: any) => { const p = some(v, 'pairs'); return Object.fromEntries(PAIR_KINDS.filter((k) => p[k] !== undefined).map((k) => [k, count(p[k], k)])); };
+  const side = (v: any): MonthSide => ({ classes: count(v?.classes, 'classes'), seats: count(v?.seats, 'seats'), complete: count(v?.complete, 'complete'), short: count(v?.short, 'short') });
+  const both = (v: any) => ({ old: count(v?.old, 'old'), new: count(v?.new, 'new') });
+  const students: StudentCompared[] = [];
+  let no_id = 0;
+  for (const s of list(raw.students, 'students')) {
+    const id = ids.idByCode(String(s?.student ?? ''));
+    if (!id) { no_id += 1; continue; }
+    if (typeof s.in_week !== 'boolean') throw new Error('in_week');
+    students.push({
+      student_id: id, number: count(s.number, 'number'), old: count(s.old, 'old'), new: count(s.new, 'new'), loses: count(s.loses, 'loses'), in_week: s.in_week,
+      why: Object.fromEntries(Object.entries(some(s.why, 'why')).map(([k, n]) => [k, count(n, 'why')])), pairs: pairs(s.pairs),
+      times: { old: list(s.times?.old, 'times').map(time), new: list(s.times?.new, 'times').map(time) },
+    });
+  }
+  const not = raw.not_compared;
+  return {
+    saved: { built_at: typeof raw.saved.built_at === 'string' ? raw.saved.built_at : null, published: raw.saved.published },
+    students, no_id, pairs: { ...Object.fromEntries(PAIR_KINDS.map((k) => [k, 0])), ...pairs(raw.pairs) } as Comparison['pairs'],
+    totals: { number: count(raw.totals?.number, 'number'), old: side(raw.totals?.old), new: side(raw.totals?.new) },
+    not_compared: {
+      compensation: both(not?.compensation), extra: both(not?.extra), left: both(not?.left),
+      left_students: count(not?.left_students, 'left_students'), holiday: count(not?.holiday, 'holiday'),
+    },
+    old_rules: list(raw.old_rules, 'old_rules').map((r): RuleLine => ({
+      rule: String(r.rule), name: String(r.name), kind: r.kind, classes: count(r.classes, 'classes'),
+      ...(r.times === undefined ? {} : { times: count(r.times, 'times') }), ...(r.coaches === undefined ? {} : { coaches: count(r.coaches, 'coaches') }),
+    })),
+  };
+}
+
 // ── The life of a search ─────────────────────────────────────────────────────
 
 /** Saves the end of a search once. When another window was quicker, its answer stays. */
@@ -211,4 +304,54 @@ export async function startSearch(actor: Actor, auto: boolean): Promise<StartRes
     throw new HttpError(502, TEXT.refused, 'engine_refused');
   }
   return { started: true, id };
+}
+
+// ── A trial run: the newest proposal as one month ────────────────────────────
+
+/** month: this one or the next. Nothing is saved, no class changes; the answer is asked for with trialResult. */
+export async function startTrial(actor: Actor, month: unknown): Promise<{ task_id: string }> {
+  const now = deps.today().slice(0, 7);
+  if (month !== now && month !== addMonths(now, 1)) throw new HttpError(400, TRIAL.month);
+  let read = await readPlan(actor);
+  if (await settleSearch(read)) read = await readPlan(actor);                                  // a search that has just ended is the newest one
+  const proposal = read.proposal;
+  if (!proposal) throw new HttpError(409, TRIAL.none, 'no_proposal');
+  const [ids, config] = await Promise.all([deps.identity(), deps.config()]);
+  let plan;
+  try {
+    plan = planTo(proposal.plan, ids, config);
+  } catch (err: any) {
+    console.error('[weekly-plan] the proposal has no way back:', err?.message);
+    throw new HttpError(409, TRIAL.old, 'proposal_old');
+  }
+  await deps.schedulerFetch('/api/health', { timeoutMs: 20_000 });                             // asleep: "waking up", as for a search
+  let task = '';
+  try {
+    const body = { month, plan, plan_id: proposal.id };
+    task = String((await deps.enginePost<any>('/api/v2/weekly-plan/trial', body, actor, 'start the trial run', 20_000)).task?.task_id ?? '');
+  } catch (err: any) {
+    console.error('[weekly-plan] the trial run was not started:', err?.code ?? err?.name);
+  }
+  if (!TASK.test(task)) throw new HttpError(502, TRIAL.refused, 'engine_refused');
+  return { task_id: task };
+}
+
+export type TrialAnswer = { status: 'queued' | 'running' | 'completed' | 'failed'; result: TrialResult | null; error: string | null };
+
+export async function trialResult(actor: Actor, id: string): Promise<TrialAnswer> {
+  if (!TASK.test(id)) throw new HttpError(400, 'Not a valid task.');
+  const r = await deps.schedulerFetch(`/api/engine/tasks/${id}`, { actor, timeoutMs: 8_000 });
+  const task = r.json?.task;
+  if (r.status === 404 || (task && task.task_type !== 'weekly_plan_trial')) throw new HttpError(404, TRIAL.gone, 'not_found');
+  if (r.status >= 400 || !task) throw new HttpError(502, TRIAL.noAnswer, 'engine_refused');
+  if (task.status === 'failed') console.error(`[weekly-plan] the trial run ${id} failed in the engine; its own log says why`);
+  if (task.status !== 'completed') return { status: task.status, result: null, error: task.status === 'failed' ? TRIAL.failed : null };
+  const { side_by_side, ...report } = task.result ?? {};
+  const ids = await deps.identity();
+  try {
+    return { status: 'completed', result: { ...report, side_by_side: comparisonFrom(side_by_side, ids) }, error: null };
+  } catch (err: any) {
+    console.error('[weekly-plan] the comparison does not fit:', err?.message);
+    throw new HttpError(502, TRIAL.answer, 'engine_refused');
+  }
 }

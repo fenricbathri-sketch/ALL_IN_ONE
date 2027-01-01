@@ -2,7 +2,8 @@
  * Action Center → Absolute Schedule (docs/features/17_absolute_weekly_schedule.md, sections 2 to 4, 10 "The look"): one fixed week for
  * every student as a heatmap, start times × seven days. Step L2: a proposal, only to look at. What will change it (switch, Weeks, Move,
  * Delete, Add, Change coach) is not here, and no other tab of the Action Center knows about it yet.
- * Address: /schedule/attention?section=weekly, &student=<id> marks a student. The filters are in the address too.
+ * Two views: the fixed week, and (step L3e) the same week tried as one month beside the saved month (TrialView.tsx). Nothing is saved.
+ * Address: /schedule/attention?section=weekly, &student=<id> marks a student, &w_view=month the second view. The filters are in the address too.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -20,7 +21,9 @@ import { boxKey, failText, playersOf, typeColours, usualQuota, type PageState, t
 import { useWeeklyPlan, type WeeklyPlanState } from './useWeeklyPlan';
 import { HeatWaiting, Legend, WeekHeat, type Choice } from './WeekHeat';
 import { ClassList, MissingList, studentMeta, type Lookup } from './WeekDetails';
-import { hue, plural, Tile, timeText } from './parts';
+import { Figure, hue, plural, Tile, timeText } from './parts';
+import { TrialView } from './TrialView';
+import { useTrial } from './useTrial';
 import './weeklyPlan.css';
 
 const NO_CLASSES: WeeklyClass[] = [];
@@ -29,9 +32,30 @@ const madeAt = (iso: string) => new Date(iso).toLocaleString(undefined, { day: '
 
 export const WeeklySection: React.FC = () => {
   const plan = useWeeklyPlan();
+  const trial = useTrial(); // above the views: its report stays when the view changes
+  const [params, setParams] = useSearchParams();
   const { data, state } = plan;
-  if (data && state.body === 'plan') return <Week data={data} plan={plan} />;
-  return <Waiting plan={plan} body={state.body} message={data?.last_search?.message ?? null} />;
+  if (!data || state.body !== 'plan') return <Waiting plan={plan} body={state.body} message={data?.last_search?.message ?? null} />;
+  const view = params.get('w_view') === 'month' ? 'month' : 'week';
+  /** student: shown in the fixed week, and Back leads to the report again. */
+  const go = (to: typeof view, student?: string) => setParams((prev) => {
+    const p = new URLSearchParams(prev);
+    if (to === 'month') p.set('w_view', to); else p.delete('w_view');
+    if (student) p.set('student', student);
+    return p;
+  }, { replace: !student });
+  return (
+    <div>
+      <Notes plan={plan} data={data} />
+      <div role="group" aria-label="View" className="wk-seg">
+        <button type="button" aria-pressed={view === 'week'} onClick={() => go('week')}>Fixed week</button>
+        <button type="button" aria-pressed={view === 'month'} onClick={() => go('month')}>Try as a month</button>
+      </div>
+      {view === 'month'
+        ? <TrialView data={data} trial={trial} onStudent={(id) => go('week', id)} onSearch={plan.searchAgain} />
+        : <Week data={data} plan={plan} />}
+    </div>
+  );
 };
 
 const errorText = (e: WeeklyPlanState['error']): string => (e ? `${e.text}${e.repeats ? ' The app tries again by itself.' : ''}` : '');
@@ -189,8 +213,6 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
 
   return (
     <div>
-      <Notes plan={plan} data={data} />
-
       <div className="flex flex-wrap items-start gap-x-12 gap-y-4 my-5">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 max-md:w-full">
           <p className="font-mono text-3xl font-semibold leading-none tabular-nums tracking-tight">{cover.covered}<small className="text-base font-normal tracking-normal text-fg-muted"> / {cover.of}</small></p>
@@ -278,13 +300,6 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
     return <ClassList title={title} meta={list.length ? meta : ''} classes={list} look={look} empty="No class here." />;
   }
 };
-
-const Figure: React.FC<{ value: React.ReactNode; label: string; wide?: boolean }> = ({ value, label, wide }) => (
-  <div className={cx('flex flex-col-reverse justify-end gap-0.5', wide && 'max-md:col-span-3')}>
-    <dt className="text-xs text-fg-muted">{label}</dt>
-    <dd className={cx('text-xl max-md:text-lg font-semibold leading-[26px] tabular-nums', !wide && 'font-mono')}>{value}</dd>
-  </div>
-);
 
 const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNode }> = ({ on, onClick, children }) => (
   <button type="button" aria-pressed={on} onClick={onClick}

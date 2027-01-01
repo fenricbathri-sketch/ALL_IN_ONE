@@ -5,6 +5,8 @@
  *   • the engine's codes become the app's ids; anything unknown = no proposal at all
  *   • the life of a search: started, looked up, saved once; engine asleep, restarted, slow, failed, refusing; two at once; by itself
  *   • the search program's number and the student fields of the fingerprint fit the engine's files
+ *   • step L3d, a trial run: the app's ids become the engine's codes again; who, which month, what goes out, every way it can fail
+ *   • step L3e, the saved month beside it: students and coaches by the app's ids, never a code or a name of the engine
  * The database side: scripts/db/weeklyPlan.test.ts and scripts/db/weeklyPlanInput.test.ts. Made-up data only.
  */
 import { test, beforeEach, after } from 'node:test';
@@ -12,10 +14,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HttpError } from '../core/http';
 import { Router } from '../core/router';
-import { planFrom, SEARCH_PROGRAM, weeklyPlanDeps, weekStudents, type Identity, type PlanStudent } from '../core/weeklyPlan';
+import { comparisonFrom, planFrom, planTo, SEARCH_PROGRAM, weeklyPlanDeps, weekStudents, type Identity, type PlanStudent } from '../core/weeklyPlan';
 import { weeklyPlanRoutes } from '../routes/weeklyPlan';
 import { TEMPLATES } from '../../shared/academyTemplates';
 import type { AcademyConfig } from '../../shared/academyConfig';
+import { PAIR_KINDS, type TrialReport } from '../../shared/weeklyPlan';
 
 const ACTORS: Record<string, any> = {
   admin: { id: '22222222-2222-4222-8222-222222222222', role: 'admin', username: 'admin1', isCoach: false, canApprove: false },
@@ -27,6 +30,8 @@ const config: AcademyConfig = structuredClone({ ...TEMPLATES.find((t) => t.key =
 const ids: Identity = {
   idByCode: (code) => ({ ZZ1: 's1', ZZ2: 's2', ZZ3: 's3', ZZ9: 's9' } as Record<string, string>)[code.toUpperCase()] ?? null,
   coachId: (key) => ({ ALPHA: 'coach-a', BETA: 'coach-b' } as Record<string, string>)[String(key ?? '').toUpperCase()] ?? null,
+  code: (id) => ({ s1: 'ZZ1', s2: 'ZZ2', s3: 'ZZ3', s9: 'ZZ9' } as Record<string, string>)[id] ?? '',
+  coachKey: (id) => ({ 'coach-a': 'ALPHA', 'coach-b': 'BETA' } as Record<string, string>)[id ?? ''] ?? null,
 };
 const pupil = (id: string, code: string | null, extra: Partial<PlanStudent> = {}): PlanStudent =>
   ({ id, code, name: `Pupil ${id}`, batch_type: 'S', level: 5, monthly: 8, on_break: false, start_date: null, ...extra });
@@ -47,7 +52,7 @@ const answer = (): any => ({
 });
 
 type Row = { id: string; state: 'running' | 'ok' | 'failed'; input_hash: string; task_id: string | null; started_at: string; finished_at: string | null; message: string | null; plan: any; summary: any };
-let rows: Row[], hash: string, students: any[], calls: string[], engineAsked: string[], task: any, now: number;
+let rows: Row[], hash: string, students: any[], calls: string[], engineAsked: string[], sent: any[], task: any, now: number;
 let health: () => any, start: () => any, lookup: () => any;
 const original = { ...weeklyPlanDeps }, log = console.error;
 
@@ -89,7 +94,7 @@ async function database(fn: string, a: any): Promise<any> {
 }
 
 beforeEach(() => {
-  rows = []; hash = 'h1'; calls = []; engineAsked = []; now = NOW;
+  rows = []; hash = 'h1'; calls = []; engineAsked = []; sent = []; now = NOW;
   students = [pupil('s1', 'ZZ1'), pupil('s2', 'ZZ2')].map((s) => ({ ...s, phone: '000', parent_email: 'x@x.invalid', address: 'Nowhere 1' }));
   task = { task_id: TASK, task_type: 'weekly_plan_search', status: 'running', result: null, error: null };
   health = () => ({ status: 200, json: { status: 'ok' } });
@@ -98,7 +103,7 @@ beforeEach(() => {
   Object.assign(weeklyPlanDeps, {
     rpc: database, identity: async () => ids, config: async () => config, today: () => '2026-12-30', now: () => now,
     schedulerFetch: async (path: string) => { engineAsked.push(path); return path === '/api/health' ? health() : lookup(); },
-    enginePost: async (path: string) => { engineAsked.push(path); return start(); },
+    enginePost: async (path: string, body: any) => { engineAsked.push(path); sent.push(body); return start(); },
   });
   console.error = () => undefined;
 });
@@ -116,6 +121,8 @@ router.add(...weeklyPlanRoutes);
 const send = (method: string, path: string, who: string, body: any = {}) => router.handle({ method, path, body, authorization: who ? `Bearer ${who}` : null } as any) as Promise<any>;
 const get = (who = 'admin') => send('GET', '/api/weekly-plan', who);
 const search = (body: any = {}, who = 'admin') => send('POST', '/api/weekly-plan/search', who, body);
+const tryMonth = (month: unknown = '2027-01', who = 'admin') => send('POST', '/api/weekly-plan/trial', who, { month });
+const trial = (id = TASK, who = 'admin') => send('GET', `/api/weekly-plan/trial/${id}`, who);
 const completed = () => { task = { ...task, status: 'completed', result: answer() }; };
 const asleep = () => { throw new HttpError(503, 'Scheduler is waking up…', 'scheduler_waking'); };
 
@@ -125,6 +132,8 @@ test('a coach, a family and nobody are refused before anything is read', async (
   for (const [who, status] of [['coach', 403], [`fa_${'A'.repeat(43)}`, 401], ['', 401]] as const) {
     assert.equal((await get(who)).status, status, `GET as "${who}"`);
     assert.equal((await search({}, who)).status, status, `POST as "${who}"`);
+    assert.equal((await tryMonth('2027-01', who)).status, status, `a trial run as "${who}"`);
+    assert.equal((await trial(TASK, who)).status, status, `its report as "${who}"`);
   }
   assert.deepEqual([calls, engineAsked], [[], []]);
   assert.equal((await get('owner')).status, 200);
@@ -369,12 +378,235 @@ test('a real fault of the database is an error, never a quiet success', async ()
   assert.equal((await get()).status, 500);
 });
 
+// ── A trial run (step L3d) ───────────────────────────────────────────────────
+
+/** A proposal is there; what was asked until now is forgotten. */
+async function proposed(): Promise<void> {
+  await search();
+  completed();
+  await get();
+  calls = []; engineAsked = []; sent = [];
+}
+
+test('the way back: the ids become the codes the engine gave, without what it does not need', () => {
+  const a = answer();
+  for (const [n, coach] of [['c3', 'ALPHA'], ['c4', null], ['c5', 'SOMEBODY WHO LEFT']] as const) {
+    a.plan.classes.push({ key: n, kind: 'tournament', batch_type: null, weekday: 6, start: '09:00', minutes: 60, coach, level_from: 5, level_to: 6, batch_id: null, students: [{ student: 'ZZ1', weeks: 5 }] });
+  }
+  const back = planTo(planFrom(a, ids, config, []).plan, ids, config);
+  const wanted = a.plan.classes.map(({ level_from, level_to, batch_id, ...c }: any) => ({ ...c, coach: c.key === 'c5' ? null : c.coach }));
+  assert.deepEqual(back, { version: 1, classes: wanted });
+});
+
+test('an id without a code: no trial run at all, and the message names no person', () => {
+  const good = planFrom(answer(), ids, config, []).plan;
+  const broken: [RegExp, (p: any) => void][] = [
+    [/student s404/, (p) => { p.classes[0].students[0].student_id = 's404'; }],
+    [/coach coach-x/, (p) => { p.classes[1].coach_id = 'coach-x'; }],
+    [/coach null/, (p) => { p.classes[1].coach_id = null; }],
+    [/batch type/, (p) => { p.classes[0].batch_type = 'Q'; }],
+    [/batch type/, (p) => { p.classes[0].batch_type = null; }],
+    [/version/, (p) => { p.version = 2; }],
+    [/no classes/, (p) => { p.classes = []; }],
+  ];
+  for (const [what, change] of broken) {
+    const p = structuredClone(good);
+    change(p);
+    assert.throws(() => planTo(p, ids, config), what);
+  }
+  assert.throws(() => planTo(null as any, ids, config), /version/);
+  // A type that was hidden after the search: the engine plans only the types in use
+  const hidden = { ...config, batch_types: config.batch_types.map((b) => ({ ...b, active: b.code !== 'S' })) };
+  assert.throws(() => planTo(good, ids, hidden), /batch type/);
+});
+
+test('from the button to the task: the newest proposal in codes, and nothing is saved', async () => {
+  await proposed();
+  const before = structuredClone(rows);
+  for (const month of ['2026-12', '2027-01']) {
+    const r = await tryMonth(month);
+    assert.deepEqual([r.status, r.body], [200, { success: true, task_id: TASK }]);
+    const body = sent.at(-1);
+    assert.deepEqual([Object.keys(body).sort(), body.month, body.plan_id], [['month', 'plan', 'plan_id'], month, 'p1']);
+    assert.deepEqual(body.plan.classes[0], {
+      key: 'c1', kind: 'regular', batch_type: 'L', weekday: 1, start: '17:00', minutes: 60, coach: 'ALPHA', students: [{ student: 'ZZ1', weeks: 15 }, { student: 'ZZ2', weeks: 15 }],
+    });
+    assert.doesNotMatch(JSON.stringify(body), /Pupil|Coach|"s1"|coach-a|phone|email/);
+  }
+  assert.deepEqual(engineAsked, ['/api/health', '/api/v2/weekly-plan/trial', '/api/health', '/api/v2/weekly-plan/trial']);
+  assert.deepEqual([rows, [...new Set(calls)]], [before, ['weekly_plan_read']]);
+});
+
+test('only this month and the next one; the year changes too', async () => {
+  await proposed();
+  for (const month of ['2026-11', '2027-02', '2027-1', '', null, undefined, 202701, ['2027-01']]) {
+    assert.equal((await send('POST', '/api/weekly-plan/trial', 'admin', { month })).status, 400, String(month));
+  }
+  assert.equal((await send('POST', '/api/weekly-plan/trial', 'admin', undefined)).status, 400);
+  assert.deepEqual([calls, engineAsked], [[], []]);
+});
+
+test('without a proposal 409; a search that has just ended counts as the newest', async () => {
+  const none = await tryMonth();
+  assert.deepEqual([none.status, none.body.code, engineAsked], [409, 'no_proposal', []]);
+  await search();
+  assert.equal((await tryMonth()).body.code, 'no_proposal', 'still searching');
+  completed();                                                         // and nobody has looked at the page since
+  assert.equal((await tryMonth()).status, 200);
+  assert.equal(sent.at(-1).plan_id, 'p1');
+});
+
+test('a proposal that no longer fits the data: 409, and the engine is not asked', async () => {
+  await proposed();
+  rows[0].plan.classes[0].students[0].student_id = 's404';
+  const r = await tryMonth();
+  assert.deepEqual([r.status, r.body.code, engineAsked], [409, 'proposal_old', []]);
+  assert.doesNotMatch(JSON.stringify(r.body), /s404/);
+});
+
+test('the engine sleeps, refuses or gives no task number: its own words never go out', async () => {
+  await proposed();
+  health = asleep;
+  assert.deepEqual([(await tryMonth()).status, sent.length], [503, 0]);
+  health = () => ({ status: 200 });
+  for (const wrong of [() => { throw new HttpError(409, 'ZZ1 Pupil One is unknown', 'engine_refused'); }, asleep, () => ({}), () => ({ task: { task_id: 'nonsense' } })]) {
+    start = wrong;
+    const r = await tryMonth();
+    assert.deepEqual([r.status, r.body.code], [502, 'engine_refused']);
+    assert.doesNotMatch(JSON.stringify(r.body), /ZZ1|Pupil|nonsense/);
+  }
+});
+
+const REPORT: Required<TrialReport> = {
+  month: '2027-01', plan: 'p1', refused: false, faults: 0, seconds: 0.4,
+  students: { in_week: 2, complete: 1, short: 1, no_dates: 0, unknown: 0 }, dates: { given: 15, of: 16 }, classes: { written: 8, moved: 1, sundays: 0, students_moved: 1 },
+  left_out: { COACH_NO_OVERLAP: { classes: 1, seats: 0 } }, problems: [{ kind: 'lost', why: 'holiday', count: 1 }],
+  rules: [{ rule: 'COACH_QUALIFIED', name: 'Made-up name', kind: 'hard', classes: 4, times: 1 }, { rule: 'COACH_MONTHLY_NUMBER', name: 'Made-up name', kind: 'soft', classes: 2, coaches: 1 }],
+  changes: { on_top: 1, substitutes: 0, without_class: 0, aside: { delete: 2 } },
+  last: { plan: 'p0', same_plan: false, before: 16, now: 15, new: 0, gone: 1, known: 1 }, warnings: ['much_left_out'],
+};
+
+test('the report: queued, running, completed, failed', async () => {
+  task = { ...task, task_type: 'weekly_plan_trial', error: 'Traceback: ZZ1', result: { never: 'before it is completed' } };
+  for (const status of ['queued', 'running']) {
+    task.status = status;
+    assert.deepEqual((await trial()).body, { success: true, status, result: null, error: null });
+  }
+  task = { ...task, status: 'completed', result: REPORT, error: null };
+  assert.deepEqual((await trial()).body, { success: true, status: 'completed', result: { ...REPORT, side_by_side: null }, error: null });
+  task = { ...task, status: 'failed', result: null, error: 'Traceback: ZZ1' };
+  const failed = await trial();
+  assert.deepEqual([failed.status, failed.body.status, failed.body.result], [200, 'failed', null]);
+  assert.match(failed.body.error, /could not finish/);
+  assert.doesNotMatch(JSON.stringify(failed.body), /ZZ1|Traceback/);
+  assert.deepEqual(calls, [], 'the database is not asked');
+});
+
+test('the report: no such task, a task of somebody else, no answer', async () => {
+  for (const id of ['nonsense', 'TASK_0', `${TASK}X`]) assert.equal((await trial(id)).status, 400, id);
+  assert.deepEqual(engineAsked, []);
+  for (const gone of [() => ({ status: 404, json: { detail: 'Task not found' } }), () => ({ status: 200, json: { task: { ...task, task_type: 'weekly_plan_search', status: 'completed', result: answer() } } })]) {
+    lookup = gone;
+    const r = await trial();
+    assert.deepEqual([r.status, r.body.code], [404, 'not_found']);
+    assert.doesNotMatch(JSON.stringify(r.body), /ZZ1/);
+  }
+  for (const wrong of [() => ({ status: 500, json: {} }), () => ({ status: 200, json: {} })]) {
+    lookup = wrong;
+    assert.equal((await trial()).status, 502);
+  }
+  lookup = asleep;
+  assert.equal((await trial()).status, 503);
+});
+
+// ── The saved month beside it (step L3e) ─────────────────────────────────────
+
+/** As weekly_compare.py writes it: ZZ1 loses two classes, ZZ2 none; ZZ404 was deleted a moment ago, and so was the coach GONE. */
+const beside = (): any => ({
+  saved: { built_at: '2026-12-29 10:15 AM', published: false },
+  students: [
+    { student: 'ZZ1', number: 8, old: 8, new: 6, loses: 2, in_week: true, why: { holiday: 1, COACH_NO_OVERLAP: 1 }, pairs: { same: 4, time: 1, sunday_coach: 1, only_old: 2 },
+      times: { old: [{ weekday: 1, start: '17:00', coach: 'ALPHA', sunday: false, dates: 4 }, { weekday: 4, start: '18:00', coach: 'GONE', sunday: false, dates: 4 }],
+        new: [{ weekday: 1, start: '17:00', coach: 'ALPHA', sunday: false, dates: 4 }, { weekday: 6, start: '11:00', coach: null, sunday: true, dates: 2 }] } },
+    { student: 'ZZ404', number: 8, old: 8, new: 0, loses: 8, in_week: false, why: {}, pairs: { only_old: 8 }, times: { old: [], new: [] } },
+    { student: 'zz2', number: 0, old: 1, new: 0, loses: 0, in_week: false, why: {}, pairs: { only_old: 1 }, times: { old: [], new: [] } },
+  ],
+  pairs: { same: 4, time: 1, coach: 0, both: 0, sunday_coach: 1, only_old: 11, only_new: 0 },
+  totals: { number: 16, old: { classes: 9, seats: 17, complete: 2, short: 0 }, new: { classes: 6, seats: 6, complete: 0, short: 2 } },
+  not_compared: { compensation: { old: 1, new: 1 }, extra: { old: 2, new: 0 }, left: { old: 3, new: 0 }, left_students: 1, holiday: 4 },
+  old_rules: [{ rule: 'COACH_NO_OVERLAP', name: 'Made-up name', kind: 'hard', classes: 2, times: 1 }],
+});
+
+test('side by side: ids for codes, who has none is counted, and no code or coach\'s name goes out', async () => {
+  task = { ...task, task_type: 'weekly_plan_trial', status: 'completed', result: { ...REPORT, side_by_side: { ...beside(), inner: 'ZZ1 Pupil One' } }, error: null };
+  const r = await trial();
+  assert.equal(r.status, 200);
+  const { side_by_side: side, ...report } = r.body.result;
+  assert.deepEqual(report, REPORT);
+  const raw = beside();
+  assert.deepEqual(side, {
+    saved: raw.saved, no_id: 1, pairs: raw.pairs, totals: raw.totals, not_compared: raw.not_compared, old_rules: raw.old_rules,
+    students: [
+      { student_id: 's1', number: 8, old: 8, new: 6, loses: 2, in_week: true, why: raw.students[0].why, pairs: raw.students[0].pairs, times: {
+        old: [{ weekday: 1, start: '17:00', coach_id: 'coach-a', sunday: false, dates: 4 }, { weekday: 4, start: '18:00', coach_id: null, coach_gone: true, sunday: false, dates: 4 }],
+        new: [{ weekday: 1, start: '17:00', coach_id: 'coach-a', sunday: false, dates: 4 }, { weekday: 6, start: '11:00', coach_id: null, sunday: true, dates: 2 }] } },
+      { student_id: 's2', number: 0, old: 1, new: 0, loses: 0, in_week: false, why: {}, pairs: { only_old: 1 }, times: { old: [], new: [] } },
+    ],
+  });
+  assert.doesNotMatch(JSON.stringify(r.body), /ZZ\d|zz2|ALPHA|GONE|Pupil|inner/);
+});
+
+test('side by side: a month that was never built, and one that was refused', async () => {
+  for (const [given, wanted] of [[{ saved: null }, { saved: null }], [null, null], [undefined, null]]) {
+    task = { ...task, task_type: 'weekly_plan_trial', status: 'completed', result: { ...REPORT, side_by_side: given }, error: null };
+    assert.deepEqual((await trial()).body.result.side_by_side, wanted);
+  }
+});
+
+test('side by side: anything that does not fit is no answer at all, and its text names nobody', async () => {
+  const broken: ((b: any) => void)[] = [
+    (b) => { b.saved = {}; }, (b) => { delete b.saved; }, (b) => { b.students = null; }, (b) => { b.students[0].loses = -1; }, (b) => { b.students[0].new = 'ZZ1'; },
+    (b) => { b.students[0].in_week = null; }, (b) => { b.students[0].times.old[0].start = '5 PM'; }, (b) => { b.students[0].times.new[0].weekday = 7; },
+    (b) => { b.students[0].why = { holiday: 'ZZ1' }; }, (b) => { b.students[0].pairs.same = 1.5; }, (b) => { delete b.pairs; }, (b) => { delete b.students[0].pairs; }, (b) => { delete b.students[0].why; }, (b) => { delete b.totals.old; }, (b) => { delete b.not_compared.left; }, (b) => { b.old_rules = {}; },
+  ];
+  for (const [n, change] of broken.entries()) {
+    const b = beside();
+    change(b);
+    assert.throws(() => comparisonFrom(b, ids), undefined, `case ${n}`);
+    task = { ...task, task_type: 'weekly_plan_trial', status: 'completed', result: { ...REPORT, side_by_side: b }, error: null };
+    const r = await trial();
+    assert.deepEqual([r.status, r.body.code], [502, 'engine_refused'], `case ${n}`);
+    assert.doesNotMatch(JSON.stringify(r.body), /ZZ1|ALPHA/);
+  }
+});
+
 // ── The engine's files ───────────────────────────────────────────────────────
 
 const file = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
 test('the number of the search program is the engine\'s', () => {
   assert.equal(Number(/^PROGRAM = (\d+)/m.exec(file('scheduler/app/engine_v2/weekly_search.py'))?.[1]), SEARCH_PROGRAM);
+});
+
+test('the report has the names the engine writes', () => {
+  const engine = file('scheduler/app/engine_v2/weekly_trial.py');
+  const { left_out, changes, ...rest } = REPORT;
+  const names = [...Object.entries(rest), ...Object.entries({ left_out: Object.values(left_out), changes: { ...changes, aside: null } })].flatMap(([name, value]) => {
+    const parts = Array.isArray(value) ? value.filter((v) => typeof v === 'object') : value && typeof value === 'object' ? [value] : [];
+    return [name, ...parts.flatMap((p) => Object.keys(p as object))];
+  });
+  for (const name of new Set(names)) assert.match(engine, new RegExp(`"${name}":|\\b${name}=`), name);
+  for (const warning of ['empty_month', 'much_left_out', 'much_emptier', 'much_different']) assert.ok(engine.includes(`"${warning}"`), warning);
+});
+
+test('the comparison has the names the engine writes', () => {
+  const engine = file('scheduler/app/engine_v2/weekly_compare.py') + file('scheduler/app/engine_v2/weekly_trial.py');
+  const { saved, students, totals, not_compared, ...rest } = beside();
+  const [student] = students;
+  const names = [...Object.keys({ saved, students, totals, not_compared, ...rest }), ...Object.keys(saved), ...Object.keys(student), ...Object.keys(student.times.old[0]), ...Object.keys(totals),
+    ...Object.keys(totals.old), ...Object.keys(not_compared)];
+  for (const name of new Set(names)) assert.match(engine, new RegExp(`"${name}"|\\b${name}=`), name);
+  for (const kind of PAIR_KINDS) assert.ok(engine.includes(`"${kind}"`), kind);
 });
 
 test('every student field the engine knows is in the fingerprint, or left out on purpose', () => {

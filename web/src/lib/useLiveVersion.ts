@@ -70,9 +70,12 @@ const remember = (v: Record<string, number | null>) => {
  * new data does not reload the page a second time.
  */
 export async function reloadAllViews(also?: () => unknown): Promise<void> {
+  let moved: LiveKind[] = [];
   await readVersions()
     .then((v) => {
+      const prev = last;
       remember(v);
+      if (prev) moved = KINDS.filter((k) => prev[k] !== last![k]);
       window.dispatchEvent(new CustomEvent<LiveKind[]>('cm-live-check', { detail: KINDS }));
     })
     .catch(() => undefined); // counted by reads.ts; the views may still load
@@ -85,7 +88,11 @@ export async function reloadAllViews(also?: () => unknown): Promise<void> {
     }
   };
   duringRefresh(() => {
-    [...listeners].forEach((l) => call(l.fn));
+    [...listeners].forEach((l) => {
+      // First seen here, so no later check will tell it. Before the load: a page that loads now drops the note again
+      if (l.changed && l.kinds.some((k) => moved.includes(k))) l.changed();
+      call(l.fn);
+    });
     if (also) call(also);
   });
   await Promise.allSettled(loads);

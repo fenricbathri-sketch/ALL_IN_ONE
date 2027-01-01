@@ -5,14 +5,16 @@
  *   npx tsx scripts/stand-in.ts [--students=50] [--port=3300] [--watch: a changed page file shows at once]        stop: Ctrl+C, or open /__stop
  * It starts the real server (server.ts) and page against
  *   - an in-memory database with every migration (scripts/db/harness.ts), empty again after a stop
- *   - a small stand-in for Supabase (sign-in, tables, functions) and for the scheduling engine (only the search of the fixed week)
+ *   - a small stand-in for Supabase (sign-in, tables, functions) and for the scheduling engine (only the search of the fixed week and its trial run)
  * Nothing real can be reached: every setting the server knows is overwritten here, and scripts/stand-in-guard.cjs keeps the app from
  * reading the .env file and refuses every connection that leaves this computer.
  *
  * Sign-in: zz_owner (Super Admin), zz_admin (Admin), zz_coach (Coach), any password of 8 characters or more.
  * After a new start the page says "No access" (the accounts are new too): press Sign out, then sign in again.
  * Switches (open the address in a browser; the port is the one after the app's):
- *   /__engine?is=ok | slow | fail | sleep       the next searches: 4 s | 25 s | end with an error | the engine does not answer
+ *   /__engine?is=ok | slow | fail | sleep       the next searches and trial runs: 4 s | 25 s, the first 10 waiting | end with an error | the engine does not answer
+ *   /__engine?is=restart                        the engine has forgotten every task, and works normally again
+ *   /__trial?is=ok | same | refused | unbuilt   the next trial runs: differences | none | the checks refuse the month | it was never built the old way
  *   /__settings?class_minutes=90&slot_step_minutes=90&monthly_quota=10&week_starts_on=6&tournaments=on     any of them
  *   /__types?add=6                              more batch types (for more than eight)
  *   /__database?fail=on | off                   the next reads of the page end with an error
@@ -281,8 +283,8 @@ async function auth(req: http.IncomingMessage, route: string, params: [string, s
 
 // ── The engine: only the search of the fixed week. A simple one, not the real one: first free time of a coach of the level ──
 
-let engine = 'ok', broken = false;
-const tasks = new Map<string, { ready: number; fail: boolean; result?: any }>();
+let engine = 'ok', month = 'ok', broken = false;
+const tasks = new Map<string, { type: string; ready: number; fail: boolean; result?: any }>();
 async function search() {
   const s = (await rows<any>(`select class_minutes minutes, tournaments_enabled and sunday_tournaments_enabled tournaments from public.academy_settings where id = 1`))[0];
   const students = await rows<any>(`select student_code code, level, batch_type, batch_id, availability, start_date, app_private.monthly_count(monthly_classes, batch_type) monthly from public.students
@@ -329,18 +331,65 @@ async function search() {
   }
   return { plan: { version: 1, classes: classes.map((c, i) => ({ key: `c${i + 1}`, ...c })), short }, info: { solver_status: 'stand-in', seconds: 1 } };
 }
-async function engineAnswer(route: string): Promise<Reply> {
+
+/** A trial run, only its form is the real one: every weekly time has four dates, no holiday, no rule book. The saved month is made up from the
+ *  new one, so that every kind of difference is there: who is not covered had all their classes, others another time or another coach. */
+async function trial(body: any) {
+  const { classes } = body.plan;
+  const report = { month: body.month, plan: body.plan_id, refused: month === 'refused', faults: month === 'refused' ? 2 : 0, seconds: 1.2 };
+  if (month === 'refused') return { ...report, side_by_side: null };
+  const people = await rows<any>(`select student_code code, app_private.monthly_count(monthly_classes, batch_type) monthly from public.students where status = 'current' and student_code is not null
+    and not public.student_on_break(id, public.ist_today()) and (start_date is null or start_date <= public.ist_today()) order by student_code`);
+  const bits = (mask: number) => [1, 2, 4, 8].filter((b) => mask & b).length;
+  const later = (start: string) => `${String((Number(start.slice(0, 2)) + 1) % 24).padStart(2, '0')}${start.slice(2)}`;
+  const order = (a: any, b: any) => a.weekday - b.weekday || a.start.localeCompare(b.start);
+  const names = [...new Set<string>(classes.map((c: any) => c.coach).filter(Boolean))], total = (times: any[]) => times.reduce((n, t) => n + t.dates, 0);
+  const students = people.map(({ code, monthly }, i) => {
+    const now = classes.flatMap((c: any) => c.students.filter((s: any) => s.student === code).map((s: any) => ({ weekday: c.weekday, start: c.start, coach: c.coach, sunday: c.kind === 'tournament', dates: bits(s.weeks) }))).sort(order);
+    const old = structuredClone(now), pairs: Record<string, number> = {}, missing = monthly - total(now);
+    const first = old.find((t: any) => !t.sunday);
+    let same = total(now);
+    if (month !== 'same') {
+      if (missing > 0) { old.push({ weekday: [0, 1, 2, 3, 4, 5].find((d) => !old.some((t: any) => t.weekday === d)) ?? 0, start: '18:00', coach: names[i % names.length] ?? null, sunday: false, dates: missing }); pairs.only_old = missing; }
+      else if (first && i % 4 === 1) { first.start = later(first.start); pairs.time = first.dates; same -= first.dates; }
+      else if (first && i % 7 === 2) { first.coach = i % 14 === 2 ? 'SOMEBODY WHO LEFT' : names.find((n) => n !== first.coach) ?? null; pairs.coach = first.dates; same -= first.dates; }
+      else if (first && i % 9 === 4) { first.weekday = (first.weekday + 1) % 6; pairs.only_old = pairs.only_new = first.dates; same -= first.dates; }
+    }
+    if (same) pairs.same = same;
+    const had = total(old), has = total(now);
+    return { student: code, number: monthly, old: had, new: has, loses: Math.max(0, Math.min(had, monthly) - has), in_week: now.length > 0, why: missing > 0 && i % 2 && now.length ? { holiday: 1 } : {}, pairs, times: { old: old.sort(order), new: now } };
+  }).filter((s) => s.number || s.old || s.new).sort((a, b) => b.loses - a.loses || (a.new - a.number) - (b.new - b.number) || a.student.localeCompare(b.student));
+  const sum = (f: (s: any) => number) => students.reduce((n, s) => n + f(s), 0);
+  const side = (k: 'old' | 'new', more: number) => ({ classes: classes.length * 4 + more, seats: sum((s) => s[k]), complete: sum((s) => Number(s.number > 0 && s[k] >= s.number)), short: sum((s) => Number(s[k] < s.number)) });
+  const KINDS = ['same', 'time', 'coach', 'both', 'sunday_coach', 'only_old', 'only_new'];
+  const rule = (id: string, name: string, kind: string, n: number) => ({ rule: id, name, kind, classes: n, times: Math.ceil(n / 4) });
+  const seats = students.filter((s) => s.in_week), given = sum((s) => s.new);
+  return {
+    ...report, students: { in_week: seats.length, complete: side('new', 0).complete, short: seats.filter((s) => s.new < s.number).length, no_dates: 0, unknown: 0 },
+    dates: { given, of: seats.reduce((n, s) => n + s.number, 0) }, classes: { written: classes.length * 4, moved: 2, sundays: classes.filter((c: any) => c.kind === 'tournament').length * 4, students_moved: 1 },
+    left_out: month === 'same' ? {} : { COACH_NO_OVERLAP: { classes: 1, seats: 0 } }, problems: [{ kind: 'lost', why: 'holiday', count: 3 }, { kind: 'no_coach', why: null, count: 1 }],
+    rules: [rule('COACH_MAX_PER_DAY', 'Most classes a coach has in one day', 'soft', 4)], changes: { on_top: 1, substitutes: 0, without_class: 0, aside: { delete: 2 } }, last: null, warnings: [],
+    side_by_side: month === 'unbuilt' ? { saved: null } : {
+      saved: { built_at: '2026-12-29 10:15 AM', published: false }, students, pairs: Object.fromEntries(KINDS.map((k) => [k, sum((s) => s.pairs[k] ?? 0)])),
+      totals: { number: sum((s) => s.number), old: side('old', month === 'same' ? 0 : 6), new: side('new', 0) },
+      not_compared: { compensation: { old: 2, new: 2 }, extra: { old: 1, new: 1 }, left: { old: 0, new: 0 }, left_students: 0, holiday: 3 },
+      old_rules: month === 'same' ? [] : [rule('COACH_NO_OVERLAP', 'A coach has one class at a time', 'hard', 2), rule('COACH_MAX_PER_DAY', 'Most classes a coach has in one day', 'soft', 9)],
+    },
+  };
+}
+async function engineAnswer(route: string, body: any): Promise<Reply> {
   if (engine === 'sleep') return { status: 503, body: { detail: 'sleeping' } };
   if (route === '/api/health') return { status: 200, body: { status: 'ok' } };
-  if (route === '/api/v2/weekly-plan/search') {
-    const task = `TASK_${randomUUID().slice(0, 8).toUpperCase()}`;
-    tasks.set(task, { ready: Date.now() + (engine === 'slow' ? 25_000 : 4_000), fail: engine === 'fail', result: await search() });
-    return { status: 200, body: { task: { task_id: task, status: 'pending', task_type: 'weekly_plan_search' } } };
+  const work = ({ '/api/v2/weekly-plan/search': ['weekly_plan_search', search], '/api/v2/weekly-plan/trial': ['weekly_plan_trial', trial] } as Record<string, [string, (body: any) => Promise<any>]>)[route];
+  if (work) {
+    const task = `TASK_${randomUUID().slice(0, 8).toUpperCase()}`, [type, run] = work;
+    tasks.set(task, { type, ready: Date.now() + (engine === 'slow' ? 25_000 : 4_000), fail: engine === 'fail', result: await run(body) });
+    return { status: 200, body: { task: { task_id: task, status: 'queued', task_type: type } } };
   }
   const k = tasks.get(route.split('/').pop()!);
   if (route.startsWith('/api/engine/tasks/') && k) {
-    const status = Date.now() < k.ready ? 'running' : k.fail ? 'failed' : 'completed';
-    return { status: 200, body: { task: { task_type: 'weekly_plan_search', status, ...(status === 'completed' ? { result: k.result } : {}) } } };
+    const left = k.ready - Date.now(), status = left > 15_000 ? 'queued' : left > 0 ? 'running' : k.fail ? 'failed' : 'completed';
+    return { status: 200, body: { task: { task_type: k.type, status, ...(status === 'completed' ? { result: k.result } : {}) } } };
   }
   return { status: route.startsWith('/api/engine/tasks/') ? 404 : 503, body: { detail: 'not in the stand-in' } };
 }
@@ -350,7 +399,9 @@ async function engineAnswer(route: string): Promise<Reply> {
 const NUMBERS = ['class_minutes', 'slot_step_minutes', 'monthly_quota', 'week_starts_on'];
 async function control(route: string, params: [string, string][]): Promise<Reply> {
   const p = Object.fromEntries(params);
-  if (route === '/__engine') engine = p.is || 'ok';
+  if (route === '/__engine' && p.is === 'restart') { tasks.clear(); engine = 'ok'; }
+  else if (route === '/__engine') engine = p.is || 'ok';
+  else if (route === '/__trial') month = p.is || 'ok';
   else if (route === '/__database') broken = p.fail === 'on';
   else if (route === '/__settings') {
     const set = Object.entries(p).flatMap(([k, v]) => (NUMBERS.includes(k) && /^\d+$/.test(v) ? [`${k} = ${v}`] : k === 'tournaments' ? [`tournaments_enabled = ${v === 'on'}`, `sunday_tournaments_enabled = ${v === 'on'}`] : []));
@@ -360,7 +411,7 @@ async function control(route: string, params: [string, string][]): Promise<Reply
     await query({ kind: 'service' }, 'update public.academy_settings set version = version + 1 where id = 1');
   } else if (route === '/__stop') setTimeout(stop, 200);
   else return { status: 404 };
-  return { status: 200, body: { done: route, engine, broken } };
+  return { status: 200, body: { done: route, engine, trial: month, broken } };
 }
 
 http.createServer(async (req, res) => {
@@ -376,7 +427,7 @@ http.createServer(async (req, res) => {
     else if (route.startsWith('/rest/v1/') && broken && whoIs(req).kind === 'service') r = { status: 500, body: { code: 'XX000', message: 'switched off by the test' } };
     else if (route.startsWith('/rest/v1/rpc/')) r = await call(req, whoIs(req), route.slice(13), params, body);
     else if (route.startsWith('/rest/v1/')) r = await table(req, whoIs(req), route.slice(9), params, body);
-    else if (route.startsWith('/engine/')) r = await engineAnswer(route.slice(7));
+    else if (route.startsWith('/engine/')) r = await engineAnswer(route.slice(7), body);
     else r = { status: 404, body: { message: 'not in the stand-in' } };
   } catch (e: any) {
     const own = /^PT(\d{3})$/.exec(e?.code ?? '')?.[1];
