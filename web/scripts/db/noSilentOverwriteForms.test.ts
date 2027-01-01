@@ -207,3 +207,49 @@ test('coach rules: the same values in another writing are no conflict; without "
   await assert.rejects(saveRules(id, { monthly_max: 80 }, {}, {}, coach), /Admins only/);
   await assert.rejects(t.as(admin, `select public.coach_rules_save_checked($1, $2, '{}'::jsonb, '{}'::jsonb, '{}'::jsonb)`, [admin, id]), /permission denied/);
 });
+
+// ───────────────────────────── 3b. the coach's own free times ─────────────────────────────
+
+const saveOwn = (id: string, hours: object, seen: object = {}) =>
+  one(`select public.coach_own_availability_save_checked($1, $2::jsonb, $3::jsonb)`, [id, j(hours), j(seen)]);
+const ownAudits = (id: string) => one(`select count(*)::int from public.audit_logs where target_id = $1 and action = 'coach.scheduling_updated' and metadata ->> 'self' = 'true'`, [id]);
+
+test('own hours: an Admin changed them meanwhile: the coach is asked first, sees only the hours, and nothing is written', async () => {
+  const id = await newCoach();
+  const admins = { 0: [['17:00', '21:00']] }, mine = { 0: [['17:00', '20:00']], 2: [['18:00', '20:00']] };
+  assert.equal((await saveRules(id, { general_availability: admins, preferred_availability: {}, special_comments: 'Only for Admins' }, { general_availability: DAY, preferred_availability: {} })).ok, true);
+  // other names in "seen" are not compared and never answered
+  const r = await saveOwn(id, mine, { general_availability: DAY, special_comments: 'guess', monthly_max: 1 });
+  assert.deepEqual([r.ok, r.status, r.error, Object.keys(r.details.current)], [false, 409, 'stale', ['general_availability']]);
+  assert.deepEqual(r.details.current.general_availability[0], [['17:00', '21:00']]);
+  assert.deepEqual([(await rules(id)).general_availability[2], await ownAudits(id)], [[], 0]);
+  // the coach has seen them and decides for their own
+  assert.equal((await saveOwn(id, mine, { general_availability: r.details.current.general_availability })).ok, true);
+  assert.deepEqual([(await rules(id)).general_availability[2], await ownAudits(id)], [[['18:00', '20:00']], 1]);
+});
+
+test('own hours: another rule changed, the same hours, and the same save once more, are no conflict', async () => {
+  const id = await newCoach();
+  const mine = { 0: [['17:00', '20:00']], 2: [['18:00', '20:00']] };
+  await saveRules(id, { monthly_max: 55 }, { monthly_max: 40 });
+  const first = await saveOwn(id, mine, { general_availability: DAY });
+  assert.deepEqual([first.ok, first.changed], [true, true]);
+  const again = await saveOwn(id, { ...mine, 1: [] }, { general_availability: DAY });
+  assert.deepEqual([again.ok, again.changed, await ownAudits(id)], [true, false, 1]);
+  const second = await saveOwn(id, { 0: [['17:00', '20:00']] }, { general_availability: first.general_availability });
+  assert.deepEqual([second.ok, second.changed], [true, true], 'the card goes on from the answer of the last save');
+  assert.equal((await rules(id)).monthly_max, 55);
+});
+
+test('own hours: without "seen" as before; no rules yet; a paused coach and an Admin are refused, not asked', async () => {
+  const id = await newCoach();
+  assert.equal((await saveOwn(id, { 3: [['17:00', '19:00']] })).ok, true);
+  const fresh = await t.createAccount({ role: 'coach' });
+  await one(`delete from public.coach_scheduling where profile_id = $1`, [fresh]);
+  assert.equal((await saveOwn(fresh, DAY, { general_availability: {} })).ok, true);
+  assert.equal((await saveOwn(fresh, { 1: [['17:00', '19:00']] }, { general_availability: {} })).error, 'stale', 'empty hours were seen, others are there now');
+  await one(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [id]);
+  assert.equal((await saveOwn(id, DAY, { general_availability: {} })).status, 403);
+  assert.equal((await saveOwn(admin, DAY, { general_availability: {} })).status, 403);
+  await assert.rejects(t.as(id, `select public.coach_own_availability_save_checked($1, '{}'::jsonb, '{}'::jsonb)`, [id]), /permission denied/);
+});

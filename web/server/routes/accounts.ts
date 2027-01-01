@@ -23,6 +23,7 @@ import { forceDeps, forceInput } from './forceDelete';
 import { checkOwnPassword } from '../core/passwordCheck';
 import { academyToday } from '../../shared/zone';
 import { queueResync } from '../core/resync';
+import { seenFields } from '../core/seen';
 import { monthsFrom } from './studentLifecycle';
 
 /** Structured security event for the server/function logs. Never pass passwords, PINs or tokens. */
@@ -726,11 +727,11 @@ export const accountRoutes: RouteDef[] = [
     method: 'PUT',
     path: '/api/account/availability',
     auth: 'user',
-    summary: 'Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after',
+    summary: 'Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after; 409 when an Admin changed them meanwhile',
     handler: async (c) => {
       const av = c.body?.general_availability;
       if (!av || typeof av !== 'object' || Array.isArray(av)) throw new HttpError(400, 'Send the hours for each day.');
-      const r = await rpc<any>('coach_own_availability_save', { p_actor: c.actor.id, p_availability: av });
+      const r = await rpc<any>('coach_own_availability_save_checked', { p_actor: c.actor.id, p_availability: av, p_seen: seenFields(c.body, ['general_availability']) });
       return ok({ success: true, changed: Boolean(r.changed), general_availability: r.general_availability, days_without_limit: r.days_without_limit || [] });
     },
   },

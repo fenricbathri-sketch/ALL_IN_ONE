@@ -137,3 +137,26 @@ begin
 end $$;
 revoke execute on function public.coach_rules_save_checked(uuid, uuid, jsonb, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.coach_rules_save_checked(uuid, uuid, jsonb, jsonb, jsonb) to service_role;
+
+/* The other writer of the same hours: the coach, on their own Profile page (coach_own_availability_save). A page opened before an Admin's
+   change no longer puts the old hours back. Only the hours are compared and answered: the row also holds comments and limits that a coach
+   must not see. */
+create or replace function public.coach_own_availability_save_checked(p_actor uuid, p_availability jsonb, p_seen jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_now   jsonb;
+  v_other jsonb;
+begin
+  if public.actor_role(p_actor) is not null
+     and exists (select 1 from public.coach_profiles c where c.user_id = p_actor and c.coach_status = 'active') then
+    select jsonb_build_object('general_availability', c.general_availability) into v_now
+      from public.coach_scheduling c where c.profile_id = p_actor for update;
+    if found then
+      v_other := app_private.form_stale_fields(v_now, p_seen, jsonb_build_object('general_availability', p_availability));
+      if v_other <> '{}'::jsonb then return app_private.form_stale_answer(v_other); end if;
+    end if;
+  end if;                                          -- not a coach now: coach_own_availability_save refuses
+  return public.coach_own_availability_save(p_actor, p_availability);
+end $$;
+revoke execute on function public.coach_own_availability_save_checked(uuid, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.coach_own_availability_save_checked(uuid, jsonb, jsonb) to service_role;
