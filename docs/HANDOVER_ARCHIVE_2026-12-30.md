@@ -490,3 +490,17 @@ Mark each task `[x]` with the date and one line of result.
 
 - **Small research about the long search (38 s), for the time before the release and for L4, nothing built:** a CP-SAT run can be stopped from another thread (`stop_search`, about 0.01 s in a small trial) and lets other Python work go on meanwhile. Order to try, cheapest first: one shared time budget for both runs of the solver; wait a moment after a change and search only for the newest data; a queue with priorities that stops the preview for urgent work; a program of its own only when that is not enough. Repeatable answers need one worker and a *deterministic* limit; a result cut off by the clock is not repeatable. Sources: OR-Tools `sat_parameters.proto`, `cp_model.py`, `cp_model_helper.cc`. Decide after the seconds of the demo data are known.
 - **2026-12-30, L2d (cycle 17), today's Build, not changed:** with several classes at once, "same level only" and Mixed levels together, today's Build can also let a student one level apart join one of two classes at the same time (`engine/dynamic_scheduler.py:280` asks only for the number of students). Found by reading, not tried. All three settings are not the standard. Correct it only when Bathri asks: it is part of the live engine.
+
+## Moved here in cycle 41 (2027-01-01)
+
+The row of the table of skills (HANDOVER.md, section 4) as it was:
+
+| Skill | When |
+|---|---|
+| `deep-research`, `archify` | used in task K and cycle 24 (`docs/samples/absolute_schedule/live_update.svg`). `deep-research` again in cycle 29 (how to test the maker; result: 17 file, section 16, "Checked against others") and in cycle 30 (who takes a Sunday, for L3b: same section): done. `archify`: `maker.svg` in cycle 30, `checks.svg` in cycle 34: done. `deep-research` in cycle 34: when to refuse a whole month; in cycle 37: a substitute for one day (both 17 file, section 16). Cycle 39: `archify`, `trial.svg`; `deep-research`, the old and the new month side by side, **for L3e, do not do it again** (17 file, section 16, "For L3e"). Cycle 40: `deep-research`, how to lay out the page (same section, "How others lay out such a page"): done. `archify` in cycle 41: `side_by_side.svg`, done. Next `archify`: L4 |
+
+Log:
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 39 | 2027-01-01 | Started at section 4, point 4: L3d. Done: all of it except the tests (security matrix, two helpers traced the code, eight corrections, picture `trial.svg`, docs, Gemini's run 13 read by two helpers, the advisor at the end: no fault found), a small research for L3e, L3e cut into points. **Stopped by Bathri** after the last point. Nothing pushed, nothing live, no test run |
