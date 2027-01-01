@@ -463,3 +463,4 @@ Mark each task `[x]` with the date and one line of result.
 | Cycle | Date | In one line |
 |---|---|---|
 | 36 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Done: all tests passed; its one fault ("10:00 AM" cut off on phones) measured in every look and both fonts, corrected on `main` in `907c19b`, merged; L3c ticked. L3d: the code it builds on read, findings and six proposals written down. **Stopped by Bathri** before the advisor was asked; no code of L3d exists. Nothing pushed, nothing live |
+| 37 | 2027-01-01 | Started at section 4, point 4: build L3d. Done: point 1 (the last two places read, the advisor asked, every decision written down), a small research about substitutes, point 2 (the substitute in maker and checks, 33 new test cases, never run). Point 3 read and written down step by step, no code. **Stopped by Bathri.** Nothing pushed, nothing live, no test run |

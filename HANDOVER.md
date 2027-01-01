@@ -27,11 +27,11 @@ Right after reading, before any other work, raise the cycle in HANDOVER.md (39 b
 log line and commit (its section 7).
 
 RELEASE of the corrections of runs 9 to 12 (HANDOVER.md, section 4, point 5 c): not yet.
-NEXT STEP: Gemini's report docs/fixes/GEMINI_REPORT_2027-01-01_RUN13.md: work it in, correct what
-failed, tick L3d (ABSOLUTE_WEEKLY_SCHEDULE.md, section 5). If something failed: a short new test file
-for Gemini, then stop. If nothing failed: begin L3e, cut it into points there first, ask the advisor
-before you build, and do not research or build again what is written down.
-Chat too long? Stop after a finished tick box, never in the middle. Only L3e, then stop.
+NEXT STEP: ABSOLUTE_WEEKLY_SCHEDULE.md, section 5, each tick box in its order, leave none out:
+L3d a) to c): work in Gemini's report docs/fixes/GEMINI_REPORT_2027-01-01_RUN13.md. Something failed:
+correct it, write a short new test file, stop. Nothing failed: tick L3d and go on with L3e, a) to f).
+L3d is written and the research for L3e is done: do not build, ask or research them again.
+Chat too long? Stop after a finished tick box, never in the middle. Never begin L3f.
 ALLOWED: work on this computer, on this branch; corrections of web/ on local main, then merged. No push.
 ASK ME FIRST: push, live database, live settings, new golden snapshot, numbers from the demo data,
 turning it on for a real month.
@@ -96,7 +96,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | L3b, the Sundays and a seat in another class: `weekly_maker.py`, `effective_schedule_service.py`, two test files (on the branch only) | `420ad25` | tested by Gemini, 2027-01-01 (run 11): 170 of 170, 190 + 167 neighbours (one skipped: computer too busy), golden snapshot 4 of 4 |
 | L3c, the four checks before a month may be saved: `weekly_checks.py`, `test_weekly_checks.py`, and every month of `test_weekly_maker.py` goes through them (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested by Gemini, 2027-01-01 (run 12): 82 of 82, maker 170 of 170, neighbours 168, golden snapshot 4 of 4 |
 | L3d, point 2, a substitute for one day: `weekly_maker.py`, `weekly_checks.py`, both test files (on the branch only) | `89ccc60`, `f1467a4` | **never run**; syntax and types checked, traced by hand. Expected in run 13: maker 198, checks 91 |
-| L3d, point 3, a proposal as one month, as a trial run: `weekly_trial.py`, its task and address; small changes in `weekly_search.py`, `effective_schedule_service.py` (an optional month that is not saved) (on the branch only) | `8e8d236`, `f1467a4` | **never run**; as above. Expected: `test_weekly_trial.py` 78, 2 new in `test_tournament_coach.py` |
+| L3d, point 3, a proposal as one month, as a trial run: `weekly_trial.py`, its task and address; small changes in `weekly_search.py`, `effective_schedule_service.py` (an optional month that is not saved), one line in `bench/golden_snapshot.py` (on the branch only) | `8e8d236`, `f1467a4`, `a64f77a` | **never run**; as above. Expected: `test_weekly_trial.py` 78, 2 new in `test_tournament_coach.py` |
 | L3d, point 4, the web server: two routes for a trial run, `web/server/core/weeklyPlan.ts`, `routes/weeklyPlan.ts`, `web/shared/weeklyPlan.ts`, `docs/SECURITY_MATRIX.md` (on the branch only) | `f244fa6`, `9b278cb`, `f1467a4` | **never run**; as above. Expected: `weeklyPlanRoutes.test.ts` 35 |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
@@ -177,6 +177,7 @@ again when no code changed since the last run (section 3), and do not make up wo
   a PIN. Fine for demo data; switch them on in Settings → Page locks & PINs before real data comes in.
 
 **Found by reading in cycle 10, not tried, not fixed:** Month plans → "Activate" is not refused for a published month (plan file of task K, section 3.7, point 3). No month is published now, so nothing can happen; it goes away with task K. Fix it only if Bathri asks.
+**Found by reading in cycle 39, not tried, not fixed (today's live code):** a compensation class that is moved into **another month** is saved there as an ordinary added class, without its compensation case (`_build_move` in `scheduler/app/routers/clevermate.py` takes only `batch_name` and `tournament` along). Bathri was told. Try it in the stand-in or with a test before correcting it; correct it only when Bathri asks.
 
 **Known and accepted, build only if Bathri asks:** no delete button for a family whose last student was deleted for good; no phone notification for a
 new achievement.
@@ -300,10 +301,9 @@ The app has no button that removes one draft month; it is only a draft and may b
 
 ## 8. Log
 
-Cycles 1 to 36: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
+Cycles 1 to 37: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 
 | Cycle | Date | In one line |
 |---|---|---|
-| 37 | 2027-01-01 | Started at section 4, point 4: build L3d. Done: point 1 (the last two places read, the advisor asked, every decision written down), a small research about substitutes, point 2 (the substitute in maker and checks, 33 new test cases, never run). Point 3 read and written down step by step, no code. **Stopped by Bathri.** Nothing pushed, nothing live, no test run |
 | 38 | 2027-01-01 | Started at section 4, point 4: L3d, point 3. Done: point 3 (the trial run in the engine, 71 new test cases), types of points 2 and 3 checked; point 4 written (two routes, ten tests, types checked), its line in `SECURITY_MATRIX.md` is missing. **Stopped by Bathri.** Advisor, helper and `archify` not used yet: they belong to points 5 and 6. Nothing pushed, nothing live, no test run |
-| 39 | 2027-01-01 | Started at section 4, point 4: L3d. Done: the line of point 4, point 5 (two helpers traced the code by hand, eight corrections, picture `trial.svg`, docs), a small research for L3e, point 6 a (Gemini's run 13). Nothing pushed, nothing live, no test run |
+| 39 | 2027-01-01 | Started at section 4, point 4: L3d. Done: all of it except the tests (security matrix, two helpers traced the code, eight corrections, picture `trial.svg`, docs, Gemini's run 13 read by two helpers, the advisor at the end: no fault found), a small research for L3e, L3e cut into points. **Stopped by Bathri** after the last point. Nothing pushed, nothing live, no test run |

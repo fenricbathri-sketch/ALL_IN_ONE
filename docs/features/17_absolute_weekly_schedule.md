@@ -506,7 +506,7 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - A class that was held by somebody else than the substitute is named in `unused` too.
 - A person's date may name the substitute as well as the usual coach.
 - A free seat in a covered class counts as one with its usual coach (a substitute is nobody's second coach).
-- *Left as it is:* when the substitute of a class that was moved cannot come, the students get that date one by one with the usual coach, and the substitute is in `unused`. Whether a substitute is on a recorded break is not asked on a normal date: saving a substitute must ask it (L4).
+- *Open, for L4 (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7):* when the substitute of a class that was moved cannot come, the students get that date one by one with the usual coach, and the substitute is in `unused`; that does not fit "never back to the usual coach by itself". Whether a substitute is on a recorded break is not asked on a normal date.
 
 **Built for L3d, point 3, the trial run in the engine (cycle 38; not run yet, Gemini's run 13).** `scheduler/app/engine_v2/weekly_trial.py`: `try_month` only calculates and gives the month, its classes with the one-time changes on top, and the report; `_task` ("weekly_plan_trial") gives only the report. Address `POST /api/v2/weekly-plan/trial {month, plan, plan_id}`. As decided above; what came up while building:
 - *Who left in the middle of a month* is not in the engine's active data any more. The task asks for them (`include_inactive`), otherwise they would lose the classes before their last day.
