@@ -346,4 +346,4 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/weekly-plan` | — | — | ✓ | ✓ | Absolute Schedule: the newest proposal for the fixed week, the last search, names for the page (no contact data) |
 | `POST` | `/api/weekly-plan/search` | — | — | ✓ | ✓ | Absolute Schedule: search one fixed week for the whole academy (a queued engine task; changes no class) |
 | `POST` | `/api/weekly-plan/trial` | — | — | ✓ | ✓ | Absolute Schedule: the newest proposal as this month or the next one, as a trial run (a queued engine task; saves nothing) |
-| `GET` | `/api/weekly-plan/trial/:id` | — | — | ✓ | ✓ | Absolute Schedule: a trial run: queued, running, completed (with its report: numbers only) or failed |
+| `GET` | `/api/weekly-plan/trial/:id` | — | — | ✓ | ✓ | Absolute Schedule: a trial run: queued, running, failed, or completed with its report and, for each student by id, the saved month beside it (no contact data) |

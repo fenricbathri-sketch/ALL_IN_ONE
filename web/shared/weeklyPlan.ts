@@ -345,6 +345,7 @@ export function summaryOf(plan: WeeklyPlan, students: WeeklyStudent[]): PlanSumm
 
 /** What `try_month` in scheduler/app/engine_v2/weekly_trial.py answers: numbers only. Refused = the checks found a fault of the program, so
  *  there is no month and nothing but the first five fields. */
+export interface RuleLine { rule: string; name: string; kind: 'hard' | 'needs_ok' | 'soft'; classes: number; times?: number; coaches?: number }
 export interface TrialReport {
   month: string;
   plan: string;                                                     // the proposal it was made from
@@ -356,8 +357,54 @@ export interface TrialReport {
   classes?: { written: number; moved: number; sundays: number; students_moved: number };
   left_out?: Record<string, { classes: number; seats: number }>;    // by the rule, or "too_few"
   problems?: { kind: 'lost' | 'missing' | 'choice' | 'over' | 'no_coach'; why: string | null; count: number }[];
-  rules?: { rule: string; name: string; kind: 'hard' | 'needs_ok' | 'soft'; classes: number; times?: number; coaches?: number }[];
+  rules?: RuleLine[];
   changes?: { on_top: number; substitutes: number; without_class: number; aside: Record<string, number> };
   last?: { plan: string; same_plan: boolean; before: number; now: number; new: number; gone: number; known: number } | null;
   warnings?: ('empty_month' | 'much_left_out' | 'much_emptier' | 'much_different')[];
 }
+
+// ── The saved month and the trial month side by side (step L3e) ──────────────
+
+/** What two seats of one student on one date have in common. sunday_coach: the coach of a tournament is chosen for each Sunday. */
+export const PAIR_KINDS = ['same', 'time', 'coach', 'both', 'sunday_coach', 'only_old', 'only_new'] as const;
+export type PairKind = (typeof PAIR_KINDS)[number];
+/** A weekday, a start and a coach, and on how many dates of the month. */
+export interface UsualTime {
+  weekday: number;
+  start: string;
+  /** null: nobody yet, a tournament, or (coach_gone) somebody the app no longer knows. */
+  coach_id: string | null;
+  coach_gone?: boolean;
+  sunday: boolean;
+  dates: number;
+}
+export interface StudentCompared {
+  student_id: string;
+  /** The monthly number that counts in this month: less after a break or a late start, 0 when away for all of it. */
+  number: number;
+  old: number;
+  new: number;
+  /** Classes up to the monthly number that the new month does not give any more. */
+  loses: number;
+  /** false: the proposal has no time for them. */
+  in_week: boolean;
+  /** Why dates of their week are missing in the new month: a reason of the maker, or the rule that left a class out. */
+  why: Record<string, number>;
+  pairs: Partial<Record<PairKind, number>>;
+  times: { old: UsualTime[]; new: UsualTime[] };
+}
+export interface MonthSide { classes: number; seats: number; complete: number; short: number }
+export interface Comparison {
+  saved: { built_at: string | null; published: boolean };
+  /** Who loses the most first. */
+  students: StudentCompared[];
+  /** Students of the engine the app has no id for: they are in the totals, not in the list. */
+  no_id: number;
+  pairs: Record<PairKind, number>;
+  totals: { number: number; old: MonthSide; new: MonthSide };
+  /** Seats that are left out on both sides; holiday: dates a holiday cancelled in the saved month, they are owed there. */
+  not_compared: { compensation: { old: number; new: number }; extra: { old: number; new: number }; left: { old: number; new: number }; left_students: number; holiday: number };
+  old_rules: RuleLine[];
+}
+/** What the page gets. side_by_side: null = the month was refused; saved: null = this month was never built, so there is nothing to compare. */
+export type TrialResult = TrialReport & { side_by_side: Comparison | { saved: null } | null };

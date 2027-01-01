@@ -6,6 +6,7 @@
  *   • the life of a search: started, looked up, saved once; engine asleep, restarted, slow, failed, refusing; two at once; by itself
  *   • the search program's number and the student fields of the fingerprint fit the engine's files
  *   • step L3d, a trial run: the app's ids become the engine's codes again; who, which month, what goes out, every way it can fail
+ *   • step L3e, the saved month beside it: students and coaches by the app's ids, never a code or a name of the engine
  * The database side: scripts/db/weeklyPlan.test.ts and scripts/db/weeklyPlanInput.test.ts. Made-up data only.
  */
 import { test, beforeEach, after } from 'node:test';
@@ -13,11 +14,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HttpError } from '../core/http';
 import { Router } from '../core/router';
-import { planFrom, planTo, SEARCH_PROGRAM, weeklyPlanDeps, weekStudents, type Identity, type PlanStudent } from '../core/weeklyPlan';
+import { comparisonFrom, planFrom, planTo, SEARCH_PROGRAM, weeklyPlanDeps, weekStudents, type Identity, type PlanStudent } from '../core/weeklyPlan';
 import { weeklyPlanRoutes } from '../routes/weeklyPlan';
 import { TEMPLATES } from '../../shared/academyTemplates';
 import type { AcademyConfig } from '../../shared/academyConfig';
-import type { TrialReport } from '../../shared/weeklyPlan';
+import { PAIR_KINDS, type TrialReport } from '../../shared/weeklyPlan';
 
 const ACTORS: Record<string, any> = {
   admin: { id: '22222222-2222-4222-8222-222222222222', role: 'admin', username: 'admin1', isCoach: false, canApprove: false },
@@ -492,7 +493,7 @@ test('the report: queued, running, completed, failed', async () => {
     assert.deepEqual((await trial()).body, { success: true, status, result: null, error: null });
   }
   task = { ...task, status: 'completed', result: REPORT, error: null };
-  assert.deepEqual((await trial()).body, { success: true, status: 'completed', result: REPORT, error: null });
+  assert.deepEqual((await trial()).body, { success: true, status: 'completed', result: { ...REPORT, side_by_side: null }, error: null });
   task = { ...task, status: 'failed', result: null, error: 'Traceback: ZZ1' };
   const failed = await trial();
   assert.deepEqual([failed.status, failed.body.status, failed.body.result], [200, 'failed', null]);
@@ -518,6 +519,67 @@ test('the report: no such task, a task of somebody else, no answer', async () =>
   assert.equal((await trial()).status, 503);
 });
 
+// ── The saved month beside it (step L3e) ─────────────────────────────────────
+
+/** As weekly_compare.py writes it: ZZ1 loses two classes, ZZ2 none; ZZ404 was deleted a moment ago, and so was the coach GONE. */
+const beside = (): any => ({
+  saved: { built_at: '2026-12-29 10:15 AM', published: false },
+  students: [
+    { student: 'ZZ1', number: 8, old: 8, new: 6, loses: 2, in_week: true, why: { holiday: 1, COACH_NO_OVERLAP: 1 }, pairs: { same: 4, time: 1, sunday_coach: 1, only_old: 2 },
+      times: { old: [{ weekday: 1, start: '17:00', coach: 'ALPHA', sunday: false, dates: 4 }, { weekday: 4, start: '18:00', coach: 'GONE', sunday: false, dates: 4 }],
+        new: [{ weekday: 1, start: '17:00', coach: 'ALPHA', sunday: false, dates: 4 }, { weekday: 6, start: '11:00', coach: null, sunday: true, dates: 2 }] } },
+    { student: 'ZZ404', number: 8, old: 8, new: 0, loses: 8, in_week: false, why: {}, pairs: { only_old: 8 }, times: { old: [], new: [] } },
+    { student: 'zz2', number: 0, old: 1, new: 0, loses: 0, in_week: false, why: {}, pairs: { only_old: 1 }, times: { old: [], new: [] } },
+  ],
+  pairs: { same: 4, time: 1, coach: 0, both: 0, sunday_coach: 1, only_old: 11, only_new: 0 },
+  totals: { number: 16, old: { classes: 9, seats: 17, complete: 2, short: 0 }, new: { classes: 6, seats: 6, complete: 0, short: 2 } },
+  not_compared: { compensation: { old: 1, new: 1 }, extra: { old: 2, new: 0 }, left: { old: 3, new: 0 }, left_students: 1, holiday: 4 },
+  old_rules: [{ rule: 'COACH_NO_OVERLAP', name: 'Made-up name', kind: 'hard', classes: 2, times: 1 }],
+});
+
+test('side by side: ids for codes, who has none is counted, and no code or coach\'s name goes out', async () => {
+  task = { ...task, task_type: 'weekly_plan_trial', status: 'completed', result: { ...REPORT, side_by_side: { ...beside(), inner: 'ZZ1 Pupil One' } }, error: null };
+  const r = await trial();
+  assert.equal(r.status, 200);
+  const { side_by_side: side, ...report } = r.body.result;
+  assert.deepEqual(report, REPORT);
+  const raw = beside();
+  assert.deepEqual(side, {
+    saved: raw.saved, no_id: 1, pairs: raw.pairs, totals: raw.totals, not_compared: raw.not_compared, old_rules: raw.old_rules,
+    students: [
+      { student_id: 's1', number: 8, old: 8, new: 6, loses: 2, in_week: true, why: raw.students[0].why, pairs: raw.students[0].pairs, times: {
+        old: [{ weekday: 1, start: '17:00', coach_id: 'coach-a', sunday: false, dates: 4 }, { weekday: 4, start: '18:00', coach_id: null, coach_gone: true, sunday: false, dates: 4 }],
+        new: [{ weekday: 1, start: '17:00', coach_id: 'coach-a', sunday: false, dates: 4 }, { weekday: 6, start: '11:00', coach_id: null, sunday: true, dates: 2 }] } },
+      { student_id: 's2', number: 0, old: 1, new: 0, loses: 0, in_week: false, why: {}, pairs: { only_old: 1 }, times: { old: [], new: [] } },
+    ],
+  });
+  assert.doesNotMatch(JSON.stringify(r.body), /ZZ\d|zz2|ALPHA|GONE|Pupil|inner/);
+});
+
+test('side by side: a month that was never built, and one that was refused', async () => {
+  for (const [given, wanted] of [[{ saved: null }, { saved: null }], [null, null], [undefined, null]]) {
+    task = { ...task, task_type: 'weekly_plan_trial', status: 'completed', result: { ...REPORT, side_by_side: given }, error: null };
+    assert.deepEqual((await trial()).body.result.side_by_side, wanted);
+  }
+});
+
+test('side by side: anything that does not fit is no answer at all, and its text names nobody', async () => {
+  const broken: ((b: any) => void)[] = [
+    (b) => { b.saved = {}; }, (b) => { delete b.saved; }, (b) => { b.students = null; }, (b) => { b.students[0].loses = -1; }, (b) => { b.students[0].new = 'ZZ1'; },
+    (b) => { b.students[0].in_week = null; }, (b) => { b.students[0].times.old[0].start = '5 PM'; }, (b) => { b.students[0].times.new[0].weekday = 7; },
+    (b) => { b.students[0].why = { holiday: 'ZZ1' }; }, (b) => { b.students[0].pairs.same = 1.5; }, (b) => { delete b.totals.old; }, (b) => { delete b.not_compared.left; }, (b) => { b.old_rules = {}; },
+  ];
+  for (const [n, change] of broken.entries()) {
+    const b = beside();
+    change(b);
+    assert.throws(() => comparisonFrom(b, ids), undefined, `case ${n}`);
+    task = { ...task, task_type: 'weekly_plan_trial', status: 'completed', result: { ...REPORT, side_by_side: b }, error: null };
+    const r = await trial();
+    assert.deepEqual([r.status, r.body.code], [502, 'engine_refused'], `case ${n}`);
+    assert.doesNotMatch(JSON.stringify(r.body), /ZZ1|ALPHA/);
+  }
+});
+
 // ── The engine's files ───────────────────────────────────────────────────────
 
 const file = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
@@ -535,6 +597,16 @@ test('the report has the names the engine writes', () => {
   });
   for (const name of new Set(names)) assert.match(engine, new RegExp(`"${name}":|\\b${name}=`), name);
   for (const warning of ['empty_month', 'much_left_out', 'much_emptier', 'much_different']) assert.ok(engine.includes(`"${warning}"`), warning);
+});
+
+test('the comparison has the names the engine writes', () => {
+  const engine = file('scheduler/app/engine_v2/weekly_compare.py') + file('scheduler/app/engine_v2/weekly_trial.py');
+  const { saved, students, totals, not_compared, ...rest } = beside();
+  const [student] = students;
+  const names = [...Object.keys({ saved, students, totals, not_compared, ...rest }), ...Object.keys(saved), ...Object.keys(student), ...Object.keys(student.times.old[0]), ...Object.keys(totals),
+    ...Object.keys(totals.old), ...Object.keys(not_compared)];
+  for (const name of new Set(names)) assert.match(engine, new RegExp(`"${name}"|\\b${name}=`), name);
+  for (const kind of PAIR_KINDS) assert.ok(engine.includes(`"${kind}"`), kind);
 });
 
 test('every student field the engine knows is in the fingerprint, or left out on purpose', () => {

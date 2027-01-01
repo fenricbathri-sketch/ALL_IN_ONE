@@ -3,9 +3,9 @@
  *   GET  /api/weekly-plan          the newest good proposal, the last search, students, coaches, batches and the settings the numbers need.
  *                                  Looks a running search up and saves its answer; never starts one
  *   POST /api/weekly-plan/search   { auto } → a search for the whole academy. auto = the page asks by itself: never twice for the same data
- * Step L3d, a trial run (section 16): the newest proposal as this month or the next one. Nothing is saved, and no page shows it before L3e.
+ * Steps L3d and L3e, a trial run (section 16): the newest proposal as this month or the next one, beside the saved month. Nothing is saved.
  *   POST /api/weekly-plan/trial      { month } → the engine's task
- *   GET  /api/weekly-plan/trial/:id  its state and its report: numbers only, no names
+ *   GET  /api/weekly-plan/trial/:id  its state; its report (numbers only) and side_by_side: both months for each student, by the app's ids
  * Admins and Super Admins only. No contact or fee data. Coaches and families have no route to the plan.
  */
 import { ok } from '../core/http';
@@ -56,7 +56,7 @@ export const weeklyPlanRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/weekly-plan/trial/:id',
     auth: 'staff',
-    summary: 'Absolute Schedule: a trial run: queued, running, completed (with its report: numbers only) or failed',
+    summary: 'Absolute Schedule: a trial run: queued, running, failed, or completed with its report and, for each student by id, the saved month beside it (no contact data)',
     handler: async (ctx) => ok({ success: true, ...(await trialResult(ctx.actor, String(ctx.params.id || ''))) }),
   },
 ];

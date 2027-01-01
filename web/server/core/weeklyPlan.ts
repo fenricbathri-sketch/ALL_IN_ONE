@@ -19,7 +19,8 @@ import { enginePost, identity } from './changeSets';
 import { allBatchTypes, usableBatchTypes, type AcademyConfig } from '../../shared/academyConfig';
 import { addMonths } from '../../shared/coachAttendance';
 import {
-  summaryOf, type PlanSummary, type SecondCoachPlace, type ShortReason, type TrialReport, type WeeklyClass, type WeeklyPlan, type WeeklyStudent,
+  PAIR_KINDS, summaryOf, type Comparison, type MonthSide, type PlanSummary, type RuleLine, type SecondCoachPlace, type ShortReason, type StudentCompared, type TrialResult,
+  type UsualTime, type WeeklyClass, type WeeklyPlan, type WeeklyStudent,
 } from '../../shared/weeklyPlan';
 
 /** PROGRAM in scheduler/app/engine_v2/weekly_search.py; a unit test compares the two. */
@@ -43,6 +44,7 @@ const TRIAL = {
   gone: 'That trial run is no longer known to the engine (it restarted). Start it again.',
   failed: 'The engine could not finish the trial run. Start it again.',
   noAnswer: 'The engine gave no answer. Try again in a minute.',
+  answer: 'The answer of the engine did not fit the data of the app. Start the trial run again.',
 };
 
 export interface PlanStudent extends WeeklyStudent { code: string | null; name: string; level: number | null; start_date: string | null }
@@ -170,6 +172,53 @@ export function planTo(plan: WeeklyPlan, ids: Identity, config: AcademyConfig) {
   return { version: 1 as const, classes };
 }
 
+// ── The two months side by side → the app's ids ─────────────────────────────
+
+const MONTH_LONG = 1_000_000;                              // more than any count of one month: a number above it is no count
+const count = (v: unknown, what: string): number => whole(v, 0, MONTH_LONG, what);
+
+/** `side_by_side` of the engine's answer (weekly_compare.py). Takes only what it knows, and throws on anything that does not fit; its messages
+ *  name no person. A student without an id (deleted a moment ago) is counted, a coach without one is "gone". */
+export function comparisonFrom(raw: any, ids: Identity): TrialResult['side_by_side'] {
+  if (raw == null) return null;
+  if (raw.saved === null) return { saved: null };
+  if (typeof raw.saved?.published !== 'boolean') throw new Error('saved month');
+  const time = (t: any): UsualTime => {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t?.start)) || typeof t.sunday !== 'boolean') throw new Error(`start ${JSON.stringify(t?.start)}`);
+    const coach = t.coach == null ? null : ids.coachId(String(t.coach));
+    return { weekday: whole(t.weekday, 0, 6, 'weekday'), start: t.start, coach_id: coach, ...(t.coach != null && !coach ? { coach_gone: true } : {}), sunday: t.sunday, dates: count(t.dates, 'dates') };
+  };
+  const pairs = (v: any) => Object.fromEntries(PAIR_KINDS.filter((k) => v?.[k] !== undefined).map((k) => [k, count(v[k], k)]));
+  const side = (v: any): MonthSide => ({ classes: count(v?.classes, 'classes'), seats: count(v?.seats, 'seats'), complete: count(v?.complete, 'complete'), short: count(v?.short, 'short') });
+  const both = (v: any) => ({ old: count(v?.old, 'old'), new: count(v?.new, 'new') });
+  const students: StudentCompared[] = [];
+  let no_id = 0;
+  for (const s of list(raw.students, 'students')) {
+    const id = ids.idByCode(String(s?.student ?? ''));
+    if (!id) { no_id += 1; continue; }
+    if (typeof s.in_week !== 'boolean') throw new Error('in_week');
+    students.push({
+      student_id: id, number: count(s.number, 'number'), old: count(s.old, 'old'), new: count(s.new, 'new'), loses: count(s.loses, 'loses'), in_week: s.in_week,
+      why: Object.fromEntries(Object.entries(s.why ?? {}).map(([k, n]) => [k, count(n, 'why')])), pairs: pairs(s.pairs),
+      times: { old: list(s.times?.old, 'times').map(time), new: list(s.times?.new, 'times').map(time) },
+    });
+  }
+  const not = raw.not_compared;
+  return {
+    saved: { built_at: typeof raw.saved.built_at === 'string' ? raw.saved.built_at : null, published: raw.saved.published },
+    students, no_id, pairs: { ...Object.fromEntries(PAIR_KINDS.map((k) => [k, 0])), ...pairs(raw.pairs) } as Comparison['pairs'],
+    totals: { number: count(raw.totals?.number, 'number'), old: side(raw.totals?.old), new: side(raw.totals?.new) },
+    not_compared: {
+      compensation: both(not?.compensation), extra: both(not?.extra), left: both(not?.left),
+      left_students: count(not?.left_students, 'left_students'), holiday: count(not?.holiday, 'holiday'),
+    },
+    old_rules: list(raw.old_rules, 'old_rules').map((r): RuleLine => ({
+      rule: String(r.rule), name: String(r.name), kind: r.kind, classes: count(r.classes, 'classes'),
+      ...(r.times === undefined ? {} : { times: count(r.times, 'times') }), ...(r.coaches === undefined ? {} : { coaches: count(r.coaches, 'coaches') }),
+    })),
+  };
+}
+
 // ── The life of a search ─────────────────────────────────────────────────────
 
 /** Saves the end of a search once. When another window was quicker, its answer stays. */
@@ -285,7 +334,7 @@ export async function startTrial(actor: Actor, month: unknown): Promise<{ task_i
   return { task_id: task };
 }
 
-export type TrialAnswer = { status: 'queued' | 'running' | 'completed' | 'failed'; result: TrialReport | null; error: string | null };
+export type TrialAnswer = { status: 'queued' | 'running' | 'completed' | 'failed'; result: TrialResult | null; error: string | null };
 
 export async function trialResult(actor: Actor, id: string): Promise<TrialAnswer> {
   if (!TASK.test(id)) throw new HttpError(400, 'Not a valid task.');
@@ -294,5 +343,13 @@ export async function trialResult(actor: Actor, id: string): Promise<TrialAnswer
   if (r.status === 404 || (task && task.task_type !== 'weekly_plan_trial')) throw new HttpError(404, TRIAL.gone, 'not_found');
   if (r.status >= 400 || !task) throw new HttpError(502, TRIAL.noAnswer, 'engine_refused');
   if (task.status === 'failed') console.error(`[weekly-plan] the trial run ${id} failed in the engine; its own log says why`);
-  return { status: task.status, result: task.status === 'completed' ? task.result : null, error: task.status === 'failed' ? TRIAL.failed : null };
+  if (task.status !== 'completed') return { status: task.status, result: null, error: task.status === 'failed' ? TRIAL.failed : null };
+  const { side_by_side, ...report } = task.result ?? {};
+  const ids = await deps.identity();
+  try {
+    return { status: 'completed', result: { ...report, side_by_side: comparisonFrom(side_by_side, ids) }, error: null };
+  } catch (err: any) {
+    console.error('[weekly-plan] the comparison does not fit:', err?.message);
+    throw new HttpError(502, TRIAL.answer, 'engine_refused');
+  }
 }
