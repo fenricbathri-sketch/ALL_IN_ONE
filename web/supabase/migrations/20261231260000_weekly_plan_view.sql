@@ -8,6 +8,8 @@
 --   * Nothing is left out, or the month could not be made again from it: a class without students (place columns empty), a term
 --     without a coach ("Coach needed"), rows that ended, and rows that never ran (the last day is the day before the first one:
 --     the maker knows them).
+--   * term_id is empty: a class without any term. No rule of the tables forbids it, so its students would be lost without a word.
+--     The reader has to name this class as a problem, too.
 --   * student_id is empty while place_id is not: a student without a student code (no batch type yet). The engine cannot know them; the reader has to
 --     name this place as a problem, never skip it without a word.
 --   * coach_id is there although coach is empty: an account without a place in the engine. The same rule.
@@ -40,7 +42,7 @@ create or replace view scheduler.weekly_plan as
          w.ended_as,
          w.previous_id::text                     as previous_place_id
   from public.weekly_classes c
-  join public.weekly_class_terms t on t.class_id = c.id
+  left join public.weekly_class_terms t on t.class_id = c.id
   left join public.academy_batch_types bt on bt.code = c.batch_type
   left join public.coach_scheduling cs on cs.profile_id = t.coach_id
   left join public.weekly_times w on w.class_id = c.id

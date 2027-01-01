@@ -3,7 +3,7 @@
  * "Built for L3f") — npm run test:db
  *   - only the engine's login and the server's key read the view; the tables behind it stay closed to the engine
  *   - one row for each place beside each term, in the engine's names, with the ids that say what belongs together
- *   - nothing is left out without a word: no students, no coach, a tournament, ended rows, rows that never ran, a student without a code
+ *   - nothing is left out without a word: no students, no coach, no term, a tournament, ended rows, rows that never ran, a student without a code
  *   - no name and no reason an Admin wrote; the migration may run twice
  * Made-up names only.
  */
@@ -100,6 +100,15 @@ test('a class without students and one without a coach stay visible', async () =
   const rows = await rowsOf(c);
   assert.equal(rows.length, 1);
   assert.deepEqual([rows[0].start, rows[0].coach, rows[0].coach_id, rows[0].place_id, rows[0].student_id, rows[0].weeks], ['09:00', null, null, null, null, null]);
+});
+
+test('a class that lost its only term stays visible with its students', async () => {
+  const c = await weekClass();
+  const p = await place(c, a, '2027-01-01');
+  const rows = await rowsOf(c);
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].class_id, rows[0].batch_type, rows[0].term_id, rows[0].weekday, rows[0].start, rows[0].term_first, rows[0].place_id, rows[0].student_id],
+    [c, squad, null, null, null, null, p, 'ZZV00001']);
 });
 
 test('a tournament has no batch type and no coach', async () => {
