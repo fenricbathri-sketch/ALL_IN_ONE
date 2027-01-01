@@ -120,7 +120,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   const setSection = (next: string, opts?: { push?: boolean }) => setParams((prev) => {
     const p = new URLSearchParams(prev);
     if (next) p.set('section', next); else p.delete('section');
-    for (const k of ['student', 'w_types', 'w_coach', 'w_level', 'w_show']) p.delete(k);
+    for (const k of ['student', 'w_view', 'w_types', 'w_coach', 'w_level', 'w_show']) p.delete(k);
     return p;
   }, { replace: !opts?.push });
   const [view, setView] = useUrlState('view');

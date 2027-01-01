@@ -1,5 +1,6 @@
-/** Small marks the heatmap and the class cards share. */
+/** Small marks the heatmap, the class cards and the trial month share. */
 import React from 'react';
+import { cx } from '../../components/ui';
 import { clock12, fromMinutes } from '../../../shared/academyConfig';
 import { weeksIn, weeksText } from '../../../shared/weeklyPlan';
 import { NEUTRAL } from './logic';
@@ -31,3 +32,11 @@ export const Weeks: React.FC<{ mask: number }> = ({ mask }) => (
 );
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** A number with its name below; stands in a <dl>. */
+export const Figure: React.FC<{ value: React.ReactNode; label: string; wide?: boolean }> = ({ value, label, wide }) => (
+  <div className={cx('flex flex-col-reverse justify-end gap-0.5', wide && 'max-md:col-span-3')}>
+    <dt className="text-xs text-fg-muted">{label}</dt>
+    <dd className={cx('text-xl max-md:text-lg font-semibold leading-[26px] tabular-nums', !wide && 'font-mono')}>{value}</dd>
+  </div>
+);

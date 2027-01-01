@@ -12,7 +12,7 @@
  * Sign-in: zz_owner (Super Admin), zz_admin (Admin), zz_coach (Coach), any password of 8 characters or more.
  * After a new start the page says "No access" (the accounts are new too): press Sign out, then sign in again.
  * Switches (open the address in a browser; the port is the one after the app's):
- *   /__engine?is=ok | slow | fail | sleep       the next searches and trial runs: 4 s | 25 s | end with an error | the engine does not answer
+ *   /__engine?is=ok | slow | fail | sleep       the next searches and trial runs: 4 s | 25 s, the first 10 waiting | end with an error | the engine does not answer
  *   /__engine?is=restart                        the engine has forgotten every task, and works normally again
  *   /__trial?is=ok | same | refused | unbuilt   the next trial runs: differences | none | the checks refuse the month | it was never built the old way
  *   /__settings?class_minutes=90&slot_step_minutes=90&monthly_quota=10&week_starts_on=6&tournaments=on     any of them
@@ -388,7 +388,7 @@ async function engineAnswer(route: string, body: any): Promise<Reply> {
   }
   const k = tasks.get(route.split('/').pop()!);
   if (route.startsWith('/api/engine/tasks/') && k) {
-    const status = Date.now() < k.ready ? 'running' : k.fail ? 'failed' : 'completed';
+    const left = k.ready - Date.now(), status = left > 15_000 ? 'queued' : left > 0 ? 'running' : k.fail ? 'failed' : 'completed';
     return { status: 200, body: { task: { task_type: k.type, status, ...(status === 'completed' ? { result: k.result } : {}) } } };
   }
   return { status: route.startsWith('/api/engine/tasks/') ? 404 : 503, body: { detail: 'not in the stand-in' } };

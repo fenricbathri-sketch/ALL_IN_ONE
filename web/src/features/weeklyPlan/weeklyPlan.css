@@ -78,6 +78,39 @@
 .wk-pips i { width: 8px; height: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--cm-fg-subtle); }
 .wk-pips i.wk-yes { background: var(--cm-fg-muted); box-shadow: none; }
 
+/* the two views of the tab */
+.wk-seg { display: inline-flex; border: 1px solid var(--cm-border); border-radius: var(--cm-radius-md); background: var(--cm-surface-muted); padding: 2px; }
+.wk-seg button { height: 32px; padding: 0 14px; border-radius: calc(var(--cm-radius-md) - 2px); font-size: .875rem; font-weight: 500; color: var(--cm-fg-muted); cursor: pointer; }
+.wk-seg button:hover { color: var(--cm-fg); }
+.wk-seg button[aria-pressed='true'] { background: var(--cm-surface); color: var(--cm-fg); box-shadow: 0 0 0 1px var(--cm-border), var(--cm-shadow-sm); }
+
+/* a trial month beside the saved one: numbers, then one row for each student */
+.wk-trial { container-type: inline-size; }
+.wk-scroll { overflow-x: auto; }
+.wk-sides { border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.wk-sides th, .wk-sides td { padding: 6px 0 6px 24px; text-align: right; border-top: 1px solid var(--cm-border); vertical-align: top; }
+.wk-sides thead th { border-top: 0; font-size: .75rem; font-weight: 500; color: var(--cm-fg-muted); }
+.wk-sides th:first-child { padding-left: 0; text-align: left; font-weight: 500; min-width: 200px; }
+.wk-sides td { font-family: var(--cm-font-mono); }
+.wk-sides small { display: block; font-size: .75rem; font-weight: 400; color: var(--cm-fg-muted); }
+.wk-pairs { margin-top: 8px; }
+.wk-pair { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr); gap: 2px 20px; padding: 10px 0; border-top: 1px solid var(--cm-border); font-size: .875rem; }
+.wk-pair-head { padding: 4px 0; border-top: 0; font-size: .75rem; font-weight: 500; color: var(--cm-fg-muted); }
+.wk-pair-more { grid-column: 2 / -1; max-width: 80ch; }
+.wk-side-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wk-same { columns: 260px; column-gap: 32px; margin-top: 12px; font-size: .875rem; }
+.wk-same li { display: flex; justify-content: space-between; gap: 12px; align-items: center; break-inside: avoid; min-height: 32px; border-bottom: 1px solid var(--cm-border); }
+
+@container (max-width: 640px) {
+  .wk-pair { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .wk-pair-head { display: none; }
+  .wk-pair-more { grid-column: 1; }
+  .wk-side-of { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 0 10px; }
+  .wk-side-name { position: static; width: auto; height: auto; clip-path: none; color: var(--cm-fg-muted); }
+  .wk-sides { width: 100%; }
+  .wk-sides th, .wk-sides td { padding-left: 10px; }
+  .wk-sides th:first-child { min-width: 0; }
+}
 @container (max-width: 640px) {
   .wk-table { border-spacing: 2px; }
   .wk-table .wk-c0 { width: 64px; }
@@ -106,6 +139,8 @@
   .wk-time { font-size: .75rem; }
 }
 @media (max-width: 767px) {
+  .wk-seg { display: flex; }
+  .wk-seg button { flex: 1; height: 44px; padding: 0 8px; }
   .wk-heat { padding: 4px; }
   .wk-table thead button { height: 44px; }
   .wk-roll { grid-template-columns: repeat(25, 1fr); width: 100%; }
