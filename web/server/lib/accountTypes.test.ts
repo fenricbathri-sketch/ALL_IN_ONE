@@ -13,7 +13,8 @@ import type { RoleCombo } from '../../shared/roles';
 const ID = '11111111-1111-4111-8111-111111111111';
 const BOSS: any = { id: '22222222-2222-4222-8222-222222222222', role: 'super_admin', username: 'zz_boss', fullName: 'Boss' };
 let profile: any, coach: any, failCoachSave = false;
-let writes: string[] = [], audits: any[] = [], resyncs: string[] = [];
+let writes: string[] = [], audits: any[] = [], resyncs: string[] = [], saves: any[] = [], stale: any = null;
+let signIns: string[] = [];
 let server: http.Server;
 const kept = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, queue: accountDeps.queueResync };
 
@@ -31,8 +32,14 @@ before(async () => {
       const row = (r: any) => send(200, /vnd\.pgrst\.object/.test(String(req.headers.accept)) ? r : r ? [r] : []);
       if (req.method !== 'GET' && req.method !== 'HEAD' && !path.includes('/rpc/')) writes.push(`${req.method} ${path.split('/').pop()}`);
       if (path === '/rest/v1/rpc/write_audit') { audits.push(body); return send(200, null); }
+      if (path === '/rest/v1/rpc/account_save_checked') {   // the real one: scripts/db/noSilentOverwriteForms.test.ts
+        saves.push(body);
+        if (stale) return send(200, { ok: false, error: 'stale', status: 409, message: 'Someone else', details: { current: stale } });
+        for (const [k, v] of Object.entries(body.p_fields)) (['specialization', 'experience', 'coach_status'].includes(k) ? coach : profile)[k] = v;
+        return send(200, { ok: true });
+      }
       if (path.startsWith('/rest/v1/rpc/')) return send(200, null);
-      if (path.startsWith('/auth/v1/admin/users')) return send(200, { id: ID });
+      if (path.startsWith('/auth/v1/admin/users')) { signIns.push(req.method!); return send(200, { id: ID }); }
       if (path === '/rest/v1/profiles') {
         if (req.method === 'PATCH') Object.assign(profile, body);
         if (req.method === 'POST') profile = body;
@@ -60,7 +67,7 @@ after(async () => {
   accountDeps.queueResync = kept.queue;
   for (const [k, v] of [['SUPABASE_URL', kept.url], ['SUPABASE_SERVICE_ROLE_KEY', kept.key]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
 });
-beforeEach(() => { failCoachSave = false; writes = []; audits = []; resyncs = []; });
+beforeEach(() => { failCoachSave = false; writes = []; audits = []; resyncs = []; saves = []; signIns = []; stale = null; });
 
 const start = (role: string, coaching: 'active' | 'inactive' | null) => {
   profile = { id: ID, username: 'zz_test_x', full_name: 'zz_test_X', role, account_status: 'active' };
@@ -127,4 +134,44 @@ test('a switch the database did not save is said, never reported as done', async
     await assert.rejects(change(to), /could not be switched/);
     assert.equal(audits.length, 0, 'no audit row says it changed');
   }
+});
+
+// ───────────────────────────── two people, one account (2027-01-01) ─────────────────────────────
+
+const call = (method: string, path: string, body: object, actor = BOSS) => accountRoutes.find((r) => r.method === method && r.path === path)!
+  .handler({ actor, params: { id: ID }, body, query: new URLSearchParams() } as any);
+
+test('the details go to the database with what they were; nothing else of "seen" is passed on', async () => {
+  start('coach', 'active');
+  await call('PATCH', '/api/admin/users/:id', { phone: ' 1234567 ', seen: { phone: '7654321', role: 'super_admin' } });
+  assert.deepEqual([saves[0].p_id, saves[0].p_fields, saves[0].p_seen], [ID, { phone: '1234567' }, { phone: '7654321' }]);
+  await call('PUT', '/api/admin/users/:id/coach', { experience: '6 years', availability: 'A note', seen: { experience: '5 years', availability: '' } });
+  assert.deepEqual([saves[1].p_fields, saves[1].p_seen], [{ experience: '6 years', availability: 'A note' }, { experience: '5 years', availability: '' }]);
+  await call('PATCH', '/api/account/profile', { experience: '7 years', seen: { experience: '6 years' } }, { ...BOSS, id: ID, role: 'coach' });
+  assert.deepEqual([saves[2].p_actor, saves[2].p_fields, saves[2].p_seen], [ID, { experience: '7 years' }, { experience: '6 years' }]);
+  assert.deepEqual(writes.filter((w) => !w.includes('staff_contacts')), [], 'no second way writes the same details');
+});
+
+test('a conflict is answered with the values of now, and nothing follows it: no sign-in, no contact, no audit row, no re-sync', async () => {
+  for (const [method, path, body, actor] of [
+    ['PATCH', '/api/admin/users/:id', { phone: '1234567', account_status: 'inactive', seen: { phone: '1' } }, BOSS],
+    ['PUT', '/api/admin/users/:id/coach', { experience: '6 years', coach_status: 'inactive', seen: { experience: '1' } }, BOSS],
+    ['PATCH', '/api/account/profile', { phone: '1234567', seen: { phone: '1' } }, { ...BOSS, id: ID, role: 'coach' }],
+  ] as const) {
+    start('coach', 'active');
+    stale = { phone: '7654321' };
+    await assert.rejects(call(method, path, body, actor), (e: any) => e.status === 409 && e.code === 'stale' && e.details.current.phone === '7654321', path);
+    assert.deepEqual([writes, audits, signIns, resyncs], [[], [], [], []], path);
+  }
+});
+
+test('adding the Coach role: a conflict about the note adds nothing; the same coach details once more are no error', async () => {
+  start('admin', null);
+  stale = { availability: 'Theirs' };
+  await assert.rejects(call('PUT', '/api/admin/users/:id/coach', { specialization: '', experience: '', availability: 'Mine', seen: { availability: '' } }), (e: any) => e.code === 'stale');
+  assert.equal(coach, null);
+  stale = null;
+  start('admin', 'active');
+  const r = await call('PUT', '/api/admin/users/:id/coach', { experience: '5 years', seen: { experience: '4 years' } });
+  assert.deepEqual([r.status, saves.length, audits.length], [200, 1, 0]);
 });

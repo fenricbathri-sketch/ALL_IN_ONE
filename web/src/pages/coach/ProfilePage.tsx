@@ -4,7 +4,8 @@ import { KeyRound } from 'lucide-react';
 import { useAuth, useProfile } from '../../app/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Textarea } from '../../components/ui';
-import { rolesLabel } from '../../types';
+import { rolesLabel, type UserProfile } from '../../types';
+import { useAccountDetails } from '../../features/people/useAccountDetails';
 import { ApiError } from '../../lib/api';
 import { AvailabilityEditor, AvailabilitySummary } from '../../components/people/AvailabilityEditor';
 import { FormConflict } from '../../components/FormConflict';
@@ -107,32 +108,37 @@ const TeachingHoursCard: React.FC = () => {
   );
 };
 
+const myDetails = (p: UserProfile) => ({ availability: p.availability || '', phone: p.phone || '', contact_email: p.contact_email || '' });
+
 /** Own profile: availability and work contact details (same endpoint as the workspace coach card). */
 export const ProfilePage: React.FC = () => {
   const profile = useProfile();
   const { coachProfile, reloadProfile } = useAuth();
-  const [availability, setAvailability] = useState(profile.availability || '');
-  const [phone, setPhone] = useState(profile.phone || '');
-  const [email, setEmail] = useState(profile.contact_email || '');
+  const [form, setForm] = useState(() => myDetails(profile));
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const details = useAccountDetails(form, (v) => setForm((f) => ({ ...f, ...v })), 'Save');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
 
+  // The profile is loaded again when any account changes: what was typed here stays
   useEffect(() => {
-    setAvailability(profile.availability || '');
-    setPhone(profile.phone || '');
-    setEmail(profile.contact_email || '');
-  }, [profile]);
+    details.follow(myDetails(profile));
+  }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
     try {
-      await apiFetch('/api/account/profile', { method: 'PATCH', body: { availability, phone, contact_email: email } });
+      const { fields, seen } = details.change();
+      if (Object.keys(fields).length) {
+        await apiFetch('/api/account/profile', { method: 'PATCH', body: { ...fields, seen } });
+        details.saved(fields);
+      }
       await reloadProfile();
       setMsg({ tone: 'success', text: 'Saved.' });
     } catch (err: any) {
-      setMsg({ tone: 'danger', text: err.message });
+      if (!details.isConflict(err)) setMsg({ tone: 'danger', text: err.message });
     } finally {
       setBusy(false);
     }
@@ -146,16 +152,17 @@ export const ProfilePage: React.FC = () => {
           <CardHeader title="My details" subtitle="Visible to Admins." />
           <form onSubmit={save} className="space-y-3">
             <Field label="Note about availability" htmlFor="avail" hint="Optional, for the Admin (e.g. exam weeks). Your teaching hours are set below.">
-              <Textarea id="avail" rows={3} value={availability} onChange={(e) => setAvailability(e.target.value)} placeholder="Enter a note (optional)" />
+              <Textarea id="avail" rows={3} value={form.availability} onChange={set('availability')} placeholder="Enter a note (optional)" />
             </Field>
             <Field label="Work phone" htmlFor="phone">
-              <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Enter phone number" />
+              <Input id="phone" value={form.phone} onChange={set('phone')} placeholder="Enter phone number" />
             </Field>
             <Field label="Work email" htmlFor="email">
-              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter email address" />
+              <Input id="email" type="email" value={form.contact_email} onChange={set('contact_email')} placeholder="Enter email address" />
             </Field>
+            {details.box}
             {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-            <Button type="submit" variant="primary" loading={busy}>
+            <Button type="submit" variant="primary" loading={busy} disabled={details.asking}>
               Save
             </Button>
           </form>

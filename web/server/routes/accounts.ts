@@ -10,7 +10,7 @@
  * its own (trigger). Account management is "Users" of Settings: behind the Settings PIN when that lock is ON.
  */
 import { randomInt } from 'node:crypto';
-import { USERNAME_PATTERN, usernameToAuthEmail, validatePassword } from '../../shared/accounts';
+import { ACCOUNT_DETAILS, USERNAME_PATTERN, usernameToAuthEmail, validatePassword } from '../../shared/accounts';
 import { ApiResponse, HttpError, ok } from '../core/http';
 import { Actor, Role, ROLES } from '../core/actor';
 import { COMBO_LABELS, comboOf, creatableCombos, isRoleCombo, RoleCombo, splitCombo } from '../../shared/roles';
@@ -283,6 +283,14 @@ async function setCoaching(id: string, status: 'active' | 'inactive') {
   throw new HttpError(500, `The Coach part of the account could not be switched ${status === 'active' ? 'on' : 'off'}. Change the role again to finish.`, 'partial_save');
 }
 
+/**
+ * Writes an account's details (and a changed role or status) in one database step: what somebody else changed since the form was opened is
+ * compared under the row's lock, and nothing is saved then (409 "stale"). The guards of the owner (403) and of the last Super Admin (400)
+ * answer with their own words.
+ */
+const saveAccount = (actor: Actor, id: string, fields: Record<string, unknown>, body: any) =>
+  rpc('account_save_checked', { p_actor: actor.id, p_id: id, p_fields: fields, p_seen: seenFields(body, ACCOUNT_DETAILS) });
+
 async function updateUser(actor: Actor, id: string, body: any): Promise<ApiResponse> {
   const target = await loadTarget(id);
   const wasCoaching = await coachActive(id);
@@ -351,14 +359,8 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
   if (Object.keys(patch).length === 0 && wantCoach === undefined) throw new HttpError(400, 'Nothing to update.');
 
   const admin = getAdmin();
-  const { error } = Object.keys(patch).length ? await admin.from('profiles').update(patch).eq('id', id) : { error: null };
-  if (error) {
-    // The last-super-admin and owner guards have deliberate user-facing messages; anything else stays generic.
-    if (/owner/i.test(error.message)) throw new HttpError(403, error.message, 'forbidden');
-    if (/last active Super Admin/i.test(error.message)) throw new HttpError(400, error.message);
-    console.error('[accounts] profile update failed:', error.code, error.message);
-    throw new HttpError(400, 'Could not update the account.');
-  }
+  // A conflict stops here: the sign-in and the contact record below follow only what was saved
+  if (Object.keys(patch).length) await saveAccount(actor, id, patch, body);
 
   if (statusChanged || patch.role) {
     const { error: authErr } = await admin.auth.admin.updateUserById(id, {
@@ -465,6 +467,7 @@ async function upsertCoach(actor: Actor, id: string, body: any): Promise<ApiResp
   let changed: string[] = [];
 
   if (!existing) {
+    if (availability !== undefined) await saveAccount(actor, id, { availability }, body);   // first: a conflict must not leave half of it
     const { error } = await admin
       .from('coach_profiles')
       .insert({ user_id: id, coach_status: 'active', created_by: actor.id, ...fields });
@@ -474,23 +477,11 @@ async function upsertCoach(actor: Actor, id: string, body: any): Promise<ApiResp
       throw new HttpError(400, 'Could not create the coach profile.');
     }
   } else {
+    if (Object.keys(fields).length === 0 && availability === undefined) throw new HttpError(400, 'Nothing to update.');
+    // The same values as now (a Save once more after a lost reply) are no change and no error
     changed = Object.keys(fields).filter((k) => (existing as any)[k] !== fields[k]);
-    if (changed.length === 0 && availability === undefined) throw new HttpError(400, 'Nothing to update.');
-    if (changed.length > 0) {
-      const { error } = await admin
-        .from('coach_profiles')
-        .update(Object.fromEntries(changed.map((k) => [k, fields[k]])))
-        .eq('user_id', id);
-      if (error) {
-        console.error('[coach] update failed:', error.code, error.message);
-        throw new HttpError(400, 'Could not update the coach profile.');
-      }
-    }
-  }
-
-  if (availability !== undefined) {
-    const { error } = await admin.from('profiles').update({ availability }).eq('id', id);
-    if (error) throw new HttpError(400, 'Could not update availability.');
+    const save = { ...Object.fromEntries(changed.map((k) => [k, fields[k]])), ...(availability !== undefined ? { availability } : {}) };
+    if (Object.keys(save).length) await saveAccount(actor, id, save, body);
   }
 
   if (!existing) {
@@ -519,7 +510,6 @@ async function upsertCoach(actor: Actor, id: string, body: any): Promise<ApiResp
 
 /** Lets a signed-in user update their own contact details / availability and, if they are a coach, their coach profile. */
 async function updateOwnProfile(actor: Actor, body: any): Promise<ApiResponse> {
-  const admin = getAdmin();
   const profilePatch: Record<string, unknown> = {};
   if (body?.availability !== undefined) profilePatch.availability = cleanOptional(body.availability, 1000) || '';
   if (body?.phone !== undefined) profilePatch.phone = cleanOptional(body.phone, 32);
@@ -533,16 +523,10 @@ async function updateOwnProfile(actor: Actor, body: any): Promise<ApiResponse> {
     throw new HttpError(400, 'Nothing to update.');
   }
 
-  if (Object.keys(coachFields).length > 0) {
-    const existing = await loadCoachProfile(actor.id);
-    if (!existing) throw new HttpError(403, 'You do not have a coach profile. Ask an Admin to add the Coach role.');
-    const { error } = await admin.from('coach_profiles').update(coachFields).eq('user_id', actor.id);
-    if (error) throw new HttpError(400, 'Could not update your coach profile.');
+  if (Object.keys(coachFields).length > 0 && !(await loadCoachProfile(actor.id))) {
+    throw new HttpError(403, 'You do not have a coach profile. Ask an Admin to add the Coach role.');
   }
-  if (Object.keys(profilePatch).length > 0) {
-    const { error } = await admin.from('profiles').update(profilePatch).eq('id', actor.id);
-    if (error) throw new HttpError(400, 'Could not update your profile.');
-  }
+  await saveAccount(actor, actor.id, { ...profilePatch, ...coachFields }, body);
 
   if (profilePatch.phone !== undefined || profilePatch.contact_email !== undefined) {
     await syncContactFromAccount(actor.id, actor.id, { phone: profilePatch.phone, email: profilePatch.contact_email });
@@ -706,12 +690,12 @@ async function supabaseStatus(): Promise<ApiResponse> {
 export const accountRoutes: RouteDef[] = [
   // Users (account management) is part of Settings: behind the Settings PIN when that lock is ON (requirement 16)
   { method: 'POST', path: '/api/admin/users', auth: 'staff', page: 'settings', summary: 'Create account (one of the five role combinations; an Admin never creates a Super Admin one)', handler: (c) => createUser(c.actor, c.body) },
-  { method: 'PATCH', path: '/api/admin/users/:id', auth: 'staff', page: 'settings', summary: 'Update account / change role combination (Super Admin) / activate · deactivate; never the owner account', handler: (c) => followCoach(c.params.id, () => updateUser(c.actor, c.params.id, c.body)) },
+  { method: 'PATCH', path: '/api/admin/users/:id', auth: 'staff', page: 'settings', summary: 'Update account / change role combination (Super Admin) / activate · deactivate; never the owner account; 409 when somebody else changed the same details meanwhile', handler: (c) => followCoach(c.params.id, () => updateUser(c.actor, c.params.id, c.body)) },
   { method: 'POST', path: '/api/admin/users/:id/reset-password', auth: 'staff', page: 'settings', summary: 'Reset password (never the owner account; Admins never a Super Admin)', handler: (c) => resetPassword(c.actor, c.params.id, c.body) },
   { method: 'POST', path: '/api/admin/users/:id/delete', auth: 'super_admin', page: 'settings', summary: 'Super Admin: delete an inactive / left account (Coach, Admin, Super Admin) completely; never the owner; refused while counted attendance exists; typed login ID', handler: (c) => deleteAccount(c.actor, c.params.id, c.body) },
   { method: 'POST', path: '/api/admin/data/clear-all', auth: 'super_admin', page: 'settings', summary: 'Super Admin + Force delete PIN + DELETE: clear all data (every student, the whole schedule, holidays, curriculum, audit history); accounts, coach rules and settings stay; hidden snapshot kept', handler: (c) => clearAllData(c.actor, c.body) },
-  { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role', handler: (c) => followCoach(c.params.id, () => upsertCoach(c.actor, c.params.id, c.body)) },
-  { method: 'PATCH', path: '/api/account/profile', auth: 'user', summary: 'Update own profile', handler: (c) => updateOwnProfile(c.actor, c.body) },
+  { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role; 409 when somebody else changed the same details meanwhile', handler: (c) => followCoach(c.params.id, () => upsertCoach(c.actor, c.params.id, c.body)) },
+  { method: 'PATCH', path: '/api/account/profile', auth: 'user', summary: 'Update own profile; 409 when an Admin changed the same details meanwhile', handler: (c) => updateOwnProfile(c.actor, c.body) },
   {
     method: 'GET',
     path: '/api/account/availability',

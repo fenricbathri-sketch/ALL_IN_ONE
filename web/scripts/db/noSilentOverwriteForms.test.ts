@@ -253,3 +253,63 @@ test('own hours: without "seen" as before; no rules yet; a paused coach and an A
   assert.equal((await saveOwn(admin, DAY, { general_availability: {} })).status, 403);
   await assert.rejects(t.as(id, `select public.coach_own_availability_save_checked($1, '{}'::jsonb, '{}'::jsonb)`, [id]), /permission denied/);
 });
+
+// ───────────────────────────── 4. accounts ─────────────────────────────
+
+const newAccount = async () => {
+  const id = await t.createAccount({ role: 'coach' });
+  await one(`update public.profiles set phone = '1111111', contact_email = 'one@example.test', availability = 'Old note' where id = $1`, [id]);
+  await one(`update public.coach_profiles set specialization = 'Endgames', experience = '5 years' where user_id = $1`, [id]);
+  return id;
+};
+const saveAccount = (who: string, id: string, fields: object, seen: object = {}) =>
+  one(`select public.account_save_checked($1, $2, $3::jsonb, $4::jsonb)`, [who, id, j(fields), j(seen)]);
+const account = (id: string) => one(`select to_jsonb(p) || jsonb_build_object('specialization', c.specialization, 'experience', c.experience, 'coach_status', c.coach_status)
+  from public.profiles p left join public.coach_profiles c on c.user_id = p.id where p.id = $1`, [id]);
+
+test('accounts: an Admin and the person change different details: all are kept, in both tables', async () => {
+  const id = await newAccount();
+  assert.equal((await saveAccount(admin, id, { full_name: 'Made Up Name', specialization: 'Openings' }, { full_name: 'x', specialization: 'Endgames' })).error, 'stale', 'the name was another one');
+  const name = (await account(id)).full_name;
+  assert.equal((await saveAccount(admin, id, { full_name: 'Made Up Name', specialization: 'Openings' }, { full_name: name, specialization: 'Endgames' })).ok, true);
+  assert.equal((await saveAccount(id, id, { phone: '2222222', experience: '6 years' }, { phone: '1111111', experience: '5 years' })).ok, true);
+  const a = await account(id);
+  assert.deepEqual([a.full_name, a.specialization, a.phone, a.experience, a.availability, a.contact_email], ['Made Up Name', 'Openings', '2222222', '6 years', 'Old note', 'one@example.test']);
+});
+
+test('accounts: the same detail stops the second save, also its changed status; an emptied box counts as a change', async () => {
+  const id = await newAccount();
+  await saveAccount(id, id, { phone: '2222222' }, { phone: '1111111' });
+  const r = await saveAccount(admin, id, { phone: '3333333', availability: 'Mine', account_status: 'inactive' }, { phone: '1111111', availability: 'Old note' });
+  assert.deepEqual([r.status, r.error, r.details], [409, 'stale', { current: { phone: '2222222' } }]);
+  let a = await account(id);
+  assert.deepEqual([a.phone, a.availability, a.account_status], ['2222222', 'Old note', 'active']);
+  assert.equal((await saveAccount(admin, id, { contact_email: null }, { contact_email: 'one@example.test' })).ok, true);
+  const e = await saveAccount(id, id, { contact_email: 'two@example.test' }, { contact_email: 'one@example.test' });
+  assert.deepEqual(e.details, { current: { contact_email: null } });
+  assert.equal((await saveAccount(admin, id, { contact_email: null }, { contact_email: 'one@example.test' })).ok, true, 'the same Save once more');
+  assert.equal((await saveAccount(admin, id, { phone: '4444444' })).ok, true, 'without "seen" as before');
+  a = await account(id);
+  assert.deepEqual([a.phone, a.contact_email], ['4444444', null]);
+});
+
+test('accounts: who may save what; the guards of the owner and of the last Super Admin keep their words', async () => {
+  const id = await newAccount();
+  const boss = await t.createAccount({ role: 'super_admin' });
+  const refused = (who: string, target: string, fields: object, why: RegExp) => assert.rejects(saveAccount(who, target, fields), why, j(fields));
+  await refused(coach, id, { phone: '9' }, /Admins only/);
+  await refused(id, id, { full_name: 'Another' }, /Admins only/);
+  await refused(id, id, { coach_status: 'inactive' }, /Admins only/);
+  await refused(admin, boss, { phone: '9' }, /Only a Super Admin can manage|Nobody else can change it/);
+  await refused(admin, id, { role: 'admin' }, /Only a Super Admin can change roles/);
+  await refused(boss, boss, { account_status: 'inactive' }, /own account|permanent|last active/);
+  await refused(admin, admin, { specialization: 'x' }, /no coach profile/);
+  const off = await t.createAccount({ role: 'coach' });
+  await one(`update public.profiles set account_status = 'inactive' where id = $1`, [off]);
+  await refused(off, off, { phone: '9' }, /Not authorized/);
+  assert.equal((await saveAccount(admin, '00000000-0000-4000-8000-000000000001', { phone: '9' })).status, 404);
+  assert.equal((await saveAccount(admin, id, { role: 'coach', account_status: 'inactive', coach_status: 'inactive' })).ok, true, 'the same role is no role change');
+  const a = await account(id);
+  assert.deepEqual([a.role, a.account_status, a.coach_status], ['coach', 'inactive', 'inactive']);
+  await assert.rejects(t.as(admin, `select public.account_save_checked($1, $2, '{}'::jsonb, '{}'::jsonb)`, [admin, id]), /permission denied/);
+});

@@ -160,3 +160,66 @@ begin
 end $$;
 revoke execute on function public.coach_own_availability_save_checked(uuid, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.coach_own_availability_save_checked(uuid, jsonb, jsonb) to service_role;
+
+-- ═══ 5. Accounts ═════════════════════════════════════════════════════════════
+
+/* The details of an account: name, work e-mail, phone, note about availability (profiles), specialisation and experience (coach_profiles).
+   Four forms write them: Edit account, Coach profile, the person's own Profile and their My Coach Profile. They are compared; a changed
+   role, account status or coaching status (p_fields only when it was changed) is written in the same step and not compared. Who may: one's own
+   details, or the account rule. The guards of the owner and of the last Super Admin answer with their own words. */
+create or replace function public.account_save_checked(p_actor uuid, p_id uuid, p_fields jsonb, p_seen jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_p      public.profiles%rowtype;
+  v_c      public.coach_profiles%rowtype;
+  v_coach  boolean;
+  v_now    jsonb;
+  v_reason text;
+  v_other  jsonb;
+begin
+  if public.actor_role(p_actor) is null then raise exception 'Not authorized' using errcode = '42501'; end if;
+  select * into v_p from public.profiles where id = p_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found', 'status', 404, 'message', 'Account not found.');
+  end if;
+  if p_actor <> p_id or p_fields ?| array['full_name', 'role', 'account_status', 'coach_status'] then
+    v_reason := public.account_action_check(p_actor, p_id, 'update');
+    if v_reason is null and (p_fields ->> 'role')::public.app_role <> v_p.role then
+      v_reason := public.account_action_check(p_actor, p_id, 'set_role', (p_fields ->> 'role')::public.app_role);
+    end if;
+    if v_reason is null and (p_fields ->> 'account_status')::public.account_status <> v_p.account_status then
+      v_reason := public.account_action_check(p_actor, p_id, 'set_status');
+    end if;
+    if v_reason is not null then raise exception '%', v_reason using errcode = '42501'; end if;
+  end if;
+  select * into v_c from public.coach_profiles where user_id = p_id for update;
+  v_coach := found;
+  if not v_coach and p_fields ?| array['specialization', 'experience', 'coach_status'] then
+    raise exception 'This account has no coach profile.' using errcode = '22023';
+  end if;
+  v_now := jsonb_build_object('full_name', v_p.full_name, 'contact_email', v_p.contact_email, 'phone', v_p.phone, 'availability', v_p.availability);
+  if v_coach then v_now := v_now || jsonb_build_object('specialization', v_c.specialization, 'experience', v_c.experience); end if;
+  v_other := app_private.form_stale_fields(v_now, p_seen, p_fields);
+  if v_other <> '{}'::jsonb then return app_private.form_stale_answer(v_other); end if;
+
+  if p_fields ?| array['full_name', 'contact_email', 'phone', 'availability', 'role', 'account_status'] then
+    update public.profiles set
+      full_name      = case when p_fields ? 'full_name' then p_fields ->> 'full_name' else full_name end,
+      contact_email  = case when p_fields ? 'contact_email' then p_fields ->> 'contact_email' else contact_email end,
+      phone          = case when p_fields ? 'phone' then p_fields ->> 'phone' else phone end,
+      availability   = case when p_fields ? 'availability' then coalesce(p_fields ->> 'availability', '') else availability end,
+      role           = coalesce((p_fields ->> 'role')::public.app_role, role),
+      account_status = coalesce((p_fields ->> 'account_status')::public.account_status, account_status)
+    where id = p_id;
+  end if;
+  if p_fields ?| array['specialization', 'experience', 'coach_status'] then
+    update public.coach_profiles set
+      specialization = coalesce(p_fields ->> 'specialization', specialization),
+      experience     = coalesce(p_fields ->> 'experience', experience),
+      coach_status   = coalesce((p_fields ->> 'coach_status')::public.account_status, coach_status)
+    where user_id = p_id;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke execute on function public.account_save_checked(uuid, uuid, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.account_save_checked(uuid, uuid, jsonb, jsonb) to service_role;

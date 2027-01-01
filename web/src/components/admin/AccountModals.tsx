@@ -13,6 +13,7 @@ import { Overlay, toast, useDialogFocus } from '../ui';
 import { levelCode, levelTitle } from '../../../shared/levels';
 import { CoachRuleForm } from '../../features/coaches/CoachRules';
 import { CoachTimes, CoachTimesSection } from '../../features/coaches/CoachTimes';
+import { useAccountDetails } from '../../features/people/useAccountDetails';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -118,6 +119,8 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<{ username: string; password: string } | null>(null);
+  const details = useAccountDetails({ full_name: form.full_name, contact_email: form.contact_email, phone: form.phone, availability: form.availability },
+    (v) => setForm((f) => ({ ...f, ...v })), 'Save changes');
   // Part B1: the levels this coach may teach, from Settings (never a fixed list). Saving adds the coach LAST in each
   // new level's priority list (NORMAL tier) and removes them from levels taken off — one audited change each.
   const coachOptions = useCoaches();
@@ -132,13 +135,12 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
     if (!isOpen) return;
     setError('');
     setCreated(null);
+    const start = { full_name: editing?.full_name || '', contact_email: editing?.contact_email || '', phone: editing?.phone || '', availability: editing?.availability || '' };
+    details.start(start);
     setForm({
-      full_name: editing?.full_name || '',
+      ...start,
       username: editing?.username || '',
       password: '',
-      contact_email: editing?.contact_email || '',
-      phone: editing?.phone || '',
-      availability: editing?.availability || '',
       role: editing?.role || defaultRole,
       account_status: editing?.account_status || 'active',
       is_coach: false,
@@ -159,15 +161,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
     setError('');
     try {
       if (editing) {
-        const patch: Record<string, unknown> = {
-          full_name: form.full_name,
-          contact_email: form.contact_email,
-          phone: form.phone,
-          availability: form.availability,
-        };
+        const { fields, seen } = details.change();
+        const patch: Record<string, unknown> = { ...fields };
         if (form.role !== editing.role) patch.role = form.role;
         if (form.account_status !== editing.account_status) patch.account_status = form.account_status;
-        await apiFetch(`/api/admin/users/${editing.id}`, { method: 'PATCH', body: patch });
+        if (Object.keys(patch).length) await apiFetch(`/api/admin/users/${editing.id}`, { method: 'PATCH', body: { ...patch, seen } });
         if (editCoach) await saveLevels(editing.id, startLevels, levels);
         onSaved();
         onClose();
@@ -189,7 +187,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
         setCreated({ username: form.username.trim(), password: res.temporary_password || form.password });
       }
     } catch (err: any) {
-      setError(err.message);
+      if (!details.isConflict(err)) setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -310,9 +308,10 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
           {((!editing && splitCombo(form.combo).isCoach) || (editing && editCoach)) && (
             <EligibleLevels value={levels} onChange={setLevels} />
           )}
+          {details.box}
           <ModalActions>
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
-            <button id="user-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
+            <button id="user-form-submit" type="submit" disabled={busy || details.asking} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
               <Save className="w-3.5 h-3.5" />
               {busy ? 'Saving…' : editing ? 'Save changes' : 'Create account'}
             </button>
@@ -386,16 +385,17 @@ export const CoachProfileModal: React.FC<{
   useEffect(() => { setEditingTimes(false); setTimesSaved(''); }, [user?.id]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { coach_status: status, ...boxes } = form;
+  const [openedStatus, setOpenedStatus] = useState(status);   // not coach.coach_status: that follows the list, and somebody may switch it meanwhile
+  const details = useAccountDetails(boxes, (v) => setForm((f) => ({ ...f, ...v })), coach ? 'Save coach profile' : 'Add Coach role');
 
   useEffect(() => {
     if (!user) return;
     setError('');
-    setForm({
-      coach_status: coach?.coach_status || 'active',
-      specialization: coach?.specialization || '',
-      experience: coach?.experience || '',
-      availability: user.availability || '',
-    });
+    const start = { specialization: coach?.specialization || '', experience: coach?.experience || '', availability: user.availability || '' };
+    details.start(start);
+    setForm({ coach_status: coach?.coach_status || 'active', ...start });
+    setOpenedStatus(coach?.coach_status || 'active');
     // not on every reload of the list: saving the times reloads it, and that must not wipe what is typed here
   }, [user?.id, coach?.user_id]);
 
@@ -407,11 +407,13 @@ export const CoachProfileModal: React.FC<{
     setBusy(true);
     setError('');
     try {
-      const res = await saveCoachProfile(user.id, form);
+      const { fields, seen } = details.change();
+      const changed = { ...fields, ...(adding || status !== openedStatus ? { coach_status: status } : {}) };
+      const res = Object.keys(changed).length ? await saveCoachProfile(user.id, { ...changed, seen }) : { created: false };
       onSaved(res.created);
       onClose();
     } catch (err: any) {
-      setError(err.message);
+      if (!details.isConflict(err)) setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -455,9 +457,10 @@ export const CoachProfileModal: React.FC<{
           </select>
           <p className="mt-1 text-xs text-neutral-500">This only affects coaching. Login access is controlled by the account status.</p>
         </div>
+        {details.box}
         <ModalActions>
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
-          <button id="coach-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
+          <button id="coach-form-submit" type="submit" disabled={busy || details.asking} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
             <Save className="w-3.5 h-3.5" />
             {busy ? 'Saving…' : adding ? 'Add Coach role' : 'Save coach profile'}
           </button>

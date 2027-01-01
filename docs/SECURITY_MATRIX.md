@@ -42,7 +42,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/account/display` | — | ✓ | ✓ | ✓ | Own text size and font style (100–175 %, standard / easy to read, bold); follows the person to every device; audited |
 | `POST` | `/api/account/login-id` | — | — | — | ✓ | The owner changes their own login ID (current password required; owner only, checked in the database; audited) |
 | `POST` | `/api/account/password` | — | ✓ | ✓ | ✓ | Change own password |
-| `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile |
+| `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile; 409 when an Admin changed the same details meanwhile |
 | `GET` | `/api/action-center/clashes` | — | — | ✓ | ✓ | Reschedule coach clashes waiting for a decision (both classes on each card) |
 | `POST` | `/api/action-center/clashes/:id/dismiss` | — | — | ✓ | ✓ | Keep the class where it is (with a reason; audited) |
 | `POST` | `/api/action-center/clashes/:id/options` | — | — | ✓ | ✓ | A clash card: the two ways out (the coach keeps the other class / takes the moved one), each with the free coach the engine found |
@@ -54,8 +54,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/admin/data/clear-all` | — | — | — | 🔒 settings | Super Admin + Force delete PIN + DELETE: clear all data (every student, the whole schedule, holidays, curriculum, audit history); accounts, coach rules and settings stay; hidden snapshot kept |
 | `GET` | `/api/admin/export` | — | — | — | 🔒 settings | Super Admin: download a JSON export (locked data only if unlocked now) |
 | `POST` | `/api/admin/users` | — | — | 🔒 settings | 🔒 settings | Create account (one of the five role combinations; an Admin never creates a Super Admin one) |
-| `PATCH` | `/api/admin/users/:id` | — | — | 🔒 settings | 🔒 settings | Update account / change role combination (Super Admin) / activate · deactivate; never the owner account |
-| `PUT` | `/api/admin/users/:id/coach` | — | — | 🔒 settings | 🔒 settings | Add / update coach role |
+| `PATCH` | `/api/admin/users/:id` | — | — | 🔒 settings | 🔒 settings | Update account / change role combination (Super Admin) / activate · deactivate; never the owner account; 409 when somebody else changed the same details meanwhile |
+| `PUT` | `/api/admin/users/:id/coach` | — | — | 🔒 settings | 🔒 settings | Add / update coach role; 409 when somebody else changed the same details meanwhile |
 | `POST` | `/api/admin/users/:id/delete` | — | — | — | 🔒 settings | Super Admin: delete an inactive / left account (Coach, Admin, Super Admin) completely; never the owner; refused while counted attendance exists; typed login ID |
 | `POST` | `/api/admin/users/:id/reset-password` | — | — | 🔒 settings | 🔒 settings | Reset password (never the owner account; Admins never a Super Admin) |
 | `GET` | `/api/attendance/approvers` | — | — | ✓ approver | ✓ | "Choose approvers": Admin and Super Admin accounts with their approver switch (Super Admins always approve) |
