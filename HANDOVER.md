@@ -28,13 +28,12 @@ log line and commit (its section 7).
 
 RELEASE of the corrections of runs 9 to 12: yes, given 2027-01-01. Database and push are done; only the
 live check is missing (HANDOVER.md, section 4, point 5 c). Do it first. Railway: <still blocked / live>.
-NEXT STEP: ABSOLUTE_WEEKLY_SCHEDULE.md, section 5, L3f: the view scheduler.weekly_plan, docs, the test file
-with all suites for Gemini. L3e is done: do not build, ask or test it again. Never begin L4.
+NEXT STEP: ABSOLUTE_WEEKLY_SCHEDULE.md, section 5: L3e g) (one trial run with the demo data: yes, given), then L3f:
+the view scheduler.weekly_plan, docs, the test file with all suites for Gemini. Never begin L4.
 Skills: as the table in HANDOVER.md, section 4, says.
 Chat too long? Stop after a finished tick box, never in the middle. L4 is a chat of its own.
 ALLOWED: work on this computer, on this branch; corrections of web/ on local main, then merged. No push.
-ASK ME FIRST: push, live database, live settings, new golden snapshot, numbers from the demo data,
-turning it on for a real month.
+ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
 I often delete the whole chat. So after each point, and before you stop, save everything in these two
 files as section 7 says, also the prompt for the next cycle, and commit.
@@ -120,8 +119,8 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 
   **To do, in this order:**
   - [x] b) Gemini's report of run 11 (2027-01-01), worked in; its text: archive, "Moved here in cycle 36".
-  - [ ] c) **The release, with Bathri's yes (chat, 2027-01-01, cycle 41: "yes for release").** Done: both copies were unchanged; types, contrast and build on `main` passed; dry run: no row, value or setting changes; migration `20261231259000` applied; `main` (`907c19b`) pushed to both copies, the official one at about 12:36 UTC. **Missing: the new website.** The site still served `assets/index-BnYF6vAt.js` long after the push (normally it takes one minute). The old website works with the new database: nothing has to be taken back, do not push again. **Bathri, 2027-01-01: Railway has blocked deployments for a while.** When it is free again: Railway → ALL_IN_ONE → Deployments, the entry "Run 12: no time is cut off…" (or Ctrl + K, "Deploy latest commit"). Claude cannot see this project. Then Claude: another name than `BnYF6vAt` on the live page, `/api/health` 200, one demo student edited, saved and put back (it uses the new database function), then tick this. After the live check also bring the sync text of section 6 up to `907c19b` and migration 259000.
-  - [ ] d) Asked at the end of cycle 41, no answer yet: should the other forms get the same protection as the student form? Coach rules, a batch's student list, class logs, accounts, outside tournament results, compensation requests.
+  - [ ] c) **The release, with Bathri's yes (chat, 2027-01-01, cycle 41: "yes for release").** Done: both copies were unchanged; types, contrast and build on `main` passed; dry run: no row, value or setting changes; migration `20261231259000` applied; `main` (`907c19b`) pushed to both copies, the official one at about 12:36 UTC. **Missing: the new website.** The site still served `assets/index-BnYF6vAt.js` long after the push (normally it takes one minute). The old website works with the new database: nothing has to be taken back, do not push again. **Railway, seen in Bathri's picture 2027-01-01: "Limited Access. Deploys on free and trial plans are paused temporarily." Active is still "Release of L2 started"; no entry of run 12 was visible, so it may not start by itself.** When it is free again: Railway → ALL_IN_ONE → Deployments, the entry "Run 12: no time is cut off…" (or Ctrl + K, "Deploy latest commit"). Claude cannot see this project. Then Claude: another name than `BnYF6vAt` on the live page, `/api/health` 200, one demo student edited, saved and put back (it uses the new database function), then tick this. After the live check also bring the sync text of section 6 up to `907c19b` and migration 259000.
+  - [ ] d) **Yes from Bathri (2027-01-01, "yes for all"):** the other forms get the same protection against overwriting as the student form: coach rules, a batch's student list, class logs, accounts, outside tournament results, compensation requests. Not begun. After L3f, in a chat of its own; on `main`, then merged. Live only with a yes for that release.
 
 **The prompt for Gemini stays short, because every rule is in the test file** (run 14 is done; change the name of the file for the next run):
 
@@ -300,4 +299,4 @@ Cycles 1 to 39: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 40 | 2027-01-01 | Started at section 4, point 4: L3d a). Done: Gemini's run 13 worked in, nothing failed, L3d ticked; L3e a) to c) (advisor, engine, web server; 28 new tests, never run), d) written but never started, a small research for the page. **Stopped by Bathri** before the page (e). Nothing pushed, nothing live |
 | 41 | 2027-01-01 | Started with the release of runs 9 to 12 (Bathri's yes): migration 259000 live, `main` pushed to both copies, **the website did not deploy by itself**. Then L3e d), e), f): stand-in tried, the page built and looked at, picture, a helper's trace (seven corrections), Gemini's file for run 14 read by two helpers |
-| 42 | 2027-01-01 | Live check not possible: Railway has blocked deployments for a while. Gemini's run 14 worked in: nothing failed, three unproven steps done again in the stand-in, L3e ticked. No code changed, nothing pushed |
+| 42 | 2027-01-01 | Live check not possible: Railway has blocked deployments for a while. Gemini's run 14 worked in: nothing failed, three unproven steps done again in the stand-in, L3e ticked. Bathri: "yes for all" to the open questions (other forms; one trial run with the demo data). No code changed, nothing pushed |
