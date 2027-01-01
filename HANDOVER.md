@@ -3,7 +3,7 @@
 **Cycle 45 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 45).** **(1) The corrections of run 9 (F01 to F07): released with Bathri's yes, 2027-01-01.** Migration `20261231259000` is live, `907c19b` is pushed to both GitHub copies. **The new website is NOT live yet** (looked at again 2027-01-01, 17:48 UTC: still `index-BnYF6vAt.js`, `/api/health` 200): Railway has blocked deployments for a while. Nothing to repair, do not push again; when Railway is free again, the live check of section 4, point 5 c. **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a to L3f are done and tested, on the branch only (Gemini's run 15, all suites: nothing failed); the release needs Bathri's yes. L4, L4v, L5 and L6 are not built. **(3) No silent overwriting in six more forms (point 5 d):** three are written, never tested, in the folder `../Clevermate-forms`, branch `forms-no-overwrite`. No program is running, no edit is half made, everything is committed.
+**Where we are now (cycle 45).** **(1) The corrections of run 9 (F01 to F07): released with Bathri's yes, 2027-01-01.** Migration `20261231259000` is live, `907c19b` is pushed to both GitHub copies. **The new website is NOT live yet** (looked at again 2027-01-01, 17:59 UTC: still `index-BnYF6vAt.js`, `/api/health` 200): Railway has blocked deployments for a while. Nothing to repair, do not push again; when Railway is free again, the live check of section 4, point 5 c. **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a to L3f are done and tested, on the branch only (Gemini's run 15, all suites: nothing failed); the release needs Bathri's yes. L4, L4v, L5 and L6 are not built. **(3) No silent overwriting in six more forms (point 5 d):** four are written (results, compensation requests, coach rules with the coach's own free times, accounts), never tested; class logs and a batch's student list are open. In the folder `../Clevermate-forms`, branch `forms-no-overwrite`. No program is running, no edit is half made, everything is committed.
 
 **Gemini's run 15 is finished: this folder is free again.** While Gemini tests in a folder: change nothing in its `web/` and `scheduler/`, switch no branch there, merge nothing. Documents may be committed.
 
@@ -25,17 +25,17 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (44 becomes 45), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (45 becomes 46), add its
 log line and commit (its section 7).
 
 RELEASE of the corrections of runs 9 to 12: yes, given 2027-01-01. Database and push are done; only the
 live check is missing (HANDOVER.md, section 4, point 5 c). Do it first. Railway: <still blocked / live>.
-NEXT STEP: is docs/fixes/GEMINI_REPORT_2027-01-01_RUN15.md there and finished? Yes: work it in (ABSOLUTE_WEEKLY_SCHEDULE.md,
-section 5, L3f), tick L3f, ask me about the release of L3. Then, or when it is not there: docs/PLAN_no_silent_overwrite_2027-01-01.md,
-its next open box (3b), only in the folder ../Clevermate-forms, branch forms-no-overwrite. Never begin L4.
+RELEASE of L3, the trial run: <yes / not yet>. Yes counts only after that live check; order: docs/DEPLOYMENT.md, "the trial run".
+NEXT STEP: docs/PLAN_no_silent_overwrite_2027-01-01.md, its next open box (5, class logs), only in the folder
+../Clevermate-forms, branch forms-no-overwrite. Read "Found for form 5" there first. Never begin L4.
 Skills: as the table in HANDOVER.md, section 4, says.
 Chat too long? Stop after a finished tick box, never in the middle. L4 is a chat of its own.
-ALLOWED: work on this computer, on these two branches. Nothing in web/ or scheduler/ here while Gemini tests. No push.
+ALLOWED: work on this computer, on these two branches. No push (only the release of L3, if it says yes above).
 ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
 I often delete the whole chat. So after each point, and before you stop, save everything in these two
@@ -122,20 +122,20 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
   **To do, in this order:**
   - [x] b) Gemini's report of run 11 (2027-01-01), worked in; its text: archive, "Moved here in cycle 36".
   - [ ] c) **The release, with Bathri's yes (chat, 2027-01-01, cycle 41: "yes for release").** Done: both copies were unchanged; types, contrast and build on `main` passed; dry run: no row, value or setting changes; migration `20261231259000` applied; `main` (`907c19b`) pushed to both copies, the official one at about 12:36 UTC. **Missing: the new website.** The site still served `assets/index-BnYF6vAt.js` long after the push (normally it takes one minute). The old website works with the new database: nothing has to be taken back, do not push again. **Railway, seen in Bathri's picture 2027-01-01: "Limited Access. Deploys on free and trial plans are paused temporarily." Active is still "Release of L2 started"; no entry of run 12 was visible, so it may not start by itself.** When it is free again: Railway → ALL_IN_ONE → Deployments, the entry "Run 12: no time is cut off…" (or Ctrl + K, "Deploy latest commit"). Claude cannot see this project. Then Claude: another name than `BnYF6vAt` on the live page (do not compare it with `web/dist`: that is a build of the branch), `/api/health` 200, one demo student edited, saved and put back (it uses the new database function), then tick this. After the live check also bring the sync text of section 6 up to `907c19b` and migration 259000.
-  - [ ] d) **Yes from Bathri (2027-01-01, "yes for all"):** six other forms get the same protection against overwriting as the student form. **Begun in cycle 44: tournament results, compensation requests and coach rules are written (`98966d1`, `82ab294`, `a29a3f2`, `8e88ad7`), tests not run; the coach's own free times, accounts, class logs and a batch's student list are open. Folder `../Clevermate-forms`, branch `forms-no-overwrite` (never in this folder while Gemini tests); plan, six tick boxes and progress: `docs/PLAN_no_silent_overwrite_2027-01-01.md`.** Migration `20261231261000`. Live only with a yes for that release.
+  - [ ] d) **Yes from Bathri (2027-01-01, "yes for all"):** six other forms get the same protection against overwriting as the student form. **Written in cycles 44 and 45: tournament results, compensation requests, coach rules, the coach's own free times and accounts (`98966d1`, `82ab294`, `a29a3f2`, `8e88ad7`, `715cead`, `3e94b33`), tests not run. Open: class logs (5), a batch's student list (6), a look in the stand-in (7), Gemini's file for run 16 (8). Folder `../Clevermate-forms`, branch `forms-no-overwrite` (never in this folder); plan, tick boxes, progress and what was found for 5 and 6: `docs/PLAN_no_silent_overwrite_2027-01-01.md`.** Migration `20261231261000`. Live only with a yes for that release.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (run 15: checked in cycle 44, ready; change the name of the file for the next run):
+**The prompt for Gemini stays short, because every rule is in the test file** (run 15 is done; run 16 has no file yet: change the name here when it is written):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
-Read docs/GEMINI_TESTS_2027-01-01_RUN15.md completely, then do exactly what it says, in its order.
+Read docs/GEMINI_TESTS_<date>_RUN16.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.
 At the end three lines: what passed, what failed, where the report is.
 ```
 
-All reports up to run 14 (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`, `…_L3a.md`, `GEMINI_REPORT_2026-12-31_L3a2.md`, `…_BIG.md`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
+All reports up to run 15 (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`, `…_L3a.md`, `GEMINI_REPORT_2026-12-31_L3a2.md`, `…_BIG.md`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
 
 **Skills Bathri named, and where each fits.** Do not load all of them at the start: each one costs room.
 
@@ -295,11 +295,9 @@ The app has no button that removes one draft month; it is only a draft and may b
 
 ## 8. Log
 
-Cycles 1 to 41: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
+Cycles 1 to 43: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 
 | Cycle | Date | In one line |
 |---|---|---|
-| 42 | 2027-01-01 | Live check not possible: Railway has blocked deployments for a while. Gemini's run 14 worked in: nothing failed, three unproven steps done again in the stand-in, L3e ticked. Bathri: "yes for all" to the open questions (other forms; one trial run with the demo data). No code changed, nothing pushed |
-| 43 | 2027-01-01 | Live check not possible: still the old website. L3e g) done: one trial run with the demo data on a copy, the limits of the warnings stay. L3f written: the view, 9 tests (never run), docs, Gemini's file for run 15. **Stopped by Bathri** while two helpers were reading that file: no result of theirs. Nothing pushed, nothing live |
 | 44 | 2027-01-01 | Live check not possible: still the old website (14:23 and 14:48 UTC). Gemini's file for run 15 checked by two helpers and corrected, ready. The advisor at the end of L3f: one gap in the view closed (`a5f01f9`). 5 d begun in a folder of its own: three of six forms written, no test run. Nothing pushed, nothing live |
-| 45 | 2027-01-01 | Started at step 5 c (live check), then the report of run 15 |
+| 45 | 2027-01-01 | Live check not possible: still the old website (17:48 and 17:59 UTC). Gemini's run 15 worked in, each number compared with its log: nothing failed, L3f ticked. Forms: the coach's own free times and accounts written (`715cead`, `3e94b33`), no test run; what was found for class logs and batches written down. Nothing pushed, nothing live |
