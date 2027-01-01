@@ -495,4 +495,12 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *The engine file:* a function that only calculates gives the month **and** the report (L3e needs the month); the task gives only the report. A refused month is an answer, not a failed task. A digest of the proposal is in the `scope` of the task.
 - *Web:* `POST /api/weekly-plan/trial {month}` and `GET /api/weekly-plan/trial/:id`. The server reads the saved proposal itself. Fixed texts for errors, because the engine's own can name a student. No table, no page (L3e).
 
+**How others treat a substitute for one day** (cycle 37, small research; "not read" = only seen in a search result):
+- *The key is the original date* ([RFC 5545](https://icalendar.org/iCalendar-RFC-5545/3-8-4-4-recurrence-id.html), [RFC 8984](https://www.rfc-editor.org/rfc/rfc8984.html)): the same as `wk:<class>:<date>`. In RFC 8984 a key that matches no date any more becomes an additional class. Here it makes no class and is named (`unused`).
+- *The leave is taken back:* a substitute that belongs to the absence goes with it ([Arbor](https://support.arbor-education.com/hc/en-us/articles/22152853554205-Staff-Absence-and-Cover-FAQ)); one that was entered by itself stays until somebody removes it ([PagerDuty](https://docs.pagerduty.com/incident-management/schedules/edit-schedules)). Here it stays. **For L4:** when a leave is taken back, ask the Admin whether its substitutes go too.
+- *The substitute has a class of their own then:* Arbor warns and lets the person decide, so the own class becomes the gap. Here the own class stays and the covered one becomes a card, because a family of the other class should not lose a date they know nothing about. An Admin is refused such a save today already.
+- *A holiday:* no source says what happens to the substitute. Here holidays and substitutes are separate data, so when the holiday is taken back the substitute is there again.
+
+**Built for L3d, point 2, the substitute (cycle 37; not run yet, Gemini's run 13).** As decided above. What came up while building: `Month.unused` names every substitute without a class of this month; a person's date that names the usual coach still fits when a substitute came later (`instead_of`); another time on the same day is no substitute but a person's `other_date` with the same day.
+
 **Left out on purpose:** one-time changes such as a substitute, for whom the class is not lost (L3d); a monthly number that changes inside a month (L4; `numbers` is its place). A date is never moved into another month.

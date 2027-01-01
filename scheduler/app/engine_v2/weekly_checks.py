@@ -31,7 +31,7 @@ from app.engine.closures import coach_closed, declared_holiday, regular_class_da
 from app.engine.student_status import is_blocked_on, is_left, left_before
 from app.engine.time_utils import format_minutes_to_slot_time
 from app.engine_v2.rules import Member, Placement, RuleContext, check
-from app.engine_v2.weekly_maker import NOBODY, WEEKDAYS, Choice, Count, Dated, Month, Problem, Tick, WeeklyClass, make_month
+from app.engine_v2.weekly_maker import NOBODY, WEEKDAYS, Choice, Count, Dated, Month, Problem, Substitute, Tick, WeeklyClass, make_month
 
 # Why something was left out: the name of the rule in the rule book (its words: engine_v2/rules, BY_ID)
 TWO_AT_ONCE = "COACH_NO_OVERLAP"
@@ -86,10 +86,12 @@ def ticked_dates(month: str, week: Iterable[WeeklyClass]) -> Set[Tuple[str, str,
 
 class _Checks:
     def __init__(self, month: Month, week: Sequence[WeeklyClass], records: Dict[str, Dict[str, Any]], config: Any, today: str,
-                 frozen: Iterable[Dated], numbers: Optional[Dict[str, int]], coaches: Optional[Sequence[Any]], choices: Iterable[Choice] = ()):
+                 frozen: Iterable[Dated], numbers: Optional[Dict[str, int]], coaches: Optional[Sequence[Any]], choices: Iterable[Choice] = (),
+                 substitutes: Iterable[Substitute] = ()):
         self.given, self.week, self.records, self.config, self.today = month, list(week), records, config, today
         self.frozen = [replace(r, frozen=True) for r in frozen]
         self.numbers, self.coaches, self.choices = numbers or {}, coaches, list(choices)
+        self.covered = {s.key: s.coach for s in substitutes}                  # key of a class -> who takes it on that one day
         self.by_id = {c.id: c for c in self.week}
         self.expected = ticked_dates(month.month, self.week)
         self.normal = {(class_id, d) for class_id, _, d in self.expected}     # the days on which the week itself has the class
@@ -116,11 +118,11 @@ class _Checks:
     # ── (a) What cannot be ──
 
     def _first_come(self, row: Dated) -> tuple:
-        """Of two that cannot both be, the one that comes first here stays: what was held, then a normal date of the week before one that was
-        moved there, then the weekly class that is there longer."""
+        """Of two that cannot both be, the one that comes first here stays: what was held, then a coach's own class before one they only cover,
+        then a normal date of the week before one that was moved there, then the weekly class that is there longer."""
         cls = self.by_id.get(row.class_id)
         normal = row.stands_for is None and (row.class_id, row.date) in self.normal
-        return not row.frozen, not normal, min((t.first for t in cls.terms), default="") if cls is not None else "", row.class_id, row.date
+        return not row.frozen, row.kind == "regular" and row.key in self.covered, not normal, min((t.first for t in cls.terms), default="") if cls is not None else "", row.class_id, row.date
 
     def _day_closed(self, row: Dated) -> Optional[str]:
         day = WEEKDAYS[date.fromisoformat(row.date).weekday()]
@@ -254,8 +256,10 @@ class _Checks:
             found.add("closed_day")
         there = self.rows.get((class_id, d))
         if cls.kind == "regular":
-            # (asked only when the day is open, like in the maker: a holiday closes the day for every coach, but that is no leave)
-            if not found and any(t.coach and coach_closed(d, t.coach, self.config, breaks=False) for t in cls.terms if _runs(t, d)):
+            # (asked only when the day is open, like in the maker: a holiday closes the day for every coach, but that is no leave. Who has a
+            # substitute on this day is not missed, it is the substitute who has to be there)
+            cover = self.covered.get(f"wk:{class_id}:{d}")
+            if not found and any(c and coach_closed(d, c, self.config, breaks=False) for c in ([cover] if cover else [t.coach for t in cls.terms if _runs(t, d)])):
                 found.add("coach_away")
         elif self.coaches is not None and (there is None or there.stands_for):
             found.add("too_few")                                              # (who the players were only the maker knows; each of them is told)
@@ -366,7 +370,7 @@ class _Checks:
 
     def _not_its_own(self, r: Dated) -> bool:
         """Is this class another one than its weekly class says: kind, type, length, time, coach, or its key? Only a choice may change time and
-        coach. (Which weekday, the lines say: a class that no ticked date and no choice asks for is found there.)"""
+        coach, and only the substitute may stand where one was given. (Which weekday, the lines say: a class that no ticked date and no choice asks for is found there.)"""
         cls = self.by_id[r.class_id]
         term = next((t for t in cls.terms if _runs(t, r.date)), None)
         if term is None:
@@ -376,6 +380,8 @@ class _Checks:
         coaches = {canonical_coach_name(c) if c else None for c in (term.coach, *(c.coach for c in mine if c.coach))}
         if r.kind != "regular" and self.coaches is not None:
             coaches.add(None)                                                 # (nobody could come: _every_date asks for the card)
+        elif r.kind == "regular" and r.key in self.covered:
+            coaches = {canonical_coach_name(self.covered[r.key])}
         key = f"wk:{r.class_id}:{r.stands_for}:r" if r.stands_for else f"wk:{r.class_id}:{r.date}"
         return (r.kind, r.batch_type, r.minutes, r.key) != (cls.kind, cls.batch_type, term.minutes, key) \
             or r.start not in {term.start, *(c.new_start for c in mine)} or (canonical_coach_name(r.coach) if r.coach else None) not in coaches \
@@ -400,6 +406,11 @@ class _Checks:
         for c in self.choices:
             if c not in m.choices and c not in m.withdrawn:
                 self.fault("d", "a choice is gone without a word", c.class_id, c.student, c.new_date)
+        # A substitute has a class of this month, or it is said that they have none
+        there, unused = {r.key for r in m.classes if r.kind == "regular"}, {s.key for s in m.unused}
+        for key in sorted({*self.covered, *unused}):
+            if (key in there) == (key in unused) or key not in self.covered:
+                self.fault("d", "a substitute without a class, and nobody hears of it", key)
 
     def _nobody_is_short(self, m: Month) -> None:
         """Dates fall away only above the monthly number, and the numbers that are shown are the ones of the classes. Not seen here: a changed
@@ -444,15 +455,16 @@ class _Checks:
 
 
 def check_month(month: Month, week: Sequence[WeeklyClass], records: Dict[str, Dict[str, Any]], config: Any, today: str, frozen: Iterable[Dated] = (),
-                numbers: Optional[Dict[str, int]] = None, coaches: Optional[Sequence[Any]] = None, choices: Iterable[Choice] = ()) -> Checked:
+                numbers: Optional[Dict[str, int]] = None, coaches: Optional[Sequence[Any]] = None, choices: Iterable[Choice] = (),
+                substitutes: Iterable[Substitute] = ()) -> Checked:
     """The four checks on a month of the maker. The arguments are the ones it was made from (weekly_maker.make_month)."""
-    return _Checks(month, week, records, config, today, frozen, numbers, coaches, choices).run()
+    return _Checks(month, week, records, config, today, frozen, numbers, coaches, choices, substitutes).run()
 
 
 def make_checked_month(month: str, week: Sequence[WeeklyClass], records: Dict[str, Dict[str, Any]], rules: Any, config: Any, today: str,
                        frozen: Iterable[Dated] = (), choices: Iterable[Choice] = (), numbers: Optional[Dict[str, int]] = None,
-                       coaches: Optional[Sequence[Any]] = None) -> Checked:
+                       coaches: Optional[Sequence[Any]] = None, substitutes: Iterable[Substitute] = ()) -> Checked:
     """The maker and its checks in one: the only way to a month that may be saved."""
-    week, held, decided = list(week), [replace(r, students=tuple(r.students)) for r in frozen], list(choices)
-    made = make_month(month, week, records, rules, config, today, held, decided, numbers, coaches)
-    return check_month(made, week, records, config, today, held, numbers, coaches, decided)
+    week, held, decided, covers = list(week), [replace(r, students=tuple(r.students)) for r in frozen], list(choices), list(substitutes)
+    made = make_month(month, week, records, rules, config, today, held, decided, numbers, coaches, covers)
+    return check_month(made, week, records, config, today, held, numbers, coaches, decided, covers)

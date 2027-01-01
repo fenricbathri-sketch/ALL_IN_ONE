@@ -26,8 +26,10 @@ PlacementState, NewPlacementCoachRules and join_compatibility (seat, coach). The
 it guesses the week from last month's dates, knows one time a weekday for each student, joins two classes of one coach at one time, and fills
 a short student up on any day.
 
-What comes out is checked before anybody may save it: weekly_checks.py (L3c), make_checked_month. Not here yet: one-time changes on top (L3d,
-which must give `coaches`).
+One-time changes: only a substitute (`Substitute`, L3d) is known here, because with one the class is not lost. Every other change of one date
+is put on the finished month (weekly_trial.py).
+
+What comes out is checked before anybody may save it: weekly_checks.py (L3c), make_checked_month.
 """
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
@@ -115,6 +117,15 @@ class Choice:
 
 
 @dataclass(frozen=True)
+class Substitute:
+    """A person's change of one class on one day: another coach takes it, whether its own is on leave or not. Only for a regular class; who
+    runs a Sunday is the choice tournament_coach. `key`: the class it is for (Dated.key, so a class that was moved has its own). One for each
+    class. Another time on the same day is no substitute but a choice of a person (other_date)."""
+    key: str
+    coach: str
+
+
+@dataclass(frozen=True)
 class Dated:
     """One class on one date. `stands_for`: the date it was moved from. `frozen`: it was there before and stays as it is."""
     key: str
@@ -179,6 +190,7 @@ class Month:
     ticks: List[Tick] = field(default_factory=list)
     problems: List[Problem] = field(default_factory=list)
     counts: Dict[str, Count] = field(default_factory=dict)
+    unused: List[Substitute] = field(default_factory=list)       # given, but their class is not there (a holiday, held on another day, moved)
 
     def dates_of(self, student: str, class_id: Optional[str] = None) -> List[str]:
         return sorted(c.date for c in self.classes if student in c.students and class_id in (None, c.class_id))
@@ -249,7 +261,7 @@ def _next_day(d: str) -> str:
 class _Maker:
     def __init__(self, month: str, week: Sequence[WeeklyClass], records: Dict[str, Dict[str, Any]], rules: Any, config: Any, today: str,
                  frozen: Iterable[Dated], choices: Iterable[Choice], numbers: Optional[Dict[str, int]], coaches: Optional[Sequence[Any]] = None,
-                 few: Iterable[Tuple[str, str]] = ()):
+                 few: Iterable[Tuple[str, str]] = (), substitutes: Iterable[Substitute] = ()):
         self.month, self.week, self.records = month, sorted(week, key=lambda c: c.id), records
         self.rules, self.config, self.today = rules, config, today
         self.days = month_days(month)
@@ -263,6 +275,8 @@ class _Maker:
         choices = sorted(choices, key=_choice_order)
         self.given = [c for c in choices if c.what != "tournament_coach"]
         self.coach_given = [c for c in choices if c.what == "tournament_coach"]
+        self.substitutes = {s.key: s.coach for s in substitutes}              # key of the class -> who takes it that day
+        self.instead_of: Dict[str, Optional[str]] = {}                        # the same key -> the coach it would have had
         self.coaches, self.few = coaches, set(few)                            # few: (class, date) of the tournaments with too few players
         self.fewest = max(2, int(config.tournament_rules.min_size or 0))
         self.ran_short: Dict[Tuple[str, str], bool] = {}
@@ -326,8 +340,11 @@ class _Maker:
                 return "too_few"
         elif not regular_class_day(day, self.config):
             return "closed_day"
-        elif term is not None and term.coach and coach_closed(d, term.coach, self.config, breaks=False):
-            return "coach_away"
+        else:
+            # (with a substitute: is that one there? The app never goes back to the usual coach by itself, a person decided it)
+            coach = self.substitutes.get(f"wk:{cls.id}:{d}") or (term.coach if term is not None else None)
+            if coach and coach_closed(d, coach, self.config, breaks=False):
+                return "coach_away"
         # Nothing is in the way any more (a holiday was taken back), but the class of this date was held on another one already
         return "class_moved" if (cls.id, d) in self.instead else None
 
@@ -416,7 +433,10 @@ class _Maker:
     def _row(self, cls: WeeklyClass, term: Term, d: str, students: Iterable[str], stands_for: Optional[str] = None,
              start: Optional[int] = None, coach: Optional[str] = None) -> Dated:
         key = f"wk:{cls.id}:{stands_for}:r" if stands_for else f"wk:{cls.id}:{d}"
-        return Dated(key, cls.id, d, term.start if start is None else start, term.minutes, coach or term.coach, cls.kind, cls.batch_type,
+        coach = coach or term.coach
+        if cls.kind == "regular" and key in self.substitutes:                 # (made for this very class, so it counts more than a coach who was
+            self.instead_of[key], coach = coach, self.substitutes[key]        # named together with a date)
+        return Dated(key, cls.id, d, term.start if start is None else start, term.minutes, coach, cls.kind, cls.batch_type,
                      tuple(sorted(students)), stands_for)
 
     def _tick(self, part: _Part, d: str, state: str, why: Optional[str] = None, new_date: Optional[str] = None,
@@ -783,7 +803,9 @@ class _Maker:
         coach, day = canonical_coach_name(row.coach), WEEKDAYS[date.fromisoformat(row.date).weekday()]
         if stored or not counted_day(day, self.config):
             return True
-        used = Counter(c.coach_key for c in self.state.own_classes(part.sid) if c.coach_key != NOBODY and counted_day(c.day, self.config))
+        # (a substitute for one day is nobody's second coach, coach_load.py)
+        used = Counter(c.coach_key for c in self.state.own_classes(part.sid)
+                       if c.coach_key != NOBODY and counted_day(c.day, self.config) and c.class_id not in self.substitutes)
         term = self.term_on(part.cls, row.date)
         own = canonical_coach_name(term.coach) if term is not None and term.coach else ""
         main = max(sorted(used), key=lambda c: (used[c], c == own)) if used else own
@@ -812,10 +834,11 @@ class _Maker:
         return [x[-1] for x in sorted(found)]
 
     def _other_coach(self, there: Dated, coach: Optional[str]) -> bool:
-        """Did a person choose another coach than this class has? (A Sunday has none yet: _sunday_coaches follows the person's choice.)"""
+        """Did a person choose another coach than this class has? (A Sunday has none yet: _sunday_coaches follows the person's choice.) A
+        substitute who came later takes nobody's seat away: then the coach counts whom the class would have had."""
         if coach is None or (there.kind != "regular" and self.coaches is not None):
             return False
-        return canonical_coach_name(coach) != canonical_coach_name(there.coach or NOBODY)
+        return canonical_coach_name(coach) != canonical_coach_name(self.instead_of.get(there.key, there.coach) or NOBODY)
 
     def _sit_in(self, part: _Part, d: str, choice: Choice, open_new: bool) -> bool:
         """The seat of a choice that is there already. The app's must still fit. A person may put the student into any class with a free seat,
@@ -1130,6 +1153,8 @@ class _Maker:
         out.withdrawn.sort(key=_choice_order)
         out.problems.sort(key=lambda p: (p.date or "", p.kind, p.class_id or "", p.student or ""))
         out.counts = {sid: Count(self.total(sid), self.of[sid]) for sid in sorted(self.mine)}
+        there = {r.key for r in out.classes if r.kind == "regular"}
+        out.unused = [Substitute(key, coach) for key, coach in sorted(self.substitutes.items()) if key not in there]
         return out
 
 
@@ -1140,20 +1165,20 @@ def _choice_order(c: Choice) -> tuple:
 
 def make_month(month: str, week: Sequence[WeeklyClass], records: Dict[str, Dict[str, Any]], rules: Any, config: Any, today: str,
                frozen: Iterable[Dated] = (), choices: Iterable[Choice] = (), numbers: Optional[Dict[str, int]] = None,
-               coaches: Optional[Sequence[Any]] = None) -> Month:
+               coaches: Optional[Sequence[Any]] = None, substitutes: Iterable[Substitute] = ()) -> Month:
     """
     month: year and month (YYYY-MM). records: {student ID: raw record}. rules: CachedRules(NewPlacementCoachRules(…)), as the search
     builds them. today: YYYY-MM-DD; dates before it are only taken over from `frozen`. frozen: the classes of this month's weekly plan
     that were held, have started or have attendance, with the students who count for them. numbers: the monthly number where it is not
     the one in the record (a number that changed inside this month, L4). coaches: everybody who teaches (CoachModel). Only with them the
     Sundays get a coach and need enough players, and a student alone may sit in another class; L3d always gives them. An empty list is
-    an academy without coaches: every Sunday is then a problem.
+    an academy without coaches: every Sunday is then a problem. substitutes: who takes a class of this month on one day, one for each class.
     """
-    held, in_force = list(frozen), list(choices)
+    held, in_force, covers = list(frozen), list(choices), list(substitutes)
     withdrawn: List[Choice] = []
     few: Set[Tuple[str, str]] = set()
     while True:
-        maker = _Maker(month, week, records, rules, config, today, held, in_force, numbers, coaches, few)
+        maker = _Maker(month, week, records, rules, config, today, held, in_force, numbers, coaches, few, covers)
         out = maker.make()
         small = maker.too_small()
         if small is not None:                                                 # one at a time: its players may make another one large enough

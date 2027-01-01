@@ -29,7 +29,7 @@ from app.engine.coach_selector import NewPlacementCoachRules
 from app.engine.dynamic_scheduler import derive_all_coach_availability
 from app.engine_v2.solver.place import CachedRules
 from app.engine_v2.weekly_checks import check_month
-from app.engine_v2.weekly_maker import Choice, Dated, Place, Problem, Term, WeeklyClass, make_month
+from app.engine_v2.weekly_maker import Choice, Dated, Place, Problem, Substitute, Term, WeeklyClass, make_month
 from app.models.coach import CoachModel
 from tests.test_parallel_classes import document as several_at_once
 from tests.test_parallel_classes import staff as trainers
@@ -90,6 +90,11 @@ def moved(name, lost, to, **more):
     return Choice("other_date", name, to, class_date=lost, **more)
 
 
+def cover(name, day, coach="TRAINER2", moved_here=False):
+    """A substitute for the class of this day; moved_here: for the class that was moved and stands for this day."""
+    return Substitute(f"wk:{name}:{jan(day)}" + (":r" if moved_here else ""), coach)
+
+
 def alone(name, student, lost, to, **more):
     return Choice("student_date", name, to, class_date=lost, student=student, **more)
 
@@ -137,14 +142,14 @@ def unlike(a, b):
     """What is different in two months, short enough to read in a report."""
     found: list = [(name, "only in the first", [r for r in getattr(a, name) if r not in getattr(b, name)],
                     "only in the second", [r for r in getattr(b, name) if r not in getattr(a, name)])
-                   for name in ("classes", "choices", "withdrawn", "ticks", "problems") if getattr(a, name) != getattr(b, name)]
+                   for name in ("classes", "choices", "withdrawn", "ticks", "problems", "unused") if getattr(a, name) != getattr(b, name)]
     if a.counts != b.counts:
         found.append(("counts", {s: (a.counts.get(s), b.counts.get(s)) for s in {*a.counts, *b.counts} if a.counts.get(s) != b.counts.get(s)}))
     return found
 
 
-def look(out, week, people, doc, today, frozen, given, number_of, sundays=False):
-    classes, by_date = {c.id: c for c in week}, {}
+def look(out, week, people, doc, today, frozen, given, number_of, sundays=False, covers=()):
+    classes, by_date, instead = {c.id: c for c in week}, {}, {s.key: s.coach for s in covers}
     closures = doc["closures"]
     closed = {c["date"] for c in closures if c["scope"] != "coaches"}
     on_leave = {(k, c["date"]) for c in closures if c["scope"] == "coaches" for k in c["coaches"]}
@@ -171,7 +176,8 @@ def look(out, week, people, doc, today, frozen, given, number_of, sundays=False)
         term = [t for t in cls.terms if _runs(t, r.date)]
         assert len(term) == 1, r
         mine = [c for c in out.choices if c.at == r.class_id and c.new_date == r.date]
-        assert r.start in {term[0].start, *(c.new_start for c in mine)} and r.coach in {term[0].coach, *(c.coach for c in mine)}, r
+        assert r.start in {term[0].start, *(c.new_start for c in mine)}, r
+        assert r.coach == instead[r.key] if r.key in instead and r.kind == "regular" else r.coach in {term[0].coach, *(c.coach for c in mine)}, r
         if r.kind == "regular":
             assert d.weekday() != SUN and (r.coach, r.date) not in on_leave, ("the coach cannot come", r)
             assert len(r.students) <= most[r.batch_type], ("more students than seats", r)
@@ -218,7 +224,8 @@ def look(out, week, people, doc, today, frozen, given, number_of, sundays=False)
         reasons = {"holiday"} if d in closed else set()
         if classes[cid].kind == "regular":
             reasons |= {"closed_day"} if date.fromisoformat(d).weekday() == SUN else set()
-            reasons |= {"coach_away"} if any((x.coach, d) in on_leave for x in classes[cid].terms if _runs(x, d)) else set()
+            who = [instead[f"wk:{cid}:{d}"]] if f"wk:{cid}:{d}" in instead else [x.coach for x in classes[cid].terms if _runs(x, d)]
+            reasons |= {"coach_away"} if any((x, d) in on_leave for x in who) else set()
         elif sundays and (there is None or there.stands_for):
             reasons |= {"too_few"}
         if any(f.class_id == cid and (f.stands_for == d or (f.date == d and given_day(f, out))) for f in frozen):
@@ -259,6 +266,9 @@ def look(out, week, people, doc, today, frozen, given, number_of, sundays=False)
             assert r.coach is None or not chosen or r.coach == chosen[0].coach, r
             assert (r.coach, r.date) not in on_leave, ("the coach cannot come", r)
             assert r.coach is None or not [o for o in games if o is not r and (o.coach, o.date) == (r.coach, r.date) and abs(o.start - r.start) < 60], r
+    # Every substitute has their class, or it is said that they have none
+    taken = {r.key for r in out.classes if r.kind == "regular"}
+    assert out.unused == sorted((s for s in covers if s.key not in taken), key=lambda s: s.key)
     # No choice disappears without a word
     assert sorted(repr(replace(c, nr=0)) for c in given) == sorted(repr(replace(c, nr=0)) for c in out.choices + out.withdrawn if c in given)
 
@@ -271,7 +281,7 @@ def given_day(row, out):
 @pytest.fixture
 def plan(use):  # noqa: F811
     """plan(week, people) -> the month, looked at from all sides (see the top)."""
-    def go(week, people, closures=(), breaks=(), today=BEFORE, month="2027-01", frozen=(), choices=(), coaches=None, doc=None, numbers=None, sundays=False):
+    def go(week, people, closures=(), breaks=(), today=BEFORE, month="2027-01", frozen=(), choices=(), coaches=None, doc=None, numbers=None, sundays=False, covers=()):
         doc = doc or document(quota=12, tournaments=True)
         doc["closures"], doc["coach_breaks"] = list(closures), list(breaks)
         coaches = coaches or [teacher("TRAINER1"), teacher("TRAINER2")]
@@ -280,22 +290,23 @@ def plan(use):  # noqa: F811
         rules = CachedRules(NewPlacementCoachRules(models, cfg, derive_all_coach_availability([], cfg)))
         rules.limits = {c.canonical_name(): (c.max_in_a_row, c.max_per_week) for c in models if c.max_in_a_row or c.max_per_week}
         records = {r["student_id"]: r for r in people}
-        week, frozen, choices = list(week), list(frozen), list(choices)
-        untouched = copy.deepcopy((week, records, frozen, choices))
+        week, frozen, choices, covers = list(week), list(frozen), list(choices), list(covers)
+        untouched = copy.deepcopy((week, records, frozen, choices, covers))
 
         def number_of(sid):
             return int((numbers or {}).get(sid, records.get(sid, {}).get("required_classes")) or 0)
         staff = models if sundays else None
-        out = make_month(month, week, records, rules, cfg, today, frozen, choices, numbers, staff)
-        look(out, week, records, doc, today, frozen, choices, number_of, sundays)
-        again = make_month(month, week, records, rules, cfg, today, frozen, out.choices, numbers, staff)
+        out = make_month(month, week, records, rules, cfg, today, frozen, choices, numbers, staff, covers)
+        look(out, week, records, doc, today, frozen, choices, number_of, sundays, covers)
+        again = make_month(month, week, records, rules, cfg, today, frozen, out.choices, numbers, staff, covers)
         assert not unlike(again, replace(out, withdrawn=[])), "the choices, put in again, give another month"
-        turned = make_month(month, week[::-1], dict(reversed(list(records.items()))), rules, cfg, today, frozen[::-1], choices[::-1], numbers, staff[::-1] if staff else staff)
+        turned = make_month(month, week[::-1], dict(reversed(list(records.items()))), rules, cfg, today, frozen[::-1], choices[::-1], numbers, staff[::-1] if staff else staff,
+                            covers[::-1])
         assert not unlike(turned, out), "the order of what goes in changes the month"
 
         def checks(m, now, kept, decided):
             """The month may be written as it is: the four checks find nothing."""
-            found = check_month(m, week, records, cfg, now, kept, numbers, staff, decided)
+            found = check_month(m, week, records, cfg, now, kept, numbers, staff, decided, covers)
             assert found.faults == [] and found.month is m, ("the checks", now, [p for p in found.month.problems if p.kind == "rule"] if found.month else "")
         checks(out, today, frozen, choices)
 
@@ -306,10 +317,10 @@ def plan(use):  # noqa: F811
         for day in _calendar(month):
             if day.isoformat() > today:
                 past = [r for r in out.classes if r.date < day.isoformat() or r.frozen]
-                later = make_month(month, week, records, rules, cfg, day.isoformat(), past, out.choices, numbers, staff)
+                later = make_month(month, week, records, rules, cfg, day.isoformat(), past, out.choices, numbers, staff, covers)
                 checks(later, day.isoformat(), past, out.choices)
                 assert not unlike(seen(later), seen(out)), ("made again on", day)
-        assert (week, records, frozen, choices) == untouched, "what was given has been changed"
+        assert (week, records, frozen, choices, covers) == untouched, "what was given has been changed"
         return out
     return go
 
@@ -1250,3 +1261,88 @@ def test_many_weeks_with_sundays(plan, seed):
     people = [{**p, "required_classes": 28} for p in people]                  # nobody is above their number: that is tested without Sundays
     closures += [holiday(jan(d)) for d in rng.sample((3, 10, 17, 24, 31), rng.randint(0, 2)) if holiday(jan(d)) not in closures]
     plan(week, people, closures, coaches=sunday_staff("TRAINER1", "TRAINER2", "TRAINER3"), sundays=True)
+
+
+# ── L3d: a substitute for one day ────────────────────────────────────────────
+
+@pytest.mark.parametrize("closures", [[leave("TRAINER1", jan(9))], []])
+def test_with_a_substitute_the_class_is_not_lost(plan, closures):
+    """With a leave, or because an Admin wants it so: TRAINER2 takes the 9th, nothing goes to the 30th, and every other Saturday is as before."""
+    out = plan(three(), [person(1)], closures, covers=[cover("sat", 9)])
+    assert days(out, ME, "sat") == [2, 9, 16, 23] and number(out) == "12 of 12" and not out.choices and not out.problems
+    assert runs(out, "sat") == {2: "TRAINER1", 9: "TRAINER2", 16: "TRAINER1", 23: "TRAINER1"} and not out.unused
+
+
+@pytest.mark.parametrize("closures", [[leave("TRAINER1", jan(9)), leave("TRAINER2", jan(9))], [leave("TRAINER2", jan(9))]])
+def test_the_substitute_is_away_too(plan, closures):
+    """The class is lost and goes to the 30th. The app never puts the usual coach back by itself."""
+    out = plan(three(), [person(1)], closures, covers=[cover("sat", 9)])
+    assert runs(out, "sat") == {2: "TRAINER1", 16: "TRAINER1", 23: "TRAINER1", 30: "TRAINER1"} and number(out) == "12 of 12"
+    assert [(t.date, t.why, t.new_date) for t in out.ticks if t.state == "moved"] == [(jan(9), "coach_away", jan(30))]
+    assert out.unused == [cover("sat", 9)]
+
+
+def test_a_substitute_comes_after_the_app_moved_the_class(plan):
+    """The 9th was on the 30th already. Now it takes place on the 9th, so nobody needs the 30th."""
+    was = moved("sat", jan(9), jan(30), nr=1)
+    out = plan(three(), [person(1)], [leave("TRAINER1", jan(9))], choices=[was], covers=[cover("sat", 9)])
+    assert days(out, ME, "sat") == [2, 9, 16, 23] and out.withdrawn == [was] and not out.choices and not out.unused
+
+
+def test_a_substitute_comes_after_the_other_date_was_held(plan):
+    """The class of the 9th was held on the 30th. It happened, so a substitute for the 9th changes nothing, and it is said."""
+    def there(day, **more):
+        return Dated(f"wk:s:{jan(day)}", "s", jan(day), 19 * 60, 60, "TRAINER1", "regular", "G", (ME,), **more)
+    held = [there(2), there(16), there(23), replace(there(30, stands_for=jan(9)), key=f"wk:s:{jan(9)}:r")]
+    out = plan([weekly("s", SAT, place(ME))], [person(1, 4)], [leave("TRAINER1", jan(9))], today=jan(31), frozen=held,
+               choices=[moved("s", jan(9), jan(30), nr=1)], covers=[cover("s", 9)])
+    assert days(out, ME, "s") == [2, 16, 23, 30] and number(out) == "4 of 4" and out.unused == [cover("s", 9)] and not out.problems
+
+
+def test_a_substitute_on_a_holiday(plan):
+    """The holiday closes the day for everybody. The 30th is taught by the usual coach: the substitute was for the 9th."""
+    out = plan(three(), [person(1)], [holiday(jan(9))], covers=[cover("sat", 9)])
+    assert runs(out, "sat") == {2: "TRAINER1", 16: "TRAINER1", 23: "TRAINER1", 30: "TRAINER1"} and out.unused == [cover("sat", 9)]
+
+
+def test_a_substitute_for_a_class_that_was_moved(plan):
+    """The 9th is a holiday, and on the 30th the coach is away: with a substitute for the moved class it takes place (without: test above)."""
+    out = plan(three(), [person(1)], [holiday(jan(9)), leave("TRAINER1", jan(30))], covers=[cover("sat", 9, moved_here=True)])
+    assert runs(out, "sat") == {2: "TRAINER1", 16: "TRAINER1", 23: "TRAINER1", 30: "TRAINER2"}
+    assert out.choices == [moved("sat", jan(9), jan(30))] and number(out) == "12 of 12" and not out.problems and not out.unused
+
+
+@pytest.mark.parametrize("covers", [[], [cover("mine", 16)]])
+def test_a_substitute_is_nobodys_second_coach(plan, covers):
+    """A second coach may give one class a month here. TRAINER2 took the 16th for a day; the seat with TRAINER2 on the 30th is still the first."""
+    one = document(quota=12, tournaments=True, limits={**LIMITS, "G": 1})
+    out = plan(_added_on_the_10th("TRAINER2"), FOUR[:2], [holiday(jan(9))], sundays=True, doc=one, covers=covers)
+    assert days(out, ME, "mine") == [16, 23] and days(out, ME, "yours") == [30]
+
+
+def test_a_substitute_takes_nobodys_seat(plan):
+    """An Admin put ME into the class of the 23rd, with the usual coach by name. Then TRAINER2 takes the 23rd: ME comes all the same."""
+    week = [weekly("s", SAT, place(ME, weeks=FIRST | SECOND | THIRD), place(YOU))]
+    choice = alone("s", ME, jan(9), jan(23), made_by="person", coach="TRAINER1", nr=1)
+    out = plan(week, [person(1, 3), person(2, 4)], [holiday(jan(9))], choices=[choice], covers=[cover("s", 23)])
+    assert days(out, ME, "s") == [2, 16, 23] and days(out, YOU, "s") == [2, 16, 23, 30] and choice in out.choices and not out.problems
+    assert runs(out, "s") == {2: "TRAINER1", 16: "TRAINER1", 23: "TRAINER2", 30: "TRAINER1"}
+
+
+def test_a_sunday_has_no_substitute(plan):
+    """Who runs a Sunday is a choice (tournament_coach). A substitute for it does nothing, and it is said."""
+    out = plan([pair()], FOUR[:2], coaches=sunday_staff(), sundays=True, covers=[cover("sun", 3, "TRAINER1")])
+    assert days(out, ME, "sun") == [3, 10, 17, 24] and out.unused == [cover("sun", 3, "TRAINER1")] and not out.problems
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_many_weeks_with_a_substitute(plan, seed):
+    """The made-up weeks again. TRAINER4 has no class of their own and takes one on up to ten days, whether its coach is away or not."""
+    rng = random.Random(2000 + seed)
+    week, people, closures = _some_week(rng)
+    covers = []
+    for day in sorted(rng.sample(range(1, 32), 10)):
+        names = [c.id for c in week if c.terms[0].weekday == date(2027, 1, day).weekday()]
+        if names:
+            covers.append(cover(rng.choice(names), day, "TRAINER4"))
+    plan(week, people, closures, coaches=[teacher(f"TRAINER{n}") for n in (1, 2, 3, 4)], covers=covers)
