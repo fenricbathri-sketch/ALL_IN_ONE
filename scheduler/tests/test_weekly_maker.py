@@ -293,11 +293,11 @@ def plan(use):  # noqa: F811
         turned = make_month(month, week[::-1], dict(reversed(list(records.items()))), rules, cfg, today, frozen[::-1], choices[::-1], numbers, staff[::-1] if staff else staff)
         assert not unlike(turned, out), "the order of what goes in changes the month"
 
-        def checks(m, now, kept):
+        def checks(m, now, kept, decided):
             """The month may be written as it is: the four checks find nothing."""
-            found = check_month(m, week, records, cfg, now, kept, numbers, staff)
+            found = check_month(m, week, records, cfg, now, kept, numbers, staff, decided)
             assert found.faults == [] and found.month is m, ("the checks", now, [p for p in found.month.problems if p.kind == "rule"] if found.month else "")
-        checks(out, today, frozen)
+        checks(out, today, frozen, choices)
 
         def seen(m):
             """Without what may differ when a part of the month is over."""
@@ -307,7 +307,7 @@ def plan(use):  # noqa: F811
             if day.isoformat() > today:
                 past = [r for r in out.classes if r.date < day.isoformat() or r.frozen]
                 later = make_month(month, week, records, rules, cfg, day.isoformat(), past, out.choices, numbers, staff)
-                checks(later, day.isoformat(), past)
+                checks(later, day.isoformat(), past, out.choices)
                 assert not unlike(seen(later), seen(out)), ("made again on", day)
         assert (week, records, frozen, choices) == untouched, "what was given has been changed"
         return out

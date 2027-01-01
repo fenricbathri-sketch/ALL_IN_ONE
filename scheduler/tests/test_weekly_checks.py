@@ -24,15 +24,15 @@ from app.engine_v2.weekly_checks import (ABOVE, CLOSED, NOT_HERE, ON_BREAK, ON_L
                                          make_checked_month)
 from app.engine_v2.weekly_maker import Count, Dated, Problem, make_month
 from app.models.coach import CoachModel
-from tests.test_weekly_maker import (BEFORE, LONG_AGO, ME, MON, FRI, SAT, SUN, THU, TUE, WED, YOU, away, days, holiday, jan, leave, number, pair, person,
-                                     place, plan, sunday_staff, three, tournament, unlike, weekly)  # noqa: F401
+from tests.test_weekly_maker import (BEFORE, LONG_AGO, ME, MON, FRI, SAT, SUN, THU, TUE, WED, YOU, away, days, holiday, jan, leave, moved, number, pair, person,
+                                     place, plan, stopped, sunday_staff, three, tournament, unlike, weekly)  # noqa: F401
 from tests.test_weekly_search import DAYS, PART, document, use  # noqa: F401
 
 
 @pytest.fixture
 def checked(use):  # noqa: F811
     """checked(week, people) -> made (the maker's month), month (after the checks, None = the old one stays), faults."""
-    def go(week, people, closures=(), breaks=(), today=BEFORE, month="2027-01", frozen=(), coaches=None, doc=None, sundays=False, change=None, then=None):
+    def go(week, people, closures=(), breaks=(), today=BEFORE, month="2027-01", frozen=(), coaches=None, doc=None, sundays=False, change=None, then=None, choices=()):
         doc = doc or document(quota=12, tournaments=True)
         doc["closures"], doc["coach_breaks"] = list(closures), list(breaks)
         coaches = coaches or sunday_staff()
@@ -40,18 +40,18 @@ def checked(use):  # noqa: F811
         models = [CoachModel(**c) for c in coaches]
         rules = CachedRules(NewPlacementCoachRules(models, cfg, derive_all_coach_availability([], cfg)))
         records, frozen, staff = {r["student_id"]: r for r in people}, list(frozen), models if sundays else None
-        made = make_month(month, week, records, rules, cfg, today, frozen, (), None, staff)
+        made = make_month(month, week, records, rules, cfg, today, frozen, choices, None, staff)
         before, looked_at = copy.deepcopy(made), change(made) if change else made
         if then:
             doc = {**doc, "closures": list(then.get("closures", closures)), "coach_breaks": list(then.get("breaks", breaks))}
             if "sunday" in then:
                 doc["scheduling"] = {**doc["scheduling"], "regular_classes_on_sunday": then["sunday"]}
             cfg, records = use(doc, coaches), {r["student_id"]: r for r in then.get("people", people)}
-        found = check_month(looked_at, week, records, cfg, today, frozen, None, staff)
+        found = check_month(looked_at, week, records, cfg, today, frozen, None, staff, choices)
         assert made == before, "the checks have changed what they were given"
         assert (found.month is None) == bool(found.faults)
         if not change and not then:
-            both = make_checked_month(month, week, records, rules, cfg, today, frozen, (), None, staff)
+            both = make_checked_month(month, week, records, rules, cfg, today, frozen, choices, None, staff)
             assert both.month == found.month and both.faults == found.faults
             if found.month is not None:
                 again = make_checked_month(month, week, records, rules, cfg, today, frozen, found.month.choices, None, staff)
@@ -121,6 +121,24 @@ def test_a_student_in_two_classes(checked, start, fits):
     assert days(found.month, ME, "a") == days(found.month, YOU, "b") == [2, 9, 16, 23]
     assert days(found.month, ME, "b") == ([2, 9, 16, 23] if fits else [])
     assert cards(found) == ([] if fits else [(ME, "b", d, TWICE, 1) for d in (2, 9, 16, 23)])
+
+
+@pytest.mark.parametrize("today, was_held", [(BEFORE, ()), (jan(10), (2, 9))])
+def test_two_classes_a_day_count_as_two(checked, today, was_held):
+    """Two weekly classes on Saturday and a monthly number of 7: seven classes on four days. The eighth falls away, with a card, and that is no
+    fault. The same when the first four of them were held."""
+    week = [weekly("a", SAT, place(ME)), weekly("b", SAT, place(ME), start=18, coach="TRAINER2")]
+    past = [held(name, d, ME, start=start, coach=coach) for d in was_held for name, start, coach in (("a", 19, "TRAINER1"), ("b", 18, "TRAINER2"))]
+    found = checked(week, [person(1, 7)], today=today, frozen=past)
+    assert not found.faults and found.month is found.made and not cards(found)
+    assert (days(found.month, ME, "a"), days(found.month, ME, "b")) == ([2, 9, 16, 23], [2, 9, 16]) and number(found.month) == "7 of 7"
+    assert line(found.month, "b", 23).state == "over" and [(p.kind, p.count) for p in found.month.problems] == [("over", 1)]
+
+
+def test_a_leave_stops_no_tournament_before_its_coach_is_chosen(checked):
+    """Without `coaches` the coach of a Sunday is only the one the Excel names. The maker leaves it in, and so do the checks."""
+    found = checked([pair(coach="TRAINER1")], [person(1, 4), person(2, 4)], [leave("TRAINER1", jan(10))])
+    assert found.month is found.made and days(found.month, ME, "sun") == [3, 10, 17, 24]
 
 
 CHANGED: dict[str, tuple[dict, list[tuple]]] = {
@@ -233,8 +251,16 @@ def _class(m, day, name="sat"):
     return next(r for r in m.classes if (r.class_id, r.date) == (name, jan(day)))
 
 
+def _other(m, day=16, name="sat", **more):
+    """The month with something else in one class."""
+    return replace(m, classes=[replace(r, **more) if (r.class_id, r.date) == (name, jan(day)) else r for r in m.classes])
+
+
 # The month they start from: Saturday the 9th was moved to the 30th, Tuesday the 26th is lost, 11 of 12
 NOT_THERE = "the class of this line is not there"
+NOTHING_NEW = "nothing of this class changed, so nothing was given already"
+NOT_THE_WEEK = "the class is not the one of the week"
+NOT_CHOSEN = "moved, but there is no reason or no choice for it"
 WRONG = {
     "an empty month": (lambda m: replace(m, classes=[]), NOT_THERE),
     "an empty month without a line": (lambda m: replace(m, classes=[], ticks=[], counts={}), "nothing is said about a ticked date"),
@@ -243,8 +269,8 @@ WRONG = {
     "a line is missing": (lambda m: replace(m, ticks=m.ticks[1:]), "nothing is said about a ticked date"),
     "a line twice": (lambda m: _more(m, ticks=m.ticks[:1]), "a ticked date has two lines"),
     "a line about the 5th Saturday": (lambda m: _more(m, ticks=[replace(line(m, "sat", 16), date=jan(30))]), "a line about a date that is not ticked"),
-    "enough, but nothing changed": (lambda m: _says(_without(m), "enough"), "nothing of this week changed, so nothing was given already"),
-    "handed over, but to nobody": (lambda m: _says(m, "carried", 26, "tue"), "nothing of this week changed, so nothing was given already"),
+    "enough, but nothing changed": (lambda m: _says(_without(m), "enough"), NOTHING_NEW),
+    "handed over, but to nobody": (lambda m: _says(m, "carried", 26, "tue"), NOTHING_NEW),
     "too many, but they are not": (lambda m: _says(_without(m), "over"), "a date fell away below the monthly number"),
     "a holiday that is none": (lambda m: _more(_says(_without(m), "lost", why="holiday"), problems=[Problem("lost", ME, "sat", jan(16), "holiday")]),
                                "the reason is not true"),
@@ -263,6 +289,17 @@ WRONG = {
     "a class of no weekly class": (lambda m: _more(_without(m), classes=[replace(_class(m, 16), class_id="other")]),
                                    "a class of another month, of no weekly class, or without a student"),
     "a number that is not true": (lambda m: replace(m, counts={ME: Count(12, 12)}), "the number of classes is not the one of the month"),
+    "a number of the month that is too small": (lambda m: replace(m, counts={ME: Count(11, 11)}), "the number of classes is not the one of the month"),
+    "another coach": (lambda m: _other(m, coach="TRAINER2"), NOT_THE_WEEK),
+    "no coach": (lambda m: _other(m, coach=None), NOT_THE_WEEK),
+    "another time": (lambda m: _other(m, start=18 * 60), NOT_THE_WEEK),
+    "another length": (lambda m: _other(m, minutes=90), NOT_THE_WEEK),
+    "another batch type": (lambda m: _other(m, batch_type="S"), NOT_THE_WEEK),
+    "another key": (lambda m: _other(m, key="wk:sat:other"), NOT_THE_WEEK),
+    "it says it was moved, and nobody moved it": (lambda m: _other(m, stands_for=jan(9), key=f"wk:sat:{jan(9)}:r"), NOT_THE_WEEK),
+    "moved by nobody": (lambda m: _says(_other(m, date=jan(22), key=f"wk:sat:{jan(22)}"), "moved", new_date=jan(22)), NOT_CHOSEN),
+    "a choice is gone": (lambda m: replace(m, choices=[]), NOT_CHOSEN),
+    "a choice that did nothing": (lambda m: _more(m, choices=[moved("sat", jan(16), jan(29))]), "a choice that did nothing, and nobody hears of it"),
     "left out without a card": (lambda m: _says(_without(m), "left_out", why=CLOSED), "left out, and nobody hears of it"),
     "a word nobody knows": (lambda m: _says(_without(m), "hidden"), "a word nobody knows"),
 }
@@ -274,6 +311,51 @@ def test_the_program_is_wrong(checked, name):
     found = checked(three(), [person(1)], [holiday(jan(9)), holiday(jan(26))], change=change)
     assert days(found.made, ME, "sat") == [2, 16, 23, 30] and number(found.made) == "11 of 12", "the month they start from"
     assert found.month is None and what in {f.what for f in found.faults} and {f.check for f in found.faults} == {"d"}
+
+
+def _faults(found):
+    assert found.month is None and {f.check for f in found.faults} == {"d"}
+    return {f.what for f in found.faults}
+
+
+def test_enough_only_in_the_class_that_changed(checked):
+    """Tuesday becomes Wednesday on the 10th. The Saturday stays as it is, so none of its dates can have been given already."""
+    week = three(tue=[stopped("t", 9)], more=[weekly("wed", WED, place(ME, jan(10), how="replaced", after="t"))])
+    good = checked(week, [person(1)])
+    assert good.month is good.made and number(good.month) == "12 of 12"
+    found = checked(week, [person(1)], change=lambda m: replace(_says(_without(m, 23), "enough", 23), counts={ME: Count(11, 12)}))
+    assert NOTHING_NEW in _faults(found)
+
+
+def test_the_week_is_above_the_number_and_nobody_hears_of_it(checked):
+    found = checked([weekly("sat", SAT, place(ME))], [person(1, 3)], change=lambda m: replace(m, problems=[]))
+    assert days(found.made, ME, "sat") == [2, 9, 16] and [p.kind for p in found.made.problems] == ["over"]
+    assert _faults(found) == {"the week is above the monthly number, and nobody hears of it"}
+
+
+def test_a_tournament_without_a_coach_and_without_a_card(checked):
+    found = checked([pair()], [person(1, 4), person(2, 4)], sundays=True, change=lambda m: _other(m, 10, "sun", coach=None))
+    assert "a tournament without a coach, and nobody hears of it" in _faults(found)
+
+
+def test_too_few_players_but_the_tournament_is_there(checked):
+    """You are told that the 10th does not take place, and ME plays alone. ME's seat is left out, and the month is refused."""
+    def one_alone(m):
+        m = _other(m, 10, "sun", students=(ME,))
+        ticks = [replace(t, state="lost", why="too_few") if (t.student, t.date) == (YOU, jan(10)) else t for t in m.ticks]
+        return replace(m, ticks=ticks, problems=[Problem("lost", YOU, "sun", jan(10), "too_few")], counts={**m.counts, YOU: Count(3, 4)})
+    found = checked([pair()], [person(1, 4), person(2, 4)], sundays=True, change=one_alone)
+    assert _faults(found) == {"the reason is not true"}
+
+
+def test_a_decision_of_a_person_is_not_lost(checked):
+    """An Admin put the class of the 9th on the 30th. In the answer it must still be the choice of a person."""
+    decided = [moved("sat", jan(9), jan(30), made_by="person")]
+    good = checked([weekly("sat", SAT, place(ME))], [person(1, 4)], [holiday(jan(9))], choices=decided)
+    assert good.month is good.made and good.month.choices == decided and days(good.month, ME, "sat") == [2, 16, 23, 30]
+    found = checked([weekly("sat", SAT, place(ME))], [person(1, 4)], [holiday(jan(9))], choices=decided,
+                    change=lambda m: replace(m, choices=[replace(c, made_by="app") for c in m.choices]))
+    assert _faults(found) == {"a choice is gone without a word"}
 
 
 # ── An academy with every monthly number from 1 to 28 ────────────────────────

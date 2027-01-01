@@ -164,7 +164,7 @@ class Problem:
 
 @dataclass(frozen=True)
 class Count:
-    """given = the student's dates in this month; of = their number for this month (smaller for who joined, had a break or left).
+    """given = the student's classes in this month; of = their number for this month (smaller for who joined, had a break or left).
     given <= of <= the monthly number, unless more was held before the number went down."""
     given: int
     of: int
@@ -379,8 +379,8 @@ class _Maker:
         return {d for p in self.mine.get(sid, []) if p.cls.id == class_id for d in self._ticked(p) if p.first <= d <= p.last}
 
     def total(self, sid: str) -> int:
-        """The student's dates in this month so far."""
-        return sum(1 for n in self.state.student_dates[sid].values() if n > 0)
+        """The student's classes in this month so far. Two on one day, which a person may allow, are two: the monthly number counts classes."""
+        return sum(n for n in self.state.student_dates[sid].values() if n > 0)
 
     def has_left(self, part: _Part) -> bool:
         return self.away(part.sid, self.days[-1]) == "left" or self._ended(part.place) == "left"
