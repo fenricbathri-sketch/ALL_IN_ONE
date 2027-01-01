@@ -1,12 +1,12 @@
 # Test run 12 for Gemini, 2027-01-01: two corrections of run 11, and the four checks of the month (L3c)
 
-About 50 to 70 minutes. Two things are new. **(1) Corrections in `web/`, both from your run 11:** the one failed database test, and the form "Edit student", which was wider than a phone (sections 3 and 5). **(2) In the scheduling engine a new part (section 4),** "the four checks": before a month may ever be saved, it is looked at once more; what can never take place is left out, and when the program itself is wrong no month comes out. **The checks have never been run**, only read and checked for syntax and types. So failures are possible; an exact report is what is needed.
+About 60 to 90 minutes. Two things are new. **(1) Corrections in `web/`, both from your run 11:** the one failed database test, and the form "Edit student", which was wider than a phone (sections 3 and 5). **(2) In the scheduling engine a new part (section 4),** "the four checks": before a month may ever be saved, it is looked at once more; what can never take place is left out, and when the program itself is wrong no month comes out. **The checks have never been run**, only read and checked for syntax and types. So failures are possible; an exact report is what is needed.
 
 ## 1. Rules
 
 1. Only test. Repair, change and commit nothing. New files: only the report, the log and the pictures (section 6). Your own scripts go into `$T`, never into the repository.
 2. Never run `git commit`, `push`, `checkout`, `switch`, `reset`, `restore`, `stash`, `clean` or `pull`. **Never use `--record` or `--update`.**
-3. Never touch a real database or the live site: no `npm run dev`, `db:migrate`, `test:security`, `repair:engine-sync`, `check:integrity`. In the browser only the practice app, ports 3300 and 3301.
+3. Never touch a real database or the live site: no `npm run dev`, `db:migrate`, `test:security`, `repair:engine-sync`, `check:integrity`. (`npx tsx scripts/security-offline.ts` in section 3 is allowed: it uses no database and no network.) In the browser only the practice app, ports 3300 and 3301.
 4. Do not open `.env` files, `.ssh`, or anything in `legacy/`.
 5. All commands in Git Bash, one after the other, never two at the same time. "Segmentation fault", "paging file is too small", "out of memory" = the computer: ask Bathri to close other programs, then repeat. Never close programs yourself.
 6. Write each result into the report right after the step, only what you really saw: `passed`, `failed`, `blocked` (why), `not run` (why). Never "passed" for something skipped.
@@ -27,17 +27,24 @@ netstat -ano | grep LISTEN | grep -E ":330[01] "
 
 Must be: nothing from `ls`; `absolute-week`; `code is right`; nothing from `git status`; at least 4 GB; nothing from `netstat`. Anything else: stop and tell Bathri. In a new terminal repeat the lines with `cd` and `export T`.
 
-## 3. The web tests (about 7 minutes)
+## 3. The web tests (about 10 to 20 minutes)
+
+This is the whole list that must be clean before the corrections of `web/` may go to the live site, so leave nothing out.
 
 ```bash
 cd /c/Users/Bathrinath/Downloads/Clevermate/web
 time npm run lint > "$T/lint.log" 2>&1; echo "types, exit code: $?" | tee -a "$T/lint.log"
 time npx tsx --test scripts/db/noSilentOverwrite.test.ts > "$T/two_people.log" 2>&1; echo "two people, exit code: $?" | tee -a "$T/two_people.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/two_people.log"
+time npx tsx scripts/security-offline.ts > "$T/security.log" 2>&1; echo "security, exit code: $?" | tee -a "$T/security.log"; tail -3 "$T/security.log"
+time npx tsx --test server/lib/*.test.ts > "$T/unit.log" 2>&1; echo "unit, exit code: $?" | tee -a "$T/unit.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/unit.log"
+time npm run check:contrast > "$T/contrast.log" 2>&1; echo "contrast, exit code: $?" | tee -a "$T/contrast.log"
+time npx tsx --test --test-concurrency=2 --test-shard=1/3 scripts/db/*.test.ts > "$T/db1.log" 2>&1; echo "part 1, exit code: $?" | tee -a "$T/db1.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/db1.log"
 time npx tsx --test --test-concurrency=2 --test-shard=2/3 scripts/db/*.test.ts > "$T/db2.log" 2>&1; echo "part 2, exit code: $?" | tee -a "$T/db2.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/db2.log"
+time npx tsx --test --test-concurrency=2 --test-shard=3/3 scripts/db/*.test.ts > "$T/db3.log" 2>&1; echo "part 3, exit code: $?" | tee -a "$T/db3.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/db3.log"
 time npm run build > "$T/build.log" 2>&1; echo "build, exit code: $?" | tee -a "$T/build.log"; tail -3 "$T/build.log"
 ```
 
-Must come out: exit code 0 and `fail 0` everywhere; "two people" has 7 tests (6 of 7 passed in run 11), part 2 has 189. The time is the line `real` in the terminal: write it down, it is not in the log.
+Must come out: exit code 0 everywhere and `fail 0` wherever tests are counted. The numbers of the last runs: two people 7 (6 of 7 passed in run 11), security 77, unit 510, part 1 194, part 2 189, part 3 182. Another number with `fail 0` is no failure: write it down. The time is the line `real` in the terminal: write it down, it is not in the log.
 
 ## 4. The engine tests (about 20 to 40 minutes)
 
