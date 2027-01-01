@@ -102,7 +102,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   // Two people, one class: what an edited class was when the form got it. Only what was changed here is sent (lib/formChanges.ts).
   const [opened, setOpened] = useState<Opened | null>(null);
   const [theirs, setTheirs] = useState<Theirs | null>(null);
-  const conflictRef = useRef<HTMLDivElement | null>(null); // scroll-mb-20: the buttons at the bottom stay in place and would cover it
+  const conflictRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (theirs) conflictRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [theirs]);
@@ -300,7 +300,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     if (class_name !== undefined) [shown.class_name, mine.class_name] = [class_name, nameNow()];
     else if (student_ids) [shown.student_ids, mine.student_ids] = [names((theirs.students || []).map((l) => l.typed_name)), names(studentIds.map((id) => picked.get(id)?.name))];
     return (
-      <div ref={conflictRef} className="scroll-mb-20">
+      <div ref={conflictRef}>
         <FormConflict theirs={shown} mine={mine} labels={LABELS} button={`"Update Batch"`} onTake={() => settle(true)} onKeep={() => settle(false)} />
       </div>
     );
@@ -426,7 +426,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} onInput={touch} onMouseDownCapture={(e) => { if ((e.target as HTMLElement).closest('button, [role="option"], label')) touch(); }} className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pt-4 space-y-4">
+        <form onSubmit={handleSubmit} onInput={touch} onMouseDownCapture={(e) => { if ((e.target as HTMLElement).closest('button, [role="option"], label')) touch(); }} className="flex-1 min-h-0 overflow-y-auto overscroll-contain scroll-pb-20 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-4 space-y-4">
           {(instructor || allowDateChange) && (
             <div className="grid grid-cols-2 gap-3">
               {instructor && (
@@ -616,7 +616,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
 
           {validationError && (
-            <div ref={bottomErrorRef} role="alert" className="scroll-mb-20 p-3 rounded-md bg-danger-50 border border-danger-200 text-xs text-danger-600">
+            <div ref={bottomErrorRef} role="alert" className="p-3 rounded-md bg-danger-50 border border-danger-200 text-xs text-danger-600">
               {validationError}
             </div>
           )}
