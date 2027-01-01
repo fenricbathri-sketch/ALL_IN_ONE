@@ -21,7 +21,7 @@ cd /c/Users/Bathrinath/Downloads/Clevermate
 ls docs/fixes | grep RUN13
 export T="$TEMP/clevermate-gemini-0101-run13"; mkdir -p "$T" docs/fixes/GEMINI_PICTURES_RUN13
 git branch --show-current
-git merge-base --is-ancestor CODE_COMMIT HEAD && git diff --quiet CODE_COMMIT -- scheduler web && echo "code is right"
+git merge-base --is-ancestor f1467a4 HEAD && git diff --quiet f1467a4 -- scheduler web && echo "code is right"
 git status --short scheduler web
 python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
 netstat -ano | grep LISTEN | grep -E ":330[01] "
@@ -47,10 +47,10 @@ Must come out: exit code 0 and 0 failed everywhere.
 
 | Group | Must say | What it is |
 |---|---|---|
-| trial | N_TRIAL passed | all new: the trial run |
-| maker | N_MAKER passed | 170 of run 12, the rest is new: the substitute |
-| checks | N_CHECKS passed | 82 of run 12, the rest is new |
-| changes | N_CHANGES passed | two are new (`test_a_change_of_a_fixed_week_class_that_is_gone_makes_no_class`) |
+| trial | 78 passed | all new: the trial run |
+| maker | 198 passed | 170 of run 12, the rest is new: the substitute |
+| checks | 91 passed | 82 of run 12, the rest is new |
+| changes | 47 passed | two are new (`test_a_change_of_a_fixed_week_class_that_is_gone_makes_no_class`) |
 | neighbours | 168 passed, or 167 passed and 1 skipped | as in run 12. Skipped is then `test_the_order_of_the_records_changes_nothing` (computer too busy): write "not proven", never "passed" |
 | golden | 4 passed | nothing of today's planning has changed |
 
@@ -74,7 +74,7 @@ time npx tsx --test server/lib/*.test.ts > "$T/unit.log" 2>&1; echo "unit, exit 
 time npm run build > "$T/build.log" 2>&1; echo "build, exit code: $?" | tee -a "$T/build.log"; tail -3 "$T/build.log"
 ```
 
-Must come out: exit code 0 everywhere and `fail 0` wherever tests are counted. Numbers: routes N_ROUTES (ten or more of them new), security 77 in run 12, unit N_UNIT (510 in run 12 and the new ones). Another number with `fail 0` is no failure: write it down. The time is the line `real` in the terminal: write it down, it is not in the log.
+Must come out: exit code 0 everywhere and `fail 0` wherever tests are counted. Numbers: routes 35 (25 in run 12), security 77 in run 12, unit 520 (510 in run 12). Another number with `fail 0` is no failure: write it down. The time is the line `real` in the terminal: write it down, it is not in the log.
 
 ## 5. The browser: one box at four widths (about 10 minutes, after all tests)
 

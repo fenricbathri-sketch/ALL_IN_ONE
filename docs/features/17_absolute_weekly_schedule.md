@@ -386,7 +386,7 @@ L4 starts with searching the code for every other way to change a class; a chang
 
 **The monthly scheduler stays** as it is, as a second way beside the week. Nothing of it is removed without a yes of its own.
 
-## 16. The maker (L3a, begun 2026-12-30, repaired in cycles 29 and 30, L3b in cycle 33; tested by Gemini 2027-01-01: 170 of 170; the four checks of L3c: 82 of 82; tests: `scheduler/tests/test_weekly_maker.py`, `test_weekly_checks.py`)
+## 16. The maker (L3a, begun 2026-12-30, repaired in cycles 29 and 30, L3b in cycle 33; tested by Gemini 2027-01-01: 170 of 170; the four checks of L3c: 82 of 82; the trial run of L3d, cycles 37 to 39: written, not run yet; tests: `scheduler/tests/test_weekly_maker.py` 198, `test_weekly_checks.py` 91, `test_weekly_trial.py` 78, `web/server/lib/weeklyPlanRoutes.test.ts` 35)
 
 `scheduler/app/engine_v2/weekly_maker.py`, `make_month(month, week, records, rules, config, today, frozen, choices, numbers, coaches)`. It only calculates: no clock, no database, nothing saved. The same data gives the same month, and the choices that come out give it again when they are put in. **In one picture:** `docs/samples/absolute_schedule/maker.svg`; the checks after it: `checks.svg`; a proposal as one month, the trial run of L3d: `trial.svg`, both beside it.
 
@@ -501,12 +501,17 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *The substitute has a class of their own then:* Arbor warns and lets the person decide, so the own class becomes the gap. Here the own class stays and the covered one becomes a card, because a family of the other class should not lose a date they know nothing about. An Admin is refused such a save today already.
 - *A holiday:* no source says what happens to the substitute. Here holidays and substitutes are separate data, so when the holiday is taken back the substitute is there again.
 
-**Built for L3d, point 2, the substitute (cycle 37; not run yet, Gemini's run 13).** As decided above. What came up while building: `Month.unused` names every substitute without a class of this month; a person's date that names the usual coach still fits when a substitute came later (`instead_of`); another time on the same day is no substitute but a person's `other_date` with the same day.
+**Built for L3d, point 2, the substitute (cycle 37; not run yet, Gemini's run 13).** As decided above. What came up while building: `Month.unused` names every substitute without a class of this month; a person's date that names the usual coach still fits when a substitute came later (`instead_of`); another time on the same day is no substitute but a person's `other_date` with the same day. *Corrected in cycle 39, after a helper traced it by hand:*
+- A forgotten substitute was not seen by the checks when the usual coach is on leave: (a) left the class out as "on leave" and (d) never looked at it. Now it is looked at, and the month is refused.
+- A class that was held by somebody else than the substitute is named in `unused` too.
+- A person's date may name the substitute as well as the usual coach.
+- A free seat in a covered class counts as one with its usual coach (a substitute is nobody's second coach).
+- *Left as it is:* when the substitute of a class that was moved cannot come, the students get that date one by one with the usual coach, and the substitute is in `unused`. Whether a substitute is on a recorded break is not asked on a normal date: saving a substitute must ask it (L4).
 
 **Built for L3d, point 3, the trial run in the engine (cycle 38; not run yet, Gemini's run 13).** `scheduler/app/engine_v2/weekly_trial.py`: `try_month` only calculates and gives the month, its classes with the one-time changes on top, and the report; `_task` ("weekly_plan_trial") gives only the report. Address `POST /api/v2/weekly-plan/trial {month, plan, plan_id}`. As decided above; what came up while building:
 - *Who left in the middle of a month* is not in the engine's active data any more. The task asks for them (`include_inactive`), otherwise they would lose the classes before their last day.
 - *A compensation class that was changed or cancelled later:* those records name the added class (`CLS_<record>`) and are put on top too. Otherwise a cancelled one would stand in the trial month. After its cancellation nothing more about it is put on top.
-- *A substitute* is only a `move` that changes the coach and nothing else, of a regular class that was not changed in another way before. Everything else of a `wk:` class is put on top in the order in which it was made. **With today's data there is no `wk:` record, so these numbers stay 0 until L4.**
+- *A substitute* is a `move`, `reschedule` or `edit` that changes the coach and nothing else, of a regular class that was not changed in another way before (the app saves another coach in these three ways; until cycle 39 only `move` was seen). Given back to the usual coach = no substitute any more. Everything else of a `wk:` class is put on top in the order in which it was made. **With today's data there is no `wk:` record, so these numbers stay 0 until L4.**
 - *A move or edit of a `wk:` class that is not there makes no class up* any more (`effective_schedule_service.py`); it is named in `unmatched_change_ids`.
 - *Students in the report:* `complete`, `short`, and `no_dates` (away the whole month, or no number). `unknown` = whom the engine does not know.
 - *Two rules speak although nothing is wrong with the week:* `COACH_ON_LEAVE` for classes of a coach's recorded break (they wait for the handover), and `STUDENT_ON_BREAK` when a break was entered later than it began.
@@ -514,8 +519,8 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *The last run* leaves out dates that are gone for a known reason (holiday, leave, break). It lives in the engine's memory only.
 
 **Built for L3d, point 4, the web server (cycle 38; types checked, not run yet, Gemini's run 13).** `web/server/core/weeklyPlan.ts` (`planTo`, `startTrial`, `trialResult`), `web/server/routes/weeklyPlan.ts` (two routes, `auth: 'staff'`), the report's type `TrialReport` in `web/shared/weeklyPlan.ts`, ten tests in `server/lib/weeklyPlanRoutes.test.ts`. As decided above; what came up while building:
-- *`POST /api/weekly-plan/trial {month}`* first settles a search that has just ended, so the newest proposal is used. 400: another month (nothing is read then). 409 `no_proposal`, 409 `proposal_old` (a student, coach or batch type without a code any more). 503: the engine is waking up. 502 `engine_refused`: everything else, always with the app's own text.
-- *`GET /api/weekly-plan/trial/:id`:* `status`, `result` (the report) and `error` (a fixed text). 404 `not_found`: the engine was restarted, or it is a task of another kind. 502: no answer.
+- *`POST /api/weekly-plan/trial {month}`* first settles a search that has just ended, so the newest proposal is used. 400: another month (nothing is read then). 409 `no_proposal`, 409 `proposal_old` (a student, coach or batch type without a code any more, a type that was hidden since, or an empty proposal). 503: the engine is waking up. 504: it is awake but too slow. 502 `engine_refused`: everything else, always with the app's own text.
+- *`GET /api/weekly-plan/trial/:id`:* `status`, `result` (the report) and `error` (a fixed text). 404 `not_found`: the engine was restarted, or it is a task of another kind. 502: no answer. 503 and 504 as above.
 - *No audit row and no table:* a trial run changes nothing.
 - *An out-of-date proposal is tried all the same.* `GET /api/weekly-plan` says `out_of_date`: **the page of L3e must show it beside the report.**
 
