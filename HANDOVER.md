@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 43 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 44 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now (cycle 43).** **(1) The corrections of run 9 (F01 to F07): released with Bathri's yes, 2027-01-01.** Migration `20261231259000` is live, `907c19b` is pushed to both GitHub copies. **The new website is NOT live yet** (looked at again 2027-01-01, 14:07 UTC: still `index-BnYF6vAt.js`, `/api/health` 200): Railway has blocked deployments for a while. Nothing to repair, do not push again; when Railway is free again, the live check of section 4, point 5 c. **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a to L3e are done, on the branch only. L3f is written, never tested; the file for Gemini's run 15 (all suites) is written but not checked yet. L4, L4v, L5 and L6 are not built. No program is running, no edit is half made, everything is committed.
@@ -302,3 +302,4 @@ Cycles 1 to 40: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 41 | 2027-01-01 | Started with the release of runs 9 to 12 (Bathri's yes): migration 259000 live, `main` pushed to both copies, **the website did not deploy by itself**. Then L3e d), e), f): stand-in tried, the page built and looked at, picture, a helper's trace (seven corrections), Gemini's file for run 14 read by two helpers |
 | 42 | 2027-01-01 | Live check not possible: Railway has blocked deployments for a while. Gemini's run 14 worked in: nothing failed, three unproven steps done again in the stand-in, L3e ticked. Bathri: "yes for all" to the open questions (other forms; one trial run with the demo data). No code changed, nothing pushed |
 | 43 | 2027-01-01 | Live check not possible: still the old website. L3e g) done: one trial run with the demo data on a copy, the limits of the warnings stay. L3f written: the view, 9 tests (never run), docs, Gemini's file for run 15. **Stopped by Bathri** while two helpers were reading that file: no result of theirs. Nothing pushed, nothing live |
+| 44 | 2027-01-01 | Started with the live check of `907c19b` (section 4, point 5 c), then the check of the test file for run 15 (L3f) |
