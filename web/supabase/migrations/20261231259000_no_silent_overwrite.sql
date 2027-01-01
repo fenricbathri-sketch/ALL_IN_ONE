@@ -8,7 +8,8 @@
 -- 2. "Classes start from" is not before the joining date (when one of the two is saved: older records stay editable).
 -- 3. A class log ends after it starts (F02). The browser writes public.batches itself, so the form alone is not enough.
 
-/* One value for comparing: null, '' and spaces are the same, 2.50 is 2.5, "Group" is its code. Objects and lists as they are. */
+/* One value for comparing: null, '' and spaces are the same, 2.50 is 2.5, "Group" is its code, a week is
+   the same with or without its days off. Other objects and lists as they are. */
 create or replace function app_private.student_field_text(p_key text, p_value jsonb)
 returns text language plpgsql stable set search_path = '' as $$
 declare v text;
@@ -16,6 +17,7 @@ begin
   if p_key = 'standing_exceptions' and jsonb_typeof(p_value) = 'array' then -- stored without doubles, in any order
     return coalesce((select string_agg(distinct x, '|' order by x) from (select regexp_replace(btrim(e), '\s+', ' ', 'g') x from jsonb_array_elements_text(p_value) e) y where x <> ''), '');
   end if;
+  if p_key = 'availability' then return coalesce(public.availability_clean(p_value)::text, ''); end if; -- stored with all seven days, sorted
   if p_value is null or jsonb_typeof(p_value) in ('object', 'array') then return coalesce(p_value::text, ''); end if;
   v := regexp_replace(btrim(coalesce(p_value #>> '{}', '')), '\s+', ' ', 'g');
   if p_key = 'batch_type' then return coalesce(public.batch_type_code(v), v); end if;
