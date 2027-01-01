@@ -88,14 +88,14 @@ export const AvailabilityEditor: React.FC<{
                   {closed ? 'Closed' : h?.is_open ? openingText(config, d) : 'Morning only'}
                 </div>
               </div>
-              {/* 17.5rem = one line of times, 6.75rem = the longest time: with less room it goes below the day's name, never out of the box */}
-              <div className="flex-1 min-w-[min(100%,17.5rem)] space-y-1.5">
+              {/* 18.25rem = one line of times, 7.25rem = "10:00 AM", the widest time, measured in every look: with less room it goes below the day's name, never out of the box */}
+              <div className="flex-1 min-w-[min(100%,18.25rem)] space-y-1.5">
                 {wins.length === 0 && <div className="text-sm text-fg-muted pt-1.5">{closed ? '—' : 'Not available'}</div>}
                 {wins.map(([from, to], i) => (
                   <div key={i} className="flex flex-wrap items-center gap-1">
                     <Select
                       aria-label={`${name} window ${i + 1} from`}
-                      className="flex-1 min-w-[6.75rem] max-w-32 pr-5!"
+                      className="flex-1 min-w-[7.25rem] max-w-32 pr-5!"
                       value={from}
                       disabled={disabled}
                       onChange={(e) => set(d, wins.map((w, j) => (j === i ? [e.target.value, endAfterStart(bounds, e.target.value)] : w)) as [string, string][])}
@@ -105,7 +105,7 @@ export const AvailabilityEditor: React.FC<{
                     <span className="text-fg-muted text-sm">to</span>
                     <Select
                       aria-label={`${name} window ${i + 1} to`}
-                      className="flex-1 min-w-[6.75rem] max-w-32 pr-5!"
+                      className="flex-1 min-w-[7.25rem] max-w-32 pr-5!"
                       value={to}
                       disabled={disabled}
                       onChange={(e) => set(d, wins.map((w, j) => (j === i ? [w[0], e.target.value] : w)) as [string, string][])}
