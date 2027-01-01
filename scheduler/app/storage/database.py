@@ -916,6 +916,15 @@ def delete_single_batch_db(batch_id: str, db_path: Optional[str] = None):
     conn.commit()
     conn.close()
 
+def batch_id_exists_db(batch_id: str, db_path: Optional[str] = None) -> bool:
+    """True for every stored batch, an archived one too (its row stays for Restore)."""
+    target_path = db_path or get_db_path()
+    init_db(target_path)
+    conn = get_connection(target_path)
+    found = conn.execute("SELECT 1 FROM batches WHERE batch_id = ?", (batch_id,)).fetchone() is not None
+    conn.close()
+    return found
+
 def load_master_batches_db(db_path: Optional[str] = None) -> List[Dict[str, Any]]:
     target_path = db_path or get_db_path()
     init_db(target_path)

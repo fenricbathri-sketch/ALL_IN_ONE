@@ -113,3 +113,34 @@ test('what the screens use is not caught by the new rules', () => {
     assert.equal(settingsPin.when({ params: { splat } } as any), false, splat);
   }
 });
+
+test('two people, one batch: the engine\'s question reaches the form as every other one (409, "stale", the values of now), and is no saved change', async () => {
+  const saved = { url: process.env.SCHEDULER_URL, token: process.env.SCHEDULER_TOKEN, fetch: globalThis.fetch };
+  process.env.SCHEDULER_URL = 'http://127.0.0.1:9';
+  process.env.SCHEDULER_TOKEN = 'x'.repeat(32);
+  const sent: any[] = [];
+  const message = 'Someone else changed this batch while the form was open. Nothing was saved yet.';
+  const current = { student_ids: ['CMG3001'] };
+  globalThis.fetch = (async (url: any, init: any) => {
+    sent.push([String(url), JSON.parse(init.body)]);
+    return new Response(JSON.stringify({ detail: { message, code: 'stale', current } }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+  }) as any;
+  try {
+    const r: any = await proxyRoute('POST').handler({
+      params: { splat: 'master/batches' }, query: new URLSearchParams(), actor: { id: 'a', role: 'admin' },
+      req: { method: 'POST', query: '' }, body: { batch_id: 'B-1', batch_name: 'One', student_ids: [], seen: { student_ids: ['CMG3002'] } },
+    } as any);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.success, false);
+    assert.equal(r.body.error, message);
+    assert.equal(r.body.code, 'stale');
+    assert.deepEqual(r.body.details, { current });
+    assert.equal(sent.length, 1, 'a refused save writes no audit row and re-publishes nothing');
+    assert.equal(sent[0][0], 'http://127.0.0.1:9/api/master/batches');
+    assert.deepEqual(sent[0][1].seen, { student_ids: ['CMG3002'] });
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.url === undefined) delete process.env.SCHEDULER_URL; else process.env.SCHEDULER_URL = saved.url;
+    if (saved.token === undefined) delete process.env.SCHEDULER_TOKEN; else process.env.SCHEDULER_TOKEN = saved.token;
+  }
+});

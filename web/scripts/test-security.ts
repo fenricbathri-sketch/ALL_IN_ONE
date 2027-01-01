@@ -683,6 +683,8 @@ async function main() {
     // …and the engine proxy no longer lets anyone skip Clevermate's student actions (409, says where to do it)
     r = await api('POST', '/api/schedule/engine/master/students/CMXX/leave', admin1.token, { left_date: '2026-11-30', reason: 'x' });
     check('The engine proxy refuses a direct Student left (409 managed in Clevermate)', r.status === 409 && r.json?.code === 'managed_in_clevermate', String(r.status));
+    r = await api('POST', '/api/schedule/engine/master/batches', coachA.token, { batch_id: 'B-1', batch_name: 'x', student_ids: [], seen: { student_ids: [] } });
+    check('A Coach is refused saving a batch (403)', r.status === 403, String(r.status));
     check('Dashboard Total Admins also counts Admin + Coach people', st.data?.total_admins === adminCount, `${st.data?.total_admins} vs ${adminCount}`);
 
     // Audit

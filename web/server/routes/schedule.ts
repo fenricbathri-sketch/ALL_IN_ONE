@@ -222,6 +222,11 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
     if (r.status >= 400 && r.json?.detail && typeof r.json.detail === 'object' && typeof r.json.detail.message === 'string') {
       (body as any).error = r.json.detail.message;
       if (Array.isArray(r.json.detail.differences)) (body as any).details = { differences: r.json.detail.differences.map(String).slice(0, 20) };
+      // Two people, one batch: the engine compared and somebody else was faster. Code and values as every other form gets them (FormConflict)
+      if (r.json.detail.code === 'stale' && r.json.detail.current && typeof r.json.detail.current === 'object') {
+        (body as any).code = 'stale';
+        (body as any).details = { current: r.json.detail.current };
+      }
     }
     // A refused restore names the students or the clash that stopped it: the browser reads them from `details`.
     if (r.status >= 400 && r.json?.conflicts && typeof r.json.conflicts === 'object' && !(body as any).details) (body as any).details = { conflicts: r.json.conflicts };
