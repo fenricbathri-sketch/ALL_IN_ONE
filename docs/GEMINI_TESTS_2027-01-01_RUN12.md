@@ -19,7 +19,7 @@ cd /c/Users/Bathrinath/Downloads/Clevermate
 ls docs/fixes | grep RUN12
 export T="$TEMP/clevermate-gemini-0101-run12"; mkdir -p "$T" docs/fixes/GEMINI_PICTURES_RUN12
 git branch --show-current
-git merge-base --is-ancestor af690c8 HEAD && git diff --quiet af690c8 -- scheduler web && echo "code is right"
+git merge-base --is-ancestor 332e7ab HEAD && git diff --quiet 332e7ab -- scheduler web && echo "code is right"
 git status --short scheduler web
 python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
 netstat -ano | grep LISTEN | grep -E ":330[01] "
@@ -52,7 +52,7 @@ time python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt"
 ```
 
 Must come out: exit code 0 and 0 failed everywhere.
-- **checks: `81 passed`.**
+- **checks: `82 passed`.**
 - **maker: `170 passed`.** These are the tests of run 11; new is that each of their months also goes through the four checks, so it may take longer than the 2 minutes of run 11.
 - neighbours: `168 passed`, or `167 passed, 1 skipped`. Skipped is then `test_the_order_of_the_records_changes_nothing` (computer too busy): write "not proven", never "passed".
 - golden: `4 passed`.
