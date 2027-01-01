@@ -267,8 +267,8 @@ def look(out, week, people, doc, today, frozen, given, number_of, sundays=False,
             assert (r.coach, r.date) not in on_leave, ("the coach cannot come", r)
             assert r.coach is None or not [o for o in games if o is not r and (o.coach, o.date) == (r.coach, r.date) and abs(o.start - r.start) < 60], r
     # Every substitute has their class, or it is said that they have none
-    taken = {r.key for r in out.classes if r.kind == "regular"}
-    assert out.unused == sorted((s for s in covers if s.key not in taken), key=lambda s: s.key)
+    taken = {(r.key, r.coach) for r in out.classes if r.kind == "regular"}
+    assert out.unused == sorted((s for s in covers if (s.key, s.coach) not in taken), key=lambda s: s.key)
     # No choice disappears without a word
     assert sorted(repr(replace(c, nr=0)) for c in given) == sorted(repr(replace(c, nr=0)) for c in out.choices + out.withdrawn if c in given)
 
@@ -1299,6 +1299,16 @@ def test_a_substitute_comes_after_the_other_date_was_held(plan):
     assert days(out, ME, "s") == [2, 16, 23, 30] and number(out) == "4 of 4" and out.unused == [cover("s", 9)] and not out.problems
 
 
+@pytest.mark.parametrize("who, unused", [("TRAINER2", []), ("TRAINER1", [cover("s", 9)])])
+def test_who_held_the_class_of_the_substitute(plan, who, unused):
+    """TRAINER2 was to take the 9th. Who really held it is what counts: when it was the usual coach, it is said that the substitute had no class."""
+    def there(day, coach):
+        return Dated(f"wk:s:{jan(day)}", "s", jan(day), 19 * 60, 60, coach, "regular", "G", (ME,))
+    out = plan([weekly("s", SAT, place(ME))], [person(1, 4)], today=jan(10), frozen=[there(2, "TRAINER1"), there(9, who)], covers=[cover("s", 9)])
+    assert runs(out, "s") == {2: "TRAINER1", 9: who, 16: "TRAINER1", 23: "TRAINER1"} and number(out) == "4 of 4"
+    assert out.unused == unused and not out.problems
+
+
 def test_a_substitute_on_a_holiday(plan):
     """The holiday closes the day for everybody. The 30th is taught by the usual coach: the substitute was for the 9th."""
     out = plan(three(), [person(1)], [holiday(jan(9))], covers=[cover("sat", 9)])
@@ -1320,10 +1330,19 @@ def test_a_substitute_is_nobodys_second_coach(plan, covers):
     assert days(out, ME, "mine") == [16, 23] and days(out, ME, "yours") == [30]
 
 
-def test_a_substitute_takes_nobodys_seat(plan):
-    """An Admin put ME into the class of the 23rd, with the usual coach by name. Then TRAINER2 takes the 23rd: ME comes all the same."""
+def test_a_seat_in_a_class_of_the_own_coach_that_is_covered(plan):
+    """No second coach is allowed here. YOUR class of the 30th is one of TRAINER1, ME's own coach; that TRAINER2 takes it for a day changes nothing."""
+    none = document(quota=12, tournaments=True, limits={**LIMITS, "G": 0})
+    out = plan(_added_on_the_10th(), FOUR[:2], [holiday(jan(9))], sundays=True, doc=none, covers=[cover("yours", 9, moved_here=True)])
+    assert days(out, ME, "mine") == [16, 23] and days(out, ME, "yours") == [30] and runs(out, "yours")[30] == "TRAINER2"
+
+
+@pytest.mark.parametrize("named", ["TRAINER1", "TRAINER2"])
+def test_a_substitute_takes_nobodys_seat(plan, named):
+    """An Admin put ME into the class of the 23rd, with the usual coach by name. Then TRAINER2 takes the 23rd: ME comes all the same. The same
+    when the Admin knew it already and named TRAINER2."""
     week = [weekly("s", SAT, place(ME, weeks=FIRST | SECOND | THIRD), place(YOU))]
-    choice = alone("s", ME, jan(9), jan(23), made_by="person", coach="TRAINER1", nr=1)
+    choice = alone("s", ME, jan(9), jan(23), made_by="person", coach=named, nr=1)
     out = plan(week, [person(1, 3), person(2, 4)], [holiday(jan(9))], choices=[choice], covers=[cover("s", 23)])
     assert days(out, ME, "s") == [2, 16, 23] and days(out, YOU, "s") == [2, 16, 23, 30] and choice in out.choices and not out.problems
     assert runs(out, "s") == {2: "TRAINER1", 16: "TRAINER1", 23: "TRAINER2", 30: "TRAINER1"}

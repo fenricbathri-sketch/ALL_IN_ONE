@@ -117,6 +117,8 @@ UNREADABLE = {
     "unknown kind": proposal(one("c1", TUE, ME, kind="party")),
     "unknown type": proposal(one("c1", TUE, ME, code="X")),
     "no type": proposal(one("c1", TUE, ME, code=None)),
+    "a type that is a list": proposal(one("c1", TUE, ME, code=["G"])),
+    "a number without an end": proposal(one("c1", TUE, ME, minutes=float("inf"))),
     "no coach": proposal(one("c1", TUE, ME, coach=None)),
     "nobody as coach": proposal(one("c1", TUE, ME, coach="UNASSIGNED")),
     "nobody in it": proposal(one("c1", TUE)),
@@ -208,6 +210,13 @@ SORTED = {
     # name: (changes, substitutes, the ones put on top, set aside)
     "another coach for one day": ([handed("E1", TUE5, 5, "TRAINER2")], [(TUE5, "TRAINER2")], [], {}),
     "the later coach counts": ([handed("E1", TUE5, 5, "TRAINER2"), handed("E2", TUE5, 5, "TRAINER3", by="TRAINER2")], [(TUE5, "TRAINER3")], [], {}),
+    "given back to the usual coach": ([handed("E1", TUE5, 5, "TRAINER2"), handed("E2", TUE5, 5, "TRAINER1", by="TRAINER2")], [], [], {}),
+    "saved by the class editor": ([{**handed("E1", TUE5, 5, "TRAINER2"), "action_type": "reschedule"}], [(TUE5, "TRAINER2")], [], {}),
+    "a batch given to another coach": ([{**handed("E1", TUE5, 5, "TRAINER2"), "action_type": "edit"}], [(TUE5, "TRAINER2")], [], {}),
+    "another coach and another student": (
+        [{**handed("E1", TUE5, 5, "TRAINER2"), "action_type": "edit", "after": {**handed("E1", TUE5, 5, "TRAINER2")["after"], "student_ids": [ME, YOU]}}], [], ["E1"], {}),
+    "another coach and another type": (
+        [{**handed("E1", TUE5, 5, "TRAINER2"), "action_type": "edit", "after": {**handed("E1", TUE5, 5, "TRAINER2")["after"], "batch_type": "L"}}], [], ["E1"], {}),
     "a class that was moved": ([handed("E1", f"wk:c2:{jan(9)}:r", 30, "TRAINER2")], [(f"wk:c2:{jan(9)}:r", "TRAINER2")], [], {}),
     "another time": ([handed("E1", TUE5, 5, "TRAINER1", new_start="06:00 PM")], [], ["E1"], {}),
     "another day and coach": ([handed("E1", TUE5, 5, "TRAINER2", new_day=6)], [], ["E1"], {}),

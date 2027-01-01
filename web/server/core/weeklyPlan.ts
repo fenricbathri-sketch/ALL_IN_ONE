@@ -16,7 +16,7 @@ import { getAcademyConfig } from './config';
 import { schedulerFetch } from './scheduler';
 import { rpc } from './supabase';
 import { enginePost, identity } from './changeSets';
-import { allBatchTypes, type AcademyConfig } from '../../shared/academyConfig';
+import { allBatchTypes, usableBatchTypes, type AcademyConfig } from '../../shared/academyConfig';
 import { addMonths } from '../../shared/coachAttendance';
 import {
   summaryOf, type PlanSummary, type SecondCoachPlace, type ShortReason, type TrialReport, type WeeklyClass, type WeeklyPlan, type WeeklyStudent,
@@ -146,11 +146,13 @@ export function planFrom(answer: any, ids: Identity, config: AcademyConfig, stud
 
 // ── A saved proposal → the engine's codes ───────────────────────────────────
 
-/** The classes of a proposal as the engine gave them. Throws when a student, a coach or a batch type has no code any more: a trial run
- *  without them would be another month. Its messages name ids, never a name. */
+/** The classes of a proposal as the engine gave them. Throws when a student, a coach or a batch type has no code any more, or when the type
+ *  was hidden since (the engine plans only the types in use): a trial run without them would be another month. An empty proposal is none.
+ *  Its messages name ids, never a name. */
 export function planTo(plan: WeeklyPlan, ids: Identity, config: AcademyConfig) {
   if (plan?.version !== 1) throw new Error(`version ${JSON.stringify(plan?.version)}`);
-  const types = new Map(allBatchTypes(config).map((b) => [b.code, b.engine_code]));
+  if (!plan.classes?.length) throw new Error('no classes');
+  const types = new Map(usableBatchTypes(config).map((b) => [b.code, b.engine_code]));
   const classes = plan.classes.map((c) => {
     const type = c.kind === 'regular' ? types.get(c.batch_type ?? '') : null;
     if (type === undefined) throw new Error(`unknown batch type ${JSON.stringify(c.batch_type)}`);

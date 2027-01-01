@@ -190,7 +190,7 @@ class Month:
     ticks: List[Tick] = field(default_factory=list)
     problems: List[Problem] = field(default_factory=list)
     counts: Dict[str, Count] = field(default_factory=dict)
-    unused: List[Substitute] = field(default_factory=list)       # given, but their class is not there (a holiday, held on another day, moved)
+    unused: List[Substitute] = field(default_factory=list)       # given, but not in their class (a holiday, moved, held on another day or by somebody else)
 
     def dates_of(self, student: str, class_id: Optional[str] = None) -> List[str]:
         return sorted(c.date for c in self.classes if student in c.students and class_id in (None, c.class_id))
@@ -800,7 +800,8 @@ class _Maker:
         stored: the seat was given already. The limit was asked then; asked again it would count classes that were given after it."""
         if not row.coach or coach_closed(row.date, row.coach, self.config):   # nothing new on a day of a recorded break
             return False
-        coach, day = canonical_coach_name(row.coach), WEEKDAYS[date.fromisoformat(row.date).weekday()]
+        # (a class that is covered on this day is still one of its usual coach)
+        coach, day = canonical_coach_name(self.instead_of.get(row.key) or row.coach), WEEKDAYS[date.fromisoformat(row.date).weekday()]
         if stored or not counted_day(day, self.config):
             return True
         # (a substitute for one day is nobody's second coach, coach_load.py)
@@ -835,10 +836,10 @@ class _Maker:
 
     def _other_coach(self, there: Dated, coach: Optional[str]) -> bool:
         """Did a person choose another coach than this class has? (A Sunday has none yet: _sunday_coaches follows the person's choice.) A
-        substitute who came later takes nobody's seat away: then the coach counts whom the class would have had."""
+        substitute who came later takes nobody's seat away: then the coach counts whom the class would have had, or the substitute by name."""
         if coach is None or (there.kind != "regular" and self.coaches is not None):
             return False
-        return canonical_coach_name(coach) != canonical_coach_name(self.instead_of.get(there.key, there.coach) or NOBODY)
+        return canonical_coach_name(coach) not in {canonical_coach_name(c or NOBODY) for c in (there.coach, self.instead_of.get(there.key, there.coach))}
 
     def _sit_in(self, part: _Part, d: str, choice: Choice, open_new: bool) -> bool:
         """The seat of a choice that is there already. The app's must still fit. A person may put the student into any class with a free seat,
@@ -1153,8 +1154,8 @@ class _Maker:
         out.withdrawn.sort(key=_choice_order)
         out.problems.sort(key=lambda p: (p.date or "", p.kind, p.class_id or "", p.student or ""))
         out.counts = {sid: Count(self.total(sid), self.of[sid]) for sid in sorted(self.mine)}
-        there = {r.key for r in out.classes if r.kind == "regular"}
-        out.unused = [Substitute(key, coach) for key, coach in sorted(self.substitutes.items()) if key not in there]
+        there = {(r.key, canonical_coach_name(r.coach or "")) for r in out.classes if r.kind == "regular"}
+        out.unused = [Substitute(key, coach) for key, coach in sorted(self.substitutes.items()) if (key, canonical_coach_name(coach)) not in there]
         return out
 
 

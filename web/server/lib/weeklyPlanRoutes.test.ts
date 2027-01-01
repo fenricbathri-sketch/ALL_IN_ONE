@@ -406,6 +406,7 @@ test('an id without a code: no trial run at all, and the message names no person
     [/batch type/, (p) => { p.classes[0].batch_type = 'Q'; }],
     [/batch type/, (p) => { p.classes[0].batch_type = null; }],
     [/version/, (p) => { p.version = 2; }],
+    [/no classes/, (p) => { p.classes = []; }],
   ];
   for (const [what, change] of broken) {
     const p = structuredClone(good);
@@ -413,6 +414,9 @@ test('an id without a code: no trial run at all, and the message names no person
     assert.throws(() => planTo(p, ids, config), what);
   }
   assert.throws(() => planTo(null as any, ids, config), /version/);
+  // A type that was hidden after the search: the engine plans only the types in use
+  const hidden = { ...config, batch_types: config.batch_types.map((b) => ({ ...b, active: b.code !== 'S' })) };
+  assert.throws(() => planTo(good, ids, hidden), /batch type/);
 });
 
 test('from the button to the task: the newest proposal in codes, and nothing is saved', async () => {

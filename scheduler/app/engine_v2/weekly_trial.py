@@ -81,13 +81,13 @@ def week_of(plan: Any, month: str, config: Any) -> List[WeeklyClass]:
             weekday, start, minutes = int(row["weekday"]), _clock(row["start"]), int(row["minutes"])
             coach: Optional[str] = canonical_coach_name(row.get("coach"))
             people = [(str(p["student"]), int(p["weeks"])) for p in row["students"]]
-        except (KeyError, TypeError, ValueError, AttributeError):
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
             raise ValueError("A class of this proposal cannot be read.") from None
         if not key or ":" in key or key in keys:                     # (":" stands between the parts of a dated class's key)
             raise ValueError("Two classes of this proposal have the same key, or one has none.")
         if kind not in ("regular", "tournament"):
             raise ValueError("A class of this proposal is of an unknown kind.")
-        if kind == "regular" and code not in config.batch_types:
+        if kind == "regular" and (not isinstance(code, str) or code not in config.batch_types):
             raise ValueError("A class of this proposal has an unknown batch type.")
         if coach in ("", NOBODY):
             coach = None                                             # (the usual case for a Sunday: the maker chooses one for each date)
@@ -113,11 +113,20 @@ class Changes:
     aside: Counter = field(default_factory=Counter)                  # action -> how many changes of the old plan
 
 
+# Three ways in which the app saves another coach for one day: a change set (`_build_move` in routers/clevermate.py), the class editor and the Day
+# Planner (moveProposal in web/src/features/schedule/changes.ts), and a batch given to another coach (routers/schedule.py)
+HANDED_OVER = ("move", "reschedule", "edit")
+
+
 def _only_another_coach(record: Dict[str, Any]) -> Optional[str]:
-    """The coach who takes the class that day, when the record changes nothing else (as `_build_move` in routers/clevermate.py saves it)."""
+    """The coach who takes the class that day, when the record changes nothing else."""
     before, after = record.get("before") or {}, record.get("after") or {}
     coach = canonical_coach_name(after.get("coach_name"))
-    if record.get("action_type") != "move" or coach in ("", NOBODY, canonical_coach_name(before.get("coach_name"))):
+    if record.get("action_type") not in HANDED_OVER or coach in ("", NOBODY, canonical_coach_name(before.get("coach_name"))):
+        return None
+    if "student_ids" in after and sorted(map(str, after["student_ids"] or [])) != sorted(map(str, before.get("student_ids") or [])):
+        return None
+    if any(after[k] != before.get(k) for k in ("student_level", "batch_type") if k in after):
         return None
     same_start = normalize_start_time(after.get("time_slot")) == normalize_start_time(before.get("time_slot"))
     return coach if after.get("date") == before.get("date") and same_start else None
@@ -126,6 +135,7 @@ def _only_another_coach(record: Dict[str, Any]) -> Optional[str]:
 def sort_changes(records: Iterable[Dict[str, Any]], week: Sequence[WeeklyClass]) -> Changes:
     """records: the month's active changes (get_exception_records_db), in the order in which they were made."""
     sundays = {c.id for c in week if c.kind != "regular"}
+    usual = {c.id: canonical_coach_name(c.terms[0].coach) for c in week}       # (a week made by week_of has one term for each class)
     out = Changes()
     takes: Dict[str, str] = {}                                       # class -> the coach who takes it that day
     added: Set[str] = set()                                          # the added classes that are put on top
@@ -135,8 +145,11 @@ def sort_changes(records: Iterable[Dict[str, Any]], week: Sequence[WeeklyClass])
         if about.startswith("wk:"):
             coach = _only_another_coach(record)
             # (a class that was changed in another way before, and who runs a Sunday: put on top, in the order in which they were made)
-            if coach and about not in out.on_top.values() and about.split(":")[1] not in sundays:
+            class_id = about.split(":")[1]
+            if coach and about not in out.on_top.values() and class_id not in sundays:
                 takes[about] = coach                                 # a later substitute takes the place of an earlier one
+                if coach == usual.get(class_id):
+                    del takes[about]                                 # given back: nobody is a substitute any more
                 out.without.add(number)
             else:
                 out.on_top[number] = about

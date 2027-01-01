@@ -304,6 +304,10 @@ class _Checks:
                 self.fault("d", "a class of another month, of no weekly class, or without a student", r.class_id, None, r.date)
             elif not r.frozen and self._not_its_own(r):
                 self.fault("d", "the class is not the one of the week", r.class_id, None, r.date)
+        for r in self.given.classes:
+            # A forgotten substitute: (a) finds the usual coach there, on leave, and leaves the class out. So these are looked at as well
+            if r.key in self.covered and not r.frozen and r.class_id in self.by_id and r.students and not self._still_in(r) and self._not_its_own(r):
+                self.fault("d", "the class is not the one of the week", r.class_id, None, r.date)
         seats = {(r.class_id, r.date, s): r for r in m.classes for s in r.students}
         lines = {(t.class_id, t.student, t.date): t for t in m.ticks}
         if len(lines) != len(m.ticks):
@@ -406,8 +410,10 @@ class _Checks:
         for c in self.choices:
             if c not in m.choices and c not in m.withdrawn:
                 self.fault("d", "a choice is gone without a word", c.class_id, c.student, c.new_date)
-        # A substitute has a class of this month, or it is said that they have none
-        there, unused = {r.key for r in m.classes if r.kind == "regular"}, {s.key for s in m.unused}
+        # A substitute has a class of this month, or it is said that they have none. (Held by somebody else: they have none. Who stands in a class
+        # to come, _not_its_own asks)
+        there = {r.key for r in m.classes if r.kind == "regular" and (not r.frozen or canonical_coach_name(r.coach or "") == canonical_coach_name(self.covered.get(r.key) or ""))}
+        unused = {s.key for s in m.unused}
         for key in sorted({*self.covered, *unused}):
             if (key in there) == (key in unused) or key not in self.covered:
                 self.fault("d", "a substitute without a class, and nobody hears of it", key)
