@@ -534,7 +534,7 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *No pass mark.* SAP asks for 99 % equal employees in a payroll ([course](https://learning.sap.com/courses/managing-human-capital-management-implementations-with-sap-activate/conducting-parallel-payroll-testing_f024400d-f0e5-4c71-87c8-ccad11133f87)) and gives no reason for it. Two plans can both be right, so the share is information; the rules and Bathri decide.
 - *No source says* how to pair groups whose members differ.
 
-**Decided for L3e (cycle 40, 2027-01-01; the advisor was asked; not built yet):**
+**Decided for L3e (cycle 40, 2027-01-01; the advisor was asked; points b to d are built, the page is not):**
 - *The old side* is the saved month as everybody sees it today (`get_effective_schedule_shared`, only read). A built month is found although it is not published (Build saves it as `Active`, `main.py`, `"status": "Active"`). The answer says when it was built (`uploaded_at`) and whether it is published (`list_locked_months_db`). **No saved month is an answer of its own,** never "everybody gains 12".
 - *The new side* is `Trial.classes`, the trial month with the one-time changes on top.
 - *Where:* a function that only calculates, in a new file `scheduler/app/engine_v2/weekly_compare.py`, called in the same task. No new address. The report with its counts stays free of persons; the comparison is **one separate key** beside it.
@@ -550,6 +550,20 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *States:* waiting behind a search, running, refused, failed, forgotten by the engine (404), no proposal and old proposal (409), waking up (503, 504), a request that got lost (goes on asking), no saved month.
 - *Tests that matter:* the same week once as rows of an old month (`CLS_` ids, another way to write time and coach) and once as the maker's rows: no difference; a student only in the old month; one without any new class; a compensation seat in an ordinary class; two seats on one day; another order of the input; no saved month. Web: no code of the engine and no coach's name in the answer; a coach is refused.
 - *The stand-in* answers every task as a search today: it must keep the type of each task, and give **codes**, so the way back is really used.
+
+**Built for L3e, points b to d (cycle 40; types checked, never run: Gemini's run 14).** As decided above; what came up while building:
+- *Engine, `weekly_compare.py`:* `side_by_side(...)` gives `students` (number, old, new, `loses`, `in_week`, `why`, `pairs`, `times`), `pairs`, `totals`, `not_compared`, `old_rules`. The task puts it beside the report as `side_by_side`, with `saved` (`built_at`, `published`); `{"saved": null}` = never built; `null` = the month was refused. `why` = the maker's reason (`holiday`, `coach_away`, `closed_day`, `too_few`, `class_moved`) or the id of the rule that left a class out.
+- *Not compared:* make-ups (`compensation_for`), extra tournaments (`extra_seat` in `month_count.py`: they never use a class of the month), who has left or is unknown. `holiday` = dates a holiday cancelled in the saved month; they are owed there.
+- *The rule book* gets each saved class with an id of its own: two classes with one id would not see each other.
+- *Web, `comparisonFrom` in `web/server/core/weeklyPlan.ts`:* takes only the fields it knows; anything that does not fit = 502 with a fixed text. A student without an id is counted (`no_id`), a coach without one is `coach_gone`. Types: end of `web/shared/weeklyPlan.ts` (`TrialResult`, `Comparison`, `StudentCompared`, `UsualTime`).
+- *Stand-in:* `/__trial?is=ok | same | refused | unbuilt`, `/__engine?is=restart` (every task forgotten), and the old `ok | slow | fail | sleep` count for the trial run too.
+
+**How others lay out such a page** (cycle 40, small research, 12 pages; do not repeat it; the wording is Claude's):
+- *Wide:* name, now, proposed. *Narrow:* the name is the heading of a card, one line for each change below it ([GitLab](https://docs.gitlab.com/user/project/merge_requests/changes/), [VS Code](https://code.visualstudio.com/updates/v1_82) switches by width; [NN/g](https://www.nngroup.com/articles/comparison-tables/): no third column on a phone).
+- *Totals first, zeros too* ("0 lose a class" proves that it was looked at; [Terraform](https://developer.hashicorp.com/terraform/tutorials/cli/plan)). Who loses and gains counts as losing ([Carbon](https://carbondesignsystem.com/patterns/status-indicator-pattern/)).
+- *Unchanged:* closed, behind one button that carries the number: "Show 37 unchanged".
+- *Word + sign + colour, the word carries it* ([WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)): "- Loses 2 classes", "Moved: was Tue 6 PM, now Thu 6 PM" (neutral, neither red nor green), "+ Gains 1 class". Nothing crossed out: some screen readers say nothing about it.
+- *Out of date:* the old result stays, one line on top says why and when it was made, with "Run again" beside it ([Minitab](https://support.minitab.com/en-us/minitab/help-and-how-to/minitab-environment/interface/interface-components/update-results-in-the-output-pane/)).
 
 **Read for L3d, points 3 and 4 (cycle 37; both are built).** Together with "Decided for L3d" this is all that is needed.
 *The engine file, `scheduler/app/engine_v2/weekly_trial.py`, in this order:*

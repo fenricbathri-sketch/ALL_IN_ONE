@@ -464,3 +464,29 @@ Mark each task `[x]` with the date and one line of result.
 |---|---|---|
 | 36 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Done: all tests passed; its one fault ("10:00 AM" cut off on phones) measured in every look and both fonts, corrected on `main` in `907c19b`, merged; L3c ticked. L3d: the code it builds on read, findings and six proposals written down. **Stopped by Bathri** before the advisor was asked; no code of L3d exists. Nothing pushed, nothing live |
 | 37 | 2027-01-01 | Started at section 4, point 4: build L3d. Done: point 1 (the last two places read, the advisor asked, every decision written down), a small research about substitutes, point 2 (the substitute in maker and checks, 33 new test cases, never run). Point 3 read and written down step by step, no code. **Stopped by Bathri.** Nothing pushed, nothing live, no test run |
+
+## Moved here in cycle 40
+
+**The corrections of run 9 (HANDOVER.md, section 4, point 5), finished:**
+
+| Finding | What is different now | Main files (in `web/`) |
+|---|---|---|
+| F01 two people, one student | Different fields: both stay. Same field: nothing saved, a box with "Use theirs" / "Keep mine". Preferred times the same way. Contacts sends only changed fields | migration `20261231259000`, `StudentForm.tsx`, `studentChanges.ts`, `StudentConflict.tsx`, `ContactsPage.tsx`, `server/routes/people.ts`, `enginePrefs.ts` |
+| F02 class log | The end is after the start (over midnight up to 3 hours), in the form and in the database. Escape closes an untouched form, otherwise it asks | `BatchModal.tsx`, `dateUtils.ts`, `useLeaveForm.ts`, `PersonPicker.tsx` |
+| F03 messages | Words, no `[object Object]`; a corrected field loses its error | `auditText.ts`, `recentChange.ts` |
+| F04 New batch | Off until the batches are loaded, with the reason beside it | `BatchesPage.tsx` |
+| F05 old pages | A reload that failed is repeated on every page; Settings follows other windows; the mouse counts as "in use" | `missedReloads.ts`, `useLiveVersion.ts`, `AcademyConfigSettings.tsx` |
+| F06, F07 | Texts and tabs are not cut off | `StudentForm.tsx`, `FinishClassForm.tsx`, `ui/Misc.tsx` |
+| Small remarks | Start date not before joining date; empty quota refused; direct attendance keeps the picked students; month arrows, Reason `*`; messages do not cover the buttons of a side panel | `AttendancePage.tsx`, `DirectEntry.tsx`, `MonthBar.tsx`, `ui/Toast.tsx` |
+
+
+**Log:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 38 | 2027-01-01 | Started at section 4, point 4: L3d, point 3. Done: point 3 (the trial run in the engine, 71 new test cases), types of points 2 and 3 checked; point 4 written (two routes, ten tests, types checked), its line in `SECURITY_MATRIX.md` is missing. **Stopped by Bathri.** Advisor, helper and `archify` not used yet: they belong to points 5 and 6. Nothing pushed, nothing live, no test run |
+
+**Findings (ABSOLUTE_WEEKLY_SCHEDULE.md, section 7):**
+
+- **Small research about the long search (38 s), for the time before the release and for L4, nothing built:** a CP-SAT run can be stopped from another thread (`stop_search`, about 0.01 s in a small trial) and lets other Python work go on meanwhile. Order to try, cheapest first: one shared time budget for both runs of the solver; wait a moment after a change and search only for the newest data; a queue with priorities that stops the preview for urgent work; a program of its own only when that is not enough. Repeatable answers need one worker and a *deterministic* limit; a result cut off by the clock is not repeatable. Sources: OR-Tools `sat_parameters.proto`, `cp_model.py`, `cp_model_helper.cc`. Decide after the seconds of the demo data are known.
+- **2026-12-30, L2d (cycle 17), today's Build, not changed:** with several classes at once, "same level only" and Mixed levels together, today's Build can also let a student one level apart join one of two classes at the same time (`engine/dynamic_scheduler.py:280` asks only for the number of students). Found by reading, not tried. All three settings are not the standard. Correct it only when Bathri asks: it is part of the live engine.
