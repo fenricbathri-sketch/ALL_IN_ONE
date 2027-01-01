@@ -386,7 +386,7 @@ L4 starts with searching the code for every other way to change a class; a chang
 
 **The monthly scheduler stays** as it is, as a second way beside the week. Nothing of it is removed without a yes of its own.
 
-## 16. The maker (L3a, begun 2026-12-30, repaired in cycles 29 and 30, L3b in cycle 33; tested by Gemini 2027-01-01: 170 of 170; the four checks of L3c, cycle 34, not run yet; tests: `scheduler/tests/test_weekly_maker.py`, `test_weekly_checks.py`)
+## 16. The maker (L3a, begun 2026-12-30, repaired in cycles 29 and 30, L3b in cycle 33; tested by Gemini 2027-01-01: 170 of 170; the four checks of L3c: 82 of 82; tests: `scheduler/tests/test_weekly_maker.py`, `test_weekly_checks.py`)
 
 `scheduler/app/engine_v2/weekly_maker.py`, `make_month(month, week, records, rules, config, today, frozen, choices, numbers, coaches)`. It only calculates: no clock, no database, nothing saved. The same data gives the same month, and the choices that come out give it again when they are put in. **In one picture:** `docs/samples/absolute_schedule/maker.svg`; the checks after it: `checks.svg` beside it.
 
@@ -445,7 +445,7 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *"Sunday the 31st for Tuesday the 26th":* an Admin's `student_date` with `target`. It opens a tournament only after everything else has its place, needs two players like every other one, and then others who are still open may join.
 - *One-time changes* (`effective_schedule_service.py`): an id that starts with `wk:` is found by itself or not at all, never by day, time and coach.
 
-**Built in L3c (cycle 34, 2027-01-01; never run yet, test file `docs/GEMINI_TESTS_2027-01-01_RUN12.md`).** `scheduler/app/engine_v2/weekly_checks.py`. `make_checked_month(...)` = the maker and then the checks: **the only way to a month that may be saved** (L3d must use it). `check_month(...)` looks at a month that is there. It only calculates, and it counts the ticked dates itself, so that a mistake of the maker is not repeated by its checker.
+**Built in L3c (cycle 34; tested by Gemini 2027-01-01, run 12: 82 of 82).** `scheduler/app/engine_v2/weekly_checks.py`. `make_checked_month(...)` = the maker and then the checks: **the only way to a month that may be saved** (L3d must use it). `check_month(...)` looks at a month that is there. It only calculates, and it counts the ticked dates itself, so that a mistake of the maker is not repeated by its checker.
 - *(a) What can never take place is left out:* a class on a holiday or closed day, a regular class on a tournament Sunday, a class of a coach on leave, one coach in two classes at once (the rule book decides, with parallel classes and the class length); a student who is on a break, has not started or has left, or sits in two classes that overlap in time. Two classes of a student on one day at different times stay, because an Admin may allow it. A coach's recorded break does not count, as in the maker.
 - *What only does not fit is not left out:* level, batch type, size, hours, limits. Such a date stays with a mark (plan file 7.3, point 10). The report about it is L3d's work; today's rule checks are not called here, because they read more than they are given.
 - *(b) Never above the monthly number:* the last dates that were not held fall away. When more was held than the number, that is no fault.
