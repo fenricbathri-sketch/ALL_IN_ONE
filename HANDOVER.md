@@ -77,7 +77,7 @@ Then give me the Gemini prompt, and the next prompt in this same short form.
 - Never put real names, phones, family codes, keys or PINs in files, tests, commits or this file.
 - Never read `.env*`, `.ssh` or credentials. `gh` and `git remote` are blocked. Do not work around a refused command. "The automatic check" in this file is Claude Code's own check of each command.
 - A migration goes live only after a dry run; if it would change or remove existing rows in a way the task did not ask for, ask first.
-- Live migrations are never edited (all up to `20261231258000`). A fix is a new, later file.
+- Live migrations are never edited (all up to `20261231259000`). A fix is a new, later file.
 - Leave these untracked files alone, they are not Claude's: `.claude/`, `.vscode/`, `ACADEMY_TEST_PLAN.md`,
   `CLAUDE_CODE_FULL_PROJECT_FIX.md`, `CLAUDE_CODE_LOGICAL_FIXES.md`, `docs/qa/`, root `package-lock.json`. Stage files by name, never `git add -A`.
 
@@ -85,14 +85,14 @@ Then give me the Gemini prompt, and the next prompt in this same short form.
 
 ## 3. What is done
 
-Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last live code commit `3418bea`; `main` on both GitHub copies `acefc81`; live database: all migrations up to `20261231258000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
+Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last code commit that is **seen** live: `3418bea`; `main` on both GitHub copies `907c19b` (pushed 2027-01-01, deploy not seen yet); live database: all migrations up to `20261231259000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
 
 **Task L. L2 (the tab only to look at) is live since 2026-12-30, `acefc81`; its parts and commits: archive, "Moved here in cycle 34".** After it:
 
 | Part | Commit | State |
 |---|---|---|
 | L3a, the maker: `scheduler/app/engine_v2/weekly_maker.py`, `scheduler/tests/test_weekly_maker.py` (on the branch only, **not live**) | `03ca346`, `8b65a60`, `1473a08`, `87fef3d`, `d8b2d32` | tested by Gemini, 2026-12-30: 133 of 133, golden snapshot 4 of 4 (`GEMINI_REPORT_2026-12-30_L3a.md`). One older test of the search failed once; the test was wrong, corrected in `13bb6d2`: 10 of 10 (`GEMINI_REPORT_2026-12-31_L3a2.md`) |
-| **Corrections of run 9 (F01 to F07 and small remarks)**, migration `20261231259000`. On local `main`, **not pushed, not live** | `01381ad`, `e30eacf`, `6b400cd`, `2c98d86`, `f7c6c8a`, `3527338`, `1ba1149`, `907c19b` | tested by Gemini, runs 10 to 12. Run 12, the whole release list: types, 77 security, 510 unit, 565 database tests, contrast, build: all passed; 35 of 36 browser checks. The last one (a time cut off at 390 wide) is corrected in `907c19b`: four width values, measured by Claude at 17 widths; seen by Gemini at six widths in run 13: passed |
+| **Corrections of run 9 (F01 to F07 and small remarks)**, migration `20261231259000` (live since 2027-01-01). Pushed to both copies 2027-01-01, **the website is not seen live yet** | `01381ad`, `e30eacf`, `6b400cd`, `2c98d86`, `f7c6c8a`, `3527338`, `1ba1149`, `907c19b` | tested by Gemini, runs 10 to 12. Run 12, the whole release list: types, 77 security, 510 unit, 565 database tests, contrast, build: all passed; 35 of 36 browser checks. The last one (a time cut off at 390 wide) is corrected in `907c19b`: four width values, measured by Claude at 17 widths; seen by Gemini at six widths in run 13: passed |
 | L3b, the Sundays and a seat in another class: `weekly_maker.py`, `effective_schedule_service.py`, two test files (on the branch only) | `420ad25` | tested by Gemini, 2027-01-01 (run 11): 170 of 170, 190 + 167 neighbours (one skipped: computer too busy), golden snapshot 4 of 4 |
 | L3c, the four checks before a month may be saved: `weekly_checks.py`, `test_weekly_checks.py`, and every month of `test_weekly_maker.py` goes through them (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested by Gemini, 2027-01-01 (run 12): 82 of 82, maker 170 of 170, neighbours 168, golden snapshot 4 of 4 |
 | L3d, point 2, a substitute for one day: `weekly_maker.py`, `weekly_checks.py`, both test files (on the branch only) | `89ccc60`, `f1467a4` | tested by Gemini, 2027-01-01 (run 13): maker 198 of 198, checks 91 of 91, golden snapshot 4 of 4 |
@@ -120,7 +120,7 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 
   **To do, in this order:**
   - [x] b) Gemini's report of run 11 (2027-01-01), worked in; its text: archive, "Moved here in cycle 36".
-  - [ ] c) Gemini's report of run 12 is worked in (cycle 36): all tests passed; "10:00 AM" was cut off at 356 to 400 wide inside Temporary changes, corrected in `907c19b`. Two small things left as they are: the cross of a temporary change stands alone under the dates at 434, and "PM" of the opening hours goes to a second line. **Ask Bathri for the release** (only a clear yes counts). Run 12 held the whole release list for `web/` (section 5, point 1); after it only four width values changed. Asked at the end of cycle 36; the answer stands in the line RELEASE of the prompt. After the yes: both GitHub copies unchanged (section 5), dry run, migration `20261231259000` (it changes no row), then push `main` only, never `absolute-week` (L3a stays there), then the live check. The website without the migration cannot save a student.
+  - [ ] c) **The release, with Bathri's yes (chat, 2027-01-01, cycle 41: "yes for release").** Done: both copies were unchanged; types, contrast and build on `main` passed; dry run: no row, value or setting changes; migration `20261231259000` applied; `main` (`907c19b`) pushed to both copies, the official one at about 12:36 UTC. **Missing: the new website.** The site still served `assets/index-BnYF6vAt.js` long after the push (normally it takes one minute). The old website works with the new database: nothing has to be taken back, do not push again. Claude cannot see this Railway project; in Multi-Branch two deployments have waited since 2026-12-28 for an approval by a person, so it may be the same here. **Bathri:** Railway → ALL_IN_ONE → Deployments: press Approve, or say what the red one shows. Then Claude: another name than `BnYF6vAt` on the live page, `/api/health` 200, one demo student edited, saved and put back (it uses the new database function), then tick this.
   - [ ] d) Ask Bathri once: should the other forms get the same protection as the student form? Coach rules, a batch's student list, class logs, accounts, outside tournament results, compensation requests.
 
 **The prompt for Gemini stays short, because every rule is in the test file** (run 13 is done; nothing waits for Gemini now. For run 14 put in the name of the new file, and give it only when that file is written):
@@ -192,7 +192,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231260000` (`20261231258000` is the last live one; `20261231259000_no_silent_overwrite.sql` is written, not applied). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231260000` (`20261231259000_no_silent_overwrite.sql` is the last live one). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
