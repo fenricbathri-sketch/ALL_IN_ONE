@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 38 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 39 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now (cycle 38, stopped by Bathri in the middle of L3d).** **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`), tested, merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c are done and tested. **L3d has six points: point 1 (advisor, decisions) is done, points 2 (the substitute), 3 (the trial run in the engine) and 4 (the web server) are written but never run. Of point 4 only `docs/SECURITY_MATRIX.md` is missing. Points 5 and 6 are open.** Go on at point 4; every small step is a tick box in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5. L3e, L3f, L4, L4v, L5 and L6 are not built. Nothing waits for Gemini: run 13 is written at point 6. No program is running, no edit is half made.
@@ -305,3 +305,4 @@ Cycles 1 to 36: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 37 | 2027-01-01 | Started at section 4, point 4: build L3d. Done: point 1 (the last two places read, the advisor asked, every decision written down), a small research about substitutes, point 2 (the substitute in maker and checks, 33 new test cases, never run). Point 3 read and written down step by step, no code. **Stopped by Bathri.** Nothing pushed, nothing live, no test run |
 | 38 | 2027-01-01 | Started at section 4, point 4: L3d, point 3. Done: point 3 (the trial run in the engine, 71 new test cases), types of points 2 and 3 checked; point 4 written (two routes, ten tests, types checked), its line in `SECURITY_MATRIX.md` is missing. **Stopped by Bathri.** Advisor, helper and `archify` not used yet: they belong to points 5 and 6. Nothing pushed, nothing live, no test run |
+| 39 | 2027-01-01 | Started at section 4, point 4: L3d, the missing line of point 4, then points 5 and 6 |
