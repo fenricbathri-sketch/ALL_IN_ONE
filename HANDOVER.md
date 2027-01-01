@@ -5,6 +5,14 @@ Bathri is the owner of the academy and of this app; the words of the project are
 
 **Where we are now (cycle 45).** **(1) The corrections of run 9 (F01 to F07): released with Bathri's yes, 2027-01-01.** Migration `20261231259000` is live, `907c19b` is pushed to both GitHub copies. **The new website is NOT live yet** (looked at again 2027-01-01, 17:59 UTC: still `index-BnYF6vAt.js`, `/api/health` 200): Railway has blocked deployments for a while. Nothing to repair, do not push again; when Railway is free again, the live check of section 4, point 5 c. **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a to L3f are done and tested, on the branch only (Gemini's run 15, all suites: nothing failed); the release needs Bathri's yes. L4, L4v, L5 and L6 are not built. **(3) No silent overwriting in six more forms (point 5 d):** four are written (results, compensation requests, coach rules with the coach's own free times, accounts), never tested; class logs and a batch's student list are open. In the folder `../Clevermate-forms`, branch `forms-no-overwrite`. No program is running, no edit is half made, everything is committed.
 
+**Exactly what is left, in this order (cycle 45, stopped by Bathri after a finished box):**
+1. The live check of 5 c, as soon as Railway deploys again (section 4, point 5 c).
+2. The release of L3, only with Bathri's yes and only after 1 (`docs/DEPLOYMENT.md`, "the trial run").
+3. Forms, box 5: class logs. 4. Box 6: a batch's student list. 5. Box 7: look at all forms in the stand-in. 6. Box 8: Gemini's test file, run 16, then work its report in. All in `docs/PLAN_no_silent_overwrite_2027-01-01.md`, one box after the other, each ticked and committed.
+7. Then ask Bathri about the release of the forms. L4 after that, in a chat of its own.
+
+**Asked at the end of cycle 45, no answer yet:** (a) the release of L3; (b) whether the Contacts page gets the same protection as a seventh form. The answers stand in the prompt; an answer still in < > means: not given, go on without it.
+
 **Gemini's run 15 is finished: this folder is free again.** While Gemini tests in a folder: change nothing in its `web/` and `scheduler/`, switch no branch there, merge nothing. Documents may be committed.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `907c19b` everywhere: here and on both GitHub copies.
@@ -31,6 +39,7 @@ log line and commit (its section 7).
 RELEASE of the corrections of runs 9 to 12: yes, given 2027-01-01. Database and push are done; only the
 live check is missing (HANDOVER.md, section 4, point 5 c). Do it first. Railway: <still blocked / live>.
 RELEASE of L3, the trial run: <yes / not yet>. Yes counts only after that live check; order: docs/DEPLOYMENT.md, "the trial run".
+Contacts page as a seventh protected form: <yes / no>.
 NEXT STEP: docs/PLAN_no_silent_overwrite_2027-01-01.md, its next open box (5, class logs), only in the folder
 ../Clevermate-forms, branch forms-no-overwrite. Read "Found for form 5" there first. Never begin L4.
 Skills: as the table in HANDOVER.md, section 4, says.
