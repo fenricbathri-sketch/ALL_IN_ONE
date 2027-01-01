@@ -20,7 +20,7 @@ ls docs/fixes | grep RUN14
 export T="$TEMP/clevermate-gemini-0101-run14"; mkdir -p "$T" docs/fixes/GEMINI_PICTURES_RUN14
 git branch --show-current
 git rev-parse --short HEAD
-git merge-base --is-ancestor cd59017 HEAD && git diff --quiet cd59017 -- scheduler web && echo "code is right"
+git merge-base --is-ancestor 9c6196c HEAD && git diff --quiet 9c6196c -- scheduler web && echo "code is right"
 git status --short scheduler web
 python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
 netstat -ano | grep LISTEN | grep -E ":330[01] "
@@ -116,7 +116,8 @@ Width 1440 first. Do the steps in this order, each once:
 | C3 | `…/__engine?is=sleep`, **Try**; after you have seen the text, but within 45 seconds: `…/__engine?is=ok` | "The scheduling engine is waking up. The trial run goes on by itself."; within about 15 seconds after the second switch a report of next month, without pressing anything |
 | C4 | `…/__engine?is=slow`, choose **this** month, **Try**; when you have read "The engine finishes another task first …", press `Fixed week`, wait 10 seconds, press `Try as a month` in the switch. After the report: `…/__engine?is=ok` | After coming back "Writing the fixed week on the dates of …", with the report of **next** month (C3) still below. About 30 seconds after **Try** the report of **this** month is there, without pressing anything |
 | D1 | `…/__settings?monthly_quota=10`, back to the tab of the app, move the mouse over the page once, press nothing, wait up to 40 seconds | Above the switch a yellow line may say that a new proposal is being searched; that is not the one meant here. **Below the blue button**, yellow: "Students, coaches, settings or the schedule have changed since this result." or already "There is a newer proposal …", with "Run again". The report stays. It does **not** run again by itself. Within a minute it is "There is a newer proposal …" |
-| D2 | Wait until the yellow line says "There is a newer proposal …", then press its "Run again" | A new report; the yellow line is gone |
+| D2 | Wait until the yellow line says "There is a newer proposal …", then press its "Run again" | A new report; the yellow line is gone, and it does not come back within 15 seconds |
+| D3 | Press **Refresh** at the top of the page (not "Run again"), wait 5 seconds | The report stays; below the blue button there is no yellow line, because nothing has changed |
 | E1 | Sign out, sign in as `zz_coach`, open `http://localhost:3300/schedule/attention?section=weekly&w_view=month` | "Page not found". The coach sees no week, no "Try as a month" and no name of a student |
 
 **Widths.** Sign in as `zz_owner` again, `…/__settings?monthly_quota=12`, `…/__trial?is=ok`, `…/__engine?is=ok`, open `http://localhost:3300/schedule/attention?section=weekly&w_view=month`, wait half a minute until no yellow line says that a new proposal is being searched, press **Try**. Set the width with the device emulation of your browser tool, not by dragging the window; read `window.innerWidth` before you look. With the report open look at **1440 light, 768 light, 390 light, 390 dark and 1440 dark** (dark: the palette button at the top right, at every width; there Classic, then Dark):

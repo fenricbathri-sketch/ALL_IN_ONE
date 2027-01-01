@@ -574,12 +574,13 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *Times:* the same time on 4 dates and on 3 is a difference. What is on both sides stands in a line of its own.
 - *A student the page does not know* (left, or starts after the next month) keeps a neutral word; the name of every other one leads to the fixed week, Back leads to the report again.
 
-**Corrected in cycle 41, after a helper traced engine and web server by hand** (every test would pass; these were faults no test caught, each has one now):
+**Corrected in cycle 41, after a helper traced engine and web server by hand** (every test would pass; these were faults no test caught; each has one now, except the last):
 - *The monthly number:* the maker's `of` knows only the dates of the week. Somebody who starts next month was "8 missing", and somebody who starts on the 18th lost two classes without a word. Now `adjusted_quota` for everybody, the rule the saved month is built with.
 - *Seats, not classes,* stand in "Not compared": an extra tournament with 12 players is 12 seats.
 - *"No difference"* names the Sundays with another coach, or none yet.
 - *An answer without its differences* (`pairs`, `why`) is a 502, never "no difference".
 - *`STUDENT_ONE_A_DAY`* means here: two classes at the same time.
+- *"Have changed since this result"* (`9c6196c`, found by trying "Run again" in the stand-in) also came when nothing had changed: after a read of another page that failed and was repeated, and after every press of Refresh. `useTrial` now uses `useChangedAt` and compares the time of the change with the start of the run; `reloadAllViews` tells such pages which counters really moved. No automatic test covers it: run 14, steps D2 and D3.
 
 Known and left: (1) in the saved month a make-up seat counts for the rule "one class a day", in the trial month it does not (its class is added later and not asked about). (2) The trial **report** itself (`students.short` in `weekly_trial.py`, shown only for a month that was never built) still counts with the maker's `of`. (3) For L4: a single change that takes a student out of a `wk:` class has no reason in `why`, the page then says "The fixed week gives fewer classes".
 
