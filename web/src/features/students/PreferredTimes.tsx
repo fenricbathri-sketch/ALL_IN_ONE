@@ -85,7 +85,7 @@ export const PreferredTimes: React.FC<{
   };
 
   return (
-    <fieldset className="rounded-md border border-border p-3 space-y-3">
+    <fieldset className="min-w-0 rounded-md border border-border p-3 space-y-3">
       <legend className="px-1 text-xs font-medium">Preferred times (optional — used by the new engine)</legend>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-fg-muted">The weekly availability above stays the hard limit. These say which times to try first.</p>
@@ -145,9 +145,10 @@ export const PreferredTimes: React.FC<{
         {value.temporary_overrides.length === 0 && <p className="text-xs text-fg-muted">None. Add one for dates with other times (exams, travel).</p>}
         {value.temporary_overrides.map((c, i) => (
           <div key={i} className="rounded-md border border-border p-2 space-y-2">
-            <div className="grid grid-cols-[1fr_1fr_auto] sm:grid-cols-[1fr_1fr_2fr_auto] gap-2 items-end">
-              <Field label="From" htmlFor={`pt-o${i}-s`}><Input id={`pt-o${i}-s`} type="date" value={c.start} onChange={(e) => setChange(i, { start: e.target.value })} /></Field>
-              <Field label="To" htmlFor={`pt-o${i}-e`}><Input id={`pt-o${i}-e`} type="date" min={c.start || undefined} value={c.end} onChange={(e) => setChange(i, { end: e.target.value })} /></Field>
+            {/* 10.5rem = one date: on a phone the second date and the cross go below the first */}
+            <div className="flex flex-wrap sm:grid sm:grid-cols-[1fr_1fr_2fr_auto] gap-2 items-end">
+              <Field label="From" htmlFor={`pt-o${i}-s`} className="flex-1 min-w-[10.5rem]"><Input id={`pt-o${i}-s`} type="date" value={c.start} onChange={(e) => setChange(i, { start: e.target.value })} /></Field>
+              <Field label="To" htmlFor={`pt-o${i}-e`} className="flex-1 min-w-[10.5rem]"><Input id={`pt-o${i}-e`} type="date" min={c.start || undefined} value={c.end} onChange={(e) => setChange(i, { end: e.target.value })} /></Field>
               <Field label="Why" htmlFor={`pt-o${i}-n`} className="hidden sm:block"><Input id={`pt-o${i}-n`} maxLength={120} value={c.note} placeholder="e.g. exams" onChange={(e) => setChange(i, { note: e.target.value })} /></Field>
               <Button type="button" variant="ghost" size="sm" aria-label="Remove this temporary change" icon={<X className="h-4 w-4" />}
                 onClick={() => set('temporary_overrides', value.temporary_overrides.filter((_, j) => j !== i))} />
