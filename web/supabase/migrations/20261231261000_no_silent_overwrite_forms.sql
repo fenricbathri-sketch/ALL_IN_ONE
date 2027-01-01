@@ -78,3 +78,33 @@ begin
 end $$;
 revoke execute on function public.records_save_checked(uuid, uuid, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.records_save_checked(uuid, uuid, jsonb, jsonb) to service_role;
+
+-- ═══ 3. Compensation requests ════════════════════════════════════════════════
+
+/* compensation_request_update with only the changed values: count, windows (the times), sunday_override, note. A value that is not sent stays as
+   it is now. The times and the Sunday override belong together: the form sends both or none. Nothing sent = nothing is written. */
+create or replace function public.compensation_request_update_checked(p_actor uuid, p_id uuid, p_fields jsonb, p_seen jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_r     public.compensation_requests%rowtype;
+  v_all   jsonb;
+  v_other jsonb;
+begin
+  perform public.require_staff_actor(p_actor);
+  select * into v_r from public.compensation_requests where id = p_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found', 'status', 404, 'message', 'Compensation request not found.');
+  end if;
+  v_all := jsonb_build_object('count', v_r.requested_count, 'windows', v_r.available_timings, 'sunday_override', v_r.sunday_override, 'note', v_r.note);
+  if v_r.status <> 'cancelled' then                -- a cancelled one: compensation_request_update answers
+    v_other := app_private.form_stale_fields(v_all, p_seen, p_fields);
+    if v_other <> '{}'::jsonb then return app_private.form_stale_answer(v_other); end if;
+    if coalesce(p_fields, '{}'::jsonb) = '{}'::jsonb then
+      return jsonb_build_object('ok', true, 'request', public.compensation_request_json(p_id));
+    end if;
+  end if;
+  v_all := v_all || coalesce(p_fields, '{}'::jsonb);
+  return public.compensation_request_update(p_actor, p_id, (v_all ->> 'count')::int, v_all -> 'windows', (v_all ->> 'sunday_override')::boolean, v_all ->> 'note');
+end $$;
+revoke execute on function public.compensation_request_update_checked(uuid, uuid, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.compensation_request_update_checked(uuid, uuid, jsonb, jsonb) to service_role;

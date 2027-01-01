@@ -101,7 +101,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/compensation-requests` | — | — | ✓ | ✓ | Compensation requests (Action Center · Compensation): month / status / student filters, what is left to give |
 | `POST` | `/api/compensation-requests` | — | — | ✓ | ✓ | Create a compensation request (1–10 classes, day-wise times, Sunday override) — nothing is booked |
 | `GET` | `/api/compensation-requests/:id` | — | — | ✓ | ✓ | One compensation request + its classes as the schedule has them now |
-| `PUT` | `/api/compensation-requests/:id` | — | — | ✓ | ✓ | Edit a compensation request (count, times, Sunday override, note) |
+| `PUT` | `/api/compensation-requests/:id` | — | — | ✓ | ✓ | Edit a compensation request (count, times, Sunday override, note): the changed ones, and in `seen` what they were; 409 "stale" when somebody else changed one of them since |
 | `POST` | `/api/compensation-requests/:id/approve` | — | — | ✓ | ✓ | Book the ticked compensation classes (one change set, all-or-nothing, re-sync, Undo) and record them on the request |
 | `POST` | `/api/compensation-requests/:id/cancel` | — | — | ✓ | ✓ | Cancel a compensation request (reason; the row and the classes already given are kept) |
 | `POST` | `/api/compensation-requests/:id/classes/remove` | — | — | ✓ | ✓ | Take one given compensation class out of the schedule (change set, Undo) and record it on the request |

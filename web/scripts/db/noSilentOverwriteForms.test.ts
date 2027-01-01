@@ -97,3 +97,53 @@ test('results: a deleted one says so, a coach is refused, nobody reaches the fun
   assert.equal((await saveRecord(id, { notes: 'x' }, { notes: null })).status, 404);
   await assert.rejects(t.as(admin, `select public.records_save_checked($1, $2, '{}'::jsonb, '{}'::jsonb)`, [admin, id]), /permission denied/);
 });
+
+// ───────────────────────────── 2. compensation requests ─────────────────────────────
+
+const WEEK = { Tuesday: [{ start: '17:00', end: '19:00' }] };
+let studentNo = 0;
+const newRequest = async () => {
+  const student = await one(`insert into public.students (full_name, level, joining_date, student_code, batch_type, assigned_coach_id) values ($1, 3, '2026-01-01', $2, 'G', $3) returning id`,
+    [`Made Up Owed ${++studentNo}`, `NSOW${String(studentNo).padStart(4, '0')}`, coach]);
+  const r = await one(`select public.compensation_request_create($1, $2, to_char(public.ist_today(), 'YYYY-MM'), 2, $3::jsonb, false, null)`, [admin, student, j(WEEK)]);
+  assert.equal(r.ok, true, j(r));
+  return r.request.id as string;
+};
+const saveRequest = (id: string, fields: object, seen: object = {}, who = admin) =>
+  one(`select public.compensation_request_update_checked($1, $2, $3::jsonb, $4::jsonb)`, [who, id, j(fields), j(seen)]);
+const request = (id: string) => one(`select to_jsonb(r) from public.compensation_requests r where id = $1`, [id]);
+
+test('requests: two people, two fields: both stay, a value that is not sent is never written back', async () => {
+  const id = await newRequest();
+  assert.equal((await saveRequest(id, { count: 4 }, { count: 2 })).ok, true);
+  assert.equal((await saveRequest(id, { note: 'Second person' }, { note: null })).ok, true);
+  const r = await request(id);
+  assert.deepEqual([r.requested_count, r.note, r.available_timings, r.sunday_override], [4, 'Second person', WEEK, false]);
+});
+
+test('requests: the same field stops the second save and nothing of it is kept; the same value is no conflict', async () => {
+  const id = await newRequest();
+  await saveRequest(id, { count: 4 }, { count: 2 });
+  const r = await saveRequest(id, { count: 5, note: 'Mine' }, { count: 2, note: null });
+  assert.deepEqual([r.status, r.error, r.details], [409, 'stale', { current: { count: 4 } }]);
+  assert.deepEqual([(await request(id)).requested_count, (await request(id)).note], [4, null]);
+  assert.equal((await saveRequest(id, { count: 4 }, { count: 2 })).ok, true, 'the same Save once more');
+  const times = { Sunday: [{ start: '10:00', end: '12:00' }], Tuesday: WEEK.Tuesday };
+  await saveRequest(id, { windows: times, sunday_override: true }, { windows: WEEK, sunday_override: false });
+  const s = await saveRequest(id, { windows: { Monday: [{ start: '17:00', end: '18:00' }] }, sunday_override: false }, { windows: WEEK, sunday_override: false });
+  assert.deepEqual(s.details.current, { windows: times, sunday_override: true }, 'the times and the override come together');
+});
+
+test('requests: nothing changed writes nothing; the older rules still answer; a coach is refused', async () => {
+  const id = await newRequest();
+  const audits = () => one(`select count(*)::int from public.audit_logs where target_id = $1 and action = 'compensation_request.updated'`, [id]);
+  const before = (await request(id)).updated_at;
+  assert.equal((await saveRequest(id, {}, {})).request.id, id);
+  assert.deepEqual([(await request(id)).updated_at, await audits()], [before, 0]);
+  await assert.rejects(saveRequest(id, { count: 11 }, { count: 2 }), /1 to 10/);
+  await assert.rejects(saveRequest(id, { count: 3 }, {}, coach), /Admins only/);
+  await one(`select public.compensation_request_cancel($1, $2, 'Made up reason')`, [admin, id]);
+  assert.equal((await saveRequest(id, { count: 3 }, { count: 9 })).error, 'conflict', 'cancelled comes before "stale"');
+  assert.equal((await saveRequest('00000000-0000-4000-8000-000000000001', { count: 3 })).status, 404);
+  await assert.rejects(t.as(admin, `select public.compensation_request_update_checked($1, $2, '{}'::jsonb, '{}'::jsonb)`, [admin, id]), /permission denied/);
+});
