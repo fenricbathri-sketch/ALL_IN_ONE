@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 39 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 40 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now (cycle 39).** **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`), tested, merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c are done and tested. **L3d (a proposal as one month, as a trial run) is written completely; its code never ran. It waits for Gemini: run 13, `docs/GEMINI_TESTS_2027-01-01_RUN13.md`.** Next: work in that report, then L3e (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). L3e, L3f, L4, L4v, L5 and L6 are not built. No program is running, no edit is half made.
@@ -307,3 +307,4 @@ Cycles 1 to 37: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 38 | 2027-01-01 | Started at section 4, point 4: L3d, point 3. Done: point 3 (the trial run in the engine, 71 new test cases), types of points 2 and 3 checked; point 4 written (two routes, ten tests, types checked), its line in `SECURITY_MATRIX.md` is missing. **Stopped by Bathri.** Advisor, helper and `archify` not used yet: they belong to points 5 and 6. Nothing pushed, nothing live, no test run |
 | 39 | 2027-01-01 | Started at section 4, point 4: L3d. Done: all of it except the tests (security matrix, two helpers traced the code, eight corrections, picture `trial.svg`, docs, Gemini's run 13 read by two helpers, the advisor at the end: no fault found), a small research for L3e, L3e cut into points. **Stopped by Bathri** after the last point. Nothing pushed, nothing live, no test run |
+| 40 | 2027-01-01 | Started at section 4, point 4: L3d a), Gemini's report of run 13 |
