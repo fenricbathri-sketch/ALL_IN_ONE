@@ -3,7 +3,7 @@
 **Cycle 38 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 38, L3d).** **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`), tested, merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c are done and tested. **L3d has six points: point 1 (advisor, decisions) is done, points 2 (the substitute) and 3 (the trial run in the engine, `weekly_trial.py`) are written but never run, and points 4 to 6 are open: go on at point 4.** L3e, L3f, L4, L4v, L5 and L6 are not built. Nothing waits for Gemini: run 13 is written at point 6. No program is running, no edit is half made.
+**Where we are now (cycle 38, stopped by Bathri in the middle of L3d).** **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`), tested, merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c are done and tested. **L3d has six points: point 1 (advisor, decisions) is done, points 2 (the substitute), 3 (the trial run in the engine) and 4 (the web server) are written but never run. Of point 4 only `docs/SECURITY_MATRIX.md` is missing. Points 5 and 6 are open.** Go on at point 4; every small step is a tick box in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5. L3e, L3f, L4, L4v, L5 and L6 are not built. Nothing waits for Gemini: run 13 is written at point 6. No program is running, no edit is half made.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. Live is `acefc81` (= `origin/main`); local `main` is eight commits ahead of it (the corrections of runs 9 to 12), not pushed.
 
@@ -23,15 +23,15 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (37 becomes 38), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (38 becomes 39), add its
 log line and commit (its section 7).
 
 RELEASE of the corrections of runs 9 to 12 (HANDOVER.md, section 4, point 5 c): not yet.
-NEXT STEP: go on with L3d at its point 3, then 4, 5 and 6, in this order, leave none out
-(ABSOLUTE_WEEKLY_SCHEDULE.md, section 5). Points 1 and 2 are done: do not build or ask them again.
-How to build 3 and 4, step by step: docs/features/17_absolute_weekly_schedule.md, section 16,
-"Decided for L3d" and "Read for L3d, points 3 and 4". Ask the advisor only once, at the end (point 6).
-Chat too long? Stop after a finished point, never in the middle. Only L3d, then stop.
+NEXT STEP: finish L3d: the missing thing of point 4, then points 5 and 6, each tick box in its order,
+leave none out (ABSOLUTE_WEEKLY_SCHEDULE.md, section 5). Points 1 to 3 and the code of point 4 are
+written: do not build or ask them again. What they do: docs/features/17_absolute_weekly_schedule.md,
+section 16, from "Decided for L3d" on. Ask the advisor only once, at the very end (point 6 c).
+Chat too long? Stop after a finished tick box, never in the middle. Only L3d, then stop.
 ALLOWED: work on this computer, on this branch; corrections of web/ on local main, then merged. No push.
 ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
@@ -95,7 +95,8 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | L3b, the Sundays and a seat in another class: `weekly_maker.py`, `effective_schedule_service.py`, two test files (on the branch only) | `420ad25` | tested by Gemini, 2027-01-01 (run 11): 170 of 170, 190 + 167 neighbours (one skipped: computer too busy), golden snapshot 4 of 4 |
 | L3c, the four checks before a month may be saved: `weekly_checks.py`, `test_weekly_checks.py`, and every month of `test_weekly_maker.py` goes through them (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested by Gemini, 2027-01-01 (run 12): 82 of 82, maker 170 of 170, neighbours 168, golden snapshot 4 of 4 |
 | L3d, point 2, a substitute for one day: `weekly_maker.py`, `weekly_checks.py`, both test files (on the branch only) | `89ccc60` | **never run**; only syntax checked. Expected in run 13: maker 194, checks 91 |
-| L3d, point 3, a proposal as one month, as a trial run: `weekly_trial.py`, its task and address; small changes in `weekly_search.py`, `effective_schedule_service.py` (an optional month that is not saved) (on the branch only) | this commit | **never run**; syntax and types checked. Tests: `test_weekly_trial.py`, 2 in `test_tournament_coach.py` |
+| L3d, point 3, a proposal as one month, as a trial run: `weekly_trial.py`, its task and address; small changes in `weekly_search.py`, `effective_schedule_service.py` (an optional month that is not saved) (on the branch only) | `8e8d236` | **never run**; syntax and types checked. Tests: `test_weekly_trial.py`, 2 in `test_tournament_coach.py` |
+| L3d, point 4, the web server: two routes for a trial run, `web/server/core/weeklyPlan.ts`, `routes/weeklyPlan.ts`, `web/shared/weeklyPlan.ts` (on the branch only) | THIS | **never run**; types checked. Ten new tests in `weeklyPlanRoutes.test.ts` (now 35). `docs/SECURITY_MATRIX.md` not written yet |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
@@ -109,7 +110,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Schedule** (Bathri, 2026-12-29: "all 18 accepted , and Build B also"). Its file is `ABSOLUTE_WEEKLY_SCHEDULE.md`; section 5 there has every step. Mark a finished step `[x]` with the date and one line of result.
 
 - [x] **1 to 3. Gemini's reports about the tab, L2h, release of L2.** Done 2026-12-30 (cycles 24 to 27); their text: archive, end.
-- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). L3d: points 1 to 3 of 6 written (cycle 38). **Go on at L3d, point 4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
+- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). L3d: points 1 to 4 of 6 written (cycle 38), one small thing of point 4 is missing. **Go on at L3d, point 4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
 
 - [ ] **5. The corrections of run 9 (cycle 32).** Decisions: `docs/DECISIONS.md`, the five lines of 2026-12-31. The code is finished; do not build it again.
 
@@ -298,10 +299,9 @@ The app has no button that removes one draft month; it is only a draft and may b
 
 ## 8. Log
 
-Cycles 1 to 35: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
+Cycles 1 to 36: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 
 | Cycle | Date | In one line |
 |---|---|---|
-| 36 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Done: all tests passed; its one fault ("10:00 AM" cut off on phones) measured in every look and both fonts, corrected on `main` in `907c19b`, merged; L3c ticked. L3d: the code it builds on read, findings and six proposals written down. **Stopped by Bathri** before the advisor was asked; no code of L3d exists. Nothing pushed, nothing live |
 | 37 | 2027-01-01 | Started at section 4, point 4: build L3d. Done: point 1 (the last two places read, the advisor asked, every decision written down), a small research about substitutes, point 2 (the substitute in maker and checks, 33 new test cases, never run). Point 3 read and written down step by step, no code. **Stopped by Bathri.** Nothing pushed, nothing live, no test run |
-| 38 | 2027-01-01 | Started at section 4, point 4: L3d, point 3. Done: point 3, the trial run in the engine (types checked, never run) |
+| 38 | 2027-01-01 | Started at section 4, point 4: L3d, point 3. Done: point 3 (the trial run in the engine, 71 new test cases), types of points 2 and 3 checked; point 4 written (two routes, ten tests, types checked), its line in `SECURITY_MATRIX.md` is missing. **Stopped by Bathri.** Advisor, helper and `archify` not used yet: they belong to points 5 and 6. Nothing pushed, nothing live, no test run |

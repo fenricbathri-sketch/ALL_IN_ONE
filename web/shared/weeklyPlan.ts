@@ -340,3 +340,24 @@ export function summaryOf(plan: WeeklyPlan, students: WeeklyStudent[]): PlanSumm
     classes_week: counted.length, classes_month: counted.reduce((n, c) => n + monthOf(c.students), 0),
   };
 }
+
+// ── A trial run: a proposal as one month (17 file, section 16) ───────────────
+
+/** What `try_month` in scheduler/app/engine_v2/weekly_trial.py answers: numbers only. Refused = the checks found a fault of the program, so
+ *  there is no month and nothing but the first five fields. */
+export interface TrialReport {
+  month: string;
+  plan: string;                                                     // the proposal it was made from
+  refused: boolean;
+  faults: number;
+  seconds: number;
+  students?: { in_week: number; complete: number; short: number; no_dates: number; unknown: number };
+  dates?: { given: number; of: number };
+  classes?: { written: number; moved: number; sundays: number; students_moved: number };
+  left_out?: Record<string, { classes: number; seats: number }>;    // by the rule, or "too_few"
+  problems?: { kind: 'lost' | 'missing' | 'choice' | 'over' | 'no_coach'; why: string | null; count: number }[];
+  rules?: { rule: string; name: string; kind: 'hard' | 'needs_ok' | 'soft'; classes: number; times?: number; coaches?: number }[];
+  changes?: { on_top: number; substitutes: number; without_class: number; aside: Record<string, number> };
+  last?: { plan: string; same_plan: boolean; before: number; now: number; new: number; gone: number; known: number } | null;
+  warnings?: ('empty_month' | 'much_left_out' | 'much_emptier' | 'much_different')[];
+}

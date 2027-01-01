@@ -513,7 +513,13 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *Warnings* (`empty_month`, `much_left_out`, `much_emptier`, `much_different`) stop nothing. Their limits (5 % and 10 dates; 20 % and 20 dates) are provisional: set them again after the first trial runs with the demo data.
 - *The last run* leaves out dates that are gone for a known reason (holiday, leave, break). It lives in the engine's memory only.
 
-**Read for L3d, points 3 and 4 (cycle 37; point 3 is built, point 4 not).** Together with "Decided for L3d" this is all that is needed.
+**Built for L3d, point 4, the web server (cycle 38; types checked, not run yet, Gemini's run 13).** `web/server/core/weeklyPlan.ts` (`planTo`, `startTrial`, `trialResult`), `web/server/routes/weeklyPlan.ts` (two routes, `auth: 'staff'`), the report's type `TrialReport` in `web/shared/weeklyPlan.ts`, ten tests in `server/lib/weeklyPlanRoutes.test.ts`. As decided above; what came up while building:
+- *`POST /api/weekly-plan/trial {month}`* first settles a search that has just ended, so the newest proposal is used. 400: another month (nothing is read then). 409 `no_proposal`, 409 `proposal_old` (a student, coach or batch type without a code any more). 503: the engine is waking up. 502 `engine_refused`: everything else, always with the app's own text.
+- *`GET /api/weekly-plan/trial/:id`:* `status`, `result` (the report) and `error` (a fixed text). 404 `not_found`: the engine was restarted, or it is a task of another kind. 502: no answer.
+- *No audit row and no table:* a trial run changes nothing.
+- *An out-of-date proposal is tried all the same.* `GET /api/weekly-plan` says `out_of_date`: **the page of L3e must show it beside the report.**
+
+**Read for L3d, points 3 and 4 (cycle 37; both are built).** Together with "Decided for L3d" this is all that is needed.
 *The engine file, `scheduler/app/engine_v2/weekly_trial.py`, in this order:*
 1. *Proposal to week* (`week_of`): in goes the plan as the search gives it, with the engine's codes (`_plan` in `weekly_search.py`: `classes` with `key`, `kind`, `batch_type`, `weekday`, `start` "HH:MM", `minutes`, `coach`, `students` of `student` + `weeks`). Out come `WeeklyClass`, `Term`, `Place` with `first` long before the month, worked out from the month. `ValueError` for: no version 1, no classes, unknown kind or type, a regular class without a coach.
 2. *Maker and checks:* `make_checked_month`; `rules` and `rules.limits` as in `search`, but with the **real** config (the search empties `closures` and `coach_breaks`); `coaches` = all `CoachModel`; `numbers` can stay empty, maker and search read the same field `required_classes`. `today` = the earlier of the real day and the day before the 1st.

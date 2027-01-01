@@ -4,6 +4,9 @@
  *   planFrom       the engine's answer (student codes, coach keys, its own type codes) → the app's ids. All of it or an error
  *   startSearch    one search at a time: the row first, then the engine's task
  *   settleSearch   looks a running search up and saves its answer
+ * and of a trial run, the newest proposal as one month (section 16, "Decided for L3d"):
+ *   planTo         the way back: the app's ids → the engine's codes. All of it or an error
+ *   startTrial     starts the engine's task; trialResult asks for its answer. Nothing is saved
  * The engine saves nothing, and a proposal changes no class. Only Admins and Super Admins get here (routes/weeklyPlan.ts).
  */
 import { HttpError } from './http';
@@ -14,7 +17,10 @@ import { schedulerFetch } from './scheduler';
 import { rpc } from './supabase';
 import { enginePost, identity } from './changeSets';
 import { allBatchTypes, type AcademyConfig } from '../../shared/academyConfig';
-import { summaryOf, type PlanSummary, type SecondCoachPlace, type ShortReason, type WeeklyClass, type WeeklyPlan, type WeeklyStudent } from '../../shared/weeklyPlan';
+import { addMonths } from '../../shared/coachAttendance';
+import {
+  summaryOf, type PlanSummary, type SecondCoachPlace, type ShortReason, type TrialReport, type WeeklyClass, type WeeklyPlan, type WeeklyStudent,
+} from '../../shared/weeklyPlan';
 
 /** PROGRAM in scheduler/app/engine_v2/weekly_search.py; a unit test compares the two. */
 export const SEARCH_PROGRAM = 1;
@@ -28,6 +34,16 @@ const TEXT = {
   answer: 'The answer of the engine did not fit the data of the app. Search again.',
   refused: 'The engine did not take the search. Search again in a minute.',
 };
+/** Fixed texts: the engine's own can name a student. */
+const TRIAL = {
+  month: 'Only this month and the next one can be tried.',
+  none: 'There is no proposal for the fixed week yet. Search first.',
+  old: 'The proposal no longer fits the data of the app. Search again.',
+  refused: 'The engine did not take the trial run. Try again in a minute.',
+  gone: 'That trial run is no longer known to the engine (it restarted). Start it again.',
+  failed: 'The engine could not finish the trial run. Start it again.',
+  noAnswer: 'The engine gave no answer. Try again in a minute.',
+};
 
 export interface PlanStudent extends WeeklyStudent { code: string | null; name: string; level: number | null; start_date: string | null }
 export interface LastSearch {
@@ -40,7 +56,7 @@ export interface PlanRead {
   students: PlanStudent[];
 }
 export type SavedSummary = PlanSummary & { solver_status: string; seconds: number | null };
-export type Identity = Pick<Awaited<ReturnType<typeof identity>>, 'idByCode' | 'coachId'>;
+export type Identity = Pick<Awaited<ReturnType<typeof identity>>, 'idByCode' | 'coachId' | 'code' | 'coachKey'>;
 
 /** Everything reached outside this file, replaceable in tests (server/lib/weeklyPlanRoutes.test.ts). */
 export const weeklyPlanDeps = {
@@ -128,6 +144,30 @@ export function planFrom(answer: any, ids: Identity, config: AcademyConfig, stud
   return { plan, summary: { ...summaryOf(plan, students), solver_status: String(answer.info?.solver_status ?? ''), seconds: Number.isFinite(seconds) ? seconds : null } };
 }
 
+// ── A saved proposal → the engine's codes ───────────────────────────────────
+
+/** The classes of a proposal as the engine gave them. Throws when a student, a coach or a batch type has no code any more: a trial run
+ *  without them would be another month. Its messages name ids, never a name. */
+export function planTo(plan: WeeklyPlan, ids: Identity, config: AcademyConfig) {
+  if (plan?.version !== 1) throw new Error(`version ${JSON.stringify(plan?.version)}`);
+  const types = new Map(allBatchTypes(config).map((b) => [b.code, b.engine_code]));
+  const classes = plan.classes.map((c) => {
+    const type = c.kind === 'regular' ? types.get(c.batch_type ?? '') : null;
+    if (type === undefined) throw new Error(`unknown batch type ${JSON.stringify(c.batch_type)}`);
+    const coach = ids.coachKey(c.coach_id);
+    if (c.kind === 'regular' && !coach) throw new Error(`no key for the coach ${c.coach_id}`);       // a Sunday gets its coach for each date
+    return {
+      key: c.key, kind: c.kind, batch_type: type, weekday: c.weekday, start: c.start, minutes: c.minutes, coach,
+      students: c.students.map((s) => {
+        const student = ids.code(s.student_id);
+        if (!student) throw new Error(`no code for the student ${s.student_id}`);
+        return { student, weeks: s.weeks };
+      }),
+    };
+  });
+  return { version: 1 as const, classes };
+}
+
 // ── The life of a search ─────────────────────────────────────────────────────
 
 /** Saves the end of a search once. When another window was quicker, its answer stays. */
@@ -211,4 +251,46 @@ export async function startSearch(actor: Actor, auto: boolean): Promise<StartRes
     throw new HttpError(502, TEXT.refused, 'engine_refused');
   }
   return { started: true, id };
+}
+
+// ── A trial run: the newest proposal as one month ────────────────────────────
+
+/** month: this one or the next. Nothing is saved, no class changes; the answer is asked for with trialResult. */
+export async function startTrial(actor: Actor, month: unknown): Promise<{ task_id: string }> {
+  const now = deps.today().slice(0, 7);
+  if (month !== now && month !== addMonths(now, 1)) throw new HttpError(400, TRIAL.month);
+  let read = await readPlan(actor);
+  if (await settleSearch(read)) read = await readPlan(actor);                                  // a search that has just ended is the newest one
+  const proposal = read.proposal;
+  if (!proposal) throw new HttpError(409, TRIAL.none, 'no_proposal');
+  const [ids, config] = await Promise.all([deps.identity(), deps.config()]);
+  let plan;
+  try {
+    plan = planTo(proposal.plan, ids, config);
+  } catch (err: any) {
+    console.error('[weekly-plan] the proposal has no way back:', err?.message);
+    throw new HttpError(409, TRIAL.old, 'proposal_old');
+  }
+  await deps.schedulerFetch('/api/health', { timeoutMs: 20_000 });                             // asleep: "waking up", as for a search
+  let task = '';
+  try {
+    const body = { month, plan, plan_id: proposal.id };
+    task = String((await deps.enginePost<any>('/api/v2/weekly-plan/trial', body, actor, 'start the trial run', 20_000)).task?.task_id ?? '');
+  } catch (err: any) {
+    console.error('[weekly-plan] the trial run was not started:', err?.code ?? err?.name);
+  }
+  if (!TASK.test(task)) throw new HttpError(502, TRIAL.refused, 'engine_refused');
+  return { task_id: task };
+}
+
+export type TrialAnswer = { status: 'queued' | 'running' | 'completed' | 'failed'; result: TrialReport | null; error: string | null };
+
+export async function trialResult(actor: Actor, id: string): Promise<TrialAnswer> {
+  if (!TASK.test(id)) throw new HttpError(400, 'Not a valid task.');
+  const r = await deps.schedulerFetch(`/api/engine/tasks/${id}`, { actor, timeoutMs: 8_000 });
+  const task = r.json?.task;
+  if (r.status === 404 || (task && task.task_type !== 'weekly_plan_trial')) throw new HttpError(404, TRIAL.gone, 'not_found');
+  if (r.status >= 400 || !task) throw new HttpError(502, TRIAL.noAnswer, 'engine_refused');
+  if (task.status === 'failed') console.error(`[weekly-plan] the trial run ${id} failed in the engine; its own log says why`);
+  return { status: task.status, result: task.status === 'completed' ? task.result : null, error: task.status === 'failed' ? TRIAL.failed : null };
 }
