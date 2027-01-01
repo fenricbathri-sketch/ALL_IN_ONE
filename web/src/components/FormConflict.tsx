@@ -1,5 +1,5 @@
 /** Somebody else changed the same fields while the form was open: both values, and the choice. Nothing is saved here (lib/formChanges.ts). */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { valueText } from '../lib/auditText';
 import { lookupPeople } from '../features/people/api';
 import { Alert, Button } from './ui';
@@ -20,6 +20,10 @@ export const FormConflict: React.FC<{
   onKeep: () => void;
 }> = ({ theirs, mine, labels, people = {}, show, button = 'Save', onTake, onKeep }) => {
   const [names, setNames] = useState<Record<string, string>>({});
+  // Save was pressed, perhaps far away from this box (a phone): without this it looks as if nothing happened. On a page the menu at the
+  // bottom of a phone needs its room (scroll-mb); in a dialog the scrolling part has that room itself (scroll-pb), or the page behind moves
+  const me = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { me.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, []);
   const keys = Object.keys(theirs);
   useEffect(() => {
     let live = true;
@@ -38,7 +42,7 @@ export const FormConflict: React.FC<{
     return valueText(v) ?? 'changed';
   };
   return (
-    <Alert tone="warning">
+    <div ref={me} className="scroll-mb-24 in-[[role=dialog]]:scroll-mb-0"><Alert tone="warning">
       <p className="font-medium">Someone else changed {keys.length === 1 ? 'this detail' : 'these details'} while the form was open. Nothing was saved yet.</p>
       <ul className="mt-1 space-y-1 text-sm">
         {keys.map((k) => (
@@ -50,6 +54,6 @@ export const FormConflict: React.FC<{
         <Button size="sm" variant="secondary" onClick={onKeep}>Keep mine</Button>
         <span className="text-xs">Then press {button} again. Your other changes stay in the form.</span>
       </div>
-    </Alert>
+    </Alert></div>
   );
 };

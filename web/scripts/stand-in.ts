@@ -395,8 +395,17 @@ const realEngine = (method: string, route: string, body: any): Promise<Reply> =>
   const next = line.then(async () => {
     await t.db.exec('reset role; set search_path = scheduler, public');
     try {
-      const r = await fetch(`http://127.0.0.1:${ENGINE_PORT}${route}`, { method, headers: { authorization: `Bearer ${ENGINE_TOKEN}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-      return { status: r.status, body: await r.json().catch(() => ({})) };
+      const headers = { authorization: `Bearer ${ENGINE_TOKEN}`, 'content-type': 'application/json' };
+      const r = await fetch(`http://127.0.0.1:${ENGINE_PORT}${route}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      const answer: any = await r.json().catch(() => ({}));
+      // A month is built after the answer: wait for it here, or it loses the search path in the middle of its work
+      const task = answer?.task_id ?? answer?.task?.task_id;
+      for (const end = Date.now() + 120_000; task && method === 'POST' && Date.now() < end;) {
+        const now: any = await fetch(`http://127.0.0.1:${ENGINE_PORT}/api/engine/tasks/${encodeURIComponent(task)}`, { headers }).then((x) => x.json(), () => null);
+        if (!['queued', 'running', 'pending'].includes(now?.task?.status)) break;
+        await new Promise((x) => setTimeout(x, 250));
+      }
+      return { status: r.status, body: answer };
     } finally {
       await t.db.exec('reset role; reset search_path');
     }

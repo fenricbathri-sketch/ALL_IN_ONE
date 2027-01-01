@@ -42,7 +42,7 @@ export const ModalShell: React.FC<{ title: string; icon?: React.ReactNode; onClo
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scroll-pb-20 px-5 pb-4">{children}</div>
       </div>
     </Overlay>
   );

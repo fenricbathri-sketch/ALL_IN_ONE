@@ -102,10 +102,6 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   // Two people, one class: what an edited class was when the form got it. Only what was changed here is sent (lib/formChanges.ts).
   const [opened, setOpened] = useState<Opened | null>(null);
   const [theirs, setTheirs] = useState<Theirs | null>(null);
-  const conflictRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (theirs) conflictRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [theirs]);
   // Manual test 2026-11-23 ("batch not adding"): a refusal was shown only at the TOP of this long form, out of sight
   // of the Add button — it looked as if nothing happened. It is now shown next to the button too, and scrolled to.
   const bottomErrorRef = useRef<HTMLDivElement | null>(null);
@@ -302,9 +298,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     if (class_name !== undefined && tidyClassName(class_name) !== nameNow()) [shown.class_name, mine.class_name] = [class_name, nameNow()];
     else if (student_ids) [shown.student_ids, mine.student_ids] = [names((theirs.students || []).map((l) => l.typed_name)), names(studentIds.map((id) => picked.get(id)?.name))];
     return (
-      <div ref={conflictRef}>
-        <FormConflict theirs={shown} mine={mine} labels={LABELS} button={`"Update Batch"`} onTake={() => settle(true)} onKeep={() => settle(false)} />
-      </div>
+      <FormConflict theirs={shown} mine={mine} labels={LABELS} button={`"Update Batch"`} onTake={() => settle(true)} onKeep={() => settle(false)} />
     );
   };
 

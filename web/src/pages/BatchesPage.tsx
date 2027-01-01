@@ -5,7 +5,7 @@
  * Optimal), enrol / remove (a student already in another batch is confirmed) and archive (never erased; Restore in the
  * Action Center's Deleted & restored).
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, Select, Textarea, RefreshButton } from '../components/ui';
@@ -196,10 +196,6 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
   // Two people, one batch (2027-01-02): only what was changed since `base` is saved; the engine asks when somebody else changed the same
   const [base, setBase] = useState(batch);
   const [conflict, setConflict] = useState<Partial<Batch> | null>(null);
-  const conflictRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (conflict) conflictRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [conflict]);
   const [id, setId] = useState(batch?.batch_id || '');
   // Chosen once: Save pressed again after a lost answer is the same new batch, never a second one
   const [newId] = useState(() => `B-${Date.now().toString(36).toUpperCase()}`);
@@ -265,9 +261,7 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
     // Two that belong together are answered together; the half that is the same needs no line
     const theirs = Object.fromEntries(Object.entries(conflict).filter(([k, v]) => !same(v, now[k]) && (shown(k, v) === undefined || shown(k, v) !== shown(k, now[k]))));
     return (
-      <div ref={conflictRef}>
-        <FormConflict theirs={theirs} mine={now} labels={LABELS} show={shown} onTake={() => settle(conflict, true)} onKeep={() => settle(conflict, false)} />
-      </div>
+      <FormConflict theirs={theirs} mine={now} labels={LABELS} show={shown} onTake={() => settle(conflict, true)} onKeep={() => settle(conflict, false)} />
     );
   };
 
