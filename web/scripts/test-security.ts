@@ -362,13 +362,23 @@ async function main() {
   let ins = await coachA.client.from('batches').insert(aClasses);
   check('Coach A can create own classes', !ins.error, ins.error?.message);
   {
-    // Exactly how the app saves a class (src/lib/storage.ts upsertBatch): update, else insert.
+    // Exactly how the app saves a new class (src/lib/storage.ts upsertBatch): update, else insert.
     const { id, ...fields } = batch(coachA.id, `${thisMonth}-07`, 'App-style save');
     let up = await coachA.client.from('batches').update(fields).eq('id', id).select('id');
     if (!up.error && (up.data || []).length === 0) up = await coachA.client.from('batches').insert({ id, ...fields }).select('id');
     check('App-style save creates a new class', !up.error && (up.data || []).length === 1, up.error?.message);
     up = await coachA.client.from('batches').update({ ...fields, topic: 'Edited' }).eq('id', id).select('id');
     check('App-style save edits an existing class', !up.error && (up.data || []).length === 1, up.error?.message);
+    // … and a changed one (updateClass): the browser calls the function itself
+    const change = (who: typeof coachA.client, homework: string, seen: string) => who.rpc('class_log_save_checked', { p_id: id, p_fields: { homework }, p_seen: { homework: seen } });
+    let ch: any = await change(coachA.client, 'Page 1', '');
+    check('Coach A can change own class', !ch.error && ch.data?.class?.homework === 'Page 1', ch.error?.message);
+    ch = await change(coachA.client, 'Page 3', '');
+    check('A class changed by somebody else meanwhile is not overwritten', ch.data?.status === 409 && ch.data?.details?.current?.homework === 'Page 1');
+    ch = await change(coachB.client, 'hijack', 'Page 1');
+    check("Coach B cannot change Coach A's class", Boolean(ch.error), JSON.stringify(ch.data));
+    ch = await change(anon(), 'hijack', 'Page 1');
+    check('A visitor cannot change a class', Boolean(ch.error), JSON.stringify(ch.data));
     await service.from('batches').delete().eq('id', id);
   }
   ins = await coachB.client.from('batches').insert(bClasses);

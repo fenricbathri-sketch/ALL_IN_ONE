@@ -313,3 +313,113 @@ test('accounts: who may save what; the guards of the owner and of the last Super
   assert.deepEqual([a.role, a.account_status, a.coach_status], ['coach', 'inactive', 'inactive']);
   await assert.rejects(t.as(admin, `select public.account_save_checked($1, $2, '{}'::jsonb, '{}'::jsonb)`, [admin, id]), /permission denied/);
 });
+
+// ───────────────────────────── 5. class logs ─────────────────────────────
+
+let pupils: string[], topicIds: string[];
+/** A saved class of the coach: one linked student, one topic. The browser calls the function itself, so every save runs as the person. */
+const newClass = async (owner = coach, fields: object = {}) => {
+  pupils ??= [pupil, await one(`insert into public.students (full_name, level) values ('Second Made Up', 4) returning id`), await one(`insert into public.students (full_name, level) values ('Third Made Up', 4) returning id`)];
+  topicIds ??= (await t.service(`select id from public.curriculum_topics where deleted_at is null and not is_other order by level_number, position limit 3`)).map((r) => r.id);
+  const row = { work_date: '2027-01-04', start_time: '06:00 PM', end_time: '07:00 PM', class_name: 'Made Up Pupil', topic: 'Old text', homework: 'Page 1', notes: 'Own note', ...fields };
+  const id = (await t.as(owner, `insert into public.batches (user_id, ${Object.keys(row).join(', ')}) values ($1, ${Object.keys(row).map((_, i) => `$${i + 2}`).join(', ')}) returning id`, [owner, ...Object.values(row)]))[0].id as string;
+  const r = await saveClass(id, { student_ids: [pupils[0]], topics: [topic(0)] }, {}, owner);
+  assert.equal(r.ok, true, j(r));
+  return id;
+};
+const topic = (n: number, finished = true) => ({ topic_id: topicIds[n], finished });
+const saveClass = async (id: string, fields: object, seen: object = {}, who = coach) =>
+  (await t.as(who, `select public.class_log_save_checked($1, $2::jsonb, $3::jsonb) r`, [id, j(fields), j(seen)]))[0].r;
+/** The whole class: row, students, topics. */
+const classOf = (id: string) => one(`select to_jsonb(b) || jsonb_build_object(
+    'student_ids', (select coalesce(jsonb_agg(s.student_id), '[]'::jsonb) from public.batch_students s where s.batch_id = b.id),
+    'topics', (select coalesce(jsonb_agg(coalesce(x.topic_id::text, x.name) || case when x.finished then '' else ' (continuing)' end order by x.position), '[]'::jsonb) from public.batch_topics x where x.batch_id = b.id))
+  from public.batches b where b.id = $1`, [id]);
+
+test('class logs: the coach and an Admin change different things: all stay, also what the form never shows', async () => {
+  const id = await newClass();
+  const first = await saveClass(id, { homework: 'Page 2', topics: [topic(0, false), { name: 'Made up topic' }] }, { homework: 'Page 1', topics: [topic(0)] });
+  assert.deepEqual([first.ok, first.class.homework, 'deleted_at' in first.class], [true, 'Page 2', false]);
+  const second = await saveClass(id, { class_status: 'completed', class_name: 'Made Up Pupil, Second Made Up', student_ids: [pupils[0], pupils[1]] },
+    { class_status: 'scheduled', class_name: 'Made Up Pupil', student_ids: [pupils[0]] }, admin);
+  assert.deepEqual([second.ok, second.class.homework, second.class.class_status], [true, 'Page 2', 'completed'], 'the answer is the class as it is now, with the other change');
+  const c = await classOf(id);
+  assert.deepEqual([c.homework, c.class_status, c.class_name, c.notes, c.topics], ['Page 2', 'completed', 'Made Up Pupil, Second Made Up', 'Own note', [`${topicIds[0]} (continuing)`, 'Made up topic']]);
+  assert.deepEqual([...c.student_ids].sort(), [pupils[0], pupils[1]].sort());
+  assert.match(c.topic, /\(continuing\), Made up topic$/, 'the text of the topics follows');
+});
+
+test('class logs: a conflict in the class, its students or its topics keeps nothing of all three', async () => {
+  const id = await newClass();
+  const seen = { homework: 'Page 1', class_name: 'Made Up Pupil', student_ids: [pupils[0]], topics: [topic(0)], class_status: 'scheduled' };
+  await saveClass(id, { homework: 'Admin', student_ids: [pupils[1]], topics: [topic(1)] }, {}, admin);
+  const before = await classOf(id);
+  const same = { homework: 'Admin', student_ids: [pupils[1]], topics: [topic(1)] };
+  for (const [field, mine] of Object.entries({ homework: 'Mine', student_ids: [pupils[2]], topics: [topic(2)] })) {
+    const r = await saveClass(id, { ...same, class_status: 'completed', [field]: mine }, seen);
+    assert.deepEqual([r.ok, r.status, r.error, Object.keys(r.details.current)], [false, 409, 'stale', [field]], field);
+    assert.deepEqual(await classOf(id), before, `${field}: nothing was written`);
+    // the names behind the ids, for the question in the form
+    assert.deepEqual(r.details.students, field === 'student_ids' ? [{ student_id: pupils[1], typed_name: 'Second Made Up' }] : undefined);
+    assert.deepEqual(r.details.topics?.map((x: any) => [x.topic_id, x.kind, x.finished]), field === 'topics' ? [[topicIds[1], 'curriculum', true]] : undefined);
+  }
+  // "Keep mine": the coach has seen the values of now
+  assert.equal((await saveClass(id, { homework: 'Mine', topics: [topic(2)] }, { homework: 'Admin', topics: [topic(1)] })).ok, true);
+  const c = await classOf(id);
+  assert.deepEqual([c.homework, c.topics, c.student_ids], ['Mine', [topicIds[2]], [pupils[1]]]);
+});
+
+test('class logs: the same Save once more (a lost answer) and the same values are no conflict; nothing changed writes nothing', async () => {
+  const id = await newClass();
+  const mine = { homework: ' Page  9 ', student_ids: [pupils[1], pupils[0]], topics: [{ name: '  Two   words ' }, { ...topic(1), description: '' }] };
+  const seen = { homework: 'Page 1', student_ids: [pupils[0]], topics: [topic(0)] };
+  for (let i = 0; i < 2; i++) assert.equal((await saveClass(id, mine, seen)).ok, true, `save ${i + 1}`);
+  assert.equal((await saveClass(id, { ...mine, student_ids: [pupils[0], pupils[1]] }, seen, admin)).ok, true, 'somebody else with the same values, the students in another order');
+  const before = await classOf(id);
+  assert.deepEqual(before.topics, ['Two words', topicIds[1]]);
+  assert.equal((await saveClass(id, {}, {})).class.homework, before.homework);
+  assert.deepEqual(await classOf(id), before, 'also updated_at');
+});
+
+test('class logs: a refused student or topic keeps nothing of the save; without "seen" it is saved as before', async () => {
+  const id = await newClass();
+  const before = await classOf(id);
+  const nobody = '00000000-0000-4000-8000-000000000001';
+  await assert.rejects(saveClass(id, { homework: 'x', topics: [topic(1)], student_ids: [nobody] }, { homework: 'Page 1' }), /does not exist/);
+  await assert.rejects(saveClass(id, { homework: 'x', topics: [{ topic_id: nobody }] }), /no longer in the curriculum/);
+  await assert.rejects(saveClass(id, { student_ids: null }), /must be a list/);
+  await assert.rejects(saveClass(id, { end_time: '05:00 PM', start_time: '06:00 PM' }), /end time must be after/);
+  assert.deepEqual(await classOf(id), before);
+  assert.equal((await saveClass(id, { homework: 'Page 7' })).ok, true);
+  assert.equal((await classOf(id)).homework, 'Page 7');
+});
+
+test('class logs: a deleted one is never "saved"; its coach, its deletion and its date of creation cannot be changed here', async () => {
+  const id = await newClass();
+  const other = await t.createAccount({ role: 'coach' });
+  const old = await classOf(id);
+  assert.equal((await saveClass(id, { user_id: other, deleted_at: '2027-01-01', created_at: '2020-01-01', id: other }, {}, admin)).ok, true, 'left out, as if not sent');
+  assert.deepEqual(await classOf(id), old);
+  await one(`update public.batches set deleted_at = now() where id = $1`, [id]);
+  for (const who of [coach, admin]) {
+    const r = await saveClass(id, { homework: 'x' }, { homework: 'Page 1' }, who);
+    assert.deepEqual([r.ok, r.status, r.error], [false, 404, 'not_found']);
+  }
+  assert.equal((await saveClass('00000000-0000-4000-8000-000000000001', { homework: 'x' })).status, 404, 'never makes a class');
+  assert.equal((await classOf(id)).homework, 'Page 1');
+});
+
+test('class logs: another coach, a switched-off account and a visitor are refused; the audit row names the person', async () => {
+  const id = await newClass();
+  const other = await t.createAccount({ role: 'coach' });
+  await assert.rejects(saveClass(id, { homework: 'x' }, {}, other), /your own classes/);
+  await assert.rejects(saveClass(id, {}, { homework: 'a guess' }, other), /your own classes/, 'no reading either');
+  await assert.rejects(t.anon(`select public.class_log_save_checked($1, '{}'::jsonb, '{}'::jsonb)`, [id]), /permission denied/);
+  await assert.rejects(one(`select public.class_log_save_checked($1, '{}'::jsonb, '{}'::jsonb)`, [id]), /Not authorized/, 'the server has nobody to ask for');
+  await saveClass(id, { homework: 'By the Admin', student_ids: [pupils[1]] }, {}, admin);
+  const rows = await t.service(`select action, metadata -> 'fields' as fields from public.audit_logs where target_id = $1 and actor_user_id = $2 order by id`, [id, admin]);
+  assert.deepEqual(rows, [{ action: 'class.update', fields: ['homework'] }, { action: 'class_log.students_linked', fields: null }]);
+  await one(`update public.profiles set account_status = 'inactive' where id = $1`, [other]);
+  const own = await newClass(admin);
+  await assert.rejects(saveClass(own, { homework: 'x' }, {}, other), /Not authorized/);
+});

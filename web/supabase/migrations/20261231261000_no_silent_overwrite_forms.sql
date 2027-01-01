@@ -223,3 +223,85 @@ begin
 end $$;
 revoke execute on function public.account_save_checked(uuid, uuid, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.account_save_checked(uuid, uuid, jsonb, jsonb) to service_role;
+
+-- ═══ 6. Class logs ═══════════════════════════════════════════════════════════
+
+/* A list of topics in one writing, for comparing: as the form sends it, as set_class_topics stores it (spaces, finished by itself) and as the
+   rows are now. The order counts: it is the order on the report. */
+create or replace function app_private.class_topics_plain(p_topics jsonb)
+returns jsonb language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_agg(case when nullif(x ->> 'topic_id', '') is null
+           then jsonb_build_object('name', regexp_replace(btrim(coalesce(x ->> 'name', '')), '\s+', ' ', 'g'))
+           else jsonb_strip_nulls(jsonb_build_object('topic_id', lower(x ->> 'topic_id'), 'finished', coalesce((x ->> 'finished')::boolean, true),
+                  'description', nullif(regexp_replace(btrim(coalesce(x ->> 'description', '')), '\s+', ' ', 'g'), ''))) end order by n), '[]'::jsonb)
+    from jsonb_array_elements(case when jsonb_typeof(p_topics) = 'array' then p_topics else '[]'::jsonb end) with ordinality e(x, n)
+$$;
+revoke execute on function app_private.class_topics_plain(jsonb) from public, anon, authenticated;
+
+/* An edited class log: the row, its students (student_ids) and its "Syllabus Covered" topics (topics) in one transaction. All three are compared
+   before anything is written, so "nothing was saved" is true for all three. The browser calls it itself, like set_class_topics: who may is
+   the rule of the table (the coach's own class, or staff; not a deleted one). The coach of a class and its deletion cannot be changed here. The
+   text of the topics on the row is written by set_class_topics. New classes are still inserted by the browser. The answer is the class as it
+   is now; after a conflict details.students and details.topics hold the names that belong to the ids. */
+create or replace function public.class_log_save_checked(p_id uuid, p_fields jsonb, p_seen jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_b        public.batches%rowtype;
+  v_fields   jsonb;
+  v_row      jsonb;
+  v_seen     jsonb := coalesce(p_seen, '{}'::jsonb);
+  v_students jsonb;
+  v_topics   jsonb;
+  v_other    jsonb;
+  v_answer   jsonb;
+  v_r        jsonb;
+begin
+  if auth.uid() is null or not public.is_active_user() then raise exception 'Not authorized' using errcode = '42501'; end if;
+  select * into v_b from public.batches where id = p_id for update;
+  if found and v_b.user_id <> auth.uid() and not public.is_staff() then
+    raise exception 'You can only change your own classes.' using errcode = '42501';
+  end if;
+  if not found or v_b.deleted_at is not null then
+    return jsonb_build_object('ok', false, 'error', 'not_found', 'status', 404, 'message', 'This class was deleted meanwhile. Nothing was saved.');
+  end if;
+
+  select coalesce(jsonb_object_agg(k, x), '{}'::jsonb) into v_fields from jsonb_each(coalesce(p_fields, '{}'::jsonb)) e(k, x)
+   where k in ('syllabus_id', 'work_date', 'start_time', 'end_time', 'class_name', 'homework', 'class_type', 'class_status', 'notes', 'student_ids', 'topics');
+  v_row := v_fields - array['student_ids', 'topics'];
+
+  select coalesce(jsonb_agg(jsonb_build_object('student_id', s.student_id, 'typed_name', s.typed_name) order by s.typed_name), '[]'::jsonb)
+    into v_students from public.batch_students s where s.batch_id = p_id;
+  select coalesce(jsonb_agg(jsonb_build_object('topic_id', bt.topic_id, 'kind', bt.kind, 'name', bt.name, 'level_number', bt.level_number, 'level_name', bt.level_name,
+           'finished', bt.finished, 'description', bt.description) order by bt.position), '[]'::jsonb)
+    into v_topics from public.batch_topics bt where bt.batch_id = p_id;
+  if v_seen ? 'topics' then v_seen := v_seen || jsonb_build_object('topics', app_private.class_topics_plain(v_seen -> 'topics')); end if;
+  v_other := app_private.form_stale_fields(
+    to_jsonb(v_b) || jsonb_build_object('student_ids', jsonb_path_query_array(v_students, '$[*].student_id'), 'topics', app_private.class_topics_plain(v_topics)),
+    v_seen,
+    case when v_fields ? 'topics' then v_fields || jsonb_build_object('topics', app_private.class_topics_plain(v_fields -> 'topics')) else v_fields end);
+  if v_other <> '{}'::jsonb then
+    v_answer := app_private.form_stale_answer(v_other);
+    if v_other ?| array['class_name', 'student_ids'] then v_answer := jsonb_set(v_answer, '{details,students}', v_students); end if;
+    if v_other ? 'topics' then v_answer := jsonb_set(v_answer, '{details,topics}', v_topics); end if;
+    return v_answer;
+  end if;
+
+  if v_row <> '{}'::jsonb then
+    v_b := jsonb_populate_record(v_b, v_row);
+    update public.batches set syllabus_id = v_b.syllabus_id, work_date = v_b.work_date, start_time = v_b.start_time, end_time = v_b.end_time, class_name = v_b.class_name,
+           homework = coalesce(v_b.homework, ''), class_type = v_b.class_type, class_status = v_b.class_status, notes = coalesce(v_b.notes, '')
+     where id = p_id;
+  end if;
+  if v_fields ? 'topics' then perform public.set_class_topics(p_id, v_fields -> 'topics'); end if;
+  if v_fields ? 'student_ids' then
+    if jsonb_typeof(v_fields -> 'student_ids') <> 'array' then raise exception 'Students must be a list.' using errcode = '22023'; end if;
+    v_r := public.class_log_link_students(auth.uid(), p_id, array(select x::uuid from jsonb_array_elements_text(v_fields -> 'student_ids') e(x)));
+    if (v_r ->> 'ok')::boolean is not true then    -- it answers instead of raising: nothing of this save is kept
+      raise exception '%', coalesce(v_r ->> 'message', 'The students could not be linked.') using errcode = '22023';
+    end if;
+  end if;
+  select * into v_b from public.batches where id = p_id;
+  return jsonb_build_object('ok', true, 'class', to_jsonb(v_b) - array['deleted_at', 'deleted_by']);
+end $$;
+revoke execute on function public.class_log_save_checked(uuid, jsonb, jsonb) from public, anon;
+grant execute on function public.class_log_save_checked(uuid, jsonb, jsonb) to authenticated;

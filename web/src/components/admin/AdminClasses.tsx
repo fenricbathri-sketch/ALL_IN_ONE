@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Edit3, Trash2, CalendarX, RotateCcw, Archive, CalendarPlus } from 'lucide-react';
 import { getSupabase } from '../../lib/supabase';
-import { BATCH_COLUMNS, formatBatch, upsertBatch, deleteBatchWithPin } from '../../lib/storage';
+import { BATCH_COLUMNS, formatBatch, updateClass, upsertBatch, deleteBatchWithPin } from '../../lib/storage';
 import { listSyllabuses } from '../../lib/syllabus';
 import { MONTH_NAMES, getTodayString, getWeekdayName, sortBatchesByTime } from '../../lib/dateUtils';
 import { getThemeForWeekday } from '../../lib/themes';
@@ -269,8 +269,8 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
         syllabuses={editSyllabuses}
         coachName={editing ? nameOf(editing.user_id) : undefined}
         onSave={async (data) => {
-          if (!editing) return;
-          await upsertBatch({ ...editing, ...data, id: editing.id } as Batch, editing.user_id, undefined, data.topics);
+          if (!editing || !data.change) return;
+          await updateClass(editing.id, data.change);
           flash('Class updated.');
           load();
           onChanged();

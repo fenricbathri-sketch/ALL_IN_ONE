@@ -4,7 +4,7 @@ import { getSupabase, isValidUuid, generateUuid } from './supabase';
 import { parseISODate } from './dateUtils';
 import { apiFetch, unwrapRpcResult } from './api';
 import { ClassTopic, saveClassTopics } from './curriculum';
-import { ClassSaveDeps, saveClassCore } from './classSave';
+import { ClassChange, ClassSaveDeps, saveClassChange, saveClassCore } from './classSave';
 import { BATCH_COLUMNS } from '../../shared/readColumns';
 import { mayWriteCache } from './cacheOwner';
 
@@ -195,8 +195,31 @@ export async function fetchAllBatches(userId: string): Promise<Batch[]> {
   }
 }
 
+/** The saved class goes into the device's list (only in the person's own workspace). */
+function cacheSaved(userId: string | undefined, saved: Batch): void {
+  if (!userId) return;
+  const local = getLocalCachedBatches(userId);
+  const index = local.findIndex((b) => b.id === saved.id);
+  if (index >= 0) local[index] = saved;
+  else local.push(saved);
+  setLocalCachedBatches(userId, local);
+}
+
 /**
- * Insert or update a class. `ownerId` is the coach the class belongs to (the signed-in
+ * Saves what was changed on a class that exists (2027-01-02): never the whole row, so what somebody else changed meanwhile stays; the same
+ * field asks first (ApiError "stale", lib/classSave.ts). Returns the class as the database has it now: show that one, not what the form had.
+ */
+export async function updateClass(id: string, change: ClassChange, cacheForUserId?: string): Promise<Batch> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Not connected to the database.');
+  const saved = formatBatch(await saveClassChange((p_id, c) => supabase.rpc('class_log_save_checked', { p_id, p_fields: c.fields, p_seen: c.seen }), id, change));
+  cacheSaved(cacheForUserId, saved);
+  window.dispatchEvent(new Event('cm-own-write')); // the other open views look at once, as after a write through the server (lib/api.ts)
+  return saved;
+}
+
+/**
+ * Saves a new class (a changed one: updateClass). `ownerId` is the coach the class belongs to (the signed-in
  * user for their own workspace; admins may pass another coach's id — RLS enforces who may).
  * Rejections from the database (e.g. permission denied) are surfaced as errors.
  * `topics` (optional): the class's "Syllabus Covered" topics, saved right after the class.
@@ -261,13 +284,7 @@ export async function upsertBatch(
     Array.isArray(batch.student_ids) ? batch.student_ids : undefined, topics);
   if (done.topic) finalBatch.topic = done.topic;
 
-  if (cacheForUserId) {
-    const local = getLocalCachedBatches(cacheForUserId);
-    const index = local.findIndex((b) => b.id === finalBatch.id || b.id === batch.id);
-    if (index >= 0) local[index] = finalBatch;
-    else local.push(finalBatch);
-    setLocalCachedBatches(cacheForUserId, local);
-  }
+  cacheSaved(cacheForUserId, finalBatch);
   return finalBatch;
 }
 

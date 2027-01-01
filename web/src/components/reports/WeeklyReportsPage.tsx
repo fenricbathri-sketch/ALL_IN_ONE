@@ -14,7 +14,7 @@ import { listCoachDirectory, listStudentNames } from '../../lib/students';
 import { ParsedStudent, StudentIndex, buildStudentIndex, splitStudentNames, wordStartsWith } from '../../lib/studentNames';
 import { addDays, getTodayString, getWeekdayName, parseISODate, timeToMinutes } from '../../lib/dateUtils';
 import { getThemeForWeekday } from '../../lib/themes';
-import { BATCH_COLUMNS, deleteBatchWithPin, formatBatch, upsertBatch } from '../../lib/storage';
+import { BATCH_COLUMNS, deleteBatchWithPin, formatBatch, updateClass, upsertBatch } from '../../lib/storage';
 import { listSyllabuses } from '../../lib/syllabus';
 import { getSupabase, generateUuid } from '../../lib/supabase';
 import { useFlash } from '../../lib/useFlash';
@@ -639,8 +639,8 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
         syllabuses={editSyllabuses}
         coachName={editing ? coachName(editing.user_id) : undefined}
         onSave={async (data) => {
-          if (!editing) return;
-          await upsertBatch({ ...editing, ...data, id: editing.id } as Batch, editing.user_id, undefined, data.topics);
+          if (!editing || !data.change) return;
+          await updateClass(editing.id, data.change);
           flash('Class report updated.');
           load(true);
         }}
