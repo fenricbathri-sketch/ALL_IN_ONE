@@ -5,10 +5,10 @@
  *   - the report on the screen and the run on its way are two things: a run that fails never takes the last report away
  *   - it follows the change counters only to say that a report is old. It never runs again by itself
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError, apiFetch } from '../../lib/api';
 import { useLatest } from '../../lib/useLatest';
-import { useLiveVersion } from '../../lib/useLiveVersion';
+import { useChangedAt } from '../../lib/useLiveVersion';
 import type { TrialResult } from '../../../shared/weeklyPlan';
 import { repeatIn } from './logic';
 import { failureOf, type RunState, type TrialAnswer } from './trialLogic';
@@ -28,13 +28,17 @@ export interface TrialState {
 }
 type Tries = { waking: number; lost: number };
 const NONE: Tries = { waking: 0, lost: 0 };
+/** A Refresh button loads no report again: only "Run again" does. */
+const nothing = () => undefined;
 
 export function useTrial(): TrialState {
   const [report, setReport] = useState<TrialResult | null>(null);
-  const [moved, setMoved] = useState(false);
   const [run, setRun] = useState<TrialState['run']>({ state: 'rest', month: '', text: '' });
-  /** Something changed since the run on its way was started: its report is old the moment it comes. */
-  const since = useRef(false);
+  /** When the run on its way was started, and the run of the report on the screen: what changed after that makes the report old. */
+  const from = useRef(0);
+  const [reportFrom, setReportFrom] = useState(0);
+  // Only real changes: useLiveVersion would also call for a read of another page that failed and is repeated, and for every Refresh
+  const changedAt = useChangedAt(nothing, ['students', 'config', 'schedule', 'accounts']);
   const alive = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const latest = useLatest();
@@ -65,7 +69,7 @@ export function useTrial(): TrialState {
     ask(month, tries, true, () => apiFetch<TrialAnswer>(`/api/weekly-plan/trial/${encodeURIComponent(task)}`), (a) => {
       if (a.status === 'completed' && a.result) {
         setReport(a.result);
-        setMoved(since.current);
+        setReportFrom(from.current);
         setRun({ state: 'rest', month, text: '' });
       } else if (a.status === 'queued' || a.status === 'running') {
         setRun({ state: a.status, month, text: '' });
@@ -80,7 +84,7 @@ export function useTrial(): TrialState {
     }, (t) => void begin(month, t));
 
   const start = (month: string) => {
-    since.current = false; // from here on: what changes while it runs counts too
+    from.current = Date.now(); // what changes while it runs counts too
     setRun({ state: 'starting', month, text: '' });
     void begin(month);
   };
@@ -92,11 +96,6 @@ export function useTrial(): TrialState {
       window.clearTimeout(timer.current);
     };
   }, []);
-  const changed = useCallback(() => {
-    since.current = true;
-    setMoved(true);
-  }, []);
-  useLiveVersion(changed, ['students', 'config', 'schedule', 'accounts']);
 
-  return { report, moved, run, start };
+  return { report, moved: changedAt >= reportFrom, run, start };
 }
