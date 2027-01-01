@@ -549,3 +549,24 @@ Log:
 | L3a, the maker: `scheduler/app/engine_v2/weekly_maker.py`, `scheduler/tests/test_weekly_maker.py` (on the branch only, **not live**) | `03ca346`, `8b65a60`, `1473a08`, `87fef3d`, `d8b2d32` | tested by Gemini, 2026-12-30: 133 of 133, golden snapshot 4 of 4 (`GEMINI_REPORT_2026-12-30_L3a.md`). One older test of the search failed once; the test was wrong, corrected in `13bb6d2`: 10 of 10 (`GEMINI_REPORT_2026-12-31_L3a2.md`) |
 | L3b, the Sundays and a seat in another class (on the branch only) | `420ad25` | tested, run 11 |
 | L3c, the four checks before a month may be saved: `weekly_checks.py` (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested, run 12 |
+
+## Moved here in cycle 46
+
+**From `HANDOVER.md`, section 3:**
+
+| Part | Commit | State |
+|---|---|---|
+| L3d, point 2, a substitute for one day: `weekly_maker.py`, `weekly_checks.py`, both test files (on the branch only) | `89ccc60`, `f1467a4` | tested by Gemini, 2027-01-01 (run 13): maker 198 of 198, checks 91 of 91, golden snapshot 4 of 4 |
+| L3d, point 3, a proposal as one month, as a trial run: `weekly_trial.py`, its task and address; small changes in `weekly_search.py`, `effective_schedule_service.py` (an optional month that is not saved), one line in `bench/golden_snapshot.py` (on the branch only) | `8e8d236`, `f1467a4`, `a64f77a` | run 13: trial 78 of 78, changes 47 of 47, neighbours 168 of 168 |
+| L3d, point 4, the web server: two routes for a trial run, `web/server/core/weeklyPlan.ts`, `routes/weeklyPlan.ts`, `web/shared/weeklyPlan.ts`, `docs/SECURITY_MATRIX.md` (on the branch only) | `f244fa6`, `9b278cb`, `f1467a4` | run 13: routes 35 of 35, unit 520, security 77, types, build: all passed |
+| L3e: the two months side by side. Engine `weekly_compare.py`, web server `comparisonFrom`, page `TrialView.tsx`, `useTrial.ts`, `trialLogic.ts`, stand-in (on the branch only) | `6c49f62`, `4173e42`, `7c860e6`, `ea37e29`, `bb592c1`, `cd59017`, `9c6196c` | run 14 (2027-01-01): compare 25, trial 79, page 19, routes 39, unit 543, neighbours, golden snapshot 4, security 77, build: all passed; every state of the page seen |
+
+**From `HANDOVER.md`, section 4, the list of the reports:**
+
+All reports up to run 15 (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`, `…_L3a.md`, `GEMINI_REPORT_2026-12-31_L3a2.md`, `…_BIG.md`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there.
+
+**From `HANDOVER.md`, section 8:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 44 | 2027-01-01 | Live check not possible: still the old website (14:23 and 14:48 UTC). Gemini's file for run 15 checked by two helpers and corrected, ready. The advisor at the end of L3f: one gap in the view closed (`a5f01f9`). 5 d begun in a folder of its own: three of six forms written, no test run. Nothing pushed, nothing live |
