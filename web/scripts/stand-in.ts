@@ -2,10 +2,11 @@
  * Runs since 2026-12-30 (cycle 22): tried with the owner's sign-in, the student list and the Absolute Schedule.
  *
  * The whole app on this computer with a made-up academy, for looking at pages and for tests with two windows:
- *   npx tsx scripts/stand-in.ts [--students=50] [--port=3300] [--watch: a changed page file shows at once]        stop: Ctrl+C, or open /__stop
+ *   npx tsx scripts/stand-in.ts [--students=50] [--port=3300] [--engine] [--watch: a changed page file shows at once]        stop: Ctrl+C, or open /__stop
  * It starts the real server (server.ts) and page against
  *   - an in-memory database with every migration (scripts/db/harness.ts), empty again after a stop
  *   - a small stand-in for Supabase (sign-in, tables, functions) and for the scheduling engine (only the search of the fixed week and its trial run)
+ *   - with --engine also the real engine (../scheduler, Python) on the same made-up database, for everything else: batches, Break, building a month
  * Nothing real can be reached: every setting the server knows is overwritten here, and scripts/stand-in-guard.cjs keeps the app from
  * reading the .env file and refuses every connection that leaves this computer.
  *
@@ -25,11 +26,13 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { createTestDb } from './db/harness';
 import { buildDemoData, DEMO_ASSIST_COACHES, DEMO_COACHES, demoCoachAvailability } from './demo/data';
 
 const option = (name: string, usual: number) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? usual);
 const PORT = option('port', 3300), BACK = PORT + 1, COUNT = option('students', 50);
+const REAL = process.argv.includes('--engine'), DB_PORT = PORT + 2, ENGINE_PORT = PORT + 3, ENGINE_TOKEN = 'stand-in-engine-token-0123456789';
 const SERVICE = 'stand-in-service-key', ANON = 'stand-in-anon-key';
 const q = (v: unknown) => `'${String(v).replaceAll("'", "''")}'`;
 const id = (n: string) => `"${n.replaceAll('"', '""')}"`;
@@ -377,7 +380,24 @@ async function trial(body: any) {
     },
   };
 }
-async function engineAnswer(route: string, body: any): Promise<Reply> {
+/**
+ * The real engine's answer. It works on the same database, which has one session only: no other query runs until it has answered, and the
+ * role and the search path are put back afterwards.
+ */
+const realEngine = (method: string, route: string, body: any): Promise<Reply> => {
+  const next = line.then(async () => {
+    await t.db.exec('reset role; set search_path = scheduler, public');
+    try {
+      const r = await fetch(`http://127.0.0.1:${ENGINE_PORT}${route}`, { method, headers: { authorization: `Bearer ${ENGINE_TOKEN}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: r.status, body: await r.json().catch(() => ({})) };
+    } finally {
+      await t.db.exec('reset role; reset search_path');
+    }
+  });
+  line = next.catch(() => undefined);
+  return next;
+};
+async function engineAnswer(method: string, route: string, query: string, body: any): Promise<Reply> {
   if (engine === 'sleep') return { status: 503, body: { detail: 'sleeping' } };
   if (route === '/api/health') return { status: 200, body: { status: 'ok' } };
   const work = ({ '/api/v2/weekly-plan/search': ['weekly_plan_search', search], '/api/v2/weekly-plan/trial': ['weekly_plan_trial', trial] } as Record<string, [string, (body: any) => Promise<any>]>)[route];
@@ -391,6 +411,7 @@ async function engineAnswer(route: string, body: any): Promise<Reply> {
     const left = k.ready - Date.now(), status = left > 15_000 ? 'queued' : left > 0 ? 'running' : k.fail ? 'failed' : 'completed';
     return { status: 200, body: { task: { task_type: k.type, status, ...(status === 'completed' ? { result: k.result } : {}) } } };
   }
+  if (REAL) return realEngine(method, route + query, body);
   return { status: route.startsWith('/api/engine/tasks/') ? 404 : 503, body: { detail: 'not in the stand-in' } };
 }
 
@@ -427,7 +448,7 @@ http.createServer(async (req, res) => {
     else if (route.startsWith('/rest/v1/') && broken && whoIs(req).kind === 'service') r = { status: 500, body: { code: 'XX000', message: 'switched off by the test' } };
     else if (route.startsWith('/rest/v1/rpc/')) r = await call(req, whoIs(req), route.slice(13), params, body);
     else if (route.startsWith('/rest/v1/')) r = await table(req, whoIs(req), route.slice(9), params, body);
-    else if (route.startsWith('/engine/')) r = await engineAnswer(route.slice(7), body);
+    else if (route.startsWith('/engine/')) r = await engineAnswer(req.method!, route.slice(7), url.search, body);
     else r = { status: 404, body: { message: 'not in the stand-in' } };
   } catch (e: any) {
     const own = /^PT(\d{3})$/.exec(e?.code ?? '')?.[1];
@@ -452,9 +473,27 @@ Object.assign(env, {
   NODE_ENV: 'development', PORT: String(PORT), SUPABASE_URL: back, VITE_SUPABASE_URL: back, SUPABASE_ANON_KEY: ANON, VITE_SUPABASE_ANON_KEY: ANON,
   SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_DB_URL: '', SCHEDULER_URL: `${back}/engine`, SCHEDULER_TOKEN: 'stand-in', FAMILY_TOKEN_PEPPER: '', VITE_TURNSTILE_SITE_KEY: '', DISABLE_HMR: process.argv.includes('--watch') ? '' : 'true',
 });
+let real: ReturnType<typeof spawn> | null = null;
+if (REAL) {
+  const db = new PGLiteSocketServer({ db: t.db, port: DB_PORT, host: '127.0.0.1', maxConnections: 20 });
+  await db.start();
+  // Its settings are made here, one by one: nothing of this computer's own engine settings reaches it
+  const own = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/SUPABASE|DATABASE|POSTGRES|^PG|^SCHEDULER|^CHESS|TOKEN|SECRET|KEY|PASSWORD/i.test(k)));
+  real = spawn('python', ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(ENGINE_PORT), '--log-level', 'warning'], { cwd: path.resolve(web, '../scheduler'), stdio: 'inherit',
+    env: { ...own, SCHEDULER_DB_URL: `postgresql://postgres@127.0.0.1:${DB_PORT}/postgres`, SCHEDULER_TOKEN: ENGINE_TOKEN, MK_BACKGROUND_PLANS: '0', PYTHONDONTWRITEBYTECODE: '1' } });
+  let up = false;
+  real.on('exit', (code) => { console.error(`[stand-in] the engine has stopped (${code})`); if (!up) process.exit(1); });
+  for (let i = 0; i < 120 && !up; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    up = await fetch(`http://127.0.0.1:${ENGINE_PORT}/api/health`, { headers: { authorization: `Bearer ${ENGINE_TOKEN}` } }).then((r) => r.ok, () => false);
+  }
+  if (!up) { real.kill(); throw new Error('the engine did not start within a minute'); }
+  await t.db.exec('reset role; reset search_path');
+  console.log('[stand-in] The real engine is running on the made-up database.');
+}
 const app = spawn(process.execPath, ['--require', './scripts/stand-in-guard.cjs', '--import', 'tsx', 'server.ts'], { cwd: web, env, stdio: 'inherit' });
-const stop = async () => { app.kill(); await t.close(); process.exit(0); };
+const stop = async () => { app.kill(); real?.kill(); await t.close(); process.exit(0); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
-app.on('exit', (code) => { console.error(`The app has stopped (${code}).`); process.exit(code ?? 1); });
+app.on('exit', (code) => { console.error(`The app has stopped (${code}).`); real?.kill(); process.exit(code ?? 1); });
 console.log(`The app: http://localhost:${PORT}   The switches: ${back}/__engine?is=ok   Sign-in: zz_owner, zz_admin or zz_coach, any 8 characters`);
