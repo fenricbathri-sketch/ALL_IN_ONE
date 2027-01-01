@@ -96,7 +96,7 @@ If two files do not agree: Bathri's own words win, then this file, then the 17 f
 
 **The other changes (L2h; Gemini in the stand-in, 2026-12-30; noticed / new week):** new student 3.8 / 11.5 · coach stopped 9.2 / 16.3 · coach back 8.1 / 15.7 · coach taken out of a level 4.6 / 11.6 · batch type, largest size 6.4 / 14.3 · opening hours 5.1 / 12.7 · tournaments off 8.9 / 16.7 · on again 4.5 / 12.1. All within 12 seconds, the old week stayed every time.
 
-Not proven yet: a break, a student who leaves, holidays, coach leave (the stand-in has no real engine: L4); every change of the fixed week itself (L4).
+Not proven yet: a break, a student who leaves, holidays, coach leave (the stand-in has no real engine; cycle 47 wrote one, `--engine`, on the branch `forms-no-overwrite`, not proven yet: L4); every change of the fixed week itself (L4).
 
 ## 5. The steps
 
