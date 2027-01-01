@@ -360,6 +360,9 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         # The engine's Sunday tournament ("TRN_<day>_..."): found by its own rule below, never by day, time and coach. The coach can
         # change with every build, so that would be another tournament
         engine_tournament = str(before_cls_id or "").startswith("TRN_")
+        # A class of the fixed week ("wk:<class>:<date>", engine_v2/weekly_maker.py) keeps its id when its coach or its start changes: this id
+        # or nothing, never another class that is there at the same time
+        weekly_class = str(before_cls_id or "").startswith("wk:")
 
         def _that_tournament():
             """
@@ -383,7 +386,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
         def _loose_keys():
             """The classes _matches finds. Of several at the same time (parallel classes of one coach) only the one that has most
             of the record's students: the record is about one class."""
-            if engine_tournament:
+            if engine_tournament or weekly_class:
                 return []
             found = [k for k, c in effective_classes_map.items() if _matches(k, c)]
             if len(found) < 2:
@@ -408,6 +411,8 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
                     return ks[:1]
                 if engine_tournament:
                     return _that_tournament()
+                if weekly_class:
+                    return []
             # a move's own keys name its DESTINATION: never look the source up by them
             for want in (extra_key,) + ((full_key, key) if own_keys else ()):
                 if want and want in effective_classes_map:
