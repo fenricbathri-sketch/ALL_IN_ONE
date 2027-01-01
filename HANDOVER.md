@@ -3,7 +3,7 @@
 **Cycle 35 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Two things wait for **one** report, Gemini's run 12 (`docs/GEMINI_TESTS_2027-01-01_RUN12.md`). **(1) The corrections of run 9 (F01 to F07):** run 11 found two small faults and Claude one more, corrected on local `main` (`3527338`, `1ba1149`) and merged. **Not pushed, not live**; the release needs run 12 and a yes from Bathri (section 4, point 5). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a and L3b are done and tested. **L3c, the four checks, is written and never run.** L3d to L3f, L4, L4v, L5 and L6 are not built. No program is running.
+**Where we are now.** Two things wait for **one** report, Gemini's run 12 (`docs/GEMINI_TESTS_2027-01-01_RUN12.md`). **Run 12 was not started yet** (looked at in cycle 35, 2027-01-01, 14:20: no report, no log, none of its two folders; Gemini's last work was run 11, done at 13:02). **(1) The corrections of run 9 (F01 to F07):** run 11 found two small faults and Claude one more, corrected on local `main` (`3527338`, `1ba1149`) and merged. **Not pushed, not live**; the release needs run 12 and a yes from Bathri (section 4, point 5). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a and L3b are done and tested. **L3c, the four checks, is written and never run.** L3d to L3f, L4, L4v, L5 and L6 are not built. No program is running.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. Live is `acefc81` (= `origin/main`); local `main` is seven commits ahead of it (the corrections of runs 9, 10 and 11), not pushed.
 
@@ -23,7 +23,7 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (34 becomes 35), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (35 becomes 36), add its
 log line and commit (its section 7).
 
 NEXT STEP: Gemini's report of run 12 (docs/fixes/GEMINI_REPORT_2027-01-01_RUN12.md; not there: tell me,
@@ -301,4 +301,4 @@ Cycles 1 to 31: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 32 | 2026-12-31 | Started with Gemini's two reports (short one: all passed; big one: F01 to F07). Bathri: "do something what you want to do" to the proposal, so the 7 first and L3b in the next chat. Done: all seven and the small remarks corrected and tried in the stand-in, read by two reviewers and corrected again, merged; tests and Gemini's file for run 10 written. **Stopped by Bathri** while a helper checked that file; everything is committed. Not run: the tests. Nothing pushed, nothing live |
 | 33 | 2027-01-01 | Started at section 4, point 5 a): Gemini's report of run 10. Done: its two faults corrected on `main` and merged; L3b written with 37 test cases, the advisor asked, traced by a helper (four mistakes corrected); Gemini's file for run 11. **Stopped by Bathri** while this file was being written; everything is committed. Waiting for Gemini. Nothing pushed, nothing live |
 | 34 | 2027-01-01 | Started at section 4, point 5 b): Gemini's report of run 11. Done: its two faults of `web/` and one more (temporary changes) corrected on `main` and merged, every form with the row of times measured; L3b ticked; L3c, the four checks, written with 82 test cases, traced twice by a helper (eleven findings worked in), a picture, a small research; Gemini's file for run 12, read by a helper (twelve places corrected). Waiting for Gemini. Nothing pushed, nothing live |
-| 35 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12 |
+| 35 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Bathri thought the test was finished, but only run 11 was: run 12 was never started. Gave the Gemini prompt again and stopped, as the prompt says. No code changed, no test run. Bathri named the skills again (`advisor`, `egm-*`, `deep-research`, `archify` …): they belong to L3d, see the table in section 4 |
