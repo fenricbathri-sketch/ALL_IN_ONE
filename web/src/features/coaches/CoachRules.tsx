@@ -13,7 +13,7 @@ import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Inpu
 import { AvailabilityEditor, AvailabilitySummary } from '../../components/people/AvailabilityEditor';
 import { FormConflict } from '../../components/FormConflict';
 import { ApiError, apiFetch } from '../../lib/api';
-import { changedFields, type Opened, startFrom } from '../../lib/formChanges';
+import { changedFields, type Opened, same, startFrom } from '../../lib/formChanges';
 import { displayCoachName } from '../../../shared/names';
 import { compareLevels, levelCode, levelTitle } from '../../../shared/levels';
 import { Availability, normalizeAvailability, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
@@ -227,8 +227,9 @@ export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSave
     setErrors({});
     try {
       // One request, one database transaction: the rules and both limits are saved together or not at all
-      // (both times together: the database checks that the preferred ones lie inside the general ones only when it gets them)
-      const change = changedFields(opened, all(), { groups: [['general_availability', 'preferred_availability']] });
+      // New general hours take the preferred ones along: only then does the database check that those still lie inside. Not the other way
+      // round: general hours that were not touched here may be newer ones of the coach.
+      const change = changedFields(opened, all(), { groups: same(opened.fields.general_availability, general) ? [] : [['general_availability', 'preferred_availability']] });
       const { max_in_a_row, max_per_week, ...rules } = change.fields;
       const limits = { ...('max_in_a_row' in change.fields ? { max_in_a_row } : {}), ...('max_per_week' in change.fields ? { max_per_week } : {}) };
       await apiFetch(`/api/coaches/${coach.profile_id}/scheduling`, { method: 'PATCH', body: { limits, ...rules, seen: change.seen } });

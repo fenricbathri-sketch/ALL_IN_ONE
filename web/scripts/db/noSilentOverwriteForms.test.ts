@@ -23,7 +23,9 @@ after(async () => t.close());
 // ───────────────────────────── shared ─────────────────────────────
 
 test('what counts as the same value', async () => {
-  const text = (k: string, v: unknown) => one(`select app_private.form_field_text($1, $2::jsonb)`, [k, j(v)]);
+  // as the owner of the database: nobody else reaches app_private, the server neither
+  const text = async (k: string, v: unknown) => (await t.db.query<{ x: string }>(`select app_private.form_field_text($1, $2::jsonb) x`, [k, j(v)])).rows[0].x;
+  await assert.rejects(t.service(`select app_private.form_field_text('notes', '1'::jsonb)`), /permission denied/);
   for (const v of [null, '', '  ', []]) assert.equal(await text('notes', v), '', j(v));
   assert.equal(await text('position', 3), await text('position', '3'));
   assert.equal(await text('notes', ' two  words '), 'two words');
@@ -190,6 +192,10 @@ test('coach rules: the coach changed their own free times meanwhile: the Admin i
   assert.equal(r.error, 'stale');
   assert.deepEqual(Object.keys(r.details.current), ['general_availability']);
   assert.equal((await saveRules(id, { monthly_max: 45 }, { monthly_max: 40 })).ok, true, 'another rule can be saved all the same');
+  // only the preferred times: checked against the hours of now, which stay the coach's
+  assert.equal((await saveRules(id, { preferred_availability: { 2: [['17:00', '18:00']] } }, { preferred_availability: {} })).ok, true);
+  assert.deepEqual((await rules(id)).general_availability[2], [['17:00', '20:00']]);
+  assert.equal((await saveRules(id, { preferred_availability: { 4: [['17:00', '18:00']] } }, { preferred_availability: { 2: [['17:00', '18:00']] } })).error, 'invalid_input');
 });
 
 test('coach rules: the same values in another writing are no conflict; without "seen" as before; a coach is refused', async () => {
