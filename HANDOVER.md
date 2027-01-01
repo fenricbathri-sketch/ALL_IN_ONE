@@ -91,9 +91,9 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | Part | Commit | State |
 |---|---|---|
 | L3a, the maker: `scheduler/app/engine_v2/weekly_maker.py`, `scheduler/tests/test_weekly_maker.py` (on the branch only, **not live**) | `03ca346`, `8b65a60`, `1473a08`, `87fef3d`, `d8b2d32` | tested by Gemini, 2026-12-30: 133 of 133, golden snapshot 4 of 4 (`GEMINI_REPORT_2026-12-30_L3a.md`). One older test of the search failed once; the test was wrong, corrected in `13bb6d2`: 10 of 10 (`GEMINI_REPORT_2026-12-31_L3a2.md`) |
-| **Corrections of run 9 (F01 to F07 and small remarks)**, migration `20261231259000` (live since 2027-01-01). Pushed to both copies 2027-01-01, **the website is not seen live yet** | `01381ad`, `e30eacf`, `6b400cd`, `2c98d86`, `f7c6c8a`, `3527338`, `1ba1149`, `907c19b` | tested by Gemini, runs 10 to 12. Run 12, the whole release list: types, 77 security, 510 unit, 565 database tests, contrast, build: all passed; 35 of 36 browser checks. The last one (a time cut off at 390 wide) is corrected in `907c19b`: four width values, measured by Claude at 17 widths; seen by Gemini at six widths in run 13: passed |
-| L3b, the Sundays and a seat in another class: `weekly_maker.py`, `effective_schedule_service.py`, two test files (on the branch only) | `420ad25` | tested by Gemini, 2027-01-01 (run 11): 170 of 170, 190 + 167 neighbours (one skipped: computer too busy), golden snapshot 4 of 4 |
-| L3c, the four checks before a month may be saved: `weekly_checks.py`, `test_weekly_checks.py`, and every month of `test_weekly_maker.py` goes through them (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested by Gemini, 2027-01-01 (run 12): 82 of 82, maker 170 of 170, neighbours 168, golden snapshot 4 of 4 |
+| **Corrections of run 9 (F01 to F07)**, migration `20261231259000` (live). Pushed to both copies 2027-01-01, **the website is not seen live yet** | `01381ad` to `907c19b` | tested, runs 10 to 13 |
+| L3b, the Sundays and a seat in another class (on the branch only) | `420ad25` | tested, run 11 |
+| L3c, the four checks before a month may be saved: `weekly_checks.py` (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested, run 12 |
 | L3d, point 2, a substitute for one day: `weekly_maker.py`, `weekly_checks.py`, both test files (on the branch only) | `89ccc60`, `f1467a4` | tested by Gemini, 2027-01-01 (run 13): maker 198 of 198, checks 91 of 91, golden snapshot 4 of 4 |
 | L3d, point 3, a proposal as one month, as a trial run: `weekly_trial.py`, its task and address; small changes in `weekly_search.py`, `effective_schedule_service.py` (an optional month that is not saved), one line in `bench/golden_snapshot.py` (on the branch only) | `8e8d236`, `f1467a4`, `a64f77a` | run 13: trial 78 of 78, changes 47 of 47, neighbours 168 of 168 |
 | L3d, point 4, the web server: two routes for a trial run, `web/server/core/weeklyPlan.ts`, `routes/weeklyPlan.ts`, `web/shared/weeklyPlan.ts`, `docs/SECURITY_MATRIX.md` (on the branch only) | `f244fa6`, `9b278cb`, `f1467a4` | run 13: routes 35 of 35, unit 520, security 77, types, build: all passed |
@@ -293,11 +293,10 @@ The app has no button that removes one draft month; it is only a draft and may b
 
 ## 8. Log
 
-Cycles 1 to 39: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
+Cycles 1 to 40: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 
 | Cycle | Date | In one line |
 |---|---|---|
-| 40 | 2027-01-01 | Started at section 4, point 4: L3d a). Done: Gemini's run 13 worked in, nothing failed, L3d ticked; L3e a) to c) (advisor, engine, web server; 28 new tests, never run), d) written but never started, a small research for the page. **Stopped by Bathri** before the page (e). Nothing pushed, nothing live |
 | 41 | 2027-01-01 | Started with the release of runs 9 to 12 (Bathri's yes): migration 259000 live, `main` pushed to both copies, **the website did not deploy by itself**. Then L3e d), e), f): stand-in tried, the page built and looked at, picture, a helper's trace (seven corrections), Gemini's file for run 14 read by two helpers |
 | 42 | 2027-01-01 | Live check not possible: Railway has blocked deployments for a while. Gemini's run 14 worked in: nothing failed, three unproven steps done again in the stand-in, L3e ticked. Bathri: "yes for all" to the open questions (other forms; one trial run with the demo data). No code changed, nothing pushed |
 | 43 | 2027-01-01 | Started at section 4, point 5 c (the live check), then L3e g) |

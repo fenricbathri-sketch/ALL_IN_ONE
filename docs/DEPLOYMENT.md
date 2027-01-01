@@ -248,6 +248,16 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
     then push it to both. The website is as before, the migrations stay in the folder.
   - The new tables **must stay**: Clear all and the Force deletes (account, students) use them now.
   - If step 7 was done: empty the field again and save.
+- **Absolute Weekly Schedule, the trial run (L3; NOT released, needs Bathri's yes).** `docs/features/17_absolute_weekly_schedule.md`, section 16. In the
+  tab the view "Try as a month" is new; it saves nothing. Migration `20261231260000_weekly_plan_view.sql`: one view for the engine,
+  `scheduler.weekly_plan`, which nothing reads yet; no table, row or value changes. No new variable. Order: **engine, migration, website**, because the
+  page asks an address of the new engine. Steps 1, 3, 4 and 6 of L2 above, with these differences:
+  1. Both copies must still be at the `main` this branch was made ready for. Then the engine alone, as one commit on `main`:
+     `git switch main && git restore --source=absolute-week --staged --worktree -- scheduler`, commit, push it to `$R`, `npm run engine:live -- <that commit>`.
+  2. `npm run db:migrate:dry`. Right is: exactly the one file, one new view, no row or value changed, the engine's configuration unchanged. Then `npm run db:migrate`.
+  3. `git merge absolute-week`, build, push `main` to both copies.
+  4. Look: the tab opens, "Try as a month" ends with a report for this month and the next one, the saved month is the same as before, a coach gets 403.
+  **Take back:** put `web` (without `web/supabase/migrations`) and `scheduler` back to the `main` before it, as one new commit. The view may stay.
 
 ## 6. Keeping the Railway bill under $0.50
 

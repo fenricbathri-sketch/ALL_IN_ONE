@@ -504,3 +504,30 @@ Log:
 | Cycle | Date | In one line |
 |---|---|---|
 | 39 | 2027-01-01 | Started at section 4, point 4: L3d. Done: all of it except the tests (security matrix, two helpers traced the code, eight corrections, picture `trial.svg`, docs, Gemini's run 13 read by two helpers, the advisor at the end: no fault found), a small research for L3e, L3e cut into points. **Stopped by Bathri** after the last point. Nothing pushed, nothing live, no test run |
+
+## Moved here in cycle 43
+
+**From `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5, L3e, word for word:**
+
+    Cut by Claude at the end of cycle 39 from what is known; correct it after the advisor. Commit after each point.
+    - [x] a) *(Done 2027-01-01, cycle 40: the advisor was asked, every decision stands in the 17 file, section 16, "Decided for L3e". Do not ask again.)* The task was: 17 file, section 16, "For L3e" and "Decided for L3d", and section 10, "The look". Then ask the advisor: what is compared with what, where it is worked out (the engine has both months: `try_month` in `weekly_trial.py` gives the new one with its classes, the old one is the saved month), which names may go out (Admins only), how much fits on the page. Write the decisions into the 17 file, "Decided for L3e".
+    - [x] b) Engine. *(Written 2027-01-01, `6c49f62`; syntax and types clean, **never run**.)* `scheduler/app/engine_v2/weekly_compare.py`, called by the task in `weekly_trial.py`; tests `tests/test_weekly_compare.py` (23 cases, new) and `tests/test_weekly_trial.py` (79, one is new, two changed).
+    - [x] c) Web server. *(Written 2027-01-01, `4173e42`; types clean, **never run**.)* `comparisonFrom` and `trialResult` in `web/server/core/weeklyPlan.ts`, types at the end of `web/shared/weeklyPlan.ts`, four new tests in `server/lib/weeklyPlanRoutes.test.ts` (39 then), `docs/SECURITY_MATRIX.md` is renewed.
+    - [x] d) *(Done 2027-01-01, cycle 41.)* The stand-in knows the trial run (`7c860e6`). Started for the first time; nothing had to be corrected. Through the real web server, every switch once: `ok` for this month and the next, `same` (no difference), `refused` (`side_by_side: null`), `unbuilt` (`saved: null`), `fail` (200, `failed`, fixed text), `sleep` (503 `scheduler_waking`), `restart` (404 `not_found`), a wrong month 400, a coach 403, nobody signed in 401. No student code and no name in any answer.
+    - [x] e) **The page.** *(Done 2027-01-01, cycle 41, looked at by Claude; its tests never ran: run 14.)* `web/src/features/weeklyPlan/`: `trialLogic.ts` (every decision and every word), `useTrial.ts`, `TrialView.tsx`, a switch "Fixed week" / "Try as a month" in `WeeklySection.tsx` (address `w_view=month`), styles `wk-seg`, `wk-sides`, `wk-pair`, `wk-same`; tests `web/server/lib/weeklyPlanTrial.test.ts` (19, new). Seen in the stand-in: nothing tried yet, waiting, running, done, no difference, refused, never built, failed, forgotten, waking up, a lost request, old, a newer proposal, this month; a failed run never took the last report away; the view changed while a run was on its way; a student and Back. Nothing wider than its place at 1440, 1024, 768, 434, 390, 360, 320; lowest contrast 6.15 : 1 in the seven looks.
+    - [x] f) *(Done 2027-01-01, cycle 41.)* 17 file, section 16 ("Built for L3e, point e, the page", "Corrected in cycle 41"), picture `docs/samples/absolute_schedule/side_by_side.svg`. A helper traced b) and c) by hand: no test should fail, seven faults no test caught are corrected (`9c6196c`), three small ones are written down there. Gemini's file `docs/GEMINI_TESTS_2027-01-01_RUN14.md`: two helpers read it, its steps were tried in the stand-in.
+    - [x] Gemini's report of run 14 *(worked in 2027-01-01, cycle 42; nothing failed, nothing to correct)*: compare 25, trial 79, maker 198, checks 91, changes 47, neighbours 168, golden snapshot 4; page 19, routes 39, security 77, unit 543, types, contrast, build. Three steps in the browser were "not proven" because of the tester's own script; Claude did them again in the stand-in: A1 and A2 as written; D1: no run starts by itself. What differed in D1 is decided so: once there is a newer proposal, the old report shows the general reason ("fewer classes than the monthly quota") instead of the exact one, which belongs to its own proposal (`whyText`).
+
+**From `HANDOVER.md`, section 3, the long rows:**
+
+| Part | Commit | State |
+|---|---|---|
+| **Corrections of run 9 (F01 to F07 and small remarks)**, migration `20261231259000` (live since 2027-01-01). Pushed to both copies 2027-01-01, **the website is not seen live yet** | `01381ad`, `e30eacf`, `6b400cd`, `2c98d86`, `f7c6c8a`, `3527338`, `1ba1149`, `907c19b` | tested by Gemini, runs 10 to 12. Run 12, the whole release list: types, 77 security, 510 unit, 565 database tests, contrast, build: all passed; 35 of 36 browser checks. The last one (a time cut off at 390 wide) is corrected in `907c19b`: four width values, measured by Claude at 17 widths; seen by Gemini at six widths in run 13: passed |
+| L3b, the Sundays and a seat in another class: `weekly_maker.py`, `effective_schedule_service.py`, two test files (on the branch only) | `420ad25` | tested by Gemini, 2027-01-01 (run 11): 170 of 170, 190 + 167 neighbours (one skipped: computer too busy), golden snapshot 4 of 4 |
+| L3c, the four checks before a month may be saved: `weekly_checks.py`, `test_weekly_checks.py`, and every month of `test_weekly_maker.py` goes through them (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested by Gemini, 2027-01-01 (run 12): 82 of 82, maker 170 of 170, neighbours 168, golden snapshot 4 of 4 |
+
+**From `HANDOVER.md`, section 8:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 40 | 2027-01-01 | Started at section 4, point 4: L3d a). Done: Gemini's run 13 worked in, nothing failed, L3d ticked; L3e a) to c) (advisor, engine, web server; 28 new tests, never run), d) written but never started, a small research for the page. **Stopped by Bathri** before the page (e). Nothing pushed, nothing live |
