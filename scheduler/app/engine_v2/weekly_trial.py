@@ -1,7 +1,8 @@
 """
 Absolute Weekly Schedule, step L3d: a proposal of the search as one month, as a trial run (docs/features/17_absolute_weekly_schedule.md,
-section 16, "Decided for L3d"). Nothing is saved, published or shown in Action Center. What comes out is a report that only counts: no
-name, no student ID, no coach.
+section 16, "Decided for L3d"). Nothing is saved, published or shown in Action Center. What `try_month` reports only counts: no name, no
+student ID, no coach. The task adds one thing beside it that does name them, `side_by_side` (weekly_compare.py, step L3e): the saved month
+and this one, student by student, for the web server alone.
 
 `try_month` only calculates:
   1. The proposal (weekly_search.py, in the engine's codes) becomes a week that runs since long before the month.
@@ -266,8 +267,9 @@ def warnings_of(month: Month, seats: Seats, changed: Optional[Dict[str, Any]]) -
 
 @dataclass
 class Trial:
-    """The month for who needs it (step L3e), and the report for everybody else."""
+    """The month for the comparison (weekly_compare.py), and the report for everybody else."""
     plan: str                                                        # the name of the proposal
+    day: str                                                         # the one day maker, checks and rules were asked with
     checked: Checked
     report: Dict[str, Any]
     classes: List[Dict[str, Any]] = field(default_factory=list)      # the month with the one-time changes on top
@@ -296,7 +298,7 @@ def try_month(month: str, plan: Any, records: Iterable[Dict[str, Any]], coaches:
     made = checked.month
     report: Dict[str, Any] = {"month": month, "plan": name, "refused": made is None, "faults": len(checked.faults)}
     if made is None:
-        return Trial(name, checked, {**report, "seconds": round(time.perf_counter() - t0, 1)})
+        return Trial(name, day, checked, {**report, "seconds": round(time.perf_counter() - t0, 1)})
 
     classes = rows_of(made, people, config)
     lost_changes: Set[str] = set()
@@ -337,7 +339,7 @@ def try_month(month: str, plan: Any, records: Iterable[Dict[str, Any]], coaches:
         last=changed,
         warnings=warnings_of(made, seats, changed),
         seconds=round(time.perf_counter() - t0, 1))
-    return Trial(name, checked, report, classes, seats)
+    return Trial(name, day, checked, report, classes, seats)
 
 
 # ── The queued task (the web server asks for it; nothing is saved) ──
@@ -348,11 +350,12 @@ _LAST: Dict[str, Last] = {}                                          # month -> 
 def _task(payload: Dict[str, Any]) -> Dict[str, Any]:
     from app import main as m
     from app.engine import clock
-    from app.engine.effective_schedule_service import _build_effective_schedule
+    from app.engine.effective_schedule_service import _build_effective_schedule, get_effective_schedule_shared
     from app.engine.scheduler import load_absolute_source
     from app.engine.student_status import is_left
+    from app.engine_v2.weekly_compare import side_by_side
     from app.models.coach import CoachModel
-    from app.storage.database import get_exception_records_db, load_master_data_db
+    from app.storage.database import get_exception_records_db, list_active_baselines_db, list_locked_months_db, load_master_data_db
     month, today = str(payload["month"]), clock.today()
     m.ensure_active_data()
     people = list(m.ACTIVE_DATA.get("students", []))
@@ -363,15 +366,25 @@ def _task(payload: Dict[str, Any]) -> Dict[str, Any]:
     def put_on(base: Dict[str, Any], without: Set[str]) -> Dict[str, Any]:
         return _build_effective_schedule(month, without=without, base=base)
 
-    done = try_month(month, payload["plan"], people, [CoachModel(**c) for c in m.ACTIVE_DATA.get("coaches", [])], m.CURRENT_CONFIG, today,
+    coaches = [CoachModel(**c) for c in m.ACTIVE_DATA.get("coaches", [])]
+    done = try_month(month, payload["plan"], people, coaches, m.CURRENT_CONFIG, today,
                      get_exception_records_db(month, "active"), put_on, load_absolute_source(), _LAST.get(month), str(payload.get("plan_id") or ""))
-    if done.checked.month is None:                                   # (the texts of a fault are fixed: no name, no student ID)
+    made = done.checked.month
+    if made is None:                                                 # (the texts of a fault are fixed: no name, no student ID)
         logger.error("The trial run of %s was refused: %s", month, dict(Counter(f"{f.check}: {f.what}" for f in done.checked.faults)))
-    else:
-        for old in [k for k in _LAST if k < today.strftime("%Y-%m")]:
-            del _LAST[old]
-        _LAST[month] = Last(done.plan, done.seats)
-    return done.report
+        return {**done.report, "side_by_side": None}
+    # The month everybody works with today, published or not. None: it was never built, so there is nothing to compare
+    saved = next((b for b in list_active_baselines_db() if b["month"] == month), None)
+    beside: Dict[str, Any] = {"saved": None}
+    if saved:
+        in_week = {str(p["student"]) for c in payload["plan"]["classes"] for p in c["students"]}
+        beside = {"saved": {"built_at": saved.get("uploaded_at"), "published": month in list_locked_months_db()},
+                  **side_by_side(month, get_effective_schedule_shared(month), done.classes, made, in_week, {str(r["student_id"]): r for r in people},
+                                 coaches, m.CURRENT_CONFIG, done.day)}
+    for old in [k for k in _LAST if k < today.strftime("%Y-%m")]:
+        del _LAST[old]
+    _LAST[month] = Last(done.plan, done.seats)
+    return {**done.report, "side_by_side": beside}
 
 
 def register_tasks() -> None:

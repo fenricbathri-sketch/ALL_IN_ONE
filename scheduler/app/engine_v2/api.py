@@ -15,7 +15,7 @@ coaches (web/server/routes/enginePrefs.ts).
   POST /api/v2/vacant-batches/board   Group J: every Group / Squad batch with an open seat + its targeted students (nothing applied)
   POST /api/v2/vacant-batches/plan    Group J: one student into one vacant batch as apply-many ops (suggested / manual override)
   POST /api/v2/weekly-plan/search     Absolute Weekly Schedule: one fixed week for the whole academy as a queued task (nothing saved)
-  POST /api/v2/weekly-plan/trial      ... and a proposal of it as one month, as a trial run: a queued task, a report of counts (nothing saved)
+  POST /api/v2/weekly-plan/trial      ... and a proposal of it as one month, as a trial run beside the saved one: a queued task (nothing saved)
   POST /api/v2/handover/pool|evaluate|suggest   coach break handover: classes, one coach tested, suggestions (read-only)
 """
 from typing import Any, Dict, List, Optional
@@ -521,7 +521,8 @@ def weekly_plan_search_api():
 
 
 # POST /api/v2/weekly-plan/trial    {month, plan, plan_id}: a proposal of the search, in the engine's codes, as this month or the next one
-#                                   -> a queued task (weekly_trial.py); its result only counts. A proposal that cannot be read: 400
+#                                   -> a queued task (weekly_trial.py): counts, and beside them the saved month and this one, student by
+#                                   student (weekly_compare.py). A proposal that cannot be read: 400
 class WeeklyTrialRequest(BaseModel):
     month: str
     plan: Dict[str, Any]

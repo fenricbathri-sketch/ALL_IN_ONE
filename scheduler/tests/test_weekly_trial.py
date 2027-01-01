@@ -408,6 +408,7 @@ def test_the_task_with_the_changes_that_are_stored(stored):
     before = json.dumps([get_active_baseline_db("2030-03"), get_exception_records_db("2030-03", None), get_effective_schedule("2030-03")], sort_keys=True, default=str)
     ask = {"month": "2030-03", "plan": stored.plan, "plan_id": "p1"}
     first, second = W._task(copy.deepcopy(ask)), W._task(copy.deepcopy(ask))
+    beside = first.pop("side_by_side")                         # the one part that names students (test_weekly_compare.py)
     assert first["students"] == {"in_week": 2, "complete": 2, "short": 0, "no_dates": 0, "unknown": 0} and first["classes"]["written"] == 4
     assert first["changes"] == {"on_top": 1, "substitutes": 1, "without_class": 0, "aside": {"remove_student": 1}}
     assert (first["plan"], first["last"]) == ("p1", None) and second["last"] == {
@@ -415,6 +416,18 @@ def test_the_task_with_the_changes_that_are_stored(stored):
     assert not any(word in json.dumps(first) for word in PERSONS)
     after = json.dumps([get_active_baseline_db("2030-03"), get_exception_records_db("2030-03", None), get_effective_schedule("2030-03")], sort_keys=True, default=str)
     assert after == before, "a trial run saves nothing"
+    # Beside the saved month, with its changes: E2 took `who` out on the 12th, the substitute stands only in the new month, E3 in both
+    assert beside["saved"]["published"] is False and "built_at" in beside["saved"]
+    assert [(s["student"], s["number"], s["old"], s["new"], s["loses"], s["in_week"], s["pairs"]) for s in beside["students"]] == [
+        (who, 4, 3, 4, 0, True, {"same": 2, "coach": 1, "only_new": 1}), (other, 4, 4, 4, 0, True, {"same": 3, "coach": 1})]
+    assert beside["not_compared"] == {"compensation": {"old": 1, "new": 1}, "extra": {"old": 0, "new": 0}, "left": {"old": 0, "new": 0},
+                                      "left_students": 0, "holiday": 0}
+
+
+def test_a_month_that_was_never_built_is_not_compared(stored):
+    """February has no plan: nobody "gains" four classes."""
+    r = W._task({"month": "2030-02", "plan": stored.plan, "plan_id": "p1"})
+    assert r["refused"] is False and r["students"]["in_week"] == 2 and r["side_by_side"] == {"saved": None}
 
 
 def test_who_left_keeps_the_classes_before_that_day(stored):
@@ -435,7 +448,8 @@ def test_a_refused_run_is_not_remembered(stored, monkeypatch):
     W._task({"month": "2030-03", "plan": stored.plan, "plan_id": "p1"})
     with monkeypatch.context() as mp:
         mp.setattr(W, "make_checked_month", lambda *a, **k: Checked(None, [Fault("d", "one")]))
-        assert W._task({"month": "2030-03", "plan": stored.plan, "plan_id": "p2"})["refused"] is True
+        refused = W._task({"month": "2030-03", "plan": stored.plan, "plan_id": "p2"})
+        assert refused["refused"] is True and refused["side_by_side"] is None
     assert W._LAST["2030-03"].plan == "p1"
     W._LAST["2030-01"] = W.Last("old", frozenset())
     W._task({"month": "2030-03", "plan": stored.plan, "plan_id": "p3"})
