@@ -571,3 +571,15 @@ All reports up to run 15 (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`
 |---|---|---|
 | 44 | 2027-01-01 | Live check not possible: still the old website (14:23 and 14:48 UTC). Gemini's file for run 15 checked by two helpers and corrected, ready. The advisor at the end of L3f: one gap in the view closed (`a5f01f9`). 5 d begun in a folder of its own: three of six forms written, no test run. Nothing pushed, nothing live |
 | 45 | 2027-01-01 | Live check not possible: still the old website (17:48 and 17:59 UTC). Gemini's run 15 worked in, each number compared with its log: nothing failed, L3f ticked. Forms: the coach's own free times and accounts written (`715cead`, `3e94b33`), no test run; what was found for class logs and batches written down. Nothing pushed, nothing live |
+
+## Moved here in cycle 48: log
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 46 | 2027-01-02 | Live check not possible: still the old website (18:24 and 18:49 UTC). Forms, box 5: class logs written (`eb895c8` to `d688c3e`), the advisor asked before and after, seen in the stand-in with two people; 13 new tests, never run. L3, Contacts: no answer in the prompt. Nothing pushed, nothing live |
+
+**Moved from `HANDOVER.md`, sections 4 and 3:**
+
+- [x] c) **The release of the corrections of runs 9 to 12: live and checked, 2027-01-01, 19:02 UTC (cycle 47).** Railway deployed again after the empty commit `080f077`; the live page is `index-CO50c4MY.js`, `/api/health` 200. Seen on the live site: a demo student edited, saved and put back (only the changed field was sent, with its earlier value); two windows on the same field: the question came, "Use theirs" took the other value; everything is back as it was.
+
+**Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. **The same for L3 (2027-01-01):** "Try as a month" for February 11 seconds, for January 6; a checksum of all 24 schedule tables was the same before and after; Today, Schedule, Settings, Batches open without a failed request. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
