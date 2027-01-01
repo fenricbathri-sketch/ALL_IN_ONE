@@ -1,6 +1,6 @@
 # Test run 15 for Gemini, 2027-01-01: all suites of the branch, and one new database view (L3f)
 
-About 2 to 3 hours, nearly all of it waiting. This run decides whether the branch is ready for a release, so **every** offline test of the project runs once (the race test and `npm audit` are not in it: GitHub runs them). New since run 14 is only one thing: the database view `scheduler.weekly_plan` (section 3); its 9 tests **have never been run**. No page has changed, so there is no browser part.
+About 2 to 3 hours, nearly all of it waiting. This run decides whether the branch is ready for a release, so **every** offline test of the project runs once (the race test and `npm audit` are not in it: GitHub runs them). New since run 14 is only one thing: the database view `scheduler.weekly_plan` (section 3); its 10 tests **have never been run**. No page has changed, so there is no browser part.
 
 ## 1. Rules
 
@@ -20,7 +20,7 @@ ls docs/fixes | grep RUN15
 export T="$TEMP/clevermate-gemini-0101-run15"; mkdir -p "$T"; ls "$T"
 git branch --show-current
 git rev-parse --short HEAD
-git merge-base --is-ancestor cd3e9b2 HEAD && git diff --quiet cd3e9b2 -- scheduler web && echo "code is right"
+git merge-base --is-ancestor a5f01f9 HEAD && git diff --quiet a5f01f9 -- scheduler web && echo "code is right"
 git status --short scheduler web
 python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
 netstat -ano | grep LISTEN | grep ":55432 "
@@ -37,7 +37,7 @@ cd /c/Users/Bathrinath/Downloads/Clevermate/web
 time npx tsx --test scripts/db/weeklyPlanView.test.ts > "$T/view.log" 2>&1; echo "view, exit code: $?" | tee -a "$T/view.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/view.log"
 ```
 
-Must come out: exit code 0, `tests 9`, `pass 9`, `fail 0`. When something fails: the same command once more with `view2.log` in all places. All 9 fail with one message: copy it once, completely; the table still says 9 failed. Then go on with section 4.
+Must come out: exit code 0, `tests 10`, `pass 10`, `fail 0`. When something fails: the same command once more with `view2.log` in all places. All 10 fail with one message: copy it once, completely; the table still says 10 failed. Then go on with section 4.
 
 ## 4. The web app (about 5 minutes)
 
@@ -55,7 +55,7 @@ done
 git status --short .
 ```
 
-Must come out: exit code 0 everywhere and `fail 0`; security `77 passed, 0 failed`; unit 543; the three database parts together **574** (565 of run 12 and the 9 new ones): work out the sum (one part `not finished`: write "no sum"). The last command prints nothing; if it does: copy it, change nothing.
+Must come out: exit code 0 everywhere and `fail 0`; security `77 passed, 0 failed`; unit 543; the three database parts together **575** (565 of run 12 and the 10 new ones): work out the sum (one part `not finished`: write "no sum"). The last command prints nothing; if it does: copy it, change nothing.
 
 A database part that fails with a memory message (rule 5): only that part once more, one test file at a time. Type its number yourself, `$n` is 3 after the loop. For part 2:
 
@@ -130,7 +130,7 @@ tail -n +1 "$T"/*.log > /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMI
 
 The report is `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_REPORT_2027-01-01_RUN15.md`. In it:
 1. The commit and the free memory.
-2. One table, one row for each command of sections 3 to 6 (also each database part, each group and each repeat): exit code, passed, failed, skipped, time, one of the words of rule 6. For types, contrast and build: `-` for the counts and the line before the exit code. Below it the two sums (574 and 1896) with the numbers they are made of.
+2. One table, one row for each command of sections 3 to 6 (also each database part, each group and each repeat): exit code, passed, failed, skipped, time, one of the words of rule 6. For types, contrast and build: `-` for the counts and the line before the exit code. Below it the two sums (575 and 1896) with the numbers they are made of.
 3. Each failed test. Engine: its `FAILED` or `ERROR` line and its lines that begin with "E". Web: the line with `✖`, `✗` or `not ok`, and the error block below it. The same message only once, the names below it.
 4. Each skipped test with its reason (engine: the lines that begin with `SKIPPED`).
 5. "Anything strange", also small things.
