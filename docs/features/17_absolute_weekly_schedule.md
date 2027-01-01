@@ -503,7 +503,17 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 
 **Built for L3d, point 2, the substitute (cycle 37; not run yet, Gemini's run 13).** As decided above. What came up while building: `Month.unused` names every substitute without a class of this month; a person's date that names the usual coach still fits when a substitute came later (`instead_of`); another time on the same day is no substitute but a person's `other_date` with the same day.
 
-**Read for L3d, points 3 and 4 (cycle 37; no code of them exists).** Together with "Decided for L3d" this is all that is needed.
+**Built for L3d, point 3, the trial run in the engine (cycle 38; not run yet, Gemini's run 13).** `scheduler/app/engine_v2/weekly_trial.py`: `try_month` only calculates and gives the month, its classes with the one-time changes on top, and the report; `_task` ("weekly_plan_trial") gives only the report. Address `POST /api/v2/weekly-plan/trial {month, plan, plan_id}`. As decided above; what came up while building:
+- *Who left in the middle of a month* is not in the engine's active data any more. The task asks for them (`include_inactive`), otherwise they would lose the classes before their last day.
+- *A compensation class that was changed or cancelled later:* those records name the added class (`CLS_<record>`) and are put on top too. Otherwise a cancelled one would stand in the trial month. After its cancellation nothing more about it is put on top.
+- *A substitute* is only a `move` that changes the coach and nothing else, of a regular class that was not changed in another way before. Everything else of a `wk:` class is put on top in the order in which it was made. **With today's data there is no `wk:` record, so these numbers stay 0 until L4.**
+- *A move or edit of a `wk:` class that is not there makes no class up* any more (`effective_schedule_service.py`); it is named in `unmatched_change_ids`.
+- *Students in the report:* `complete`, `short`, and `no_dates` (away the whole month, or no number). `unknown` = whom the engine does not know.
+- *Two rules speak although nothing is wrong with the week:* `COACH_ON_LEAVE` for classes of a coach's recorded break (they wait for the handover), and `STUDENT_ON_BREAK` when a break was entered later than it began.
+- *Warnings* (`empty_month`, `much_left_out`, `much_emptier`, `much_different`) stop nothing. Their limits (5 % and 10 dates; 20 % and 20 dates) are provisional: set them again after the first trial runs with the demo data.
+- *The last run* leaves out dates that are gone for a known reason (holiday, leave, break). It lives in the engine's memory only.
+
+**Read for L3d, points 3 and 4 (cycle 37; point 3 is built, point 4 not).** Together with "Decided for L3d" this is all that is needed.
 *The engine file, `scheduler/app/engine_v2/weekly_trial.py`, in this order:*
 1. *Proposal to week* (`week_of`): in goes the plan as the search gives it, with the engine's codes (`_plan` in `weekly_search.py`: `classes` with `key`, `kind`, `batch_type`, `weekday`, `start` "HH:MM", `minutes`, `coach`, `students` of `student` + `weeks`). Out come `WeeklyClass`, `Term`, `Place` with `first` long before the month, worked out from the month. `ValueError` for: no version 1, no classes, unknown kind or type, a regular class without a coach.
 2. *Maker and checks:* `make_checked_month`; `rules` and `rules.limits` as in `search`, but with the **real** config (the search empties `closures` and `coach_breaks`); `coaches` = all `CoachModel`; `numbers` can stay empty, maker and search read the same field `required_classes`. `today` = the earlier of the real day and the day before the 1st.

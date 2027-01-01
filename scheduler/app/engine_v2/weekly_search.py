@@ -551,17 +551,25 @@ class Found:
     info: Dict[str, Any] = field(default_factory=dict)
 
 
+def coach_rules(coaches: List[Any], config: Any, source: Optional[Dict[str, Any]] = None) -> Any:
+    """The rules about a coach for a new class, with each coach's limits. source: the last published month (load_absolute_source), for the
+    hours of coaches without a table entry. The trial run of a month (weekly_trial.py) asks the same ones."""
+    from app.engine.coach_selector import NewPlacementCoachRules
+    from app.engine.dynamic_scheduler import derive_all_coach_availability
+    from app.engine_v2.solver.place import CachedRules
+    rules = CachedRules(NewPlacementCoachRules(coaches, config, derive_all_coach_availability((source or {}).get("classes") or [], config)))
+    rules.limits = {c.canonical_name(): (c.max_in_a_row, c.max_per_week) for c in coaches if c.max_in_a_row or c.max_per_week}
+    return rules
+
+
 def search(records: List[Dict[str, Any]], coaches: List[Any], config: Any, today: date, policy: Any = None,
            source: Optional[Dict[str, Any]] = None, time_limit: Optional[float] = None) -> Found:
     """records: the raw student records. source: the last published month (load_absolute_source), for the academy's Excel Sundays and the
     hours of coaches without a table entry. Nothing that is given is changed."""
     from app.engine.closures import weekly_day_off
-    from app.engine.coach_selector import NewPlacementCoachRules
-    from app.engine.dynamic_scheduler import derive_all_coach_availability
     from app.engine.tournaments import tournaments_auto_for
     from app.engine_v2.solver.cpsat import solve_month_model
     from app.engine_v2.solver.model import build_month_model, costs_from_policy
-    from app.engine_v2.solver.place import CachedRules
     t0 = time.perf_counter()
     if policy is None:
         from app.engine_v2.api import load_policy
@@ -576,8 +584,7 @@ def search(records: List[Dict[str, Any]], coaches: List[Any], config: Any, today
     sundays: Counter = Counter(sid for c in fixed for sid in c.member_ids())
     regular = {s.student_id: max(0, int(s.required_classes or 0) - sundays[s.student_id]) for s in students}
 
-    rules = CachedRules(NewPlacementCoachRules(coaches, config, derive_all_coach_availability(source.get("classes") or [], config)))
-    rules.limits = {c.canonical_name(): (c.max_in_a_row, c.max_per_week) for c in coaches if c.max_in_a_row or c.max_per_week}
+    rules = coach_rules(coaches, config, source)
     plan_days = [d for d in days if not weekly_day_off(d.strftime("%A"), config)]
     dates: Dict[str, List[str]] = defaultdict(list)
     for d in plan_days:

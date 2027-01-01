@@ -196,7 +196,7 @@ def effective_schedule_json(month: str) -> bytes:
 
 
 def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: Optional[List[Dict[str, Any]]] = None,
-                              without: Optional[set] = None) -> Dict[str, Any]:
+                              without: Optional[set] = None, base: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     Computes the Effective Schedule (Part A2):
     Effective Schedule = Baseline (Layer 1) + Assignments (Layer 2) + ⓒ Overlay (Layer 3).
@@ -204,10 +204,11 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
     A month without a baseline is empty: nothing is ever generated or loaded from a file here.
     pending_exceptions: unsaved exception records applied after the stored ones (a dry run of a change).
     without: ids of stored records to leave out (a dry run of an Undo, undo_check.py).
+    base: a month that is not saved, in place of the stored one ({"classes_data": [...]}; a trial run of the fixed week, weekly_trial.py).
     """
     month = month or current_month()
     cfg = get_active_config()
-    active_base = get_active_baseline_db(month)
+    active_base = base if base is not None else get_active_baseline_db(month)
     base_classes = []
     
     master_data = load_master_data_db()
@@ -466,7 +467,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             match_k = next(iter(exact or _loose_keys()), None)
 
             target_cls = effective_classes_map.pop(match_k) if match_k else None
-            if not target_cls and engine_tournament:
+            if not target_cls and (engine_tournament or weekly_class):
                 unmatched_changes.append(exc["id"])            # (never a class made up from the record: it would be a regular one)
                 continue
 

@@ -15,6 +15,7 @@ coaches (web/server/routes/enginePrefs.ts).
   POST /api/v2/vacant-batches/board   Group J: every Group / Squad batch with an open seat + its targeted students (nothing applied)
   POST /api/v2/vacant-batches/plan    Group J: one student into one vacant batch as apply-many ops (suggested / manual override)
   POST /api/v2/weekly-plan/search     Absolute Weekly Schedule: one fixed week for the whole academy as a queued task (nothing saved)
+  POST /api/v2/weekly-plan/trial      ... and a proposal of it as one month, as a trial run: a queued task, a report of counts (nothing saved)
   POST /api/v2/handover/pool|evaluate|suggest   coach break handover: classes, one coach tested, suggestions (read-only)
 """
 from typing import Any, Dict, List, Optional
@@ -203,6 +204,8 @@ def register_tasks() -> None:
     _sandbox_tasks()
     from app.engine_v2.weekly_search import register_tasks as _weekly_tasks      # the fixed week (docs/features/17, section 10)
     _weekly_tasks()
+    from app.engine_v2.weekly_trial import register_tasks as _trial_tasks        # ... and a month made from it (section 16)
+    _trial_tasks()
 
 
 # ─── Golden hour, waiting lists, swaps (Group H, H4) ───
@@ -515,6 +518,34 @@ def weekly_plan_search_api():
     from app.engine_v2.weekly_search import PROGRAM
     task = engine_queue.enqueue_task("weekly_plan_search", {"month": clock.today().strftime("%Y-%m"), "scope": "weekly_plan"})
     return {"task": task.to_dict(), "program": PROGRAM}
+
+
+# POST /api/v2/weekly-plan/trial    {month, plan, plan_id}: a proposal of the search, in the engine's codes, as this month or the next one
+#                                   -> a queued task (weekly_trial.py); its result only counts. A proposal that cannot be read: 400
+class WeeklyTrialRequest(BaseModel):
+    month: str
+    plan: Dict[str, Any]
+    plan_id: str = ""                    # its name in the next comparison
+
+
+@router.post("/api/v2/weekly-plan/trial")
+@read_only_request
+def weekly_plan_trial_api(req: WeeklyTrialRequest):
+    from app.engine.engine_queue import engine_queue
+    from app.engine_v2.weekly_search import next_month
+    from app.engine_v2.weekly_trial import digest, week_of
+    today = clock.today()
+    if req.month not in (today.strftime("%Y-%m"), next_month(today)):
+        raise HTTPException(status_code=400, detail="Only this month and the next one can be tried.")
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    try:
+        week_of(req.plan, req.month, m.CURRENT_CONFIG)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    task = engine_queue.enqueue_task("weekly_plan_trial", {"month": req.month, "plan": req.plan, "plan_id": req.plan_id,
+                                                           "scope": f"weekly_trial:{req.month}:{digest(req.plan)}"})
+    return {"task": task.to_dict()}
 
 
 # ─── "Smallest change" explanations (Group H, H9 upgrade 8) ───
