@@ -5,7 +5,7 @@ import { Batch, BatchType, ClassStatus, Syllabus, WeekdayThemeConfig } from '../
 import { to12Hour, to24Hour, calculateEndTime, classTimesError } from '../lib/dateUtils';
 import { ClassTopic, Curriculum, classTopicsOf, fetchClassTopics, fetchCurriculum, topicPayload, topicSummary } from '../lib/curriculum';
 import { CLASS_GROUPS, ClassChange, classAsSaved } from '../lib/classSave';
-import { changedFields, Opened, startFrom } from '../lib/formChanges';
+import { changedFields, Opened, same, startFrom } from '../lib/formChanges';
 import { listStudentNames } from '../lib/students';
 import { StudentIndex, buildStudentIndex, splitStudentNames, tidyClassName } from '../lib/studentNames';
 import { ClassStudentsField } from './classForm/ClassStudentsField';
@@ -296,8 +296,10 @@ export const BatchModal: React.FC<BatchModalProps> = ({
       class_status: classStatus, syllabus_id: syllabus(syllabusId), topics: topicSummary(topics) };
     if ('syllabus_id' in rest) shown.syllabus_id = syllabus(rest.syllabus_id);
     if (theirs.topics) shown.topics = topicSummary(classTopicsOf(theirs.topics));
+    // of two that belong together one may be the same on both sides: only the difference is a question
+    for (const k of ['start_time', 'end_time', 'class_type', 'homework']) if (same(shown[k], mine[k])) delete shown[k];
     // the name is the list of the students: one line for both, the linked students only when the name alone does not show the difference
-    if (class_name !== undefined) [shown.class_name, mine.class_name] = [class_name, nameNow()];
+    if (class_name !== undefined && tidyClassName(class_name) !== nameNow()) [shown.class_name, mine.class_name] = [class_name, nameNow()];
     else if (student_ids) [shown.student_ids, mine.student_ids] = [names((theirs.students || []).map((l) => l.typed_name)), names(studentIds.map((id) => picked.get(id)?.name))];
     return (
       <div ref={conflictRef}>

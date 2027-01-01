@@ -369,6 +369,28 @@ test('class logs: a conflict in the class, its students or its topics keeps noth
   assert.deepEqual([c.homework, c.topics, c.student_ids], ['Mine', [topicIds[2]], [pupils[1]]]);
 });
 
+test('class logs: two that belong together are answered together, so "Use theirs" never makes a mixture', async () => {
+  const stale = async (id: string, theirs: object, mine: object, seen: object) => {
+    assert.equal((await saveClass(id, theirs, {}, admin)).ok, true);
+    const r = await saveClass(id, mine, seen);
+    assert.equal(r.error, 'stale', j(r));
+    return r.details;
+  };
+  // the Admin moved the start, the coach the end
+  let d = await stale(await newClass(), { start_time: '05:00 PM' }, { start_time: '06:00 PM', end_time: '08:00 PM' }, { start_time: '06:00 PM', end_time: '07:00 PM' });
+  assert.deepEqual(d.current, { start_time: '05:00 PM', end_time: '07:00 PM' });
+  // the Admin wrote homework, the coach made it a demo class (which has none)
+  d = await stale(await newClass(), { homework: 'Theirs' }, { class_type: 'demo', homework: '' }, { class_type: 'general', homework: 'Page 1' });
+  assert.deepEqual(d.current, { class_type: 'general', homework: 'Theirs' });
+  // the Admin's save linked another student without a new name text, the coach changed the students
+  d = await stale(await newClass(), { student_ids: [pupils[0], pupils[1]] }, { class_name: 'Third Made Up', student_ids: [pupils[2]] }, { class_name: 'Made Up Pupil', student_ids: [pupils[0]] });
+  assert.equal(d.current.class_name, 'Made Up Pupil');
+  assert.deepEqual([...d.current.student_ids].sort(), [pupils[0], pupils[1]].sort());
+  assert.equal(d.students.length, 2);
+  // a half that was not sent is not answered
+  assert.deepEqual((await stale(await newClass(), { homework: 'Theirs' }, { homework: 'Mine' }, { homework: 'Page 1' })).current, { homework: 'Theirs' });
+});
+
 test('class logs: the same Save once more (a lost answer) and the same values are no conflict; nothing changed writes nothing', async () => {
   const id = await newClass();
   const mine = { homework: ' Page  9 ', student_ids: [pupils[1], pupils[0]], topics: [{ name: '  Two   words ' }, { ...topic(1), description: '' }] };

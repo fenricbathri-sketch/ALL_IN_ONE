@@ -250,6 +250,7 @@ declare
   v_fields   jsonb;
   v_row      jsonb;
   v_seen     jsonb := coalesce(p_seen, '{}'::jsonb);
+  v_now      jsonb;
   v_students jsonb;
   v_topics   jsonb;
   v_other    jsonb;
@@ -275,11 +276,15 @@ begin
            'finished', bt.finished, 'description', bt.description) order by bt.position), '[]'::jsonb)
     into v_topics from public.batch_topics bt where bt.batch_id = p_id;
   if v_seen ? 'topics' then v_seen := v_seen || jsonb_build_object('topics', app_private.class_topics_plain(v_seen -> 'topics')); end if;
-  v_other := app_private.form_stale_fields(
-    to_jsonb(v_b) || jsonb_build_object('student_ids', jsonb_path_query_array(v_students, '$[*].student_id'), 'topics', app_private.class_topics_plain(v_topics)),
-    v_seen,
+  v_now := to_jsonb(v_b) || jsonb_build_object('student_ids', jsonb_path_query_array(v_students, '$[*].student_id'), 'topics', app_private.class_topics_plain(v_topics));
+  v_other := app_private.form_stale_fields(v_now, v_seen,
     case when v_fields ? 'topics' then v_fields || jsonb_build_object('topics', app_private.class_topics_plain(v_fields -> 'topics')) else v_fields end);
   if v_other <> '{}'::jsonb then
+    -- Two that belong together are answered together, or "Use theirs" would mix their start with my end
+    select v_other || coalesce(jsonb_object_agg(k, v_now -> k), '{}'::jsonb) into v_other
+      from (values ('start_time', 'end_time'), ('end_time', 'start_time'), ('class_name', 'student_ids'), ('student_ids', 'class_name'),
+                   ('class_type', 'homework'), ('homework', 'class_type')) p(k, pair)
+     where v_other ? pair and v_fields ? k;
     v_answer := app_private.form_stale_answer(v_other);
     if v_other ?| array['class_name', 'student_ids'] then v_answer := jsonb_set(v_answer, '{details,students}', v_students); end if;
     if v_other ? 'topics' then v_answer := jsonb_set(v_answer, '{details,topics}', v_topics); end if;
