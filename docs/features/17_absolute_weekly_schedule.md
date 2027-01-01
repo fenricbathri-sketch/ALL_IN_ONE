@@ -534,7 +534,7 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *No pass mark.* SAP asks for 99 % equal employees in a payroll ([course](https://learning.sap.com/courses/managing-human-capital-management-implementations-with-sap-activate/conducting-parallel-payroll-testing_f024400d-f0e5-4c71-87c8-ccad11133f87)) and gives no reason for it. Two plans can both be right, so the share is information; the rules and Bathri decide.
 - *No source says* how to pair groups whose members differ.
 
-**Decided for L3e (cycle 40, 2027-01-01; the advisor was asked; points b to d are built, the page is not):**
+**Decided for L3e (cycle 40, 2027-01-01; the advisor was asked; all of it is built):**
 - *The old side* is the saved month as everybody sees it today (`get_effective_schedule_shared`, only read). A built month is found although it is not published (Build saves it as `Active`, `main.py`, `"status": "Active"`). The answer says when it was built (`uploaded_at`) and whether it is published (`list_locked_months_db`). **No saved month is an answer of its own,** never "everybody gains 12".
 - *The new side* is `Trial.classes`, the trial month with the one-time changes on top.
 - *Where:* a function that only calculates, in a new file `scheduler/app/engine_v2/weekly_compare.py`, called in the same task. No new address. The report with its counts stays free of persons; the comparison is **one separate key** beside it.
@@ -551,12 +551,28 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *Tests that matter:* the same week once as rows of an old month (`CLS_` ids, another way to write time and coach) and once as the maker's rows: no difference; a student only in the old month; one without any new class; a compensation seat in an ordinary class; two seats on one day; another order of the input; no saved month. Web: no code of the engine and no coach's name in the answer; a coach is refused.
 - *The stand-in* answers every task as a search today: it must keep the type of each task, and give **codes**, so the way back is really used.
 
-**Built for L3e, points b to d (cycle 40; types checked, never run: Gemini's run 14).** As decided above; what came up while building:
+**Built for L3e, points b to d (cycle 40; the stand-in runs since cycle 41; engine and server tests never run: Gemini's run 14).** As decided above; what came up while building:
 - *Engine, `weekly_compare.py`:* `side_by_side(...)` gives `students` (number, old, new, `loses`, `in_week`, `why`, `pairs`, `times`), `pairs`, `totals`, `not_compared`, `old_rules`. The task puts it beside the report as `side_by_side`, with `saved` (`built_at`, `published`); `{"saved": null}` = never built; `null` = the month was refused. `why` = the maker's reason (`holiday`, `coach_away`, `closed_day`, `too_few`, `class_moved`) or the id of the rule that left a class out.
 - *Not compared:* make-ups (`compensation_for`), extra tournaments (`extra_seat` in `month_count.py`: they never use a class of the month), who has left or is unknown. `holiday` = dates a holiday cancelled in the saved month; they are owed there.
 - *The rule book* gets each saved class with an id of its own: two classes with one id would not see each other.
 - *Web, `comparisonFrom` in `web/server/core/weeklyPlan.ts`:* takes only the fields it knows; anything that does not fit = 502 with a fixed text. A student without an id is counted (`no_id`), a coach without one is `coach_gone`. Types: end of `web/shared/weeklyPlan.ts` (`TrialResult`, `Comparison`, `StudentCompared`, `UsualTime`).
 - *Stand-in:* `/__trial?is=ok | same | refused | unbuilt`, `/__engine?is=restart` (every task forgotten), and the old `ok | slow | fail | sleep` count for the trial run too.
+
+**Built for L3e, point e, the page (cycle 41; looked at in the stand-in; its tests: Gemini's run 14).** In one picture: `docs/samples/absolute_schedule/side_by_side.svg`. Address: `/schedule/attention?section=weekly&w_view=month`.
+
+| File in `web/src/features/weeklyPlan/` | What |
+|---|---|
+| `trialLogic.ts` | every decision and every word, without React: `groupsOf`, `failureOf`, `oldBecause`, `timesApart`, `whyText`, `rulePairs` … May import only `shared/` and `logic.ts` |
+| `useTrial.ts` | starts the run, asks for it every 3 seconds, repeats what got lost. Called in `WeeklySection`, above the two views |
+| `TrialView.tsx` | month, button, the state of the run, the report |
+
+- *The run and the report are two things.* A run that fails, is forgotten or waits for a sleeping engine never takes the last report away. The heading of a report comes from the report, never from the month that is chosen above.
+- *Old:* "something changed" counts from the **start** of its run, so a change while it runs is not missed. A newer proposal says more and wins.
+- *Each answer of the server:* not arrived, 408, 429 = ask again (`repeatIn`); 503 and 504 = the engine wakes up, every 5 seconds, 12 times; 404 = forgotten; 409 = search again; 500 and a 502 without the code `engine_refused` = ask again, but only for the answer of a task; everything else ends the run with its text.
+- *Groups,* each student once, the first that fits: loses, still short, something else changes, unchanged. "No difference" can stand above students who are still short, in both months.
+- *Why:* first the dates that fell away, with words for each reason; when they do not explain all of it, the reason of the proposal, but only when the report was made from the proposal on the screen. The code of a rule is never shown: own words, else the engine's name of the rule, else "a rule of the academy".
+- *Times:* the same time on 4 dates and on 3 is a difference. What is on both sides stands in a line of its own.
+- *A student the page does not know* (left, or starts after the next month) keeps a neutral word; the name of every other one leads to the fixed week, Back leads to the report again.
 
 **How others lay out such a page** (cycle 40, small research, 12 pages; do not repeat it; the wording is Claude's):
 - *Wide:* name, now, proposed. *Narrow:* the name is the heading of a card, one line for each change below it ([GitLab](https://docs.gitlab.com/user/project/merge_requests/changes/), [VS Code](https://code.visualstudio.com/updates/v1_82) switches by width; [NN/g](https://www.nngroup.com/articles/comparison-tables/): no third column on a phone).
