@@ -3,7 +3,7 @@
 **Cycle 43 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 43).** **(1) The corrections of run 9 (F01 to F07): released with Bathri's yes, 2027-01-01.** Migration `20261231259000` is live, `907c19b` is pushed to both GitHub copies. **The new website is NOT live yet:** Bathri, 2027-01-01: Railway has blocked deployments for a while (temporarily). Nothing to repair, do not push again; when Railway is free again, the live check of section 4, point 5 c. **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a to L3e are done and tested (run 14: nothing failed), on the branch only. Next: L3f. L4, L4v, L5 and L6 are not built. No program is running, no edit is half made, everything is committed.
+**Where we are now (cycle 43).** **(1) The corrections of run 9 (F01 to F07): released with Bathri's yes, 2027-01-01.** Migration `20261231259000` is live, `907c19b` is pushed to both GitHub copies. **The new website is NOT live yet** (looked at again 2027-01-01, 14:07 UTC: still `index-BnYF6vAt.js`, `/api/health` 200): Railway has blocked deployments for a while. Nothing to repair, do not push again; when Railway is free again, the live check of section 4, point 5 c. **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a to L3e are done, on the branch only. L3f is written and waits for Gemini's run 15 (all suites). L4, L4v, L5 and L6 are not built. No program is running, no edit is half made, everything is committed.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `907c19b` everywhere: here and on both GitHub copies.
 
@@ -23,13 +23,13 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (42 becomes 43), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (43 becomes 44), add its
 log line and commit (its section 7).
 
 RELEASE of the corrections of runs 9 to 12: yes, given 2027-01-01. Database and push are done; only the
 live check is missing (HANDOVER.md, section 4, point 5 c). Do it first. Railway: <still blocked / live>.
-NEXT STEP: ABSOLUTE_WEEKLY_SCHEDULE.md, section 5: L3e g) (one trial run with the demo data: yes, given), then L3f:
-the view scheduler.weekly_plan, docs, the test file with all suites for Gemini. Never begin L4.
+NEXT STEP: ABSOLUTE_WEEKLY_SCHEDULE.md, section 5, L3f: work in Gemini's report of run 15, tick L3f, ask me about the
+release of L3. No report yet? Then HANDOVER.md, section 4, point 5 d (the other forms; yes is given). Never begin L4.
 Skills: as the table in HANDOVER.md, section 4, says.
 Chat too long? Stop after a finished tick box, never in the middle. L4 is a chat of its own.
 ALLOWED: work on this computer, on this branch; corrections of web/ on local main, then merged. No push.
@@ -98,6 +98,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | L3d, point 3, a proposal as one month, as a trial run: `weekly_trial.py`, its task and address; small changes in `weekly_search.py`, `effective_schedule_service.py` (an optional month that is not saved), one line in `bench/golden_snapshot.py` (on the branch only) | `8e8d236`, `f1467a4`, `a64f77a` | run 13: trial 78 of 78, changes 47 of 47, neighbours 168 of 168 |
 | L3d, point 4, the web server: two routes for a trial run, `web/server/core/weeklyPlan.ts`, `routes/weeklyPlan.ts`, `web/shared/weeklyPlan.ts`, `docs/SECURITY_MATRIX.md` (on the branch only) | `f244fa6`, `9b278cb`, `f1467a4` | run 13: routes 35 of 35, unit 520, security 77, types, build: all passed |
 | L3e: the two months side by side. Engine `weekly_compare.py`, web server `comparisonFrom`, page `TrialView.tsx`, `useTrial.ts`, `trialLogic.ts`, stand-in (on the branch only) | `6c49f62`, `4173e42`, `7c860e6`, `ea37e29`, `bb592c1`, `cd59017`, `9c6196c` | run 14 (2027-01-01): compare 25, trial 79, page 19, routes 39, unit 543, neighbours, golden snapshot 4, security 77, build: all passed; every state of the page seen |
+| L3e g), the trial run with the demo data (`scheduler/bench/weekly_trial_demo.py`) and L3f, the view `scheduler.weekly_plan`, migration `20261231260000` (on the branch only, **not live**) | `40b7b11`, `cd3e9b2` | the trial run was done once, 2027-01-01; the 9 tests of the view never ran: run 15 |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
@@ -111,7 +112,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Schedule** (Bathri, 2026-12-29: "all 18 accepted , and Build B also"). Its file is `ABSOLUTE_WEEKLY_SCHEDULE.md`; section 5 there has every step. Mark a finished step `[x]` with the date and one line of result.
 
 - [x] **1 to 3. Gemini's reports about the tab, L2h, release of L2.** Done 2026-12-30 (cycles 24 to 27); their text: archive, end.
-- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). L3d done 2027-01-01 (run 13). L3e done 2027-01-01 (run 14). **Go on with L3f** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
+- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). L3d done 2027-01-01 (run 13). L3e done 2027-01-01 (run 14; its point g in cycle 43). L3f written in cycle 43. **Go on with Gemini's report of run 15** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
 
 - [ ] **5. The corrections of run 9 (cycle 32).** Decisions: `docs/DECISIONS.md`, the five lines of 2026-12-31. The code is finished; do not build it again.
 
@@ -119,21 +120,21 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 
   **To do, in this order:**
   - [x] b) Gemini's report of run 11 (2027-01-01), worked in; its text: archive, "Moved here in cycle 36".
-  - [ ] c) **The release, with Bathri's yes (chat, 2027-01-01, cycle 41: "yes for release").** Done: both copies were unchanged; types, contrast and build on `main` passed; dry run: no row, value or setting changes; migration `20261231259000` applied; `main` (`907c19b`) pushed to both copies, the official one at about 12:36 UTC. **Missing: the new website.** The site still served `assets/index-BnYF6vAt.js` long after the push (normally it takes one minute). The old website works with the new database: nothing has to be taken back, do not push again. **Railway, seen in Bathri's picture 2027-01-01: "Limited Access. Deploys on free and trial plans are paused temporarily." Active is still "Release of L2 started"; no entry of run 12 was visible, so it may not start by itself.** When it is free again: Railway → ALL_IN_ONE → Deployments, the entry "Run 12: no time is cut off…" (or Ctrl + K, "Deploy latest commit"). Claude cannot see this project. Then Claude: another name than `BnYF6vAt` on the live page, `/api/health` 200, one demo student edited, saved and put back (it uses the new database function), then tick this. After the live check also bring the sync text of section 6 up to `907c19b` and migration 259000.
-  - [ ] d) **Yes from Bathri (2027-01-01, "yes for all"):** the other forms get the same protection against overwriting as the student form: coach rules, a batch's student list, class logs, accounts, outside tournament results, compensation requests. Not begun. After L3f, in a chat of its own; on `main`, then merged. Live only with a yes for that release.
+  - [ ] c) **The release, with Bathri's yes (chat, 2027-01-01, cycle 41: "yes for release").** Done: both copies were unchanged; types, contrast and build on `main` passed; dry run: no row, value or setting changes; migration `20261231259000` applied; `main` (`907c19b`) pushed to both copies, the official one at about 12:36 UTC. **Missing: the new website.** The site still served `assets/index-BnYF6vAt.js` long after the push (normally it takes one minute). The old website works with the new database: nothing has to be taken back, do not push again. **Railway, seen in Bathri's picture 2027-01-01: "Limited Access. Deploys on free and trial plans are paused temporarily." Active is still "Release of L2 started"; no entry of run 12 was visible, so it may not start by itself.** When it is free again: Railway → ALL_IN_ONE → Deployments, the entry "Run 12: no time is cut off…" (or Ctrl + K, "Deploy latest commit"). Claude cannot see this project. Then Claude: another name than `BnYF6vAt` on the live page (do not compare it with `web/dist`: that is a build of the branch), `/api/health` 200, one demo student edited, saved and put back (it uses the new database function), then tick this. After the live check also bring the sync text of section 6 up to `907c19b` and migration 259000.
+  - [ ] d) **Yes from Bathri (2027-01-01, "yes for all"):** the other forms get the same protection against overwriting as the student form: coach rules, a batch's student list, class logs, accounts, outside tournament results, compensation requests. Not begun. After L3f, in a chat of its own; on `main`, then merged. **Its migration begins at `20261231261000`:** `260000` is taken by the view on the branch and cannot be seen on `main`. Live only with a yes for that release.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (run 14 is done; change the name of the file for the next run):
+**The prompt for Gemini stays short, because every rule is in the test file** (run 15 is ready; change the name of the file for the next run):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
-Read docs/GEMINI_TESTS_2027-01-01_RUN14.md completely, then do exactly what it says, in its order.
+Read docs/GEMINI_TESTS_2027-01-01_RUN15.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.
 At the end three lines: what passed, what failed, where the report is.
 ```
 
-All nine reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`, `…_L3a.md`, `GEMINI_REPORT_2026-12-31_L3a2.md`, `…_BIG.md`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
+All reports up to run 14 (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L2g.md`, `…_L2g2.md`, `…_L2h.md`, `…_L2h2.md`, `…_L3a.md`, `GEMINI_REPORT_2026-12-31_L3a2.md`, `…_BIG.md`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures: the mistake of cycle 24 was only there. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
 
 **Skills Bathri named, and where each fits.** Do not load all of them at the start: each one costs room.
 
@@ -145,7 +146,7 @@ All nine reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L
 | `security-review` | L2f and L4 |
 | `egm-*` | Used in cycle 23 for the Gemini file. Claude cannot start the skills, only a person can type them. Their reviewers can be started as helpers (`egm:egm-comprehension`, `egm:egm-implementation-readiness` …), for a design or a document. `egm-bootstrap` is left out: it writes README files all over the project |
 | `deep-research`, `archify` | The research for L3a to L3e is **done, do not do it again** (results: 17 file, section 16; list of what was asked: archive, "Moved here in cycle 41"). Pictures `live_update`, `maker`, `checks`, `trial`, `side_by_side` are done (`docs/samples/absolute_schedule/`). Next `archify`: L4 |
-| `debug`, `run-skill-generator`, `skill-finder`, `skill-doctor`, and the `egm` skills themselves | not in Claude's list (looked again in cycle 40). Bathri often names all of them together: that means "use what fits", so follow this table |
+| `debug`, `run-skill-generator`, `skill-finder`, `skill-doctor`, and the `egm` skills themselves | not in Claude's list (looked again in cycle 43). Bathri often names all of them together: that means "use what fits", so follow this table |
 
 **Not for Claude:** I2, publish January. Bathri said on 2026-12-29 to leave it. Do not press it; only remind (list below). Looked at that day: there is no unpublish, a published month is never built again, and January
 is "Out of date": 383 classes, 40 of 52 students complete, 42 classes missing, 5 old changes to decide. Building it again before publishing is the advice.
@@ -191,7 +192,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231260000` (`20261231259000_no_silent_overwrite.sql` is the last live one). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231261000` (`20261231259000_no_silent_overwrite.sql` is the last live one; `260000` is on the branch only). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -299,4 +300,4 @@ Cycles 1 to 40: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 41 | 2027-01-01 | Started with the release of runs 9 to 12 (Bathri's yes): migration 259000 live, `main` pushed to both copies, **the website did not deploy by itself**. Then L3e d), e), f): stand-in tried, the page built and looked at, picture, a helper's trace (seven corrections), Gemini's file for run 14 read by two helpers |
 | 42 | 2027-01-01 | Live check not possible: Railway has blocked deployments for a while. Gemini's run 14 worked in: nothing failed, three unproven steps done again in the stand-in, L3e ticked. Bathri: "yes for all" to the open questions (other forms; one trial run with the demo data). No code changed, nothing pushed |
-| 43 | 2027-01-01 | Started at section 4, point 5 c (the live check), then L3e g) |
+| 43 | 2027-01-01 | Live check not possible: still the old website. L3e g) done: one trial run with the demo data on a copy, the limits of the warnings stay. L3f written: the view, 9 tests, docs, Gemini's file for run 15 (all suites), read by two helpers. Nothing pushed, nothing live |
