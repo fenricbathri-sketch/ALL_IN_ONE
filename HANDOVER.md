@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 47 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 48 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now (cycle 47, stopped by Bathri in the middle of box 6).** **(1) The corrections of runs 9 to 12 are live and checked** (2027-01-01, 19:02 UTC). Railway deploys again. **(2) Task L, the Absolute Weekly Schedule:** L2 and now **L3, the trial run "Try as a month", are live and checked** (2027-01-01, 19:09 UTC, `668d592`, migration `20261231260000`); it saves nothing. L4, L4v, L5 and L6 are not built. **(3) No silent overwriting in six more forms (point 5 d): all six are written now, no test of them has ever run.** The sixth, a batch's student list (`5b19348`), has not run even once. Folder `../Clevermate-forms`, branch `forms-no-overwrite`, last commit `48d3972`. Everything is committed, no program is running.
@@ -310,3 +310,4 @@ Cycles 1 to 45: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 46 | 2027-01-02 | Live check not possible: still the old website (18:24 and 18:49 UTC). Forms, box 5: class logs written (`eb895c8` to `d688c3e`), the advisor asked before and after, seen in the stand-in with two people; 13 new tests, never run. L3, Contacts: no answer in the prompt. Nothing pushed, nothing live |
 | 47 | 2027-01-02 | **Railway deploys again. Live and checked: the corrections of runs 9 to 12 (`080f077`), then L3 (engine `2748b6b`, migration `20261231260000`, website `668d592`).** Forms: `main` merged in, box 6 written (`5b19348`), the advisor asked before; the stand-in got `--engine` (`48d3972`, not proven). Stopped by Bathri before any of it had run. Skills asked for and not used: `deep-research`, `archify` (table in section 4), `egm` (only a person can start them) |
+| 48 | 2027-01-02 | Started at box 6, its end: the stand-in with the real engine, save a batch once |
