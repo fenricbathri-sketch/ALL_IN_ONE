@@ -20,7 +20,7 @@ ls docs/fixes | grep RUN14
 export T="$TEMP/clevermate-gemini-0101-run14"; mkdir -p "$T" docs/fixes/GEMINI_PICTURES_RUN14
 git branch --show-current
 git rev-parse --short HEAD
-git merge-base --is-ancestor CODE_COMMIT HEAD && git diff --quiet CODE_COMMIT -- scheduler web && echo "code is right"
+git merge-base --is-ancestor cd59017 HEAD && git diff --quiet cd59017 -- scheduler web && echo "code is right"
 git status --short scheduler web
 python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
 netstat -ano | grep LISTEN | grep -E ":330[01] "
