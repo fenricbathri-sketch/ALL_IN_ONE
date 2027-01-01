@@ -515,7 +515,7 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *A move or edit of a `wk:` class that is not there makes no class up* any more (`effective_schedule_service.py`); it is named in `unmatched_change_ids`.
 - *Students in the report:* `complete`, `short`, and `no_dates` (away the whole month, or no number). `unknown` = whom the engine does not know.
 - *Two rules speak although nothing is wrong with the week:* `COACH_ON_LEAVE` for classes of a coach's recorded break (they wait for the handover), and `STUDENT_ON_BREAK` when a break was entered later than it began.
-- *Warnings* (`empty_month`, `much_left_out`, `much_emptier`, `much_different`) stop nothing. Their limits (5 % and 10 dates; 20 % and 20 dates) are provisional: set them again after the first trial runs with the demo data.
+- *Warnings* (`empty_month`, `much_left_out`, `much_emptier`, `much_different`) stop nothing. Their limits (5 % and 10 dates; 20 % and 20 dates) were looked at again with the demo data and stay: "Measured for L3e g" below.
 - *The last run* leaves out dates that are gone for a known reason (holiday, leave, break). It lives in the engine's memory only.
 
 **Built for L3d, point 4, the web server (cycle 38; tested by Gemini 2027-01-01, run 13: 35 of 35).** `web/server/core/weeklyPlan.ts` (`planTo`, `startTrial`, `trialResult`), `web/server/routes/weeklyPlan.ts` (two routes, `auth: 'staff'`), the report's type `TrialReport` in `web/shared/weeklyPlan.ts`, ten tests in `server/lib/weeklyPlanRoutes.test.ts`. As decided above; what came up while building:
@@ -583,6 +583,40 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *"Have changed since this result"* (`9c6196c`, found by trying "Run again" in the stand-in) also came when nothing had changed: after a read of another page that failed and was repeated, and after every press of Refresh. `useTrial` now uses `useChangedAt` and compares the time of the change with the start of the run; `reloadAllViews` tells such pages which counters really moved. No automatic test covers it: run 14, steps D2 and D3.
 
 Known and left: (1) in the saved month a make-up seat counts for the rule "one class a day", in the trial month it does not (its class is added later and not asked about). (2) The trial **report** itself (`students.short` in `weekly_trial.py`, shown only for a month that was never built) still counts with the maker's `of`. (3) For L4: a single change that takes a student out of a `wk:` class has no reason in `why`, the page then says "The fixed week gives fewer classes".
+
+**Measured for L3e g, the trial run with the demo data (cycle 43, 2027-01-01; Bathri's yes).** `scheduler/bench/weekly_trial_demo.py`: the data was read once (read-only), everything was worked out on a temporary copy, which is deleted; only numbers were printed. The web server and the page were not part of it. 52 students, 14 coaches, no holiday, leave or break in January and February, 43 one-time changes of the old plan in January (set aside, as decided).
+
+| | January 2027 | February 2027 |
+|---|---|---|
+| Refused, faults, left out by the checks, warnings | none | none |
+| Classes, saved month → trial month | 383 → 340 | 340 → 340 |
+| Classes of all students (needed: 616) | 624 → 556 | 556 → 556 |
+| Students complete | 40 → 39 | 39 → 39 |
+| Students who lose classes | 5 (three lose 2, one 4, one 8) | 0 |
+| Students with nothing different | 7 of 52 | 10 of 52 |
+| Hard rules broken, saved month → trial month | 3 rules → 0 | 0 → 0 |
+
+- *The 13 short students* all have too few days of their own (`no_time`), as in cycle 27.
+- *January, the saved month:* it is from 21 December with 43 changes on top. 50 of its 624 are above a student's monthly number, and it breaks three hard rules: two classes on one day (10 classes), a coach with two classes at the same time (10), outside the student's times (5). So most of the difference is a fault of the old side. Why the 50 are there was not looked at.
+- **For L6: turning it on changes nearly everybody's times.** In February 332 of 556 dates get another time, another coach or another day (only another coach on a Sunday is not counted in this). Nobody loses a class, but up to 42 of 52 families would notice (among the 42 may be some with only another coach on a Sunday). The column `kept` of `weekly_proposals` ("times that must stay") is there for this and is not used yet: ask Bathri before L6 whether today's times should be kept where they fit.
+- *How much two runs of one month differ* (dates that are gone, January; February is the same):
+
+| What changed | Demo data (556 dates) | Made-up, very busy (1532 dates) |
+|---|---|---|
+| Nothing, searched again | 0 | 0 |
+| One student, one day less | 20 (3.6 %) | 72 (4.7 %) |
+| One student gone | 24 (4.3 %) | 152 (9.9 %) |
+| The coach with the most classes gone | 16 (2.9 %) | 260 (17.0 %) |
+
+- *So the limits stay:* one ordinary change is always below 20 %, and nothing is left out in a normal month. Not known: how many classes the checks leave out with holidays and leave; look at `MUCH_LEFT_OUT` again when a month has some.
+
+**Built for L3f, the view `scheduler.weekly_plan` (cycle 43; its tests: Gemini's run 15).** Migration `20261231260000_weekly_plan_view.sql`, tests `web/scripts/db/weeklyPlanView.test.ts`. **Nothing reads it before L4.**
+- *One row = one place beside one term of its class.* Two terms and two places are four rows, so `class_id`, `term_id` and `place_id` must be used to put them together (`WeeklyClass`, `Term`, `Place` in `weekly_maker.py`). Times are text ("17:00"), dates too ("2027-01-31"), weekday 0 = Monday.
+- *Nothing is filtered:* not by day, not ended rows, not rows that never ran (last day before the first one; the maker knows them). A class without students has empty place columns; "Coach needed" has an empty `coach` and `coach_id`.
+- *Two cases the reader of L4 must name as a problem, never skip:* `place_id` without `student_id` (a student without a code, because the batch type is missing), and `coach_id` without `coach` (an account without a place in the engine).
+- *No name and no `allowed`:* an Admin's reason stays with the server. If L4 needs the rules that were let pass, add a column **at the end** with the rule and its value only.
+- *`scheduler_engine` may only read it,* and none of the tables. The view has the rights of its owner on purpose (no `security_invoker`): the tables have row security and no grants.
+- *Not in it:* the choices (they need `nr` first, L4), the one row of `weekly_plan_state`.
 
 **How others lay out such a page** (cycle 40, small research, 12 pages; do not repeat it; the wording is Claude's):
 - *Wide:* name, now, proposed. *Narrow:* the name is the heading of a card, one line for each change below it ([GitLab](https://docs.gitlab.com/user/project/merge_requests/changes/), [VS Code](https://code.visualstudio.com/updates/v1_82) switches by width; [NN/g](https://www.nngroup.com/articles/comparison-tables/): no third column on a phone).

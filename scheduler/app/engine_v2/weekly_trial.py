@@ -38,7 +38,9 @@ PLAN_VERSION = 1                              # the form of a proposal this file
 LONG_BEFORE = 366                             # days: the week began long before the month, so nobody counts as new in it
 SUNDAY = 6
 
-# Provisional (Claude, 2027-01-01): no source gives numbers for timetables. Set them again when the trial runs have shown what is normal.
+# Measured on 2027-01-01 (bench/weekly_trial_demo.py; 17 file, section 16, "Measured for L3e g"): the same data searched again changed no date;
+# one student's day, one student or one coach less changed up to 4 % of the dates of the demo data and up to 17 % of a made-up, very busy
+# academy; nothing was left out. Not measured: a month with holidays or leave.
 # A percentage AND a smallest number of student dates, because in a small academy one class is already many percent
 MUCH_LEFT_OUT = (5, 10)
 MUCH_DIFFERENT = (20, 20)
