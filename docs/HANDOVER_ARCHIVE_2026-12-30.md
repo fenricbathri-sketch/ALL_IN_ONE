@@ -412,3 +412,26 @@ Mark each task `[x]` with the date and one line of result.
 | 25 | 2026-12-30 | Started at section 4, point 2: L2h. Done: program for the two numbers (tried on made-up data, waits for Bathri's yes), code review, docs, eight more changes tried in two windows, the test file for Gemini written and corrected. Waiting for Gemini and for the yes. Nothing pushed, nothing live |
 | 26 | 2026-12-30 | Started at section 4, point 2: Gemini's report about L2h. Done: no failure, its numbers compared with its logs; eight small corrections on the page after a helper's review, tried in the stand-in; a small research about long searches; a picture of the release order; a short test file for Gemini. It passed completely; the two numbers read with Bathri's yes; L2h ticked. Waiting for the yes to the release. Nothing pushed, nothing live |
 | 27 | 2026-12-30 | Started at section 4, point 3: the release of L2. Done: Gemini's short test confirmed, both GitHub copies unchanged, exact release and take-back steps written and checked by the advisor and a helper, one forgotten setting found. **Bathri said yes: L2 is live**, checked on the live site. Next: L3 |
+| 28 | 2026-12-30 | Started at section 4, point 4: L3, the maker as a trial run. Done: advisor asked, L3 cut into L3a to L3f, design (17 file, section 16), the program of L3a written, older findings moved to the archive. **Stopped by Bathri in the middle of L3a:** never run, tests and Gemini file missing (list in L3a). Nothing pushed, nothing live |
+| 29 | 2026-12-30 | Started at section 4, point 4: L3a, point 1. Done: points 1 to 3 (maker read against its design, advisor asked, mistakes corrected; 58 tests with dates typed by hand; syntax and types clean), small research, draft of the test file for Gemini. **Stopped by Bathri in point 4:** the helper that traces the tests was ended before it answered, the test file is not read by the two helpers, no picture. Nothing run, nothing pushed, nothing live |
+| 30 | 2026-12-30 | Started at section 4, point 4: L3a, point 4 a. Done: all tests traced by a helper, ten mistakes of the program corrected (each with a test), the checker of the tests made stricter, the test file for Gemini read by two helpers and corrected, a small research for L3b, the picture `maker.svg`. Waiting for Gemini. Nothing run, nothing pushed, nothing live |
+| 31 | 2026-12-31 | Started at section 4, point 4: L3a, point 5, Gemini's report. Done: the maker passed completely, L3a ticked; one older test failed because the test was wrong, corrected, short test file for Gemini. Next: L3b. Nothing pushed, nothing live |
+
+## Moved here in cycle 34 (2027-01-01) from HANDOVER.md, word for word
+
+**Section 3, the parts of L2 (all live since 2026-12-30, `acefc81`):**
+
+| Part | Commit | State |
+|---|---|---|
+| L2a to L2f and the look: tables, class length, calendar file, search, numbers, routes, sample page | `40f1732` to `b4b1951` (each one: archive, end) | tested by Gemini, 2026-12-30 |
+| **The tab in the app (L2g part 2)** | `5fdb0c0`, corrected in `c0af6e6`, `91c8ca9`, `9d5af34`, `dce03e4`, `f71d78c` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2g.md`) |
+| **A refused or lost request is repeated by itself (cycle 24)** | `dc246d2`, `4a1d3f0`, `ec418bb` | tested by Gemini, 2026-12-30 (`GEMINI_REPORT_2026-12-30_L2g2.md`). Tried by Claude only, not in Gemini's file: "Try again" after the last repeat, access removed during a search. Not proven: coming back to the window with a real click (only imitated) |
+| Corrections in both migrations of task L (`257000`: a change taken back is searched again; `258000`: fingerprint 0.1 s instead of 4.6 s) | `c0af6e6`, `91c8ca9` | tested by Gemini, 2026-12-30 (200 students: 0.09 s) |
+| The shared check every 10 seconds while a window is used, 30 after a quiet minute | `7520b2a`, `dce03e4` | seen in the browser: 10.4 s after an own save (before: up to 19); tested by Gemini |
+| Program for the two numbers, `scheduler/bench/weekly_demo.py` (cycle 25) | `d490832` | run once on the demo data, 2026-12-30 |
+| Eight small corrections on the page (cycle 26) | `3f87869`, `3418bea` | tested by Gemini, 2026-12-30: all passed (`GEMINI_REPORT_2026-12-30_L2h2.md`) |
+
+**Section 4, point 5:**
+
+  - [x] a) Gemini's report of run 10 (2026-12-31): 31 of 32 browser steps passed. Two faults, both corrected 2027-01-01 in `f7c6c8a`: the chosen tab on a phone was cut off by 18 px on `/schedule/attention` (the row scrolled before the font and the numbers had their width; seen right in the stand-in on three pages); `noSilentOverwrite.test.ts` used a joining date in 2030, which the database refuses by its real date. A sideways scrollbar in Edit student at 390 could not be made to happen again (four widths): step 4 of run 11's browser part.
+  - **Left open when Bathri stopped cycle 33, so nobody thinks it was done:** the four corrections after the helper's review (`_coach_fits` with `stored`, `named` in `_sunday_coaches`, `stuck` in `too_small`, the last part of `_all_other_dates`) were traced by Claude only, not by a second reader; the `advisor` was not asked again at the end of L3b; the test file of run 11 was not read by a helper, and its browser steps 2 to 4 were not tried. When a step of it fails, look first whether the file describes it right.
