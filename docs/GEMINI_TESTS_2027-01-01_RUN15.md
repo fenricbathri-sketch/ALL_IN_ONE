@@ -1,0 +1,134 @@
+# Test run 15 for Gemini, 2027-01-01: all suites of the branch, and one new database view (L3f)
+
+About 2 to 3 hours, nearly all of it waiting. This run decides whether the branch is ready for a release, so **every** test of the project runs once. New since run 14 is only one thing: the database view `scheduler.weekly_plan` (section 3); its 9 tests **have never been run**. No page has changed, so there is no browser part.
+
+## 1. Rules
+
+1. Only test. Repair, change and commit nothing. New files: only the report and the log (section 8).
+2. Never run `git commit`, `push`, `checkout`, `switch`, `reset`, `restore`, `stash`, `clean` or `pull`. **Never use `--record` or `--update`.**
+3. Never touch a real database or the live site: no `npm run dev`, `db:migrate`, `db:migrate:dry`, `test:security`, `repair:engine-sync`, `check:integrity`, and no `python -m bench.…`. (`npx tsx scripts/security-offline.ts` is allowed: no database, no network. The database tests and the test database of section 6 live in the memory of this computer only.)
+4. Do not open `.env` files, `.ssh`, or anything in `legacy/`.
+5. All commands in Git Bash, one after the other, never two at the same time; the only exception is the test database of section 6, which stays open beside its tests. "Segmentation fault", "paging file is too small", "Zone Allocation failed", "out of memory" = the computer: ask Bathri to close other programs, then repeat that command. Never close programs yourself.
+6. Write each result into the report right after the step, only what you really saw: `passed`, `failed`, `blocked` (why), `not run` (why), `not proven`, `not finished` (exit code 124). Never "passed" for something skipped.
+7. **Only one tester at a time.** If the report file of section 8 is there already and you did not write it, stop and tell Bathri.
+
+## 2. Start
+
+```bash
+cd /c/Users/Bathrinath/Downloads/Clevermate
+ls docs/fixes | grep RUN15
+export T="$TEMP/clevermate-gemini-0101-run15"; mkdir -p "$T"
+git branch --show-current
+git rev-parse --short HEAD
+git merge-base --is-ancestor cd3e9b2 HEAD && git diff --quiet cd3e9b2 -- scheduler web && echo "code is right"
+git status --short scheduler web
+python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
+netstat -ano | grep LISTEN | grep ":55432 "
+```
+
+Must be: nothing from `ls`; `absolute-week`; a short commit number (any, it goes into the report); `code is right`; nothing from `git status`; at least 4 GB; nothing from `netstat`. Anything else: stop and tell Bathri. In a new terminal first type the line `export T=…` and the `cd` line of the section you are in.
+
+A command that runs longer than your tool allows: start it in a terminal of its own. Look into the log file; its last line is the exit code. Start the next command only when that line is there. The time is the line `real` in the terminal: write it down after each command, it is not in the log.
+
+## 3. The new view (about 1 minute)
+
+```bash
+cd /c/Users/Bathrinath/Downloads/Clevermate/web
+time npx tsx --test scripts/db/weeklyPlanView.test.ts > "$T/view.log" 2>&1; echo "view, exit code: $?" | tee -a "$T/view.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/view.log"
+```
+
+Must come out: exit code 0, `tests 9`, `pass 9`, `fail 0`. When something fails: the same command once more with `view2.log` in all places. All 9 fail with one message: that is one failure; copy it once, completely.
+
+## 4. The web app (about 5 minutes)
+
+```bash
+cd /c/Users/Bathrinath/Downloads/Clevermate/web
+time npm run lint > "$T/lint.log" 2>&1; echo "types, exit code: $?" | tee -a "$T/lint.log"
+time npx tsx scripts/security-offline.ts > "$T/security.log" 2>&1; echo "security, exit code: $?" | tee -a "$T/security.log"; tail -3 "$T/security.log"
+time npx tsx --test server/lib/*.test.ts > "$T/unit.log" 2>&1; echo "unit, exit code: $?" | tee -a "$T/unit.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/unit.log"
+time npm run check:contrast > "$T/contrast.log" 2>&1; echo "contrast, exit code: $?" | tee -a "$T/contrast.log"; tail -2 "$T/contrast.log"
+time npm run build > "$T/build.log" 2>&1; echo "build, exit code: $?" | tee -a "$T/build.log"; tail -3 "$T/build.log"
+for n in 1 2 3; do
+  time npx tsx --test --test-concurrency=3 --test-shard=$n/3 scripts/db/*.test.ts > "$T/db$n.log" 2>&1; echo "database $n, exit code: $?" | tee -a "$T/db$n.log"
+  grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/db$n.log"
+done
+git status --short .
+```
+
+Must come out: exit code 0 everywhere and `fail 0`; security `77 passed, 0 failed`; unit 543; the three database parts together **574** (565 of run 12 and the 9 new ones): work out the sum. The last command prints nothing.
+
+A database part that fails with a memory message (rule 5): the same part once more with `--test-concurrency=1` and `db${n}b.log`. That happened before in part 2 and is no failure of the app when the repeat passes; write down both.
+
+## 5. The scheduling engine (about 1 hour)
+
+**First the two that need the computer for themselves:**
+
+```bash
+cd /c/Users/Bathrinath/Downloads/Clevermate/scheduler
+time timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_golden_snapshot.py > "$T/golden.log" 2>&1; echo "golden, exit code: $?" | tee -a "$T/golden.log"; tail -3 "$T/golden.log"
+time timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_kpi_gate.py > "$T/kpi.log" 2>&1; echo "kpi, exit code: $?" | tee -a "$T/kpi.log"; tail -3 "$T/kpi.log"
+```
+
+Must come out: `4 passed` and `5 passed`. Golden fails and `grep -c "stopped by the clock" "$T/golden.log"` prints 1 or more: once more with `golden2.log`, nothing else open, both results into the report. The KPI gate skips a test: once more with `kpi2.log`; skipped again = `not proven`.
+
+**Then all others, in four groups:**
+
+```bash
+ls tests/test_*.py | grep -v -E "golden_snapshot|kpi_gate" > "$T/files.txt"; wc -l < "$T/files.txt"
+split -n l/4 -d "$T/files.txt" "$T/group"
+for n in 00 01 02 03; do
+  time timeout 3000 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" $(cat "$T/group$n") > "$T/engine$n.log" 2>&1; echo "group $n, exit code: $?" | tee -a "$T/engine$n.log"
+  tail -6 "$T/engine$n.log"
+done
+```
+
+Must come out: `99` files; exit code 0 and no `failed` or `error` in any group. `passed` + `skipped` of the four groups together must be **1896**: work out the sum. Another sum without a failure: write "count differs" and the four numbers, then go on. Two or three skipped tests are normal: two say `Postgres mode only`, and `test_the_order_of_the_records_changes_nothing` is skipped when the computer was too busy (write "not proven" for that one). Any other: copy the reason.
+
+## 6. The engine on Postgres (about 10 to 75 minutes)
+
+The live engine uses Postgres; the tests above used SQLite. This starts an empty throw-away Postgres in memory. In a **terminal of its own**:
+
+```bash
+cd /c/Users/Bathrinath/Downloads/Clevermate/web && npm run db:test-server -- 55432
+```
+
+Wait for the line `PGlite with Clevermate migrations listening`. Then in the first terminal:
+
+```bash
+cd /c/Users/Bathrinath/Downloads/Clevermate/scheduler
+export SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres
+time timeout 2700 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_h1b_egress.py tests/test_dynamic_config.py tests/test_reads_never_write.py tests/test_storage_pruning.py > "$T/postgres1.log" 2>&1; echo "postgres 1, exit code: $?" | tee -a "$T/postgres1.log"; tail -6 "$T/postgres1.log"
+time timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_pg_compat.py tests/test_weekly_search.py > "$T/postgres2.log" 2>&1; echo "postgres 2, exit code: $?" | tee -a "$T/postgres2.log"; tail -6 "$T/postgres2.log"
+time timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_trial.py > "$T/postgres3.log" 2>&1; echo "postgres 3, exit code: $?" | tee -a "$T/postgres3.log"; tail -6 "$T/postgres3.log"
+unset SCHEDULER_TEST_PG_URL
+```
+
+Must come out: exit code 0 and no `failed`.
+
+| Part | Must say |
+|---|---|
+| 1 | 38 tests together; 12 skipped of `test_dynamic_config.py` ("reads an empty SQLite database") are normal |
+| 2 | 141 tests together; one skipped because the clock stopped the solver is normal: "not proven" |
+| 3 | 79 passed. **These have never been run on Postgres.** When some fail: copy their messages completely, once more with `postgres3b.log`, then go on |
+
+**End:** press Ctrl+C in the terminal of the test database. `netstat -ano | grep LISTEN | grep ":55432 "` must print nothing.
+
+## 7. When something fails (sections 4 to 6)
+
+Where the section says nothing else: no second run. Write it down and go on with the next command. More tests than expected with 0 failed: `passed`, write the number down. Fewer: `not proven`. Lines with `warnings` are not a failure.
+
+## 8. The report
+
+```bash
+export T="$TEMP/clevermate-gemini-0101-run15"
+tail -n +1 "$T"/*.log > /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_LOG_RUN15.txt
+```
+
+Write `docs/fixes/GEMINI_REPORT_2027-01-01_RUN15.md`:
+1. The commit and the free memory.
+2. One table, one row for each command of sections 3 to 6 (also each database part, each group and each repeat): exit code, passed, failed, skipped, time, one of the words of rule 6. For types, contrast and build: `-` for the counts and the line before the exit code. Below it the two sums (574 and 1896) with the numbers they are made of.
+3. Each failed test. Engine: its `FAILED` line and its lines that begin with "E". Web: the line with `✖`, `✗` or `not ok`, and the error block below it. The same message only once, the names below it.
+4. Each skipped test with its reason.
+5. "Anything strange", also small things.
+
+At the end `git -C /c/Users/Bathrinath/Downloads/Clevermate status --short scheduler web` must print nothing. Remove only your own folder `$T`, but keep it when something failed. Tell Bathri in three lines what passed, what failed and where the report is.
