@@ -241,7 +241,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/records` | — | — | 🔒 records | 🔒 records | Tournament & achievement records (optionally one student) |
 | `POST` | `/api/records` | — | — | 🔒 records | 🔒 records | Create a record |
 | `DELETE` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Delete a record (soft) |
-| `PATCH` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Update a record |
+| `PATCH` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Update a record: the changed fields, and in `seen` what they were; 409 "stale" when somebody else changed one of them since |
 | `GET` | `/api/records/fide-default` | — | — | 🔒 records | 🔒 records | A student's current FIDE ID + rating of each format (the profile's values; latest FIDE ID kept for old screens) |
 | `GET` | `/api/records/settings` | — | — | 🔒 records | 🔒 records | "Enable Required Details" state |
 | `PUT` | `/api/records/settings` | — | — | 🔒 records | 🔒 records | Turn "Enable Required Details" on / off |

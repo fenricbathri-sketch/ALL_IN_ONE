@@ -1,6 +1,7 @@
 /** Achievements (docs/features/02). Every route: staff + page lock "records". */
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
+import { seenFields } from '../core/seen';
 import { getAdmin, rpc } from '../core/supabase';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,11 +68,13 @@ export const recordRoutes: RouteDef[] = [
     path: '/api/records/:id',
     auth: 'staff',
     page: 'records',
-    summary: 'Update a record',
+    summary: 'Update a record: the changed fields, and in `seen` what they were; 409 "stale" when somebody else changed one of them since',
     handler: async (ctx) => {
       const id = uuid(ctx.params.id, 'record');
-      const res = await rpc<any>('records_save', { p_actor: ctx.actor.id, p_id: id, p_fields: pick(ctx.body) });
-      await linkSession(ctx.actor.id, id, ctx.body);
+      const fields = pick(ctx.body);
+      // the tournament class it came from is saved in the same transaction
+      if (ctx.body && 'session_id' in ctx.body) fields.session_id = ctx.body.session_id ? uuid(ctx.body.session_id, 'tournament class') : '';
+      const res = await rpc<any>('records_save_checked', { p_actor: ctx.actor.id, p_id: id, p_fields: fields, p_seen: seenFields(ctx.body, [...FIELDS, 'session_id']) });
       return ok({ success: true, ...res });
     },
   },

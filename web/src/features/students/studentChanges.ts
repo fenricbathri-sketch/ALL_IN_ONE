@@ -1,42 +1,21 @@
 /**
  * Two people, one student (F01, 2026-12-31): the form sends the fields that were changed here, and what each of them was when the
- * form got the student. The database compares (student_save_checked). Without React, so it can be tested.
+ * form got the student. The database compares (student_save_checked). Without React, so it can be tested. Shared with the other forms:
+ * lib/formChanges.ts.
  */
 import type { StudentFields } from '../people/api';
+import { changedFields as changed, isChanged, startFrom, type Opened as OpenedForm } from '../../lib/formChanges';
 
 export type FieldKey = keyof StudentFields;
-/** What the form started from: `fields` as the form writes them, `seen` as the database had them. */
-export interface Opened { fields: StudentFields; seen: Record<string, unknown> }
-
-/** Objects with their keys in one order: the database may answer them in another. */
-const inOrder = (v: unknown): unknown =>
-  Array.isArray(v) ? v.map(inOrder)
-    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, inOrder(x)]))
-      : v ?? null;
-const same = (a: unknown, b: unknown) => JSON.stringify(inOrder(a)) === JSON.stringify(inOrder(b));
+export type Opened = OpenedForm<StudentFields>;
 const empty = (v: unknown) => v === null || v === undefined;
 
 /** The changed fields and what they were. A value the form filled in for an empty one (today as the joining date) counts as a change. */
-export function changedFields(opened: Opened, now: StudentFields): { fields: StudentFields; seen: Record<string, unknown> } {
-  const fields: Record<string, unknown> = {}, seen: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(now)) {
-    const before = opened.seen[k];
-    // a level "to confirm" (filled in by an import) is confirmed by saving the form, also when it was right
-    const confirms = k === 'level' && opened.seen.level_unresolved === true;
-    if (!confirms && same(opened.fields[k as FieldKey], v) && !(empty(before) && !empty(v))) continue;
-    fields[k] = v;
-    seen[k] = before ?? null;
-  }
-  return { fields: fields as StudentFields, seen };
-}
+export const changedFields = (opened: Opened, now: StudentFields): { fields: StudentFields; seen: Record<string, unknown> } =>
+  // a level "to confirm" (filled in by an import) is confirmed by saving the form, also when it was right
+  changed(opened, now, { also: (k, v, before) => (k === 'level' && opened.seen.level_unresolved === true) || (empty(before) && !empty(v)) });
 
-/** Something was typed or picked since the form opened: closing it would lose that. */
-export const isChanged = (opened: Opened, now: StudentFields): boolean => Object.entries(now).some(([k, v]) => !same(opened.fields[k as FieldKey], v));
-
-/** After a save, or once the other person's values are known: the form starts from these now, so its own save is never a conflict.
-    `stored` = exactly as the database has them, when the form writes them another way (all seven days of a week). */
-export const startFrom = (opened: Opened, values: Record<string, unknown>, stored = values): Opened =>
-  ({ fields: { ...opened.fields, ...values } as StudentFields, seen: { ...opened.seen, ...stored } });
+export { isChanged, startFrom };
 
 export const FIELD_LABEL: Record<FieldKey, string> = {
   full_name: 'Student name', name_keep_exact: 'Keep exact spelling', level: 'Level', batch_type: 'Batch type', availability: 'Weekly availability',
