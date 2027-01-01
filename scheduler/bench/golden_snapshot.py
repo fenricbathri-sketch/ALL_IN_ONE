@@ -97,8 +97,8 @@ ID_PATTERNS = [
 NOT_COMPARED = {("GET", "/"), ("GET", "/{full_path}"), ("GET", "/api/events/stream"), ("GET", "/api/system/egress"),
                 # new 2026-12-21, after the recording; tests/test_ticks.py
                 ("POST", "/api/action-center/tick"), ("POST", "/api/action-center/untick"),
-                # new 2026-12-30, starts a queued task; tests/test_weekly_search.py
-                ("POST", "/api/v2/weekly-plan/search")}
+                # new 2026-12-30 and 2027-01-01, each starts a queued task; tests/test_weekly_search.py, test_weekly_trial.py
+                ("POST", "/api/v2/weekly-plan/search"), ("POST", "/api/v2/weekly-plan/trial")}
 
 
 # What the engine's answers have since the recording, whatever the value: the version of the configuration a month was built

@@ -302,6 +302,48 @@ def test_what_an_admin_changed_in_a_sunday_tournament_finds_it_after_the_next_bu
     assert now[0]["coach_name"] != game["coach_name"] and now[0].get("tournament")
 
 
+@pytest.mark.parametrize("still_there", [True, False])
+def test_a_change_of_a_fixed_week_class_finds_only_that_class(api, still_there):  # noqa: F811
+    """Ids of the fixed week (wk:<class>:<date>): this id or nothing, never another class of the same coach at the same time."""
+    ids = academy_of(api, 3, 3, 4)
+    build_month(api, "2030-04")
+
+    def call_it(name):
+        base = get_active_baseline_db("2030-04")
+        next(c for c in games(base["classes_data"]) if c["date"] == APRIL[1])["class_id"] = f"wk:{name}:{APRIL[1]}"
+        save_baseline_db(base)
+    call_it("a")
+    game = next(c for c in eff(api, "2030-04") if c["class_id"] == f"wk:a:{APRIL[1]}")
+    r = api.post("/api/schedule/exception/apply", json={
+        "month": "2030-04", "date": APRIL[1], "time_slot": game["time_slot"], "coach_name": game["coach_name"], "class_id": game["class_id"],
+        "class_key": f"{APRIL[1]}||{game['time_slot']}||{game['coach_name']}", "action_type": "remove_student", "affected_student_ids": [ids[0]],
+        "student_ids": ids[1:], "before": game, "after": dict(game, student_ids=ids[1:]), "subtype": "manual", "reason": "Not this Sunday", "created_by": "Admin"})
+    assert r.status_code == 200, r.text
+    if not still_there:
+        call_it("b")
+    now = [c for c in eff(api, "2030-04") if c["date"] == APRIL[1]]
+    assert [sorted(c["student_ids"]) for c in now] == [sorted(ids[1:] if still_there else ids)]
+
+
+@pytest.mark.parametrize("action", ["move", "edit"])
+def test_a_change_of_a_fixed_week_class_that_is_gone_makes_no_class(api, action):  # noqa: F811
+    """A move or an edit that finds no class made one up from its record. For a class of the fixed week it is named instead. `base`: a month
+    that is not saved is read in place of the stored one, and a record in `without` is left out of it."""
+    from app.engine.effective_schedule_service import _build_effective_schedule
+    from app.storage.database import save_exception_record_db
+    ids = academy_of(api, 3, 3, 4)
+    at = {"date": APRIL[1], "time_slot": "06:00 PM", "coach_name": "TRAINER1", "student_ids": ids}
+    for number in ("E1", "E2"):
+        save_exception_record_db({"id": number, "month": "2030-04", "date": APRIL[1], "start_time": "06:00 PM", "coach_id": "TRAINER2",
+                                  "class_key": f"{APRIL[1]}||06:00 PM||TRAINER2", "action_type": action, "affected_student_ids": ids, "subtype": "manual",
+                                  "before": {"class_id": f"wk:gone:{APRIL[1]}", **at}, "after": {**at, "coach_name": "TRAINER2"}, "reason": "Test", "status": "active"})
+    row = {"class_id": f"wk:a:{APRIL[1]}", **at, "day": "Sunday", "student_level": "Level 3", "batch_type": "M", "batch_name": "Level 3"}
+    done = _build_effective_schedule("2030-04", without={"E2"}, base={"classes_data": [row]})
+    assert [(c["class_id"], c["coach_name"]) for c in done["scheduled_classes"]] == [(row["class_id"], "TRAINER1")], "no class made up, none changed"
+    assert done["unmatched_change_ids"] == ["E1"]
+    assert eff(api, "2030-04") == [], "the stored month is another one"
+
+
 def test_a_left_coachs_card_gives_away_only_its_own_sunday(api):  # noqa: F811
     from app.action_center import _coach_item
     from app.engine.effective_schedule_service import get_effective_schedule
