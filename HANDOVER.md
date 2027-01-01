@@ -3,19 +3,17 @@
 **Cycle 47 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 47).** **(1) The corrections of run 9 (F01 to F07): released with Bathri's yes, 2027-01-01.** Migration `20261231259000` is live, `907c19b` is pushed to both GitHub copies. **The new website is NOT live yet** (looked at again 2027-01-01, 18:56 UTC: still `index-BnYF6vAt.js`, `/api/health` 200): Railway has blocked deployments for a while. In cycle 47 Railway's status page showed no block, so one empty commit `080f077` (same code as `907c19b`) was pushed to both copies at 19:00 UTC to start the deployment (result: log, cycle 47). Do not push it again; when Railway is free again, the live check of section 4, point 5 c. **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a to L3f are done and tested, on the branch only (Gemini's run 15, all suites: nothing failed); the release needs Bathri's yes. L4, L4v, L5 and L6 are not built. **(3) No silent overwriting in six more forms (point 5 d):** five are written (results, compensation requests, coach rules with the coach's own free times, accounts, class logs); their tests have never run; class logs were seen in the stand-in. A batch's student list is open. In the folder `../Clevermate-forms`, branch `forms-no-overwrite`. No program is running, no edit is half made, everything is committed.
+**Where we are now (cycle 47).** **(1) The corrections of runs 9 to 12 are live and checked** (2027-01-01, 19:02 UTC). Railway deploys again. **(2) Task L, the Absolute Weekly Schedule:** L2 and now **L3, the trial run "Try as a month", are live and checked** (2027-01-01, 19:09 UTC, `668d592`, migration `20261231260000`); nothing of it is saved. L4, L4v, L5 and L6 are not built. **(3) No silent overwriting in six more forms (point 5 d):** five are written, their tests have never run; a batch's student list (box 6) is being built in cycle 47. In the folder `../Clevermate-forms`, branch `forms-no-overwrite`. No program is running.
 
-**Exactly what is left, in this order (cycle 46, stopped after a finished box):**
-1. The live check of 5 c, as soon as Railway deploys again (section 4, point 5 c).
-2. The release of L3, only with Bathri's yes and only after 1 (`docs/DEPLOYMENT.md`, "the trial run").
-3. Forms, box 6: a batch's student list (the engine changes: a chat of its own). 4. Box 7: look at all forms in the stand-in. 5. Box 8: Gemini's test file, run 16, then work its report in. All in `docs/PLAN_no_silent_overwrite_2027-01-01.md`, one box after the other, each ticked and committed.
-6. Then ask Bathri about the release of the forms. L4 after that, in a chat of its own.
+**Exactly what is left, in this order:**
+1. Forms, box 6: a batch's student list. 2. Box 7: look at all forms in the stand-in. 3. Box 8: Gemini's test file, run 16, then work its report in. All in `docs/PLAN_no_silent_overwrite_2027-01-01.md`, one box after the other, each ticked and committed.
+4. Then the release of the forms (Bathri, 2027-01-02: "release, do whatever you want. i give you full permission"; still only after run 16 passed, and `main` merged into `forms-no-overwrite` first). L4 after that, in a chat of its own.
 
-**Answered in cycle 47 (chat, 2027-01-02: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission"):** the release of L3 = **yes**, still only after the live check of 5 c. The forms go live only after Gemini's run 16 (their tests never ran). **Asked, no answer yet:** (b) whether the Contacts page gets the same protection; (c) new in cycle 46: whether Finish class gets it too (a waiting request sent again writes over what an Admin changed in that class log). The answers stand in the prompt; an answer still in < > means: not given, go on without it.
+**Asked, no answer yet:** whether the Contacts page gets the same protection, and whether Finish class gets it too (a waiting request sent again writes over what an Admin changed in that class log). The answers stand in the prompt; an answer still in < > means: not given, go on without it.
 
-**Gemini's run 15 is finished: this folder is free again.** While Gemini tests in a folder: change nothing in its `web/` and `scheduler/`, switch no branch there, merge nothing. Documents may be committed.
+**This folder is free** (Gemini tests nothing now). While Gemini tests in a folder: change nothing in its `web/` and `scheduler/`, switch no branch there, merge nothing. Documents may be committed.
 
-**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `080f077` everywhere (an empty commit on top of `907c19b`): here and on both GitHub copies. So `forms-no-overwrite` and `absolute-week` need `main` merged in before they go to `main`.
+**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `668d592` everywhere: here and on both GitHub copies; `absolute-week` holds the same code. `forms-no-overwrite` was made from `907c19b`: merge `main` into it before it goes to `main`.
 
 **Warning:** the next part of task L goes live only with a new yes from Bathri. A small fix of the live site is made on `main`, then merged into `absolute-week`.
 
@@ -88,7 +86,7 @@ Then give me the Gemini prompt if there is a new one, and the next prompt in thi
 - Never put real names, phones, family codes, keys or PINs in files, tests, commits or this file.
 - Never read `.env*`, `.ssh` or credentials. `gh` and `git remote` are blocked. Do not work around a refused command. "The automatic check" in this file is Claude Code's own check of each command.
 - A migration goes live only after a dry run; if it would change or remove existing rows in a way the task did not ask for, ask first.
-- Live migrations are never edited (all up to `20261231259000`). A fix is a new, later file.
+- Live migrations are never edited (all up to `20261231260000`). A fix is a new, later file.
 - Leave these untracked files alone, they are not Claude's: `.claude/`, `.vscode/`, `ACADEMY_TEST_PLAN.md`,
   `CLAUDE_CODE_FULL_PROJECT_FIX.md`, `CLAUDE_CODE_LOGICAL_FIXES.md`, `docs/qa/`, root `package-lock.json`. Stage files by name, never `git add -A`.
 
@@ -96,19 +94,19 @@ Then give me the Gemini prompt if there is a new one, and the next prompt in thi
 
 ## 3. What is done
 
-Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last code commit that is **seen** live: `3418bea`; `main` on both GitHub copies `907c19b` (pushed 2027-01-01, deploy not seen yet); live database: all migrations up to `20261231259000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
+Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last code commit that is **seen** live: `668d592` (2027-01-01), the same on both GitHub copies; live database: all migrations up to `20261231260000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
 
 **Task L. L2 (the tab only to look at) is live since 2026-12-30, `acefc81`; its parts and commits: archive, "Moved here in cycle 34".** After it:
 
 | Part | Commit | State |
 |---|---|---|
-| L3a to L3c: the maker, the Sundays, the four checks (on the branch only) | `03ca346` to `332e7ab` | tested, runs 9 to 12; rows: archive, "Moved here in cycle 44" |
-| **Corrections of run 9 (F01 to F07)**, migration `20261231259000` (live). Pushed to both copies 2027-01-01, **the website is not seen live yet** | `01381ad` to `907c19b` | tested, runs 10 to 13 |
-| L3d, points 2 to 4, and L3e (on the branch only) | `89ccc60` to `9c6196c` | tested, runs 13 and 14; rows: archive, "Moved here in cycle 46" |
-| L3e g), the trial run with the demo data (`scheduler/bench/weekly_trial_demo.py`) and L3f, the view `scheduler.weekly_plan`, migration `20261231260000` (on the branch only, **not live**) | `40b7b11`, `cd3e9b2`, `a5f01f9` | the trial run was done once, 2027-01-01; run 15: view 10 of 10 |
+| L3a to L3c: the maker, the Sundays, the four checks (live since 2027-01-01) | `03ca346` to `332e7ab` | tested, runs 9 to 12; rows: archive, "Moved here in cycle 44" |
+| **Corrections of run 9 (F01 to F07)**, migration `20261231259000`. **Live and checked 2027-01-01** | `01381ad` to `907c19b` | tested, runs 10 to 13 |
+| L3d, points 2 to 4, and L3e (live since 2027-01-01) | `89ccc60` to `9c6196c` | tested, runs 13 and 14; rows: archive, "Moved here in cycle 46" |
+| L3e g), the trial run with the demo data (`scheduler/bench/weekly_trial_demo.py`) and L3f, the view `scheduler.weekly_plan`, migration `20261231260000` (**live since 2027-01-01**, `668d592`) | `40b7b11`, `cd3e9b2`, `a5f01f9` | the trial run was done once, 2027-01-01; run 15: view 10 of 10 |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
-**Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
+**Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. **The same for L3 (2027-01-01):** "Try as a month" for February 11 seconds, for January 6; a checksum of all 24 schedule tables was the same before and after; Today, Schedule, Settings, Batches open without a failed request. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
 
 **Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together, the last time: passed on `2853960`, branch `absolute-week`** (Gemini's run 15, 2027-01-01: web 77 + 543 + 575, engine 1896 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 26 + 141 + 88). Do not run them again while no code changes.
 
@@ -119,7 +117,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Schedule** (Bathri, 2026-12-29: "all 18 accepted , and Build B also"). Its file is `ABSOLUTE_WEEKLY_SCHEDULE.md`; section 5 there has every step. Mark a finished step `[x]` with the date and one line of result.
 
 - [x] **1 to 3. Gemini's reports about the tab, L2h, release of L2.** Done 2026-12-30 (cycles 24 to 27); their text: archive, end.
-- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). L3d done 2027-01-01 (run 13). L3e done 2027-01-01 (run 14; its point g in cycle 43). L3f done 2027-01-01 (run 15, all suites: nothing failed). **Left: the release, only with Bathri's yes and after the live check of point 5 c** (order: `docs/DEPLOYMENT.md`, "the trial run"). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
+- [x] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). L3d done 2027-01-01 (run 13). L3e done 2027-01-01 (run 14; its point g in cycle 43). L3f done 2027-01-01 (run 15, all suites: nothing failed). **Released 2027-01-01 (cycle 47): engine `2748b6b`, migration `20261231260000`, website `668d592`; what was seen: section 3.** The design of the maker is settled (17 file, section 16): do not start again. It saves nothing.
 
 - [ ] **5. The corrections of run 9 (cycle 32).** Decisions: `docs/DECISIONS.md`, the five lines of 2026-12-31. The code is finished; do not build it again.
 
@@ -199,7 +197,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231262000` (`20261231259000_no_silent_overwrite.sql` is the last live one; `260000` is on `absolute-week` only, `261000` on `forms-no-overwrite` only). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231262000` (`20261231260000_weekly_plan_view.sql` is the last live one; `261000` is on `forms-no-overwrite` only). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -208,10 +206,10 @@ new achievement.
 
 **Facts**
 - Live site: https://allinone-production-baff1c39.up.railway.app (Railway service `ALL_IN_ONE`). The Railway account connected to Claude shows
-  only Multi-Branch, so Railway settings of Clevermate are Bathri's to change.
+  only Multi-Branch (its project there is **called "Clevermate"**, but its services are `multibranch` and `scheduler`: never touch it, also not its waiting deployments), so Railway settings of Clevermate are Bathri's to change.
 - `npm run dev` (port 3000) uses the **live** database. Family codes cannot be made there: the secret is only on the live site.
 - Many reloads in a row bring 429 for a minute (120 requests a minute for each address; quick browser scripts reach it too), and the first call after a pause can bring 503 while the engine wakes up. Neither is a bug.
-- A browser may show the old version once or twice after a release: reload.
+- A browser may show the old version once or twice after a release: reload. In the test browser it stayed: unregister the service worker and delete `caches` (the sign-in stays).
 - One stand-in and one browser at a time: two of each and a type check used up the memory while Bathri was in a meeting. `npx tsc --noEmit -p . --singleThreaded` needs less; with `--incremental --tsBuildInfoFile <temporary folder>/tsc.info` the second check is much quicker.
 - Put commands into brackets, `(cd /c/…/web && …)`: after a plain `cd` the next commands of the same answer are refused by the automatic check.
 - The coach picker in the student form shows only coaches who teach that level.
@@ -247,18 +245,18 @@ Three checks fail there only because it has no file storage and no login blockin
 
 ## 6. Text for the Multi-Branch project
 
-Up to date on 2026-12-30.
+Up to date on 2027-01-01 (live code `668d592`).
 
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
-Sync from Clevermate. Its last code commit is 3418bea (repository fenricbathri-sketch/ALL_IN_ONE).
+Sync from Clevermate. Its last code commit is 668d592 (repository fenricbathri-sketch/ALL_IN_ONE).
 Read docs/branch/README.md, "The family app", first. Keep this order:
 1. Sync normally up to 222bb12 (four older commits are still waiting) and run the tests.
 2. Run: git merge -s ours e2ceda6
    Use exactly e2ceda6, never main. This marks Clevermate's 6 family commits as already
    here, because this project has its own copy of the family app.
-3. Sync the rest as usual, up to 3418bea: commits that change only documents, 1 sign-in fix (4422cc9),
+3. Sync the rest as usual, up to 668d592: commits that change only documents, 1 sign-in fix (4422cc9),
    "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), three corrected
    texts (80bb939), the fix of Edit on a waiting class (c90869a, its test e205315), the workspace by
    account type (e062ddb), one shared full-colour layer behind every box (251c926, dd76f2d) and a text in Change role
@@ -270,6 +268,8 @@ Read docs/branch/README.md, "The family app", first. Keep this order:
    Then the tab "Absolute Schedule" (40f1732 to 3418bea, only to look at): engine first, then the migrations 20261231257000 and
    20261231258000 (seven new tables, no row changed), then the website. Order: docs/DEPLOYMENT.md, end of section 5. If this project
    has its own versions of the functions 257000 re-creates (live_version, Clear all, Force delete), keep them and add only the weekly lines.
+   Then the student form that never overwrites silently (01381ad to 907c19b, migration 20261231259000: one function, no row changed), and
+   "Try as a month" (up to 668d592, migration 20261231260000: one view, no row changed): engine first, then the migration, then the website.
 4. Keep this project's own FAMILY_TOKEN_PEPPER, and never allow CLEV as an academy code.
 Run all tests. Ask me before you change the live database or push to main.
 ```
@@ -307,4 +307,4 @@ Cycles 1 to 44: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 45 | 2027-01-01 | Live check not possible: still the old website (17:48 and 17:59 UTC). Gemini's run 15 worked in, each number compared with its log: nothing failed, L3f ticked. Forms: the coach's own free times and accounts written (`715cead`, `3e94b33`), no test run; what was found for class logs and batches written down. Nothing pushed, nothing live |
 | 46 | 2027-01-02 | Live check not possible: still the old website (18:24 and 18:49 UTC). Forms, box 5: class logs written (`eb895c8` to `d688c3e`), the advisor asked before and after, seen in the stand-in with two people; 13 new tests, never run. L3, Contacts: no answer in the prompt. Nothing pushed, nothing live |
-| 47 | 2027-01-02 | Started: still the old website (18:56 UTC), so no live check. Going on with the forms, box 6, a batch's student list |
+| 47 | 2027-01-02 | **Railway deploys again. Live and checked: the corrections of runs 9 to 12 (`080f077`), then L3 (engine `2748b6b`, migration `20261231260000`, website `668d592`).** Forms, box 6 started |

@@ -248,7 +248,7 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
     then push it to both. The website is as before, the migrations stay in the folder.
   - The new tables **must stay**: Clear all and the Force deletes (account, students) use them now.
   - If step 7 was done: empty the field again and save.
-- **Absolute Weekly Schedule, the trial run (L3; NOT released, needs Bathri's yes).** `docs/features/17_absolute_weekly_schedule.md`, section 16. In the
+- **Absolute Weekly Schedule, the trial run (L3; released 2027-01-01, `668d592`).** `docs/features/17_absolute_weekly_schedule.md`, section 16. In the
   tab the view "Try as a month" is new; it saves nothing. Migration `20261231260000_weekly_plan_view.sql`: one view for the engine,
   `scheduler.weekly_plan`, which nothing reads yet; no table, row or value changes. No new variable. Order: **engine, migration, website**, because the
   page asks an address of the new engine. Steps 1, 3, 4 and 6 of L2 above, with these differences:
