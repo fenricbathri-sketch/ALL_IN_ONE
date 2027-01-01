@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 33 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 34 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now.** Two things wait for **one** report, Gemini's run 11 (`docs/GEMINI_TESTS_2027-01-01_RUN11.md`). **(1) The corrections of run 9 (F01 to F07):** run 10 was nearly clean; its two real faults are corrected on local `main` (`f7c6c8a`) and merged. **Not pushed, not live**; the release needs run 11 and a yes from Bathri (section 4, point 5). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a is done. **L3b is written (`420ad25`) and never run.** L3c to L3f, L4, L4v, L5 and L6 are not built. Bathri wrote "stop" at the end of cycle 33: everything is committed, nothing is half changed. No program is running.
@@ -311,3 +311,4 @@ Cycles 1 to 27: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 31 | 2026-12-31 | Started at section 4, point 4: L3a, point 5, Gemini's report. Done: the maker passed completely, L3a ticked; one older test failed because the test was wrong, corrected, short test file for Gemini. Next: L3b. Nothing pushed, nothing live |
 | 32 | 2026-12-31 | Started with Gemini's two reports (short one: all passed; big one: F01 to F07). Bathri: "do something what you want to do" to the proposal, so the 7 first and L3b in the next chat. Done: all seven and the small remarks corrected and tried in the stand-in, read by two reviewers and corrected again, merged; tests and Gemini's file for run 10 written. **Stopped by Bathri** while a helper checked that file; everything is committed. Not run: the tests. Nothing pushed, nothing live |
 | 33 | 2027-01-01 | Started at section 4, point 5 a): Gemini's report of run 10. Done: its two faults corrected on `main` and merged; L3b written with 37 test cases, the advisor asked, traced by a helper (four mistakes corrected); Gemini's file for run 11. **Stopped by Bathri** while this file was being written; everything is committed. Waiting for Gemini. Nothing pushed, nothing live |
+| 34 | 2027-01-01 | Started at section 4, point 5 b): Gemini's report of run 11 |
