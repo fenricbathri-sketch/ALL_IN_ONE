@@ -519,6 +519,16 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *No audit row and no table:* a trial run changes nothing.
 - *An out-of-date proposal is tried all the same.* `GET /api/weekly-plan` says `out_of_date`: **the page of L3e must show it beside the report.**
 
+**For L3e, the old month and the new one side by side** (cycle 39, small research; the second half of each line is Claude's proposal, nothing is decided or built):
+- *First find the pair, then judge it* ([OneBusAway merge](https://github.com/OneBusAway/onebusaway-gtfs-modules/blob/main/onebusaway-gtfs-merge/src/main/java/org/onebusaway/gtfs_merge/strategies/TripMergeStrategy.java)): the class ids have nothing in common, so pair by student and date; another coach or time is then a difference, not "no pair".
+- *Each student first, totals after* ([Sage](https://www.sage.com/en-gb/blog/parallel-payroll/)): +50 and -50 look like 0. Old, new and the monthly number for each student; the students who lose classes on top.
+- *Known differences get a count of their own and stay visible* ([Scientist](https://github.com/github/scientist/blob/main/README.md)): for example "made as if nothing were held". What was not compared is said, with its reason ([GTFS Diff, draft](https://github.com/etalab/gtfs_diff/blob/HEAD/spec/v2/specification.md)).
+- *The old plan is not the truth* ([GitHub](https://blog.github.com/engineering/engineering-principles/move-fast/)): most of their differences were faults of the old side. Ask the rule book about both months.
+- *The same input on both sides* (Sage, same page): show when each month was made; warn when students, numbers or leaves changed since.
+- *Try the comparison itself:* a month against itself must give no difference (Scientist, same page). A test for L3e.
+- *No pass mark.* SAP asks for 99 % equal employees in a payroll ([course](https://learning.sap.com/courses/managing-human-capital-management-implementations-with-sap-activate/conducting-parallel-payroll-testing_f024400d-f0e5-4c71-87c8-ccad11133f87)) and gives no reason for it. Two plans can both be right, so the share is information; the rules and Bathri decide.
+- *No source says* how to pair groups whose members differ.
+
 **Read for L3d, points 3 and 4 (cycle 37; both are built).** Together with "Decided for L3d" this is all that is needed.
 *The engine file, `scheduler/app/engine_v2/weekly_trial.py`, in this order:*
 1. *Proposal to week* (`week_of`): in goes the plan as the search gives it, with the engine's codes (`_plan` in `weekly_search.py`: `classes` with `key`, `kind`, `batch_type`, `weekday`, `start` "HH:MM", `minutes`, `coach`, `students` of `student` + `weeks`). Out come `WeeklyClass`, `Term`, `Place` with `first` long before the month, worked out from the month. `ValueError` for: no version 1, no classes, unknown kind or type, a regular class without a coach.
