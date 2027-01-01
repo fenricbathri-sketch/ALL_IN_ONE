@@ -16,10 +16,11 @@ const now = (col: string) => one(`select to_jsonb(s) -> $2 from public.students 
 
 before(async () => {
   t = await createTestDb();
-  await t.db.exec(`create or replace function public.att_today() returns date language sql stable as $$ select date '2030-03-15' $$`);
+  // A day that has passed: the rule "joining date at most a month ahead" asks the real date of the database, not att_today()
+  await t.db.exec(`create or replace function public.att_today() returns date language sql stable as $$ select date '2026-03-15' $$`);
   admin = await t.createAccount({ role: 'admin' });
   coach = await t.createAccount({ role: 'coach' });
-  const r = await save({ full_name: 'Made Up One', level: 3, batch_type: 'G', availability: WEEK, joining_date: '2030-03-01' }, {}, admin, null);
+  const r = await save({ full_name: 'Made Up One', level: 3, batch_type: 'G', availability: WEEK, joining_date: '2026-03-01' }, {}, admin, null);
   assert.equal(r.ok, true, JSON.stringify(r));
   id = r.id;
 });
@@ -64,15 +65,15 @@ test('a field nobody asked to compare is saved as before; a coach is refused', a
 });
 
 test('classes do not start before the joining date; an older student with such dates can still be edited', async () => {
-  assert.ok((await save({ start_date: '2030-02-20' }, { start_date: null })).details.start_date);
+  assert.ok((await save({ start_date: '2026-02-20' }, { start_date: null })).details.start_date);
   assert.equal(await now('start_date'), null);
-  assert.equal((await save({ start_date: '2030-03-01' }, { start_date: null })).ok, true, 'the same day');
-  assert.ok((await save({ joining_date: '2030-03-05' }, { joining_date: '2030-03-01' })).details.start_date, 'the joining date moved behind it');
-  assert.ok((await save({ full_name: 'Made Up New', level: 3, batch_type: 'G', availability: WEEK, joining_date: '2030-03-10', start_date: '2030-03-09' }, {}, admin, null)).details.start_date);
-  await t.service(`update public.students set start_date = '2030-01-01' where id = $1`, [id]);
+  assert.equal((await save({ start_date: '2026-03-01' }, { start_date: null })).ok, true, 'the same day');
+  assert.ok((await save({ joining_date: '2026-03-05' }, { joining_date: '2026-03-01' })).details.start_date, 'the joining date moved behind it');
+  assert.ok((await save({ full_name: 'Made Up New', level: 3, batch_type: 'G', availability: WEEK, joining_date: '2026-03-10', start_date: '2026-03-09' }, {}, admin, null)).details.start_date);
+  await t.service(`update public.students set start_date = '2026-01-01' where id = $1`, [id]);
   assert.equal((await save({ level: 4 }, { level: 5 })).ok, true);
-  assert.equal((await save({ level: 5, start_date: '2030-01-01', joining_date: '2030-03-01' }, {})).ok, true, 'a window from before the update sends every field');
-  assert.ok((await save({ start_date: '2030-01-02' }, {})).details.start_date);
+  assert.equal((await save({ level: 5, start_date: '2026-01-01', joining_date: '2026-03-01' }, {})).ok, true, 'a window from before the update sends every field');
+  assert.ok((await save({ start_date: '2026-01-02' }, {})).details.start_date);
 });
 
 test('preferred times: nobody saves over times they have not seen', async () => {
@@ -80,12 +81,12 @@ test('preferred times: nobody saves over times they have not seen', async () => 
   const put = (starts: string[], seen: string | null) => one(`select public.student_time_prefs_save_checked($1, $2, $3::jsonb, $4::timestamptz)`, [admin, id, prefs(starts), seen]);
   const first = await put(['17:00'], null);
   assert.equal(first.ok, true, JSON.stringify(first));
-  assert.deepEqual([(await put(['18:00'], null)).status, (await put(['18:00'], '2030-01-01T00:00:00Z')).status], [409, 409]);
+  assert.deepEqual([(await put(['18:00'], null)).status, (await put(['18:00'], '2026-01-01T00:00:00Z')).status], [409, 409]);
   assert.equal((await put(['18:00'], first.prefs.updated_at)).ok, true, 'the time as the app got it, to the last digit');
 });
 
 test('a class log ends after it starts; over midnight up to three hours; an older row can still be finished', async () => {
-  const add = (start: string, end: string) => t.as(coach, `insert into public.batches (user_id, work_date, start_time, end_time, class_name, topic) values ($1, '2030-03-10', $2, $3, 'zz', 'zz') returning id`, [coach, start, end]);
+  const add = (start: string, end: string) => t.as(coach, `insert into public.batches (user_id, work_date, start_time, end_time, class_name, topic) values ($1, '2026-03-10', $2, $3, 'zz', 'zz') returning id`, [coach, start, end]);
   for (const [a, b] of [['07:00 PM', '06:00 PM'], ['07:00 PM', '07:00 PM'], ['09:00 PM', '12:30 AM'], ['19:00', '18:00']]) await assert.rejects(add(a, b), /end time must be after/, `${a} to ${b}`);
   for (const [a, b] of [['07:00 PM', '08:00 PM'], ['11:30 PM', '12:30 AM'], ['11:00 AM', '12:00 PM'], ['09:00 PM', '12:00 AM'], ['evening', 'late']]) await add(a, b);
   const [row] = await add('07:00 PM', '08:00 PM') as { id: string }[];

@@ -100,15 +100,24 @@ export interface TabItem<T extends string> {
  */
 const TabRow: React.FC<{ as?: 'div' | 'nav'; className?: string; children: React.ReactNode }> = ({ as: Row = 'div', className, children }) => {
   const row = useRef<HTMLElement | null>(null);
-  const shown = useRef<Element | null>(null);
-  useEffect(() => {
+  const shown = useRef<{ tab: Element | null; width: number }>({ tab: null, width: 0 });
+  const show = () => {
     const box = row.current, tab = box?.querySelector('[aria-selected="true"]') ?? null;
-    if (!box || !tab || tab === shown.current) return; // only when another tab was chosen: a swipe is not pulled back
-    shown.current = tab;
+    if (!box || !tab) return;
+    // Only when another tab was chosen, or the tabs became wider or narrower (the font or a number came later): a swipe is not pulled back
+    if (tab === shown.current.tab && box.scrollWidth === shown.current.width) return;
+    shown.current = { tab, width: box.scrollWidth };
     const b = box.getBoundingClientRect(), t = tab.getBoundingClientRect();
     // only sideways: scrollIntoView would move the page as well
     if (t.left < b.left) box.scrollLeft -= b.left - t.left;
-    else if (t.right > b.right) box.scrollLeft += t.right - b.right;
+    else if (t.right > b.right) box.scrollLeft += Math.ceil(t.right - b.right);
+  };
+  useEffect(() => {
+    show();
+    if (!row.current || typeof ResizeObserver === 'undefined') return;
+    const sizes = new ResizeObserver(show);
+    for (const tab of row.current.children) sizes.observe(tab);
+    return () => sizes.disconnect();
   });
   return <Row ref={row as never} role="tablist" className={cx('flex gap-1 overflow-x-auto overflow-y-hidden md:flex-wrap md:overflow-visible', className)}>{children}</Row>;
 };
