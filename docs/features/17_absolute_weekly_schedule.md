@@ -456,4 +456,10 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *An empty week gives an empty month and passes.* L3d must know that the week was really read before it believes an empty month.
 - *Numbers from 1 to 28:* without classes on Sunday 24 is the most in four weeks; 25 to 28 need Sunday tournaments or "Regular classes on Sunday". The test academy has one student for each number.
 
+**For L3d and L4, when a month is refused or looks strange** (cycle 34, small research; proposals of Claude, no source gives numbers for timetables, nothing of it is built):
+- *The split is the usual one:* one bad record is left out and reported, a result that cannot be trusted as a whole is refused and the old version stays ([Databricks](https://docs.databricks.com/aws/en/ldp/expectations): warn, drop, fail; [Google SRE book](https://sre.google/sre-book/service-best-practices/), "Fail Sanely"). Google's rules for bus timetables block the whole file for an overlap; we do not, because one wrong week of one coach would stop the whole academy.
+- *Missing today, first as a warning only (no stop), from L3d on:* (1) "much was left out" = a percentage **and** a smallest number together, because in a small academy one class is already many percent; (2) "much emptier or much different than the last month that was written", only for dates both have, and not for changes with a known cause. The numbers come from what the trial runs of L3d and L3e show.
+- *From the first day a stop:* an empty month while the week is not empty. The checks find it already under (d); an empty **week** they cannot see, L3d must.
+- *When a month is refused* (L4): the old one stays, the red card says why and since when the month is old. It is never refused silently again and again.
+
 **Left out on purpose:** one-time changes such as a substitute, for whom the class is not lost (L3d); a monthly number that changes inside a month (L4; `numbers` is its place). A date is never moved into another month.
