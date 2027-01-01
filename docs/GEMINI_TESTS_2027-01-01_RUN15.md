@@ -1,6 +1,6 @@
 # Test run 15 for Gemini, 2027-01-01: all suites of the branch, and one new database view (L3f)
 
-About 2 to 3 hours, nearly all of it waiting. This run decides whether the branch is ready for a release, so **every** test of the project runs once. New since run 14 is only one thing: the database view `scheduler.weekly_plan` (section 3); its 9 tests **have never been run**. No page has changed, so there is no browser part.
+About 2 to 3 hours, nearly all of it waiting. This run decides whether the branch is ready for a release, so **every** offline test of the project runs once (the race test and `npm audit` are not in it: GitHub runs them). New since run 14 is only one thing: the database view `scheduler.weekly_plan` (section 3); its 9 tests **have never been run**. No page has changed, so there is no browser part.
 
 ## 1. Rules
 
@@ -104,16 +104,16 @@ Wait for the line `PGlite with Clevermate migrations listening` and leave that t
 cd /c/Users/Bathrinath/Downloads/Clevermate/scheduler
 time SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres timeout 2700 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_h1b_egress.py tests/test_dynamic_config.py tests/test_reads_never_write.py tests/test_storage_pruning.py > "$T/postgres1.log" 2>&1; echo "postgres 1, exit code: $?" | tee -a "$T/postgres1.log"; tail -6 "$T/postgres1.log"
 time SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_pg_compat.py tests/test_weekly_search.py > "$T/postgres2.log" 2>&1; echo "postgres 2, exit code: $?" | tee -a "$T/postgres2.log"; tail -6 "$T/postgres2.log"
-time SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_trial.py > "$T/postgres3.log" 2>&1; echo "postgres 3, exit code: $?" | tee -a "$T/postgres3.log"; tail -6 "$T/postgres3.log"
+time SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_h1b_egress.py tests/test_weekly_trial.py > "$T/postgres3.log" 2>&1; echo "postgres 3, exit code: $?" | tee -a "$T/postgres3.log"; tail -6 "$T/postgres3.log"
 ```
 
-Must come out: exit code 0 and no `failed`. **Each of the three lines must begin with `time SCHEDULER_TEST_PG_URL=…`, also in a repeat:** without it the tests use SQLite, say nothing about it, and pass. Messages like `connection refused` or `server closed the connection`: the test database has stopped; start it again and repeat that part once with a new log name.
+Must come out: exit code 0 and no `failed`. **Each of the three lines must begin with `time SCHEDULER_TEST_PG_URL=…`, also in a repeat:** without it the tests use SQLite, say nothing about it, and pass. Messages like `connection refused` or `server closed the connection`: the test database has stopped; start it again and repeat that part once with a new log name. When a part fails, also copy the last 20 lines of the terminal of the test database into the report.
 
 | Part | Must say |
 |---|---|
 | 1 | 38 tests together; 12 skipped of `test_dynamic_config.py` ("reads an empty SQLite database") are normal, the part stays `passed` |
 | 2 | 141 tests together; one skipped because the clock stopped the solver is normal: "not proven" for that test, the part stays `passed` |
-| 3 | 79 passed. **These have never been run on Postgres.** When some fail: copy their messages completely, once more with `postgres3b.log`, then go on |
+| 3 | **88 passed, 0 skipped** (9 + 79). `87 passed, 1 skipped` (`Postgres mode only`) = it ran on SQLite: wrong, repeat. **The 79 have never been run on Postgres.** When some fail: copy their messages completely, once more with `postgres3b.log`, then go on |
 
 **End:** press Ctrl+C in the terminal of the test database. `netstat -ano | grep LISTEN | grep ":55432 "` must print nothing. Still a line: write it down and tell Bathri, stop no process yourself.
 
