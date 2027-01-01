@@ -32,6 +32,9 @@ test('what counts as the same value', async () => {
   assert.equal(await text('general_availability', { 0: [['17:00', '18:00']] }), await text('general_availability', { 0: [['17:00', '18:00']], 1: [] }));
   assert.equal(await text('times', { 2: [['09:00', '10:00']], 3: [] }), await text('times', { 2: [['09:00', '10:00']] }));
   assert.notEqual(await text('is_flex', false), await text('is_flex', true));
+  assert.equal(await text('aliases', ['b \n c', 'a']), await text('aliases', ['A', 'B C']), 'stored in capitals');
+  assert.equal(await text('engine_key', 'coach one'), 'COACH ONE');
+  assert.notEqual(await text('notes', 'one'), await text('notes', 'ONE'));
 });
 
 // ───────────────────────────── 1. outside tournament results ─────────────────────────────
@@ -146,4 +149,55 @@ test('requests: nothing changed writes nothing; the older rules still answer; a 
   assert.equal((await saveRequest(id, { count: 3 }, { count: 9 })).error, 'conflict', 'cancelled comes before "stale"');
   assert.equal((await saveRequest('00000000-0000-4000-8000-000000000001', { count: 3 })).status, 404);
   await assert.rejects(t.as(admin, `select public.compensation_request_update_checked($1, $2, '{}'::jsonb, '{}'::jsonb)`, [admin, id]), /permission denied/);
+});
+
+// ───────────────────────────── 3. coach rules ─────────────────────────────
+
+const DAY = { 0: [['17:00', '20:00']] };
+const newCoach = async () => {
+  const id = await t.createAccount({ role: 'coach' });
+  assert.equal((await one(`select public.coach_rules_save($1, $2, $3::jsonb, '{}'::jsonb)`, [admin, id, j({ monthly_max: 40, general_availability: DAY, preferred_availability: {}, aliases: ['OLD NAME'] })])).ok, true);
+  return id;
+};
+const saveRules = (id: string, fields: object, seen: object = {}, limits: object = {}, who = admin) =>
+  one(`select public.coach_rules_save_checked($1, $2, $3::jsonb, $4::jsonb, $5::jsonb)`, [who, id, j(fields), j(limits), j(seen)]);
+const rules = (id: string) => one(`select to_jsonb(c) from public.coach_scheduling c where profile_id = $1`, [id]);
+
+test('coach rules: different fields are both kept, also a limit and a FIDE rating', async () => {
+  const id = await newCoach();
+  assert.equal((await saveRules(id, { monthly_max: 50 }, { monthly_max: 40 })).ok, true);
+  assert.equal((await saveRules(id, { special_comments: 'Second person', fide_rapid: 1500 }, { special_comments: '', fide_rapid: null, max_per_week: null }, { max_per_week: 12 })).ok, true);
+  const r = await rules(id);
+  assert.deepEqual([r.monthly_max, r.special_comments, r.max_per_week, r.aliases], [50, 'Second person', 12, ['OLD NAME']]);
+  assert.equal(await one(`select fide_rapid::int from public.profiles where id = $1`, [id]), 1500);
+});
+
+test('coach rules: the same rule, limit or rating stops the second save; nothing of it is kept', async () => {
+  const id = await newCoach();
+  await saveRules(id, { monthly_max: 50, fide_blitz: 1400 }, { monthly_max: 40, fide_blitz: null, max_in_a_row: null }, { max_in_a_row: 3 });
+  const r = await saveRules(id, { monthly_max: 60, fide_blitz: 1450, is_flex: true }, { monthly_max: 40, fide_blitz: null, max_in_a_row: null, is_flex: false }, { max_in_a_row: 4 });
+  assert.deepEqual([r.status, r.error, r.details], [409, 'stale', { current: { monthly_max: 50, fide_blitz: 1400, max_in_a_row: 3 } }]);
+  const now = await rules(id);
+  assert.deepEqual([now.monthly_max, now.max_in_a_row, now.is_flex], [50, 3, false]);
+});
+
+test('coach rules: the coach changed their own free times meanwhile: the Admin is asked first', async () => {
+  const id = await newCoach();
+  const own = { 0: [['17:00', '19:00']], 2: [['17:00', '20:00']] };
+  assert.equal((await one(`select public.coach_own_availability_save($1, $2::jsonb)`, [id, j(own)])).ok, true);
+  const seen = { general_availability: (DAY as object), preferred_availability: {} };
+  const r = await saveRules(id, { general_availability: { 0: [['18:00', '20:00']] }, preferred_availability: {} }, seen);
+  assert.equal(r.error, 'stale');
+  assert.deepEqual(Object.keys(r.details.current), ['general_availability']);
+  assert.equal((await saveRules(id, { monthly_max: 45 }, { monthly_max: 40 })).ok, true, 'another rule can be saved all the same');
+});
+
+test('coach rules: the same values in another writing are no conflict; without "seen" as before; a coach is refused', async () => {
+  const id = await newCoach();
+  const fields = { aliases: ['new name', 'OLD NAME'], daily_caps: [3, 3, 3, 3, 3, 3, 0], general_availability: { 0: [['17:00', '20:00']], 1: [], 6: [] }, preferred_availability: {} };
+  for (let i = 0; i < 2; i++)
+    assert.equal((await saveRules(id, fields, { aliases: ['OLD NAME'], daily_caps: [4, 4, 4, 4, 4, 5, 2], general_availability: {}, preferred_availability: {} })).ok, true, `save ${i + 1}`);
+  assert.equal((await saveRules(id, { monthly_max: 70 })).ok, true);
+  await assert.rejects(saveRules(id, { monthly_max: 80 }, {}, {}, coach), /Admins only/);
+  await assert.rejects(t.as(admin, `select public.coach_rules_save_checked($1, $2, '{}'::jsonb, '{}'::jsonb, '{}'::jsonb)`, [admin, id]), /permission denied/);
 });

@@ -11,22 +11,25 @@
 -- ═══ 1. Shared ═══════════════════════════════════════════════════════════════
 
 /* One value for comparing: null, '', [] and spaces are the same; 1200 is "1200"; names and words in a list may have any order (numbers keep
-   theirs: the limits of the seven days); a week is the same with or without its days off. */
+   theirs: the limits of the seven days); a week is the same with or without its days off; a coach's scheduling name and other spellings are
+   stored in capitals. */
 create or replace function app_private.form_field_text(p_key text, p_value jsonb)
 returns text language plpgsql stable set search_path = '' as $$
+declare v text;
 begin
-  if p_value is null or jsonb_typeof(p_value) = 'null' then return ''; end if;
+  if p_value is null or p_value in ('null'::jsonb, '[]'::jsonb) then return ''; end if;
   if jsonb_typeof(p_value) = 'object' then
     if p_key like '%\_availability' then return coalesce(public.availability_clean(p_value)::text, ''); end if;
-    return (select coalesce(jsonb_object_agg(k, v) filter (where v not in ('[]'::jsonb, 'null'::jsonb)), '{}'::jsonb)::text from jsonb_each(p_value) e(k, v));
+    return (select coalesce(jsonb_object_agg(k, x) filter (where x not in ('[]'::jsonb, 'null'::jsonb)), '{}'::jsonb)::text from jsonb_each(p_value) e(k, x));
   end if;
   if jsonb_typeof(p_value) = 'array' then
-    if p_value = '[]'::jsonb then return ''; end if;
-    if exists (select 1 from jsonb_array_elements(p_value) e(v) where jsonb_typeof(v) <> 'string') then return p_value::text; end if;
-    return (select coalesce(string_agg(distinct x, '|' order by x), '')
-              from (select regexp_replace(btrim(v), '\s+', ' ', 'g') x from jsonb_array_elements_text(p_value) e(v)) y where x <> '');
+    if exists (select 1 from jsonb_array_elements(p_value) e(x) where jsonb_typeof(x) <> 'string') then return p_value::text; end if;
+    v := (select coalesce(string_agg(distinct w, '|' order by w), '')
+            from (select regexp_replace(btrim(case when p_key = 'aliases' then upper(x) else x end), '\s+', ' ', 'g') w from jsonb_array_elements_text(p_value) e(x)) y where w <> '');
+  else
+    v := regexp_replace(btrim(p_value #>> '{}'), '\s+', ' ', 'g');
   end if;
-  return regexp_replace(btrim(p_value #>> '{}'), '\s+', ' ', 'g');
+  return case when p_key = 'engine_key' then upper(v) else v end;
 end $$;
 revoke execute on function app_private.form_field_text(text, jsonb) from public, anon, authenticated;
 
@@ -108,3 +111,29 @@ begin
 end $$;
 revoke execute on function public.compensation_request_update_checked(uuid, uuid, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.compensation_request_update_checked(uuid, uuid, jsonb, jsonb) to service_role;
+
+-- ═══ 4. Coach rules ══════════════════════════════════════════════════════════
+
+/* coach_rules_save, but it never overwrites what somebody else saved since: the rules, both limits, and the coach's own FIDE and spelling
+   fields, which are in profiles. The coach's own page writes the free times of the same row (coach_own_availability_save). */
+create or replace function public.coach_rules_save_checked(p_actor uuid, p_profile uuid, p_fields jsonb, p_limits jsonb default '{}'::jsonb,
+                                                           p_seen jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_now     jsonb;
+  v_profile jsonb;
+  v_other   jsonb;
+begin
+  perform public.require_staff_actor(p_actor);
+  select to_jsonb(c) into v_now from public.coach_scheduling c where c.profile_id = p_profile for update;
+  if found then                                    -- no rules yet: nobody can have changed them; coach_rules_save makes the row
+    select jsonb_build_object('name_keep_exact', p.name_keep_exact, 'fide_classical_id', p.fide_classical_id, 'fide_classical', p.fide_classical,
+                              'fide_rapid_id', p.fide_rapid_id, 'fide_rapid', p.fide_rapid, 'fide_blitz_id', p.fide_blitz_id, 'fide_blitz', p.fide_blitz)
+      into v_profile from public.profiles p where p.id = p_profile for update;
+    v_other := app_private.form_stale_fields(v_now || coalesce(v_profile, '{}'::jsonb), p_seen, coalesce(p_fields, '{}'::jsonb) || coalesce(p_limits, '{}'::jsonb));
+    if v_other <> '{}'::jsonb then return app_private.form_stale_answer(v_other); end if;
+  end if;
+  return public.coach_rules_save(p_actor, p_profile, p_fields, p_limits);
+end $$;
+revoke execute on function public.coach_rules_save_checked(uuid, uuid, jsonb, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.coach_rules_save_checked(uuid, uuid, jsonb, jsonb, jsonb) to service_role;

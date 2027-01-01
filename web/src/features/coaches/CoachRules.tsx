@@ -11,7 +11,9 @@ import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors } from '../../../shared/fide
 import { Pencil } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Input, Select, Spinner, Textarea, Toggle } from '../../components/ui';
 import { AvailabilityEditor, AvailabilitySummary } from '../../components/people/AvailabilityEditor';
+import { FormConflict } from '../../components/FormConflict';
 import { ApiError, apiFetch } from '../../lib/api';
+import { changedFields, type Opened, startFrom } from '../../lib/formChanges';
 import { displayCoachName } from '../../../shared/names';
 import { compareLevels, levelCode, levelTitle } from '../../../shared/levels';
 import { Availability, normalizeAvailability, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
@@ -124,27 +126,67 @@ function mergeAvailability(a: Availability, b: Availability): Availability {
   return normalizeAvailability(out);
 }
 
+type Rules = Pick<Coach, 'engine_key' | 'monthly_min' | 'monthly_max' | 'max_in_a_row' | 'max_per_week' | 'daily_caps' | 'tournament_role' | 'is_flex' | 'aliases' | 'special_comments'
+  | 'name_keep_exact' | 'fide_classical_id' | 'fide_classical' | 'fide_rapid_id' | 'fide_rapid' | 'fide_blitz_id' | 'fide_blitz'>;
+const text = (v: string | number | null | undefined) => (v == null ? '' : String(v));
+/** The boxes of the form for these rules. */
+const asForm = (c: Rules) => ({
+  engine_key: c.engine_key,
+  monthly_min: text(c.monthly_min),
+  monthly_max: text(c.monthly_max),
+  in_a_row: text(c.max_in_a_row),
+  per_week: text(c.max_per_week),
+  caps: (c.daily_caps?.length === 7 ? c.daily_caps : [4, 4, 4, 4, 4, 5, 2]).map(String),
+  role: c.tournament_role,
+  flex: c.is_flex,
+  aliases: (c.aliases || []).join(', '),
+  comments: c.special_comments || '',
+  keep: c.name_keep_exact,
+  fide_classical_id: text(c.fide_classical_id),
+  fide_classical: text(c.fide_classical),
+  fide_rapid_id: text(c.fide_rapid_id),
+  fide_rapid: text(c.fide_rapid),
+  fide_blitz_id: text(c.fide_blitz_id),
+  fide_blitz: text(c.fide_blitz),
+});
+type RuleForm = ReturnType<typeof asForm>;
+const num = (v: string) => (v.trim() === '' ? null : Number(v));
+/** The boxes as they are saved. The names are those of the database, so what somebody else changed can be compared with them. */
+const asSaved = (f: RuleForm): Record<string, unknown> => ({
+  engine_key: f.engine_key,
+  monthly_min: num(f.monthly_min),
+  monthly_max: num(f.monthly_max),
+  max_in_a_row: num(f.in_a_row),
+  max_per_week: num(f.per_week),
+  daily_caps: f.caps.map(Number),
+  tournament_role: f.role,
+  is_flex: f.flex,
+  aliases: f.aliases.split(',').map((x) => x.trim()).filter(Boolean),
+  special_comments: f.comments,
+  name_keep_exact: f.keep,
+  fide_classical_id: f.fide_classical_id.trim() || null,
+  fide_classical: num(f.fide_classical),
+  fide_rapid_id: f.fide_rapid_id.trim() || null,
+  fide_rapid: num(f.fide_rapid),
+  fide_blitz_id: f.fide_blitz_id.trim() || null,
+  fide_blitz: num(f.fide_blitz),
+});
+/** The box of a saved field, where it has another name. */
+const BOX: Record<string, keyof RuleForm> = {
+  max_in_a_row: 'in_a_row', max_per_week: 'per_week', daily_caps: 'caps', tournament_role: 'role', is_flex: 'flex', special_comments: 'comments', name_keep_exact: 'keep',
+};
+const TIMES = ['general_availability', 'preferred_availability', 'morning_availability'] as const;
+const LABELS: Record<string, string> = {
+  engine_key: 'Scheduling name', monthly_min: 'Monthly minimum', monthly_max: 'Monthly maximum', max_in_a_row: 'Most classes in a row', max_per_week: 'Most classes a week',
+  daily_caps: 'Classes a day (most), Monday to Sunday', general_availability: 'General availability', preferred_availability: 'Preferred timing',
+  morning_availability: 'Morning availability', tournament_role: 'Tournament role', is_flex: 'Flex trainer', aliases: 'Other spellings', special_comments: 'Special comments',
+  name_keep_exact: 'Keep exact spelling',
+  ...Object.fromEntries(FIDE_FORMATS.flatMap((x) => [[`fide_${x}_id`, `FIDE ID (${FIDE_LABELS[x]})`], [`fide_${x}`, `Rating (${FIDE_LABELS[x]})`]])),
+};
+
 export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg: string) => void }> = ({ coach, onClose, onSaved }) => {
   const { config } = useAcademyConfig();
-  const [f, setF] = useState({
-    engine_key: coach.engine_key,
-    monthly_min: coach.monthly_min != null ? String(coach.monthly_min) : '',
-    monthly_max: coach.monthly_max != null ? String(coach.monthly_max) : '',
-    in_a_row: coach.max_in_a_row != null ? String(coach.max_in_a_row) : '',
-    per_week: coach.max_per_week != null ? String(coach.max_per_week) : '',
-    caps: (coach.daily_caps?.length === 7 ? coach.daily_caps : [4, 4, 4, 4, 4, 5, 2]).map(String),
-    role: coach.tournament_role,
-    flex: coach.is_flex,
-    aliases: (coach.aliases || []).join(', '),
-    comments: coach.special_comments || '',
-    keep: coach.name_keep_exact,
-    fide_classical_id: coach.fide_classical_id || '',
-    fide_classical: coach.fide_classical != null ? String(coach.fide_classical) : '',
-    fide_rapid_id: coach.fide_rapid_id || '',
-    fide_rapid: coach.fide_rapid != null ? String(coach.fide_rapid) : '',
-    fide_blitz_id: coach.fide_blitz_id || '',
-    fide_blitz: coach.fide_blitz != null ? String(coach.fide_blitz) : '',
-  });
+  const [f, setF] = useState<RuleForm>(() => asForm(coach));
   const [general, setGeneral] = useState<Availability>(normalizeAvailability(coach.general_availability));
   const [preferred, setPreferred] = useState<Availability>(normalizeAvailability(coach.preferred_availability));
   const [morning, setMorning] = useState<Availability>(normalizeAvailability(coach.morning_availability));
@@ -152,7 +194,25 @@ export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSave
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const num = (v: string) => (v.trim() === '' ? null : Number(v));
+  // Two people edit one coach (the coach saves their own free times, too): only what was changed here is sent, with what it was (2027-01-01)
+  const all = (): Record<string, unknown> => ({ ...asSaved(f), general_availability: general, preferred_availability: preferred, morning_availability: morning });
+  const [opened, setOpened] = useState<Opened>(() => ({ fields: all(), seen: { ...coach } }));
+  const [conflict, setConflict] = useState<Record<string, unknown> | null>(null);
+  /** The other person's values are known now: put into the form, or left alone. Either way the next Save is checked against them. */
+  const settle = (theirs: Record<string, unknown>, take: boolean) => {
+    const boxes = asForm({ ...coach, ...theirs } as Rules);
+    const times = Object.fromEntries(TIMES.filter((k) => k in theirs).map((k) => [k, normalizeAvailability(theirs[k] as Availability)]));
+    if (take) {
+      setF((x) => ({ ...x, ...Object.fromEntries(Object.keys(theirs).map((k) => BOX[k] ?? k).filter((k) => k in boxes).map((k) => [k, boxes[k as keyof RuleForm]])) }));
+      if (times.general_availability) setGeneral(times.general_availability);
+      if (times.preferred_availability) setPreferred(times.preferred_availability);
+      if (times.morning_availability) setMorning(times.morning_availability);
+    }
+    const saved = { ...asSaved(boxes), ...times };
+    setOpened((o) => startFrom(o, Object.fromEntries(Object.entries(saved).filter(([k]) => k in theirs)), theirs));
+    setConflict(null);
+    setMessage('');
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,38 +227,15 @@ export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSave
     setErrors({});
     try {
       // One request, one database transaction: the rules and both limits are saved together or not at all
-      const inRow = f.in_a_row.trim() === '' ? null : Number(f.in_a_row);
-      const perWeek = f.per_week.trim() === '' ? null : Number(f.per_week);
-      const limits: Record<string, number | null> = {};
-      if (inRow !== (coach.max_in_a_row ?? null)) limits.max_in_a_row = inRow;
-      if (perWeek !== (coach.max_per_week ?? null)) limits.max_per_week = perWeek;
-      await apiFetch(`/api/coaches/${coach.profile_id}/scheduling`, {
-        method: 'PATCH',
-        body: {
-          limits,
-          engine_key: f.engine_key,
-          monthly_min: num(f.monthly_min),
-          monthly_max: num(f.monthly_max),
-          daily_caps: f.caps.map(Number),
-          general_availability: general,
-          preferred_availability: preferred,
-          morning_availability: morning,
-          tournament_role: f.role,
-          is_flex: f.flex,
-          aliases: f.aliases.split(',').map((x) => x.trim()).filter(Boolean),
-          special_comments: f.comments,
-          name_keep_exact: f.keep,
-          fide_classical_id: f.fide_classical_id.trim() || null,
-          fide_classical: num(f.fide_classical),
-          fide_rapid_id: f.fide_rapid_id.trim() || null,
-          fide_rapid: num(f.fide_rapid),
-          fide_blitz_id: f.fide_blitz_id.trim() || null,
-          fide_blitz: num(f.fide_blitz),
-        },
-      });
+      // (both times together: the database checks that the preferred ones lie inside the general ones only when it gets them)
+      const change = changedFields(opened, all(), { groups: [['general_availability', 'preferred_availability']] });
+      const { max_in_a_row, max_per_week, ...rules } = change.fields;
+      const limits = { ...('max_in_a_row' in change.fields ? { max_in_a_row } : {}), ...('max_per_week' in change.fields ? { max_per_week } : {}) };
+      await apiFetch(`/api/coaches/${coach.profile_id}/scheduling`, { method: 'PATCH', body: { limits, ...rules, seen: change.seen } });
       onSaved(`${coach.full_name}'s scheduling rules were saved.`);
     } catch (err) {
-      if (err instanceof ApiError && err.details && typeof err.details === 'object') {
+      if (err instanceof ApiError && err.code === 'stale' && err.details?.current) setConflict(err.details.current);
+      else if (err instanceof ApiError && err.details && typeof err.details === 'object') {
         setErrors(err.details as Record<string, string>);
         setMessage(err.message);
       } else setMessage((err as Error).message);
@@ -210,7 +247,7 @@ export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSave
 
   return (
     <Drawer open onClose={onClose} size="lg" title={`Scheduling rules · ${coach.full_name}`} description="Preferred timing is tried first; general availability is the fallback."
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="coach-rules" loading={busy}>Save</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="coach-rules" loading={busy} disabled={Boolean(conflict)}>Save</Button></>}>
       <form id="coach-rules" onSubmit={save} className="space-y-4" noValidate>
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Scheduling name" htmlFor="cr-key" error={errors.engine_key} hint="How the engine and messages name this coach"><Input id="cr-key" value={f.engine_key} onChange={(e) => set('engine_key', e.target.value.toUpperCase())} /></Field>
@@ -274,6 +311,10 @@ export const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSave
           })}
         </fieldset>
         <Field label="Special comments" htmlFor="cr-com"><Textarea id="cr-com" rows={2} maxLength={1000} value={f.comments} onChange={(e) => set('comments', e.target.value)} /></Field>
+        {conflict && (
+          <FormConflict theirs={conflict} mine={all()} labels={LABELS} show={(k, v) => (k === 'tournament_role' ? ROLES.find(([r]) => r === v)?.[1] : undefined)}
+            onTake={() => settle(conflict, true)} onKeep={() => settle(conflict, false)} />
+        )}
         {message && <Alert tone="danger">{message}</Alert>}
       </form>
     </Drawer>
