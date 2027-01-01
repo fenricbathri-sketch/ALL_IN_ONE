@@ -252,6 +252,7 @@ const Group: React.FC<{ title: string; note?: string; empty: string; students: S
 /** Wide: name, saved, trial. Narrow: the name is the heading of a card, the two months stand below it with their names. */
 const Pair: React.FC<{ s: StudentCompared; look: Look }> = ({ s, look }) => {
   const head = headline(s), times = timesApart(s), why = whyText(s, look.reasons.get(s.student_id), look.rules), differs = differencesText(s);
+  const only = head.tone === 'neutral' && !!differs; // nothing lost or won: what is different is the headline
   const side = (label: string, list: UsualTime[], none: string) => (
     <div className="wk-side-of">
       <span className="wk-side-name">{label}</span>
@@ -260,16 +261,16 @@ const Pair: React.FC<{ s: StudentCompared; look: Look }> = ({ s, look }) => {
   );
   return (
     <article className="wk-pair">
-      <div className="min-w-0">
+      <div className="wk-pair-who">
         <h4><Who id={s.student_id} look={look} /></h4>
-        <p className={cx('font-medium', TONE[head.tone])}>{head.sign && <span aria-hidden>{head.sign} </span>}{head.text}</p>
+        <p className={cx('font-medium', only ? '' : TONE[head.tone])}>{head.sign && <span aria-hidden>{head.sign} </span>}{only ? differs : head.text}</p>
         <p className="text-fg-muted tabular-nums">{numbersText(s)}</p>
       </div>
       {side('Saved month', times.old, times.both.length ? 'nothing else' : 'no class')}
       {side('Trial month', times.new, times.both.length ? 'nothing else' : 'no class')}
-      {(differs || why || times.both.length > 0) && (
+      {((differs && !only) || why || times.both.length > 0) && (
         <div className="wk-pair-more text-fg-muted">
-          {differs && <p>Different: {differs}.</p>}
+          {differs && !only && <p>Different: {differs}.</p>}
           {times.both.length > 0 && <p>The same in both: {times.both.map((t) => timeLine(t, look.coach)).join(' · ')}</p>}
           {why && <p>{why}</p>}
         </div>
