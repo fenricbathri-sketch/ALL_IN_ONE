@@ -85,7 +85,23 @@ test('results: one takes the FIDE category away, the other changes the rating: a
   await saveRecord(id, { category: 'state', fide_format: '', fide_id: '', fide_rating: '' }, { category: 'fide', fide_format: 'rapid', fide_id: null, fide_rating: 1200 });
   const r = await saveRecord(id, { category: 'fide', fide_format: 'rapid', fide_id: '', fide_rating: '1300' }, { category: 'fide', fide_format: 'rapid', fide_id: null, fide_rating: 1200 });
   assert.equal(r.error, 'stale');
-  assert.deepEqual(r.details.current, { category: 'state', fide_format: null, fide_rating: null });
+  assert.deepEqual(r.details.current, { category: 'state', fide_format: null, fide_id: null, fide_rating: null });
+});
+
+test('results: category and FIDE details are answered together, so "Use theirs" never makes a mixture', async () => {
+  const seen = { category: 'fide', fide_format: 'rapid', fide_id: null, fide_rating: 1200 };
+  const theirs = { category: 'fide', fide_format: 'rapid', fide_id: null, fide_rating: 1300 };
+  // the other person corrected only the rating; this one takes the category away, or writes an ID
+  for (const mine of [{ category: 'state', fide_format: '', fide_id: '', fide_rating: '' }, { category: 'fide', fide_format: 'rapid', fide_id: '12345678', fide_rating: '1200' }]) {
+    const id = await newRecord();
+    await saveRecord(id, { category: 'fide', fide_format: 'rapid', fide_id: '', fide_rating: '1300' }, seen);
+    const r = await saveRecord(id, { ...mine, notes: 'Mine' }, { ...seen, notes: null });
+    assert.deepEqual([r.error, r.details.current], ['stale', theirs], j(mine));
+  }
+  // another field alone brings none of them
+  const id = await newRecord();
+  await saveRecord(id, { position: '2' }, { position: 3 });
+  assert.deepEqual((await saveRecord(id, { category: 'fide', fide_format: 'rapid', fide_id: '', fide_rating: '1300', position: '5' }, { ...seen, position: 3 })).details.current, { position: 2 });
 });
 
 test('results: a refused link to an academy tournament keeps nothing of the save', async () => {
@@ -137,6 +153,11 @@ test('requests: the same field stops the second save and nothing of it is kept; 
   await saveRequest(id, { windows: times, sunday_override: true }, { windows: WEEK, sunday_override: false });
   const s = await saveRequest(id, { windows: { Monday: [{ start: '17:00', end: '18:00' }] }, sunday_override: false }, { windows: WEEK, sunday_override: false });
   assert.deepEqual(s.details.current, { windows: times, sunday_override: true }, 'the times and the override come together');
+  // the other person changed only the times, this one adds Sunday: both halves come, or "Use theirs" would keep an override without a time
+  const other = await newRequest(), monday = { Monday: [{ start: '17:00', end: '18:00' }] };
+  await saveRequest(other, { windows: monday, sunday_override: false }, { windows: WEEK, sunday_override: false });
+  const o = await saveRequest(other, { windows: times, sunday_override: true }, { windows: WEEK, sunday_override: false });
+  assert.deepEqual(o.details.current, { windows: monday, sunday_override: false });
 });
 
 test('requests: nothing changed writes nothing; the older rules still answer; a coach is refused', async () => {

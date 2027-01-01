@@ -11,7 +11,7 @@ import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
 import { FormConflict } from '../../components/FormConflict';
 import { ApiError } from '../../lib/api';
 import { valueText } from '../../lib/auditText';
-import { changedFields } from '../../lib/formChanges';
+import { changedFields, differing } from '../../lib/formChanges';
 import { displayCoachName } from '../../../shared/names';
 import { useAcademyConfig } from '../academy/api';
 import { addMonths, monthLabel, todayISO } from '../schedule/shared';
@@ -124,6 +124,11 @@ export const RequestDialog: React.FC<{
     return { count: v.count, windows: availabilityToTimings(timingsToAvailability(v.windows), sun), sunday_override: sun, note: v.note || '' };
   };
   const mine = (): Record<string, unknown> => ({ count: n, windows: timings, sunday_override: onSunday, note: note.trim() });
+  /** Their values as this form writes them; of the times and the Sunday override only what is different from mine. */
+  const question = (theirs: Partial<Saved>) => {
+    const all = asSent({ ...base!, ...theirs });
+    return differing(Object.fromEntries(Object.keys(theirs).map((k) => [k, all[k]])), mine());
+  };
   /** The other person's values are known now: put into the form, or left alone. Either way the next Save is checked against them. */
   const settle = (theirs: Partial<Saved>, take: boolean) => {
     if (take) {
@@ -171,7 +176,7 @@ export const RequestDialog: React.FC<{
       <div className="space-y-4">
         {err && <Alert tone="danger">{err}</Alert>}
         {conflict && (
-          <FormConflict theirs={conflict as Record<string, unknown>} mine={mine()} labels={LABELS} button={`"Save changes"`}
+          <FormConflict theirs={question(conflict)} mine={mine()} labels={LABELS} button={`"Save changes"`}
             show={(k, v) => (k === 'windows' && v ? valueText(timingsToAvailability(v as Timings)) ?? undefined : undefined)}
             onTake={() => settle(conflict, true)} onKeep={() => settle(conflict, false)} />
         )}

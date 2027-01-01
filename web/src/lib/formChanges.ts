@@ -31,6 +31,12 @@ export function changedFields<F extends object>(opened: Opened<F>, now: F, { als
   };
 }
 
+/** For the question: of fields that are answered together, one may be the same on both sides (1600 is "1600", nothing is ''). It needs no line. */
+export const differing = (theirs: Record<string, unknown>, mine: Record<string, unknown>): Record<string, unknown> => {
+  const plain = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'number' ? String(v) : v);
+  return Object.fromEntries(Object.entries(theirs).filter(([k, v]) => !same(plain(v), plain(mine[k]))));
+};
+
 /** Something was typed or picked since the form opened: closing it would lose that. */
 export const isChanged = <F extends object>(opened: Opened<F>, now: F): boolean => Object.entries(now).some(([k, v]) => !same(at(opened.fields, k), v));
 

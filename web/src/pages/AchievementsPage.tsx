@@ -9,7 +9,7 @@ import type { Column } from '../components/ui';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { FormConflict } from '../components/FormConflict';
 import { apiFetch, ApiError } from '../lib/api';
-import { changedFields, type Opened, startFrom } from '../lib/formChanges';
+import { changedFields, differing, type Opened, startFrom } from '../lib/formChanges';
 import { didNotArrive } from '../lib/reads';
 import { getSupabase } from '../lib/supabase';
 import { StudentName } from '../features/students/StudentPanel';
@@ -453,7 +453,7 @@ const RecordForm: React.FC<{
           <Textarea id="rf-notes" rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Optional notes" />
         </Field>
         {conflict && (
-          <FormConflict theirs={conflict} mine={asSaved(f)} labels={FIELD_LABEL} people={{ student_id: 'student' }}
+          <FormConflict theirs={differing(conflict, asSaved(f))} mine={asSaved(f)} labels={FIELD_LABEL} people={{ student_id: 'student' }}
             show={(k, v) => (k === 'category' && v ? CAT[String(v)] : k === 'fide_format' && v ? FMT[String(v)]
               : k === 'awards' && Array.isArray(v) && v.length ? v.map((a) => AWARD[a] ?? a).join(', ')
               : k === 'session_id' && v ? tourneys.find((x) => x.id === v)?.label ?? 'another tournament' : undefined)}

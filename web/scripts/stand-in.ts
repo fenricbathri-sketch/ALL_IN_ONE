@@ -20,6 +20,7 @@
  *   /__types?add=6                              more batch types (for more than eight)
  *   /__database?fail=on | off                   the next reads of the page end with an error
  *   /__stop                                     stops everything this program started
+ * The app allows 120 requests a minute for each address: a browser script gives each window its own (header X-Forwarded-For, for example 10.0.0.2).
  */
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -246,9 +247,15 @@ async function call(req: http.IncomingMessage, who: Who, name: string, params: [
     return `${id(a.name)} => ${text}::${a.type}`;
   }).join(', ');
   const fn = `public.${id(name)}(${args})`;
-  if (f.many) return { status: 200, body: f.type === 'record' || f.kind === 'c'
-    ? (await query(who, reading(f.returns_table, fn, params.find(([k]) => k === 'select')?.[1] ?? '*', req.method === 'GET' ? [] : params).sql))
-    : (await query(who, `select to_jsonb(r) v from ${fn} r`)).map((x) => x.v) };
+  if (f.many) {
+    const list = f.type === 'record' || f.kind === 'c'
+      ? (await query(who, reading(f.returns_table, fn, params.find(([k]) => k === 'select')?.[1] ?? '*', req.method === 'GET' ? [] : params).sql))
+      : (await query(who, `select to_jsonb(r) v from ${fn} r`)).map((x) => x.v);
+    // A list that is read page by page asks for the number of rows first (rpcAll in server/core/supabase.ts)
+    const from = Number(params.find(([k]) => k === 'offset')?.[1] ?? 0);
+    const total = String(req.headers.prefer ?? '').includes('count=') ? (await query(who, `select count(*)::int n from ${fn} r`))[0].n : '*';
+    return { status: 200, body: list, headers: { 'content-range': `${list.length ? `${from}-${from + list.length - 1}` : '*'}/${total}` } };
+  }
   const v = (await query(who, f.kind === 'c' || f.type === 'record' ? `select to_jsonb(r) v from ${fn} r` : f.type === 'void' ? `select null v from (select ${fn}) r` : `select to_jsonb(${fn}) v`))[0]?.v ?? null;
   return f.type === 'void' ? { status: 204 } : { status: 200, body: v };
 }
@@ -471,7 +478,7 @@ for (const k of Object.keys(env)) if (/SUPABASE|DATABASE|POSTGRES|^PG/i.test(k))
 const back = `http://127.0.0.1:${BACK}`;
 Object.assign(env, {
   NODE_ENV: 'development', PORT: String(PORT), SUPABASE_URL: back, VITE_SUPABASE_URL: back, SUPABASE_ANON_KEY: ANON, VITE_SUPABASE_ANON_KEY: ANON,
-  SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_DB_URL: '', SCHEDULER_URL: `${back}/engine`, SCHEDULER_TOKEN: 'stand-in', FAMILY_TOKEN_PEPPER: '', VITE_TURNSTILE_SITE_KEY: '', DISABLE_HMR: process.argv.includes('--watch') ? '' : 'true',
+  SUPABASE_SERVICE_ROLE_KEY: SERVICE, SUPABASE_DB_URL: '', SCHEDULER_URL: `${back}/engine`, SCHEDULER_TOKEN: 'stand-in', FAMILY_TOKEN_PEPPER: '', VITE_TURNSTILE_SITE_KEY: '', TRUST_PROXY: '1', DISABLE_HMR: process.argv.includes('--watch') ? '' : 'true',
 });
 let real: ReturnType<typeof spawn> | null = null;
 if (REAL) {

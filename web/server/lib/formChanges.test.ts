@@ -1,7 +1,7 @@
 /** Two people, one record: what a form sends (src/lib/formChanges.ts) and what the server passes on (server/core/seen.ts). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedFields, isChanged, startFrom, type Opened } from '../../src/lib/formChanges';
+import { changedFields, differing, isChanged, startFrom, type Opened } from '../../src/lib/formChanges';
 import { seenFields } from '../core/seen';
 
 const opened: Opened = { fields: { name: 'A', rating: '1200', format: 'rapid', note: '' }, seen: { id: 'x', name: 'A', rating: 1200, format: 'rapid', note: null } };
@@ -23,6 +23,11 @@ test('after "Keep mine" the next save is checked against the other person\'s val
   assert.deepEqual(changedFields(o, now), { fields: { name: 'Mine' }, seen: { name: 'Theirs' } });
   assert.deepEqual(changedFields(o, { ...now, name: 'Theirs' }), { fields: {}, seen: {} }, 'after "Use theirs" nothing is left to send');
   assert.equal(isChanged(o, now), true);
+});
+
+test('the question shows only what is different, also when it is written another way', () => {
+  assert.deepEqual(differing({ rating: 1600, format: null, id: '1', on: false, list: [] }, { rating: '1600', format: '', id: '2', on: true, list: [] }), { id: '1', on: false });
+  assert.deepEqual(differing({ on: false, rating: null }, { on: '', rating: 0 }), { on: false, rating: null }, 'off is not "empty", 0 neither');
 });
 
 test('objects with their keys in another order are the same', () => {

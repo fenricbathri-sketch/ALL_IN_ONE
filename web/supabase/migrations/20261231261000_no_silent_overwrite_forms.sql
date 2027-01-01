@@ -44,6 +44,14 @@ returns jsonb language sql stable set search_path = '' as $$
 $$;
 revoke execute on function app_private.form_stale_fields(jsonb, jsonb, jsonb) from public, anon, authenticated;
 
+/* Fields that belong together are answered together: one of them is different = the others that were sent come too, with their values of now.
+   Otherwise "Use theirs" takes one half and leaves the other, and the next save keeps a mixture nobody entered. */
+create or replace function app_private.form_stale_together(p_stale jsonb, p_now jsonb, p_fields jsonb, p_group text[])
+returns jsonb language sql immutable set search_path = '' as $$
+  select p_stale || coalesce((select jsonb_object_agg(k, p_now -> k) from unnest(p_group) k where p_stale ?| p_group and p_fields ? k), '{}'::jsonb)
+$$;
+revoke execute on function app_private.form_stale_together(jsonb, jsonb, jsonb, text[]) from public, anon, authenticated;
+
 create or replace function app_private.form_stale_answer(p_current jsonb)
 returns jsonb language sql immutable set search_path = '' as $$
   select jsonb_build_object('ok', false, 'error', 'stale', 'status', 409,
@@ -69,6 +77,7 @@ begin
   select to_jsonb(r) into v_now from public.tournament_records r where r.id = p_id and r.deleted_at is null for update;
   if found then                                    -- not found: records_save answers
     v_other := app_private.form_stale_fields(v_now, p_seen, p_fields);
+    v_other := app_private.form_stale_together(v_other, v_now, p_fields, array['category', 'fide_format', 'fide_id', 'fide_rating']);
     if v_other <> '{}'::jsonb then return app_private.form_stale_answer(v_other); end if;
   end if;
   v_r := public.records_save(p_actor, p_id, p_fields - 'session_id');
@@ -101,6 +110,7 @@ begin
   v_all := jsonb_build_object('count', v_r.requested_count, 'windows', v_r.available_timings, 'sunday_override', v_r.sunday_override, 'note', v_r.note);
   if v_r.status <> 'cancelled' then                -- a cancelled one: compensation_request_update answers
     v_other := app_private.form_stale_fields(v_all, p_seen, p_fields);
+    v_other := app_private.form_stale_together(v_other, v_all, p_fields, array['windows', 'sunday_override']);
     if v_other <> '{}'::jsonb then return app_private.form_stale_answer(v_other); end if;
     if coalesce(p_fields, '{}'::jsonb) = '{}'::jsonb then
       return jsonb_build_object('ok', true, 'request', public.compensation_request_json(p_id));
@@ -280,11 +290,9 @@ begin
   v_other := app_private.form_stale_fields(v_now, v_seen,
     case when v_fields ? 'topics' then v_fields || jsonb_build_object('topics', app_private.class_topics_plain(v_fields -> 'topics')) else v_fields end);
   if v_other <> '{}'::jsonb then
-    -- Two that belong together are answered together, or "Use theirs" would mix their start with my end
-    select v_other || coalesce(jsonb_object_agg(k, v_now -> k), '{}'::jsonb) into v_other
-      from (values ('start_time', 'end_time'), ('end_time', 'start_time'), ('class_name', 'student_ids'), ('student_ids', 'class_name'),
-                   ('class_type', 'homework'), ('homework', 'class_type')) p(k, pair)
-     where v_other ? pair and v_fields ? k;
+    v_other := app_private.form_stale_together(v_other, v_now, v_fields, array['start_time', 'end_time']);
+    v_other := app_private.form_stale_together(v_other, v_now, v_fields, array['class_name', 'student_ids']);
+    v_other := app_private.form_stale_together(v_other, v_now, v_fields, array['class_type', 'homework']);
     v_answer := app_private.form_stale_answer(v_other);
     if v_other ?| array['class_name', 'student_ids'] then v_answer := jsonb_set(v_answer, '{details,students}', v_students); end if;
     if v_other ? 'topics' then v_answer := jsonb_set(v_answer, '{details,topics}', v_topics); end if;
