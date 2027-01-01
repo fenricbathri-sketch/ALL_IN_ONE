@@ -3,7 +3,7 @@
 **Cycle 36 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Gemini's run 12 is worked in (cycle 36): every test passed, one small fault on phones corrected. **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`) and merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c (the four checks) are done and tested. L3d to L3f, L4, L4v, L5 and L6 are not built. No program is running.
+**Where we are now.** Gemini's run 12 is worked in (cycle 36): every test passed, one small fault on phones corrected. **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`) and merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c (the four checks) are done and tested. **L3d is the next step: everything for it is read and written down, no code yet** (Bathri stopped cycle 36 there). L3d to L3f, L4, L4v, L5 and L6 are not built. Nothing waits for Gemini. No program is running.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. Live is `acefc81` (= `origin/main`); local `main` is eight commits ahead of it (the corrections of runs 9 to 12), not pushed.
 
@@ -15,7 +15,7 @@ Bathri is the owner of the academy and of this app; the words of the project are
 
 ## 1. The prompt for a new session
 
-**It stays this short, under 20 lines (Bathri, 2026-12-30: "why everytime this much of big prompt").** Only the model line, NEXT STEP, ALLOWED and ASK ME FIRST change; the lines about raising the cycle and saving stay in every prompt (Bathri: "we often delete the entire session"). "The Gemini prompt" only when a test file was written. Rules go into section 2, decisions into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 2, finished work into section 3: never into the prompt.
+**It stays this short, under 20 lines (Bathri, 2026-12-30: "why everytime this much of big prompt").** Only the model line, NEXT STEP, ALLOWED and ASK ME FIRST change; the lines about raising the cycle and saving stay in every prompt (Bathri: "we often delete the entire session"). "The Gemini prompt" only when a test file was written. The line RELEASE is Bathri's answer: "not yet" or "yes"; only a clear "yes" there or in the chat counts. "yes" = do section 4, point 5 c first (this push is then allowed), then NEXT STEP. Rules go into section 2, decisions into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 2, finished work into section 3: never into the prompt.
 
 ```
 Model and effort I set: Opus 5.6, xhigh. If you are not running on it, tell me first.
@@ -23,13 +23,13 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (35 becomes 36), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (36 becomes 37), add its
 log line and commit (its section 7).
 
-NEXT STEP: Gemini's report of run 12 (docs/fixes/GEMINI_REPORT_2027-01-01_RUN12.md; not there: tell me,
-give me the Gemini prompt again and stop). Correct what failed, tick L3c, then ask me about the release
-(HANDOVER.md, section 4, point 5 c). Then ask the advisor once and build L3d
-(ABSOLUTE_WEEKLY_SCHEDULE.md, section 5). Only L3d, then stop.
+RELEASE of the corrections of runs 9 to 12 (HANDOVER.md, section 4, point 5 c): not yet.
+NEXT STEP: build L3d (ABSOLUTE_WEEKLY_SCHEDULE.md, section 5: its points 1 to 6, in this order, leave
+none out). What was read for it: docs/features/17_absolute_weekly_schedule.md, section 16, "Read for L3d".
+Ask the advisor once before building. Nothing waits for Gemini now. Only L3d, then stop.
 ALLOWED: work on this computer, on this branch; corrections of web/ on local main, then merged. No push.
 ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
@@ -122,15 +122,15 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
   | Small remarks | Start date not before joining date; empty quota refused; direct attendance keeps the picked students; month arrows, Reason `*`; messages do not cover the buttons of a side panel | `AttendancePage.tsx`, `DirectEntry.tsx`, `MonthBar.tsx`, `ui/Toast.tsx` |
 
   **To do, in this order:**
-  - [x] b) Gemini's report of run 11 (2027-01-01): L3b and the golden snapshot passed completely, all four browser steps passed. Two faults of `web/`, both made to happen again and corrected on `main` in `3527338`, merged: (1) `noSilentOverwrite.test.ts`, "the days in another order": the database stores all seven days, the comparison took the week as it was sent. The real form always sends seven days, so nobody could meet it. (2) The sideways scrollbar in Edit student came between 401 and 458 px (and at 356): the row of times did not fit beside the day. Now measured right at ten widths from 320 to 1440; the cross had been squeezed to half, too. **Not run again by Gemini:** the whole test file (Claude saw every line of the one failed test pass, outside the test program). The new row was measured by Claude in all its other forms too, up to 1440 wide: change preference time, coach's scheduling rules, compensation request, coach's profile: all right. **One more fault found while measuring:** "Temporary changes" made the same form up to 77 px too wide on phones (a `fieldset` is never narrower than its content; the two dates did not fit side by side). Corrected on `main` in `1ba1149`, merged, right at 13 widths from 320 to 1440.
-  - [ ] c) Gemini's report of run 12 is worked in (cycle 36): all tests passed; "10:00 AM" was cut off at 356 to 400 wide inside Temporary changes, corrected in `907c19b`. Two small things left as they are: the cross of a temporary change stands alone under the dates at 434, and "PM" of the opening hours goes to a second line. **Ask Bathri for the release** (only a clear yes counts). Run 12 held the whole release list for `web/` (section 5, point 1); after it only four width values changed. After the yes: both GitHub copies unchanged (section 5), dry run, migration `20261231259000` (it changes no row), then push `main` only, never `absolute-week` (L3a stays there), then the live check. The website without the migration cannot save a student.
+  - [x] b) Gemini's report of run 11 (2027-01-01), worked in; its text: archive, "Moved here in cycle 36".
+  - [ ] c) Gemini's report of run 12 is worked in (cycle 36): all tests passed; "10:00 AM" was cut off at 356 to 400 wide inside Temporary changes, corrected in `907c19b`. Two small things left as they are: the cross of a temporary change stands alone under the dates at 434, and "PM" of the opening hours goes to a second line. **Ask Bathri for the release** (only a clear yes counts). Run 12 held the whole release list for `web/` (section 5, point 1); after it only four width values changed. Asked at the end of cycle 36; the answer stands in the line RELEASE of the prompt. After the yes: both GitHub copies unchanged (section 5), dry run, migration `20261231259000` (it changes no row), then push `main` only, never `absolute-week` (L3a stays there), then the live check. The website without the migration cannot save a student.
   - [ ] d) Ask Bathri once: should the other forms get the same protection as the student form? Coach rules, a batch's student list, class logs, accounts, outside tournament results, compensation requests.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (this one is for run 12; can be given to Gemini now):
+**The prompt for Gemini stays short, because every rule is in the test file** (run 12 is done; for the next one put in the name of the new file, and give it only when that file is written):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate (Windows 11, Git Bash).
-Read docs/GEMINI_TESTS_2027-01-01_RUN12.md completely, then do exactly what it says, in its order.
+Read docs/GEMINI_TESTS_<date>_RUN13.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.
@@ -148,7 +148,7 @@ All nine reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L
 | `ui-design-review:ui-review` | done in cycle 22 on the page in the app |
 | `security-review` | L2f and L4 |
 | `egm-*` | Used in cycle 23 for the Gemini file. Claude cannot start the skills, only a person can type them. Their reviewers can be started as helpers (`egm:egm-comprehension`, `egm:egm-implementation-readiness` …), for a design or a document. `egm-bootstrap` is left out: it writes README files all over the project |
-| `deep-research`, `archify` | used in task K and cycle 24 (`docs/samples/absolute_schedule/live_update.svg`). `deep-research` again in cycle 29 (how to test the maker; result: 17 file, section 16, "Checked against others") and in cycle 30 (who takes a Sunday, for L3b: same section): done. `archify`: `maker.svg` in cycle 30, `checks.svg` in cycle 34: done. `deep-research` in cycle 34: when to refuse a whole month (17 file, section 16) |
+| `deep-research`, `archify` | used in task K and cycle 24 (`docs/samples/absolute_schedule/live_update.svg`). `deep-research` again in cycle 29 (how to test the maker; result: 17 file, section 16, "Checked against others") and in cycle 30 (who takes a Sunday, for L3b: same section): done. `archify`: `maker.svg` in cycle 30, `checks.svg` in cycle 34: done. `deep-research` in cycle 34: when to refuse a whole month (17 file, section 16). Named again in cycles 35 and 36: `archify` for the picture of L3d (its point 5); `deep-research` only if the advisor leaves a question open that others have solved |
 | `debug`, `run-skill-generator`, `skill-finder` | not there for Claude. `skill-doctor`: only Bathri can type it |
 
 **Not for Claude:** I2, publish January. Bathri said on 2026-12-29 to leave it. Do not press it; only remind (list below). Looked at that day: there is no unpublish, a published month is never built again, and January
@@ -294,12 +294,10 @@ The app has no button that removes one draft month; it is only a draft and may b
 
 ## 8. Log
 
-Cycles 1 to 31: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
+Cycles 1 to 33: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 
 | Cycle | Date | In one line |
 |---|---|---|
-| 32 | 2026-12-31 | Started with Gemini's two reports (short one: all passed; big one: F01 to F07). Bathri: "do something what you want to do" to the proposal, so the 7 first and L3b in the next chat. Done: all seven and the small remarks corrected and tried in the stand-in, read by two reviewers and corrected again, merged; tests and Gemini's file for run 10 written. **Stopped by Bathri** while a helper checked that file; everything is committed. Not run: the tests. Nothing pushed, nothing live |
-| 33 | 2027-01-01 | Started at section 4, point 5 a): Gemini's report of run 10. Done: its two faults corrected on `main` and merged; L3b written with 37 test cases, the advisor asked, traced by a helper (four mistakes corrected); Gemini's file for run 11. **Stopped by Bathri** while this file was being written; everything is committed. Waiting for Gemini. Nothing pushed, nothing live |
 | 34 | 2027-01-01 | Started at section 4, point 5 b): Gemini's report of run 11. Done: its two faults of `web/` and one more (temporary changes) corrected on `main` and merged, every form with the row of times measured; L3b ticked; L3c, the four checks, written with 82 test cases, traced twice by a helper (eleven findings worked in), a picture, a small research; Gemini's file for run 12, read by a helper (twelve places corrected). Waiting for Gemini. Nothing pushed, nothing live |
 | 35 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Bathri thought the test was finished, but only run 11 was: run 12 was never started. Gave the Gemini prompt again and stopped, as the prompt says. No code changed, no test run. Then Gemini did run 12 (14:25 to 14:46). Bathri asked to free drive C: 14.7 GB of caches and leftovers removed, among them `npm-cache`, old npx tools and test databases from before this day (they come back by themselves; the first `npx` or `npm install` is slower). Bathri named the skills again (`advisor`, `egm-*`, `deep-research`, `archify` …): they belong to L3d, see the table in section 4 |
-| 36 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12 |
+| 36 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Done: all tests passed; its one fault ("10:00 AM" cut off on phones) measured in every look and both fonts, corrected on `main` in `907c19b`, merged; L3c ticked. L3d: the code it builds on read, findings and six proposals written down. **Stopped by Bathri** before the advisor was asked; no code of L3d exists. Nothing pushed, nothing live |
