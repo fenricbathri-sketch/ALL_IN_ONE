@@ -3,7 +3,7 @@
 **Cycle 37 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now.** Gemini's run 12 is worked in (cycle 36): every test passed, one small fault on phones corrected. **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`) and merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c (the four checks) are done and tested. **L3d is the next step: everything for it is read and written down, no code yet** (Bathri stopped cycle 36 there). L3d to L3f, L4, L4v, L5 and L6 are not built. Nothing waits for Gemini. No program is running.
+**Where we are now (cycle 37, stopped by Bathri in the middle of L3d).** **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`), tested, merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c are done and tested. **L3d has six points: point 1 (advisor, decisions) is done, point 2 (the substitute, `89ccc60`) is written but never run, and points 3 to 6 are open: go on at point 3, no code of it exists.** L3e, L3f, L4, L4v, L5 and L6 are not built. Nothing waits for Gemini: run 13 is written at point 6. No program is running, no edit is half made.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. Live is `acefc81` (= `origin/main`); local `main` is eight commits ahead of it (the corrections of runs 9 to 12), not pushed.
 
@@ -23,13 +23,15 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (36 becomes 37), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (37 becomes 38), add its
 log line and commit (its section 7).
 
 RELEASE of the corrections of runs 9 to 12 (HANDOVER.md, section 4, point 5 c): not yet.
-NEXT STEP: build L3d (ABSOLUTE_WEEKLY_SCHEDULE.md, section 5: its points 1 to 6, in this order, leave
-none out). What was read for it: docs/features/17_absolute_weekly_schedule.md, section 16, "Read for L3d".
-Ask the advisor once before building. Nothing waits for Gemini now. Only L3d, then stop.
+NEXT STEP: go on with L3d at its point 3, then 4, 5 and 6, in this order, leave none out
+(ABSOLUTE_WEEKLY_SCHEDULE.md, section 5). Points 1 and 2 are done: do not build or ask them again.
+How to build 3 and 4, step by step: docs/features/17_absolute_weekly_schedule.md, section 16,
+"Decided for L3d" and "Read for L3d, points 3 and 4". Ask the advisor only once, at the end (point 6).
+Chat too long? Stop after a finished point, never in the middle. Only L3d, then stop.
 ALLOWED: work on this computer, on this branch; corrections of web/ on local main, then merged. No push.
 ASK ME FIRST: push, live database, live settings, new golden snapshot, turning it on for a real month.
 
@@ -92,6 +94,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | **Corrections of run 9 (F01 to F07 and small remarks)**, migration `20261231259000`. On local `main`, **not pushed, not live** | `01381ad`, `e30eacf`, `6b400cd`, `2c98d86`, `f7c6c8a`, `3527338`, `1ba1149`, `907c19b` | tested by Gemini, runs 10 to 12. Run 12, the whole release list: types, 77 security, 510 unit, 565 database tests, contrast, build: all passed; 35 of 36 browser checks. The last one (a time cut off at 390 wide) is corrected in `907c19b`: four width values, measured by Claude at 17 widths, types checked, **not run again by Gemini** |
 | L3b, the Sundays and a seat in another class: `weekly_maker.py`, `effective_schedule_service.py`, two test files (on the branch only) | `420ad25` | tested by Gemini, 2027-01-01 (run 11): 170 of 170, 190 + 167 neighbours (one skipped: computer too busy), golden snapshot 4 of 4 |
 | L3c, the four checks before a month may be saved: `weekly_checks.py`, `test_weekly_checks.py`, and every month of `test_weekly_maker.py` goes through them (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested by Gemini, 2027-01-01 (run 12): 82 of 82, maker 170 of 170, neighbours 168, golden snapshot 4 of 4 |
+| L3d, point 2, a substitute for one day: `weekly_maker.py`, `weekly_checks.py`, both test files (on the branch only) | `89ccc60` | **never run**; only syntax checked. Expected in run 13: maker 194, checks 91 |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
@@ -105,7 +108,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Schedule** (Bathri, 2026-12-29: "all 18 accepted , and Build B also"). Its file is `ABSOLUTE_WEEKLY_SCHEDULE.md`; section 5 there has every step. Mark a finished step `[x]` with the date and one line of result.
 
 - [x] **1 to 3. Gemini's reports about the tab, L2h, release of L2.** Done 2026-12-30 (cycles 24 to 27); their text: archive, end.
-- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). **Go on at L3d** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
+- [ ] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). L3d: points 1 and 2 of 6 written (cycle 37). **Go on at L3d, point 3** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). The design of the maker is settled (17 file, section 16): do not start again. Nothing is saved and nothing on the live site changes.
 
 - [ ] **5. The corrections of run 9 (cycle 32).** Decisions: `docs/DECISIONS.md`, the five lines of 2026-12-31. The code is finished; do not build it again.
 
@@ -148,7 +151,7 @@ All nine reports (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`, `…_L
 | `ui-design-review:ui-review` | done in cycle 22 on the page in the app |
 | `security-review` | L2f and L4 |
 | `egm-*` | Used in cycle 23 for the Gemini file. Claude cannot start the skills, only a person can type them. Their reviewers can be started as helpers (`egm:egm-comprehension`, `egm:egm-implementation-readiness` …), for a design or a document. `egm-bootstrap` is left out: it writes README files all over the project |
-| `deep-research`, `archify` | used in task K and cycle 24 (`docs/samples/absolute_schedule/live_update.svg`). `deep-research` again in cycle 29 (how to test the maker; result: 17 file, section 16, "Checked against others") and in cycle 30 (who takes a Sunday, for L3b: same section): done. `archify`: `maker.svg` in cycle 30, `checks.svg` in cycle 34: done. `deep-research` in cycle 34: when to refuse a whole month (17 file, section 16). Named again in cycles 35 and 36: `archify` for the picture of L3d (its point 5); `deep-research` only if the advisor leaves a question open that others have solved |
+| `deep-research`, `archify` | used in task K and cycle 24 (`docs/samples/absolute_schedule/live_update.svg`). `deep-research` again in cycle 29 (how to test the maker; result: 17 file, section 16, "Checked against others") and in cycle 30 (who takes a Sunday, for L3b: same section): done. `archify`: `maker.svg` in cycle 30, `checks.svg` in cycle 34: done. `deep-research` in cycle 34: when to refuse a whole month; in cycle 37: a substitute for one day (both 17 file, section 16). **Still to do for L3d: `archify`, the picture (point 5).** `deep-research` is done for L3d |
 | `debug`, `run-skill-generator`, `skill-finder` | not there for Claude. `skill-doctor`: only Bathri can type it |
 
 **Not for Claude:** I2, publish January. Bathri said on 2026-12-29 to leave it. Do not press it; only remind (list below). Looked at that day: there is no unpublish, a published month is never built again, and January
@@ -294,11 +297,9 @@ The app has no button that removes one draft month; it is only a draft and may b
 
 ## 8. Log
 
-Cycles 1 to 33: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
+Cycles 1 to 35: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 
 | Cycle | Date | In one line |
 |---|---|---|
-| 34 | 2027-01-01 | Started at section 4, point 5 b): Gemini's report of run 11. Done: its two faults of `web/` and one more (temporary changes) corrected on `main` and merged, every form with the row of times measured; L3b ticked; L3c, the four checks, written with 82 test cases, traced twice by a helper (eleven findings worked in), a picture, a small research; Gemini's file for run 12, read by a helper (twelve places corrected). Waiting for Gemini. Nothing pushed, nothing live |
-| 35 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Bathri thought the test was finished, but only run 11 was: run 12 was never started. Gave the Gemini prompt again and stopped, as the prompt says. No code changed, no test run. Then Gemini did run 12 (14:25 to 14:46). Bathri asked to free drive C: 14.7 GB of caches and leftovers removed, among them `npm-cache`, old npx tools and test databases from before this day (they come back by themselves; the first `npx` or `npm install` is slower). Bathri named the skills again (`advisor`, `egm-*`, `deep-research`, `archify` …): they belong to L3d, see the table in section 4 |
 | 36 | 2027-01-01 | Started at section 4, point 5 c): Gemini's report of run 12. Done: all tests passed; its one fault ("10:00 AM" cut off on phones) measured in every look and both fonts, corrected on `main` in `907c19b`, merged; L3c ticked. L3d: the code it builds on read, findings and six proposals written down. **Stopped by Bathri** before the advisor was asked; no code of L3d exists. Nothing pushed, nothing live |
-| 37 | 2027-01-01 | Started at section 4, point 4: build L3d (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5, its points 1 to 6) |
+| 37 | 2027-01-01 | Started at section 4, point 4: build L3d. Done: point 1 (the last two places read, the advisor asked, every decision written down), a small research about substitutes, point 2 (the substitute in maker and checks, 33 new test cases, never run). Point 3 read and written down step by step, no code. **Stopped by Bathri.** Nothing pushed, nothing live, no test run |
