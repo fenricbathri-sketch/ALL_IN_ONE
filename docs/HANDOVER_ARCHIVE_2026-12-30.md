@@ -531,3 +531,19 @@ Log:
 | Cycle | Date | In one line |
 |---|---|---|
 | 40 | 2027-01-01 | Started at section 4, point 4: L3d a). Done: Gemini's run 13 worked in, nothing failed, L3d ticked; L3e a) to c) (advisor, engine, web server; 28 new tests, never run), d) written but never started, a small research for the page. **Stopped by Bathri** before the page (e). Nothing pushed, nothing live |
+
+## Moved here in cycle 44
+
+**From `HANDOVER.md`, section 8:**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 41 | 2027-01-01 | Started with the release of runs 9 to 12 (Bathri's yes): migration 259000 live, `main` pushed to both copies, **the website did not deploy by itself**. Then L3e d), e), f): stand-in tried, the page built and looked at, picture, a helper's trace (seven corrections), Gemini's file for run 14 read by two helpers |
+
+**From `HANDOVER.md`, section 3:**
+
+| Part | Commit | State |
+|---|---|---|
+| L3a, the maker: `scheduler/app/engine_v2/weekly_maker.py`, `scheduler/tests/test_weekly_maker.py` (on the branch only, **not live**) | `03ca346`, `8b65a60`, `1473a08`, `87fef3d`, `d8b2d32` | tested by Gemini, 2026-12-30: 133 of 133, golden snapshot 4 of 4 (`GEMINI_REPORT_2026-12-30_L3a.md`). One older test of the search failed once; the test was wrong, corrected in `13bb6d2`: 10 of 10 (`GEMINI_REPORT_2026-12-31_L3a2.md`) |
+| L3b, the Sundays and a seat in another class (on the branch only) | `420ad25` | tested, run 11 |
+| L3c, the four checks before a month may be saved: `weekly_checks.py` (on the branch only) | `be63075`, `af690c8`, `332e7ab` | tested, run 12 |
