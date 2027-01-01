@@ -29,6 +29,12 @@ export function groupsOf(students: StudentCompared[]): Groups {
 /** No difference at all between the two months (some students can still be short, in both). */
 export const noDifference = (pairs: Comparison['pairs']): boolean => Object.entries(pairs).every(([kind, n]) => !n || NO_DIFFERENCE.includes(kind as PairKind));
 
+/** The green line. A Sunday has another coach on many dates, or none yet: that is no difference, but it is not hidden. */
+export function noDifferenceText(pairs: Comparison['pairs']): string {
+  const sundays = pairs.sunday_coach;
+  return `No difference: every student has the same dates, times and coaches in both months${sundays ? `, except the coach of a Sunday tournament (${many(sundays, 'seat')}), who is chosen for each date` : ''}.`;
+}
+
 // ── The life of a trial run ──────────────────────────────────────────────────
 
 export interface TrialAnswer { status: 'queued' | 'running' | 'completed' | 'failed'; result: TrialResult | null; error: string | null }
@@ -109,7 +115,7 @@ const RULES: Record<string, string> = {
   COACH_ACTIVE: 'the coach is not active', COACH_NO_OVERLAP: 'the coach has another class at that time', COACH_ON_LEAVE: 'the coach is away', COACH_QUALIFIED: 'the coach does not teach this level',
   COACH_WORKING_HOURS: 'outside the hours of the coach', ENDS_BY_CLOSING: 'ends after closing time', LEVEL_ISOLATED: 'a level that is taught alone', LEVEL_KNOWN: 'no level',
   LEVEL_MIX: 'levels too far apart', PAST_CLASS: 'the date is over', SLOT_ALLOWED: 'not a start time of the academy', STUDENT_ACTIVE_DATES: 'before the student starts or after they leave',
-  STUDENT_MONTHLY_COUNT: 'above the monthly quota', STUDENT_ONE_A_DAY: 'a second class on one day', STUDENT_ON_BREAK: 'the student is on a break', STUDENT_WINDOW: 'outside the times of the student',
+  STUDENT_MONTHLY_COUNT: 'above the monthly quota', STUDENT_ONE_A_DAY: 'two classes of the student at the same time', STUDENT_ON_BREAK: 'the student is on a break', STUDENT_WINDOW: 'outside the times of the student',
   SUNDAY_TOURNAMENTS_ONLY: 'Sundays are for tournaments',
 };
 /** Never the code of a rule: a rule this page does not know keeps its name from the report, else a neutral sentence. */
@@ -180,15 +186,15 @@ export function rulePairs(now: RuleLine[], before: RuleLine[]): RulePair[] {
 }
 export const ruleKindText = (kind: RuleLine['kind']): string => ({ hard: 'Must not happen', needs_ok: 'Needs an OK', soft: 'Better not' })[kind] ?? 'Rule';
 
-/** What is in neither number, and why. Only what there is. */
+/** What is in neither number, and why. Only what there is. Seats, not classes: a tournament with 12 players is 12. */
 export function notComparedTexts(c: Comparison, r: TrialReport): string[] {
   const n = c.not_compared, aside = Object.values(r.changes?.aside ?? {}).reduce((sum, x) => sum + x, 0);
   const pair = (x: { old: number; new: number }) => `${x.old} in the saved month, ${x.new} in the trial month`;
   return [
-    n.compensation.old + n.compensation.new > 0 && `Compensation classes: ${pair(n.compensation)}.`,
-    n.extra.old + n.extra.new > 0 && `Extra tournaments: ${pair(n.extra)}.`,
+    n.compensation.old + n.compensation.new > 0 && `Seats of students who make a class up: ${pair(n.compensation)}.`,
+    n.extra.old + n.extra.new > 0 && `Seats in extra tournaments: ${pair(n.extra)}.`,
     n.left.old + n.left.new > 0 && `Seats of ${many(n.left_students, 'student')} who left: ${pair(n.left)}.`,
-    n.holiday > 0 && `${classes(n.holiday)} of the saved month cancelled by a holiday: owed and given later.`,
+    n.holiday > 0 && `${many(n.holiday, 'seat')} of the saved month cancelled by a holiday: owed and given later.`,
     c.no_id > 0 && `${many(c.no_id, 'student')} the app no longer knows: in the numbers, not in the lists.`,
     aside > 0 && `${many(aside, 'single change')} of the saved month: made for its classes, so not put on the trial month.`,
     (r.changes?.without_class ?? 0) > 0 && `${many(r.changes!.without_class, 'single change')} without a class in the trial month.`,

@@ -538,7 +538,7 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *The old side* is the saved month as everybody sees it today (`get_effective_schedule_shared`, only read). A built month is found although it is not published (Build saves it as `Active`, `main.py`, `"status": "Active"`). The answer says when it was built (`uploaded_at`) and whether it is published (`list_locked_months_db`). **No saved month is an answer of its own,** never "everybody gains 12".
 - *The new side* is `Trial.classes`, the trial month with the one-time changes on top.
 - *Where:* a function that only calculates, in a new file `scheduler/app/engine_v2/weekly_compare.py`, called in the same task. No new address. The report with its counts stays free of persons; the comparison is **one separate key** beside it.
-- *Who:* active students, students of the old month and students of the week together. The trial's `students` counts only who has a class in the proposal: a student the search could not place is missing there, and they lose the most. Their number comes from their own record, adjusted for break and start (`adjusted_quota`); for everybody in the week the maker's `of` counts.
+- *Who:* active students, students of the old month and students of the week together. The trial's `students` counts only who has a class in the proposal: a student the search could not place is missing there, and they lose the most. The number of **everybody** comes from their own record, adjusted for break and start (`adjusted_quota`), the same measure for both months (until cycle 41 the maker's `of` counted for who is in the week: see "Corrected in cycle 41").
 - *What counts:* regular and Sunday seats. Left out on both sides and counted as "not compared": compensation, **for each seat, not each class** (a compensation student can sit in an ordinary class of the old month), and extra tournaments.
 - *Pairs:* by student and date, never by class. Two seats on one date are possible: equal ones first. Results: the same, another time, another coach, only old, only new. Another coach on a Sunday is counted apart: the maker chooses one for each date.
 - *A loss* is `max(0, min(old, number) - new)`: from 13 to 12 with a monthly quota of 12 is none.
@@ -573,6 +573,15 @@ Choices that exist are tried before new ones, so nothing new takes their seat: a
 - *Why:* first the dates that fell away, with words for each reason; when they do not explain all of it, the reason of the proposal, but only when the report was made from the proposal on the screen. The code of a rule is never shown: own words, else the engine's name of the rule, else "a rule of the academy".
 - *Times:* the same time on 4 dates and on 3 is a difference. What is on both sides stands in a line of its own.
 - *A student the page does not know* (left, or starts after the next month) keeps a neutral word; the name of every other one leads to the fixed week, Back leads to the report again.
+
+**Corrected in cycle 41, after a helper traced engine and web server by hand** (every test would pass; these were faults no test caught, each has one now):
+- *The monthly number:* the maker's `of` knows only the dates of the week. Somebody who starts next month was "8 missing", and somebody who starts on the 18th lost two classes without a word. Now `adjusted_quota` for everybody, the rule the saved month is built with.
+- *Seats, not classes,* stand in "Not compared": an extra tournament with 12 players is 12 seats.
+- *"No difference"* names the Sundays with another coach, or none yet.
+- *An answer without its differences* (`pairs`, `why`) is a 502, never "no difference".
+- *`STUDENT_ONE_A_DAY`* means here: two classes at the same time.
+
+Known and left: (1) in the saved month a make-up seat counts for the rule "one class a day", in the trial month it does not (its class is added later and not asked about). (2) The trial **report** itself (`students.short` in `weekly_trial.py`, shown only for a month that was never built) still counts with the maker's `of`. (3) For L4: a single change that takes a student out of a `wk:` class has no reason in `why`, the page then says "The fixed week gives fewer classes".
 
 **How others lay out such a page** (cycle 40, small research, 12 pages; do not repeat it; the wording is Claude's):
 - *Wide:* name, now, proposed. *Narrow:* the name is the heading of a card, one line for each change below it ([GitLab](https://docs.gitlab.com/user/project/merge_requests/changes/), [VS Code](https://code.visualstudio.com/updates/v1_82) switches by width; [NN/g](https://www.nngroup.com/articles/comparison-tables/): no third column on a phone).

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  builtText, causeText, comparisonIn, differencesText, failureOf, goesOn, groupsOf, headline, namesIn, noDifference, notComparedTexts, numbersText, oldBecause, openPoints, ruleKindText,
+  builtText, causeText, comparisonIn, differencesText, failureOf, goesOn, groupsOf, headline, namesIn, noDifference, noDifferenceText, notComparedTexts, numbersText, oldBecause, openPoints, ruleKindText,
   rulePairs, timeLine, timesApart, warningTexts, whyText, type RunState,
 } from '../../src/features/weeklyPlan/trialLogic';
 import { PAIR_KINDS, type Comparison, type StudentCompared, type TrialResult, type UsualTime } from '../../shared/weeklyPlan';
@@ -46,6 +46,8 @@ test('groups: one class above the monthly quota that goes away is no loss, but a
 test('no difference: another coach on a Sunday does not count, everything else does', () => {
   assert.equal(noDifference({ ...none, same: 40, sunday_coach: 3 }), true);
   for (const kind of ['time', 'coach', 'both', 'only_old', 'only_new'] as const) assert.equal(noDifference({ ...none, same: 40, [kind]: 1 }), false, kind);
+  assert.equal(noDifferenceText({ ...none, same: 40 }), 'No difference: every student has the same dates, times and coaches in both months.');
+  assert.match(noDifferenceText({ ...none, same: 40, sunday_coach: 3 }), /except the coach of a Sunday tournament \(3 seats\), who is chosen for each date\.$/, 'never said without this');
 });
 
 test('headline: loses, still short, gains, same; always a word, never only a sign', () => {
@@ -105,6 +107,7 @@ test('a cause never shows the code of a rule', () => {
   assert.equal(causeText('COACH_NO_OVERLAP'), 'the coach has another class at that time');
   assert.equal(causeText('SOME_NEW_RULE', [{ rule: 'SOME_NEW_RULE', name: 'Made-up name' }]), 'the rule “Made-up name”');
   assert.equal(causeText('SOME_NEW_RULE'), 'a rule of the academy');
+  assert.equal(causeText('STUDENT_ONE_A_DAY'), 'two classes of the student at the same time', 'another time on the same day an Admin may allow');
   assert.equal(causeText(null), 'no reason given');
   const line = { rule: 'X_RULE', name: 'Made-up name', kind: 'hard' as const, classes: 1 };
   assert.deepEqual(namesIn(report({ rules: [], side_by_side: compared({ old_rules: [line] }) })), [line], 'the saved month can be the only one that names it');
@@ -176,8 +179,8 @@ test('not compared: only what there is', () => {
   assert.deepEqual(notComparedTexts(compared(), report()), []);
   const c = compared({ no_id: 1, not_compared: { compensation: { old: 2, new: 0 }, extra: { old: 1, new: 1 }, left: { old: 4, new: 0 }, left_students: 1, holiday: 3 } });
   assert.deepEqual(notComparedTexts(c, report({ changes: { on_top: 1, substitutes: 0, without_class: 1, aside: { delete: 2, move: 1 } } })), [
-    'Compensation classes: 2 in the saved month, 0 in the trial month.', 'Extra tournaments: 1 in the saved month, 1 in the trial month.', 'Seats of 1 student who left: 4 in the saved month, 0 in the trial month.',
-    '3 classes of the saved month cancelled by a holiday: owed and given later.', '1 student the app no longer knows: in the numbers, not in the lists.',
+    'Seats of students who make a class up: 2 in the saved month, 0 in the trial month.', 'Seats in extra tournaments: 1 in the saved month, 1 in the trial month.', 'Seats of 1 student who left: 4 in the saved month, 0 in the trial month.',
+    '3 seats of the saved month cancelled by a holiday: owed and given later.', '1 student the app no longer knows: in the numbers, not in the lists.',
     '3 single changes of the saved month: made for its classes, so not put on the trial month.', '1 single change without a class in the trial month.',
   ]);
 });

@@ -156,6 +156,21 @@ def test_who_is_away_the_whole_month_loses_nothing(beside, saved):
     assert (out.totals["old"]["complete"], out.totals["old"]["short"]) == (2, 0)
 
 
+def test_who_starts_next_month_is_not_short_this_month(beside, saved):
+    """ANNA's first day is the 1st of February. One Tuesday a week for 12 a month: the maker alone would say that 8 are missing."""
+    plan = normal()
+    plan["classes"] += [one("c4", TUE, ANNA, coach="TRAINER2")]
+    out = beside(plan=plan, old=saved(), people=[*PEOPLE, person(3, 12, start_date="2027-02-01")])
+    assert ANNA not in out.of and (out.totals["number"], out.totals["new"]["short"]) == (16, 0)
+
+
+def test_who_starts_in_the_middle_is_measured_as_the_saved_month_is(beside):
+    """ME starts on Monday the 18th: two full weeks, so 6 of the 12. The fixed week has only four dates left for them (19, 23, 24, 26)."""
+    old = [old_row(n, d, "05:00 PM", "TRAINER2", ME) for n, d in enumerate((19, 20, 23, 26, 27, 30))]
+    out = beside(old=old, people=[person(1, 12, start_date="2027-01-18"), PEOPLE[1]])
+    assert (out.of[ME]["number"], out.of[ME]["old"], out.of[ME]["new"], out.of[ME]["loses"]) == (6, 6, 4, 2)
+
+
 # ── 3. What is not compared ──────────────────────────────────────────────────
 
 def test_what_is_not_compared_is_counted(beside, saved):

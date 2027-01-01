@@ -567,7 +567,7 @@ test('side by side: anything that does not fit is no answer at all, and its text
   const broken: ((b: any) => void)[] = [
     (b) => { b.saved = {}; }, (b) => { delete b.saved; }, (b) => { b.students = null; }, (b) => { b.students[0].loses = -1; }, (b) => { b.students[0].new = 'ZZ1'; },
     (b) => { b.students[0].in_week = null; }, (b) => { b.students[0].times.old[0].start = '5 PM'; }, (b) => { b.students[0].times.new[0].weekday = 7; },
-    (b) => { b.students[0].why = { holiday: 'ZZ1' }; }, (b) => { b.students[0].pairs.same = 1.5; }, (b) => { delete b.totals.old; }, (b) => { delete b.not_compared.left; }, (b) => { b.old_rules = {}; },
+    (b) => { b.students[0].why = { holiday: 'ZZ1' }; }, (b) => { b.students[0].pairs.same = 1.5; }, (b) => { delete b.pairs; }, (b) => { delete b.students[0].pairs; }, (b) => { delete b.students[0].why; }, (b) => { delete b.totals.old; }, (b) => { delete b.not_compared.left; }, (b) => { b.old_rules = {}; },
   ];
   for (const [n, change] of broken.entries()) {
     const b = beside();

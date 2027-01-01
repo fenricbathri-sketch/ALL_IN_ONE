@@ -149,8 +149,9 @@ def side_by_side(month: str, old: Dict[str, Any], new: Iterable[Dict[str, Any]],
         if is_left(record):
             continue
         before, after = was.seats.get(sid, {}), now.seats.get(sid, {})
-        count = made.counts.get(sid)
-        number = count.of if count else adjusted_quota(record, month, int(record.get("required_classes") or 0))
+        # One measure for both months, the one the saved month is built with. The maker's own (`counts.of`) knows only the dates of the week:
+        # somebody who starts next month would be short, and who starts in the middle of this one would lose classes without a word
+        number = adjusted_quota(record, month, int(record.get("required_classes") or 0))
         had, has = sum(map(len, before.values())), sum(map(len, after.values()))
         if not (number or had or has):
             continue                                                 # away the whole month on both sides

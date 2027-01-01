@@ -188,7 +188,9 @@ export function comparisonFrom(raw: any, ids: Identity): TrialResult['side_by_si
     const coach = t.coach == null ? null : ids.coachId(String(t.coach));
     return { weekday: whole(t.weekday, 0, 6, 'weekday'), start: t.start, coach_id: coach, ...(t.coach != null && !coach ? { coach_gone: true } : {}), sunday: t.sunday, dates: count(t.dates, 'dates') };
   };
-  const pairs = (v: any) => Object.fromEntries(PAIR_KINDS.filter((k) => v?.[k] !== undefined).map((k) => [k, count(v[k], k)]));
+  // Missing is not "none": without this an answer without its differences would read "no difference"
+  const some = (v: any, what: string): Record<string, unknown> => { if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(what); return v; };
+  const pairs = (v: any) => { const p = some(v, 'pairs'); return Object.fromEntries(PAIR_KINDS.filter((k) => p[k] !== undefined).map((k) => [k, count(p[k], k)])); };
   const side = (v: any): MonthSide => ({ classes: count(v?.classes, 'classes'), seats: count(v?.seats, 'seats'), complete: count(v?.complete, 'complete'), short: count(v?.short, 'short') });
   const both = (v: any) => ({ old: count(v?.old, 'old'), new: count(v?.new, 'new') });
   const students: StudentCompared[] = [];
@@ -199,7 +201,7 @@ export function comparisonFrom(raw: any, ids: Identity): TrialResult['side_by_si
     if (typeof s.in_week !== 'boolean') throw new Error('in_week');
     students.push({
       student_id: id, number: count(s.number, 'number'), old: count(s.old, 'old'), new: count(s.new, 'new'), loses: count(s.loses, 'loses'), in_week: s.in_week,
-      why: Object.fromEntries(Object.entries(s.why ?? {}).map(([k, n]) => [k, count(n, 'why')])), pairs: pairs(s.pairs),
+      why: Object.fromEntries(Object.entries(some(s.why, 'why')).map(([k, n]) => [k, count(n, 'why')])), pairs: pairs(s.pairs),
       times: { old: list(s.times?.old, 'times').map(time), new: list(s.times?.new, 'times').map(time) },
     });
   }

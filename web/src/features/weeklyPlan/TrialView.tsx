@@ -14,7 +14,7 @@ import { typeColours, type PlanAnswer, type PlanStudent } from './logic';
 import type { TrialState } from './useTrial';
 import { Figure, plural, Tile } from './parts';
 import {
-  builtText, comparisonIn, differencesText, goesOn, groupsOf, headline, namesIn, noDifference, notComparedTexts, numbersText, oldBecause, openPoints, ruleKindText, rulePairs,
+  builtText, comparisonIn, differencesText, goesOn, groupsOf, headline, namesIn, noDifference, noDifferenceText, notComparedTexts, numbersText, oldBecause, openPoints, ruleKindText, rulePairs,
   timeLine, timesApart, warningTexts, whyText, type Headline,
 } from './trialLogic';
 
@@ -155,7 +155,7 @@ const Compared: React.FC<{ c: Comparison; report: TrialResult; data: PlanAnswer;
         <Figure value={groups.changed.length} label="another time, coach or number" />
         <Figure value={groups.same.length} label="unchanged" />
       </dl>
-      {noDifference(c.pairs) && <Alert tone="success" className="mt-4">No difference: every student has the same dates, times and coaches in both months.</Alert>}
+      {noDifference(c.pairs) && <Alert tone="success" className="mt-4">{noDifferenceText(c.pairs)}</Alert>}
 
       <div className="wk-scroll mt-5">
         <table className="wk-sides">
