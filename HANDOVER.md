@@ -3,7 +3,7 @@
 **Cycle 40 · last updated 2027-01-01.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 39).** **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`), tested, merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c are done and tested. **L3d (a proposal as one month, as a trial run) is written completely; its code never ran. It waits for Gemini: run 13, `docs/GEMINI_TESTS_2027-01-01_RUN13.md`.** Next: work in that report, then L3e (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). L3e, L3f, L4, L4v, L5 and L6 are not built. No program is running, no edit is half made.
+**Where we are now (cycle 40).** **(1) The corrections of run 9 (F01 to F07):** corrected on local `main` (last `907c19b`), tested, merged. **Not pushed, not live**; the release needs only a yes from Bathri (section 4, point 5 c). **(2) Task L, the Absolute Weekly Schedule:** L2, the tab only to look at, is live. L3a, L3b and L3c are done and tested. **L3d (a proposal as one month, as a trial run) is written completely; its code never ran. Gemini's run 13 (`docs/GEMINI_TESTS_2027-01-01_RUN13.md`) began 2027-01-01, 16:53; while it runs, change nothing in `scheduler/` and `web/`.** Next: work in that report, then L3e from point b) on; its decisions (point a) are written down (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5). L3e, L3f, L4, L4v, L5 and L6 are not built. No program is running, no edit is half made.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. Live is `acefc81` (= `origin/main`); local `main` is eight commits ahead of it (the corrections of runs 9 to 12), not pushed.
 
@@ -23,14 +23,14 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (39 becomes 40), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (40 becomes 41), add its
 log line and commit (its section 7).
 
 RELEASE of the corrections of runs 9 to 12 (HANDOVER.md, section 4, point 5 c): not yet.
 NEXT STEP: ABSOLUTE_WEEKLY_SCHEDULE.md, section 5, each tick box in its order, leave none out:
 L3d a) to c): work in Gemini's report docs/fixes/GEMINI_REPORT_2027-01-01_RUN13.md. Something failed:
-correct it, write a short new test file, stop. Nothing failed: tick L3d and go on with L3e, a) to f).
-L3d is written and the research for L3e is done: do not build, ask or research them again.
+correct it, write a short new test file, stop. Nothing failed: tick L3d and go on with L3e, b) to f).
+L3d is written, the research and the decisions for L3e are done: do not build, ask or research them again.
 Chat too long? Stop after a finished tick box, never in the middle. Never begin L3f.
 ALLOWED: work on this computer, on this branch; corrections of web/ on local main, then merged. No push.
 ASK ME FIRST: push, live database, live settings, new golden snapshot, numbers from the demo data,
@@ -307,4 +307,4 @@ Cycles 1 to 37: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 38 | 2027-01-01 | Started at section 4, point 4: L3d, point 3. Done: point 3 (the trial run in the engine, 71 new test cases), types of points 2 and 3 checked; point 4 written (two routes, ten tests, types checked), its line in `SECURITY_MATRIX.md` is missing. **Stopped by Bathri.** Advisor, helper and `archify` not used yet: they belong to points 5 and 6. Nothing pushed, nothing live, no test run |
 | 39 | 2027-01-01 | Started at section 4, point 4: L3d. Done: all of it except the tests (security matrix, two helpers traced the code, eight corrections, picture `trial.svg`, docs, Gemini's run 13 read by two helpers, the advisor at the end: no fault found), a small research for L3e, L3e cut into points. **Stopped by Bathri** after the last point. Nothing pushed, nothing live, no test run |
-| 40 | 2027-01-01 | Started at section 4, point 4: L3d a), Gemini's report of run 13 |
+| 40 | 2027-01-01 | Started at section 4, point 4: L3d a). Gemini's run 13 was still going on (report not complete; trial 78, maker 198, checks 91, changes 47 passed in its logs). Meanwhile L3e a): the advisor asked, decisions written |
