@@ -4,12 +4,12 @@ About 2 to 3 hours, nearly all of it waiting. This run decides whether the branc
 
 ## 1. Rules
 
-1. Only test. Repair, change and commit nothing. New files: only the report and the log (section 8).
+1. Only test. Repair, change and commit nothing. New files: only the report and the log (section 8), the folder `$T`, and what `npm run build` writes.
 2. Never run `git commit`, `push`, `checkout`, `switch`, `reset`, `restore`, `stash`, `clean` or `pull`. **Never use `--record` or `--update`.**
 3. Never touch a real database or the live site: no `npm run dev`, `db:migrate`, `db:migrate:dry`, `test:security`, `repair:engine-sync`, `check:integrity`, and no `python -m bench.…`. (`npx tsx scripts/security-offline.ts` is allowed: no database, no network. The database tests and the test database of section 6 live in the memory of this computer only.)
 4. Do not open `.env` files, `.ssh`, or anything in `legacy/`.
-5. All commands in Git Bash, one after the other, never two at the same time; the only exception is the test database of section 6, which stays open beside its tests. "Segmentation fault", "paging file is too small", "Zone Allocation failed", "out of memory" = the computer: ask Bathri to close other programs, then repeat that command. Never close programs yourself.
-6. Write each result into the report right after the step, only what you really saw: `passed`, `failed`, `blocked` (why), `not run` (why), `not proven`, `not finished` (exit code 124). Never "passed" for something skipped.
+5. All commands in Git Bash, one after the other, never two at the same time; the only exception is the test database of section 6, which stays open beside its tests. "Segmentation fault", "paging file is too small", "Zone Allocation failed", "out of memory" = the computer: ask Bathri (the owner) to close other programs, then repeat that command once with a new log name (`build2.log`); in a loop type the number instead of `$n`. This goes before section 7. Again the same: `blocked`, go on. Never close programs yourself. "Once more with `x2.log`" always means: the same line with the new name in **all** places. Write down both runs.
+6. Make the report file (section 8) right after the check of section 2. Write each result into it right after the step, only what you really saw: `passed` (only with exit code 0 and nothing failed), `failed`, `blocked` (why), `not run` (why), `not proven`, `not finished` (exit code 124, or a log without its result line: write `-` for the numbers, never a guess). Never "passed" for a test that was skipped.
 7. **Only one tester at a time.** If the report file of section 8 is there already and you did not write it, stop and tell Bathri.
 
 ## 2. Start
@@ -17,7 +17,7 @@ About 2 to 3 hours, nearly all of it waiting. This run decides whether the branc
 ```bash
 cd /c/Users/Bathrinath/Downloads/Clevermate
 ls docs/fixes | grep RUN15
-export T="$TEMP/clevermate-gemini-0101-run15"; mkdir -p "$T"
+export T="$TEMP/clevermate-gemini-0101-run15"; mkdir -p "$T"; ls "$T"
 git branch --show-current
 git rev-parse --short HEAD
 git merge-base --is-ancestor cd3e9b2 HEAD && git diff --quiet cd3e9b2 -- scheduler web && echo "code is right"
@@ -26,9 +26,9 @@ python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1)
 netstat -ano | grep LISTEN | grep ":55432 "
 ```
 
-Must be: nothing from `ls`; `absolute-week`; a short commit number (any, it goes into the report); `code is right`; nothing from `git status`; at least 4 GB; nothing from `netstat`. Anything else: stop and tell Bathri. In a new terminal first type the line `export T=…` and the `cd` line of the section you are in.
+Must be: nothing from both `ls`; `absolute-week`; a short commit number (any, it goes into the report); `code is right`; nothing from `git status`; at least 4 GB; nothing from `netstat`. Anything else: stop and tell Bathri. In a new terminal first type `export T="$TEMP/clevermate-gemini-0101-run15"; echo "$T"` and the `cd` line of the section you are in.
 
-A command that runs longer than your tool allows: start it in a terminal of its own. Look into the log file; its last line is the exit code. Start the next command only when that line is there. The time is the line `real` in the terminal: write it down after each command, it is not in the log.
+From section 4 on, start each command in a terminal of its own, so that your tool cannot stop it (a whole `for … done` is one command). Look into the log file; its last line is the exit code. Start the next command only when that line is there; after a loop: in its **last** log (`db3.log`, `engine03.log`). Was a command stopped before that line: write it down and start it again, of a loop only the missing numbers (`for n in 02 03; do`). The time is the line `real` in the terminal, it is not in the log: write it down after each command. Not seen: `-`.
 
 ## 3. The new view (about 1 minute)
 
@@ -37,7 +37,7 @@ cd /c/Users/Bathrinath/Downloads/Clevermate/web
 time npx tsx --test scripts/db/weeklyPlanView.test.ts > "$T/view.log" 2>&1; echo "view, exit code: $?" | tee -a "$T/view.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/view.log"
 ```
 
-Must come out: exit code 0, `tests 9`, `pass 9`, `fail 0`. When something fails: the same command once more with `view2.log` in all places. All 9 fail with one message: that is one failure; copy it once, completely.
+Must come out: exit code 0, `tests 9`, `pass 9`, `fail 0`. When something fails: the same command once more with `view2.log` in all places. All 9 fail with one message: copy it once, completely; the table still says 9 failed. Then go on with section 4.
 
 ## 4. The web app (about 5 minutes)
 
@@ -55,9 +55,15 @@ done
 git status --short .
 ```
 
-Must come out: exit code 0 everywhere and `fail 0`; security `77 passed, 0 failed`; unit 543; the three database parts together **574** (565 of run 12 and the 9 new ones): work out the sum. The last command prints nothing.
+Must come out: exit code 0 everywhere and `fail 0`; security `77 passed, 0 failed`; unit 543; the three database parts together **574** (565 of run 12 and the 9 new ones): work out the sum (one part `not finished`: write "no sum"). The last command prints nothing; if it does: copy it, change nothing.
 
-A database part that fails with a memory message (rule 5): the same part once more with `--test-concurrency=1` and `db${n}b.log`. That happened before in part 2 and is no failure of the app when the repeat passes; write down both.
+A database part that fails with a memory message (rule 5): only that part once more, one test file at a time. Type its number yourself, `$n` is 3 after the loop. For part 2:
+
+```bash
+time npx tsx --test --test-concurrency=1 --test-shard=2/3 scripts/db/*.test.ts > "$T/db2b.log" 2>&1; echo "database 2b, exit code: $?" | tee -a "$T/db2b.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/db2b.log"
+```
+
+That happened before in part 2 and is no failure of the app when the repeat passes. Write down both; the sum takes the repeat.
 
 ## 5. The scheduling engine (about 1 hour)
 
@@ -69,7 +75,7 @@ time timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --bas
 time timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_kpi_gate.py > "$T/kpi.log" 2>&1; echo "kpi, exit code: $?" | tee -a "$T/kpi.log"; tail -3 "$T/kpi.log"
 ```
 
-Must come out: `4 passed` and `5 passed`. Golden fails and `grep -c "stopped by the clock" "$T/golden.log"` prints 1 or more: once more with `golden2.log`, nothing else open, both results into the report. The KPI gate skips a test: once more with `kpi2.log`; skipped again = `not proven`.
+Must come out: `4 passed` and `5 passed`. Golden fails and `grep -c "stopped by the clock" "$T/golden.log"` prints 1 or more: ask Bathri to close other programs, then once more with `golden2.log`. The KPI gate skips a test: once more with `kpi2.log`; skipped again = `not proven`.
 
 **Then all others, in four groups:**
 
@@ -82,7 +88,7 @@ for n in 00 01 02 03; do
 done
 ```
 
-Must come out: `99` files; exit code 0 and no `failed` or `error` in any group. `passed` + `skipped` of the four groups together must be **1896**: work out the sum. Another sum without a failure: write "count differs" and the four numbers, then go on. Two or three skipped tests are normal: two say `Postgres mode only`, and `test_the_order_of_the_records_changes_nothing` is skipped when the computer was too busy (write "not proven" for that one). Any other: copy the reason.
+Must come out: `99` files; exit code 0 and no `failed` or `error` in any group. `passed` + `skipped` + `failed` + `errors` of the four groups together must be **1896** (386, 415, 288, 807): work out the sum. Another sum: write "count differs" and the four numbers, then go on. One group `not finished`: write "no sum". Two or three skipped tests are normal, the group stays `passed`: two say `Postgres mode only`, one may say `the clock stopped the solver` (write "not proven" for that test only). Any other: copy the reason.
 
 ## 6. The engine on Postgres (about 10 to 75 minutes)
 
@@ -92,28 +98,26 @@ The live engine uses Postgres; the tests above used SQLite. This starts an empty
 cd /c/Users/Bathrinath/Downloads/Clevermate/web && npm run db:test-server -- 55432
 ```
 
-Wait for the line `PGlite with Clevermate migrations listening`. Then in the first terminal:
+Wait for the line `PGlite with Clevermate migrations listening` and leave that terminal open. Not there after 5 minutes: section 6 is `blocked`, copy the output, go to "End". Then in the first terminal:
 
 ```bash
 cd /c/Users/Bathrinath/Downloads/Clevermate/scheduler
-export SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres
-time timeout 2700 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_h1b_egress.py tests/test_dynamic_config.py tests/test_reads_never_write.py tests/test_storage_pruning.py > "$T/postgres1.log" 2>&1; echo "postgres 1, exit code: $?" | tee -a "$T/postgres1.log"; tail -6 "$T/postgres1.log"
-time timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_pg_compat.py tests/test_weekly_search.py > "$T/postgres2.log" 2>&1; echo "postgres 2, exit code: $?" | tee -a "$T/postgres2.log"; tail -6 "$T/postgres2.log"
-time timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_trial.py > "$T/postgres3.log" 2>&1; echo "postgres 3, exit code: $?" | tee -a "$T/postgres3.log"; tail -6 "$T/postgres3.log"
-unset SCHEDULER_TEST_PG_URL
+time SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres timeout 2700 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_h1b_egress.py tests/test_dynamic_config.py tests/test_reads_never_write.py tests/test_storage_pruning.py > "$T/postgres1.log" 2>&1; echo "postgres 1, exit code: $?" | tee -a "$T/postgres1.log"; tail -6 "$T/postgres1.log"
+time SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_pg_compat.py tests/test_weekly_search.py > "$T/postgres2.log" 2>&1; echo "postgres 2, exit code: $?" | tee -a "$T/postgres2.log"; tail -6 "$T/postgres2.log"
+time SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres timeout 1800 python -m pytest -q -rfEs --tb=short -p no:cacheprovider --basetemp="$T/bt" tests/test_weekly_trial.py > "$T/postgres3.log" 2>&1; echo "postgres 3, exit code: $?" | tee -a "$T/postgres3.log"; tail -6 "$T/postgres3.log"
 ```
 
-Must come out: exit code 0 and no `failed`.
+Must come out: exit code 0 and no `failed`. **Each of the three lines must begin with `time SCHEDULER_TEST_PG_URL=…`, also in a repeat:** without it the tests use SQLite, say nothing about it, and pass. Messages like `connection refused` or `server closed the connection`: the test database has stopped; start it again and repeat that part once with a new log name.
 
 | Part | Must say |
 |---|---|
-| 1 | 38 tests together; 12 skipped of `test_dynamic_config.py` ("reads an empty SQLite database") are normal |
-| 2 | 141 tests together; one skipped because the clock stopped the solver is normal: "not proven" |
+| 1 | 38 tests together; 12 skipped of `test_dynamic_config.py` ("reads an empty SQLite database") are normal, the part stays `passed` |
+| 2 | 141 tests together; one skipped because the clock stopped the solver is normal: "not proven" for that test, the part stays `passed` |
 | 3 | 79 passed. **These have never been run on Postgres.** When some fail: copy their messages completely, once more with `postgres3b.log`, then go on |
 
-**End:** press Ctrl+C in the terminal of the test database. `netstat -ano | grep LISTEN | grep ":55432 "` must print nothing.
+**End:** press Ctrl+C in the terminal of the test database. `netstat -ano | grep LISTEN | grep ":55432 "` must print nothing. Still a line: write it down and tell Bathri, stop no process yourself.
 
-## 7. When something fails (sections 4 to 6)
+## 7. When something fails (sections 3 to 6)
 
 Where the section says nothing else: no second run. Write it down and go on with the next command. More tests than expected with 0 failed: `passed`, write the number down. Fewer: `not proven`. Lines with `warnings` are not a failure.
 
@@ -124,11 +128,11 @@ export T="$TEMP/clevermate-gemini-0101-run15"
 tail -n +1 "$T"/*.log > /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_LOG_RUN15.txt
 ```
 
-Write `docs/fixes/GEMINI_REPORT_2027-01-01_RUN15.md`:
+The report is `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_REPORT_2027-01-01_RUN15.md`. In it:
 1. The commit and the free memory.
 2. One table, one row for each command of sections 3 to 6 (also each database part, each group and each repeat): exit code, passed, failed, skipped, time, one of the words of rule 6. For types, contrast and build: `-` for the counts and the line before the exit code. Below it the two sums (574 and 1896) with the numbers they are made of.
-3. Each failed test. Engine: its `FAILED` line and its lines that begin with "E". Web: the line with `✖`, `✗` or `not ok`, and the error block below it. The same message only once, the names below it.
-4. Each skipped test with its reason.
+3. Each failed test. Engine: its `FAILED` or `ERROR` line and its lines that begin with "E". Web: the line with `✖`, `✗` or `not ok`, and the error block below it. The same message only once, the names below it.
+4. Each skipped test with its reason (engine: the lines that begin with `SKIPPED`).
 5. "Anything strange", also small things.
 
-At the end `git -C /c/Users/Bathrinath/Downloads/Clevermate status --short scheduler web` must print nothing. Remove only your own folder `$T`, but keep it when something failed. Tell Bathri in three lines what passed, what failed and where the report is.
+At the end `git -C /c/Users/Bathrinath/Downloads/Clevermate status --short scheduler web` must print nothing; if it prints something: copy it into the report, change nothing. Only when every row is `passed` and `GEMINI_LOG_RUN15.txt` is there and not empty: `rm -rf "$TEMP/clevermate-gemini-0101-run15"`. Otherwise keep that folder. Tell Bathri in three lines what passed, what failed and where the report is.
