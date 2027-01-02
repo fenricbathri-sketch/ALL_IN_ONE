@@ -16,7 +16,8 @@ import { allows, type Allowed, type ChangeProblem, type ChangeResult, type Place
 
 /** What weekly_plan_change answers without saving: also the whole week after it, and the revision of the week it was worked out on. */
 interface Looked extends ChangeResult { week: SavedClass[]; revision: number }
-export type Saved = ChangeResult & { id: string };
+/** Without problems: what was left is a note or has its reason, and the person saw it before. */
+export type Saved = Omit<ChangeResult, 'problems'> & { id: string };
 
 const TEXT = {
   stale: 'The week has changed. Look again.',
@@ -165,18 +166,17 @@ const forPage = ({ first_day, problems, before, after, dropped }: ChangeResult):
 export const previewChange = async (actor: Actor, change: WeeklyChange): Promise<ChangeResult> => forPage(await look(actor, change));
 
 export async function saveChange(actor: Actor, change: WeeklyChange): Promise<Saved> {
-  const save = (more: object) => deps.rpc<Saved>('weekly_plan_change', { p_actor: actor.id, p_change: { ...change, ...more }, p_save: true });
-  if (!ASKS_THE_ENGINE.has(change.op)) {
-    const saved = await save({ allow: [] });
-    return { id: saved.id, ...forPage(saved) };
-  }
+  const save = async (more: object): Promise<Saved> => {
+    const { id, first_day, before, after, dropped } = await deps.rpc<Saved>('weekly_plan_change', { p_actor: actor.id, p_change: { ...change, ...more }, p_save: true });
+    return { id, first_day, before, after, dropped };
+  };
+  if (!ASKS_THE_ENGINE.has(change.op)) return save({ allow: [] });
   for (let left = TRIES; ; left--) {
     const found = await look(actor, change);
     if (found.problems.some((p) => p.override !== 'note' && !p.allowed)) throw new HttpError(409, TEXT.doesNotFit, 'does_not_fit', forPage(found));
     try {
       const reasons = (change.allow ?? []).filter((a) => found.problems.some((p) => p.allowed && allows(a, p)));                    // a reason nobody needs is not kept
-      const saved = await save({ allow: reasons, checked: found.revision });
-      return { id: saved.id, ...forPage({ ...saved, problems: found.problems }) };
+      return await save({ allow: reasons, checked: found.revision });
     } catch (err) {
       if (!(err instanceof HttpError) || err.code !== 'moved_on') throw err;
       if (left <= 1) throw new HttpError(409, TEXT.stale, 'stale');

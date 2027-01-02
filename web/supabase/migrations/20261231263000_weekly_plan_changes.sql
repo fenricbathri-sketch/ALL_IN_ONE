@@ -689,7 +689,8 @@ begin
     perform public.write_audit(p_actor, 'weekly_plan.' || (v_done ->> 'action'), 'change_set', v_id::text, jsonb_strip_nulls(jsonb_build_object(
       'module', 'schedule', 'page', 'Absolute Schedule', 'title', v_done ->> 'title', 'first_day', v_from, 'changes', v_done -> 'changes',
       'classes', case when v_op <> 'take_over' then to_jsonb(v_touched) end, 'students', case when v_op <> 'take_over' then to_jsonb(v_students) end,
-      'allowed', nullif(p_input -> 'allow', c_lists), 'reason', nullif(btrim(coalesce(p_input ->> 'reason', '')), ''))));
+      'allowed', nullif(p_input -> 'allow', c_lists), 'reason', coalesce(nullif(btrim(coalesce(p_input ->> 'reason', '')), ''),      -- the Audit page shows only `reason`
+        (select string_agg(distinct btrim(a ->> 'reason'), ' · ') from jsonb_array_elements(coalesce(p_input -> 'allow', c_lists)) a)))));
     perform app_private.weekly_plan_touch();
     v_answer := v_answer || jsonb_build_object('saved', true, 'id', v_id);
     if v_op <> 'take_over' then v_answer := v_answer || jsonb_build_object('after', app_private.weekly_plan_week(v_from, v_touched)); end if;      -- with the new revisions
