@@ -3,7 +3,7 @@
 **Cycle 55 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 54).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a: done, run 19 passed completely, not live. L4b (the buttons): code, tests and documents finished (`fc050b2`), every operation seen in the browser with two windows, ten mistakes found and corrected; its tests were never run. The file for run 20 is read by two helpers, corrected and tried in the stand-in: it is with the tester. Open is only: work the report in.** Exactly: `docs/PLAN_L4_2027-01-02.md`, "Where L4b stands", step 6. L4c1 to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
+**Where we are now (cycle 55).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a: done, run 19 passed completely, not live. L4b (the buttons): code, tests and documents finished (`fc050b2`), every operation seen in the browser with two windows, ten mistakes found and corrected; run 20: all 20 browser rows passed, the other window followed within 10 seconds; one of 609 tests failed, and the mistake was in the test (`337dcff`). That test runs once more: run 21, with the tester. Then the release of L4a and L4b, only with Bathri's yes.** Exactly: `docs/PLAN_L4_2027-01-02.md`, "Where L4b stands", steps 6 and 7. L4c1 to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
 1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. **Done and live, 2027-01-02;** merged into `absolute-week` (`979f79e`). For Bathri: sync Multi-Branch (text in section 6).
@@ -29,7 +29,7 @@ The L4 chat may cut L4a to L4d differently after looking into the code. **L6 com
 **Decided by Bathri, 2027-01-02 ("we are always go with the last update"):** (1) **Contacts: nothing to build,** the last save counts, as today. (2) **Finish class:** what an Admin corrected in the class log stays when the coach sends the waiting request again, and the coach sees the corrected value too ("it shows only page 12"), in the waiting request and after the approval. **No question box there** ("we don't do confusion things"). If the coach changes that detail afterwards, the coach's is the last update and counts.
 **The tester is now ChatGPT "Astra 6.3" (Bathri, 2027-01-02), no longer Gemini:** big test files are fine, browser tests too. The rules stay: it only tests. "Gemini" in older text means the tester.
 
-**The folder `../Clevermate-test`** stands on `fc050b2`, the code for run 20: change nothing in it while the tester works.
+**The folder `../Clevermate-test`** stands on `337dcff`, the code for run 21: change nothing in it while the tester works.
 
 **The folder `../Clevermate-forms`** now stands on the branch `finish-class-keeps` (point 1). Its old branch `forms-no-overwrite` is live and no longer needed. Point 1 is live, so the folder is no longer needed: `git worktree remove ../Clevermate-forms` (not done yet).
 
@@ -52,23 +52,25 @@ Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules and decisions are i
 do not ask me again, do nothing twice. Then raise the cycle by one, add its log line, commit.
 
 Work fast. Before each part tell me in one line how long it takes.
-NEXT STEP: step 6 in docs/PLAN_L4_2027-01-02.md, "Where L4b stands": work the tester's report in,
-docs/fixes/GEMINI_REPORT_2027-01-02_RUN20.md. Is it not there yet? Tell me and stop. Do not build L4b again.
-After that ask me whether L4a and L4b go live together, then stop: L4c1 comes in a session of its own (effort xhigh).
+NEXT STEP: steps 6 and 7 in docs/PLAN_L4_2027-01-02.md, "Where L4b stands": read the tester's short report,
+docs/fixes/GEMINI_REPORT_2027-01-02_RUN21.md, tick L4b, then release L4a and L4b together (30 to 45 minutes).
+Is the report not there yet? Tell me and stop. Do not build L4b again.
+After that stop: L4c1 comes in a session of its own (effort xhigh).
 Skills: as the table in HANDOVER.md, section 4, says.
 ALLOWED: work on this computer, on the branch absolute-week.
-ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
+ASK ME FIRST: the release of L4a and L4b (if my yes is not in HANDOVER.md yet), what cannot be undone,
+a new golden snapshot, turning it on for a real month.
 
 Save and commit after each point, also the prompt for the next cycle. At the end tell me in simple words:
 what is done, what is left, what you need from me. Then give me the prompt for the tester (ChatGPT Astra 6.3)
 and the next prompt in this same form.
 ```
 
-**The prompt for the tester, run 20** (the two helpers have read the file; given to Bathri in cycle 54):
+**The prompt for the tester, run 21** (given to Bathri in cycle 55):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate-test (Windows 11, Git Bash).
-Read C:\Users\Bathrinath\Downloads\Clevermate\docs\GEMINI_TESTS_2027-01-02_RUN20.md completely, then do exactly what it says, in its order.
+Read C:\Users\Bathrinath\Downloads\Clevermate\docs\GEMINI_TESTS_2027-01-02_RUN21.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.
@@ -134,7 +136,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 
 **Seen on the live site after the releases of L2 and L3:** every page opened without a failed request, all 24 schedule tables the same before and after the trial run (archive, "Moved here in cycle 48"). That a coach is refused was only tested (security tests), not with a coach's login on the live site.
 
-**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together, the last time: passed on `2853960`, branch `absolute-week`** (Gemini's run 15, 2027-01-01: web 77 + 543 + 575, engine 1896 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 26 + 141 + 88). **On `47d9807`, branch `forms-no-overwrite`** (run 16, 2027-01-02, each number compared with the log): web 77 + 564 + 604, types, contrast, build, engine 1906 (1904 passed, 2 only for Postgres), KPI gate 5, Postgres 26 + 150 + 88 + 26; golden snapshot 4 (run 17). **On `0a08f70`, now `main`** (run 18, 2027-01-02): web 77 + 566 + 612, types, contrast, build; the engine is the one of `47d9807`, so its results still count. `absolute-week` holds the code of `47d9807` until `main` is merged into it. **On `a3dad9b` (L4a), branch `absolute-week`** (run 19, 2027-01-02, numbers compared with the log): web 77 + 581 + 636, types, contrast, build, engine 1924 (1922 passed, 2 only for Postgres), golden snapshot 4, KPI gate 5, Postgres 27 + 150 + 88. Do not run them again while no code changes.
+**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together, the last time: passed on `2853960`, branch `absolute-week`** (Gemini's run 15, 2027-01-01: web 77 + 543 + 575, engine 1896 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 26 + 141 + 88). **On `47d9807`, branch `forms-no-overwrite`** (run 16, 2027-01-02, each number compared with the log): web 77 + 564 + 604, types, contrast, build, engine 1906 (1904 passed, 2 only for Postgres), KPI gate 5, Postgres 26 + 150 + 88 + 26; golden snapshot 4 (run 17). **On `0a08f70`, now `main`** (run 18, 2027-01-02): web 77 + 566 + 612, types, contrast, build; the engine is the one of `47d9807`, so its results still count. `absolute-week` holds the code of `47d9807` until `main` is merged into it. **On `a3dad9b` (L4a), branch `absolute-week`** (run 19, 2027-01-02, numbers compared with the log): web 77 + 581 + 636, types, contrast, build, engine 1924 (1922 passed, 2 only for Postgres), golden snapshot 4, KPI gate 5, Postgres 27 + 150 + 88. **On `fc050b2` (L4b), branch `absolute-week`** (run 20, 2027-01-02, numbers compared with the log): web 77 + 608 of 609 + 636, types, contrast, build; the one failure was a mistake in the test, corrected in `337dcff`, run again in run 21; `scheduler/` is the one of `a3dad9b`. Do not run them again while no code changes.
 
 ---
 
@@ -156,7 +158,7 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 
 **The prompt for the tester stays short, because every rule is in the test file:** the pattern is the second box of section 1; for the next run only the folder and the file name change.
 
-All reports up to run 19 (`docs/fixes/GEMINI_REPORT_*`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
+All reports up to run 20 (`docs/fixes/GEMINI_REPORT_*`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
 
 **Skills Bathri named, and where each fits.** Do not load all of them at the start: each one costs room.
 
@@ -329,4 +331,4 @@ Cycles 1 to 51: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 52 | 2027-01-02 | **L4a finished** (the last check passed; run 19 written, asked of the advisor, read by two helpers, corrected; folder `../Clevermate-test` made). **L4b: the code is written, not yet looked at.** Stopped by Bathri before the chat got full: "we never going to allow this to make a autocompact" |
 | 53 | 2027-01-02 | **Run 19 worked in: L4a passed completely. L4b finished in code** (`fc050b2`): tests, section 18 of the 17 file, decisions, maps; tried in the browser with two windows, ten mistakes corrected; `design:accessibility-review`, `design:design-critique` and the advisor asked, worked in. The file for run 20 is written. Stopped by Bathri ("stop here") before the two helpers had read it |
 | 54 | 2027-01-02 | **The file for run 20 is ready.** Two helpers found about twenty places, all worked in; the worst: row 10 would have taken back the whole fixed week, a message with Undo is gone before the second window follows, a window nobody uses asks less often. Rows 1, 6, 7, 10, 11, 12, 17, 18 tried in the stand-in: right. Prompt for the tester given to Bathri |
-| 55 | 2027-01-02 | Started at step 6 of L4b: the report of run 20 is worked in |
+| 55 | 2027-01-02 | **Run 20 worked in: L4b passed in the browser, all 20 rows.** One new test failed: it closed Sunday in `hours`, but the app reads `windows`; the test is corrected (`337dcff`), no mistake in the app. Short run 21 written for it. Bathri asked about the release of L4a and L4b |
