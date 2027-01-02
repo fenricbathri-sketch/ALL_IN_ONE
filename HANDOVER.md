@@ -53,11 +53,12 @@ do not ask me again, do nothing twice. Then raise the cycle by one, add its log 
 
 Work fast. Before each part tell me in one line how long it takes.
 NEXT STEP: steps 6 and 7 in docs/PLAN_L4_2027-01-02.md, "Where L4b stands": read the tester's short report,
-docs/fixes/GEMINI_REPORT_2027-01-02_RUN21.md, tick L4b, then release L4a and L4b together.
+docs/fixes/GEMINI_REPORT_2027-01-02_RUN21.md, tick L4b. Then the two reviews
+of L4b, then release L4a and L4b together.
 Is the report not there yet? Tell me and stop. Do not build L4b again.
 After that stop: L4c1 comes in a session of its own (effort xhigh).
 Skills: as the table in HANDOVER.md, section 4, says.
-ALLOWED: work on this computer, on the branch absolute-week.
+ALLOWED: work on this computer, on the branch absolute-week; the release of step 7 once my yes is in HANDOVER.md.
 ASK ME FIRST: the release of L4a and L4b (if my yes is not in HANDOVER.md yet), what cannot be undone,
 a new golden snapshot, turning it on for a real month.
 
@@ -216,7 +217,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231263000` (`20261231262000_finish_class_keeps_corrections.sql` is the last live one). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231264000` (`20261231262000_finish_class_keeps_corrections.sql` is the last live one; `20261231263000` is the one of L4a, not live yet). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
