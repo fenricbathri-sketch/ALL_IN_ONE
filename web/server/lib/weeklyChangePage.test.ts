@@ -129,6 +129,9 @@ test('"Look again": the form goes on with the newest week, and a changed time ha
   assert.deepEqual(rebind({ kind: 'delete', ...at }, week, now), { kind: 'delete', ...at, time_id: 'new id' });
   assert.equal((rebind(add({ replaces: 'anna@tue', into: 'thu', weekday: 3, start: '18:00' }), week, now) as any).replaces, 'new id');
   assert.equal((rebind(add({ replaces: 'anna@tue', into: 'thu', weekday: 3, start: '18:00' }), week, [thu]) as any).replaces, '', 'the time it should replace is gone');
+  assert.equal((rebind(add({ replaces: 'new id', into: 'thu', weekday: 3, start: '18:00' }), week, now) as any).replaces, 'new id', 'chosen after the week had loaded again');
+  const off = [{ ...tue, students: [], off: [{ time_id: 'off id', student_id: 'anna', weeks: 15, since: '2030-01-01' }] }, thu];
+  assert.equal((rebind(add({ replaces: 'anna@tue', into: 'thu', weekday: 3, start: '18:00' }), week, off) as any).replaces, '', 'switched off meanwhile: nothing to give up');
 });
 
 test('"Look again": what the form is about is gone, or switched the other way by somebody else', () => {

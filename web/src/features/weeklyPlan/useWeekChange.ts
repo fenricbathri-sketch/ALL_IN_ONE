@@ -11,7 +11,7 @@ import { ApiError, apiFetch, isUnanswered } from '../../lib/api';
 import { useLatest } from '../../lib/useLatest';
 import { toast } from '../../components/ui';
 import type { ChangeProblem, ChangeResult } from '../../../shared/weeklyChange';
-import { hostOf, isFull, mayBeSaved, reasonsFor, rebind, wanted, type Draft, type Wanted } from './changeLogic';
+import { hostOf, isFull, mayBeSaved, reasonsFor, placeKey, rebind, wanted, type Draft, type Wanted } from './changeLogic';
 import type { PlanAnswer } from './logic';
 import type { WeeklyPlanState } from './useWeeklyPlan';
 
@@ -36,7 +36,7 @@ export interface WeekChange {
   reason: string;
   /** The form or a switch is being saved. */
   saving: boolean;
-  /** The time whose switch is being saved. */
+  /** The place (placeKey) whose switch is being saved. */
   switching: string | null;
   error: string | null;
   canSave: boolean;
@@ -47,7 +47,7 @@ export interface WeekChange {
   lookAgain: () => void;
   save: (said: string) => void;
   /** Switches one time off at once; the message has the Undo. */
-  off: (timeId: string, said: string) => void;
+  off: (d: { class_id: string; student_id: string; time_id: string }, said: string) => void;
   /** Switches it on again at once. Is there a problem, the form opens with it. */
   on: (d: Extract<Draft, { kind: 'weeks' | 'on' }>, said: string) => void;
   undo: (id: string) => Promise<void>;
@@ -181,9 +181,9 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
     }
   };
 
-  const flip = async (timeId: string, body: object, said: string, problem?: () => void) => {
+  const flip = async (place: string, body: object, said: string, problem?: () => void) => {
     if (switching || saving) return;
-    setSwitching(timeId);
+    setSwitching(place);
     try {
       const known = now.current?.revisions ?? {};
       // Only looked at first: a refused save is a line in the audit log and a message on every Admin's screen
@@ -217,8 +217,8 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
       setAgain((n) => n + 1);
     }),
     save: (said) => void save(said),
-    off: (id, said) => void flip(id, { op: 'off', time_ids: [id] }, said),
-    on: (d, said) => void flip(d.time_id, { op: 'on', time_id: d.time_id }, said, () => open(d)),
+    off: (d, said) => void flip(placeKey(d), { op: 'off', time_ids: [d.time_id] }, said),
+    on: (d, said) => void flip(placeKey(d), { op: 'on', time_id: d.time_id }, said, () => open(d)),
     undo,
     takeOver: async (proposal, replace) => {
       try {

@@ -11,10 +11,10 @@ import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { levelLabel, levelSpan } from '../../../shared/levels';
 import { coachNeeded, fullestWeek, weeksText, type SecondCoachPlace, type ShownClass, type StudentWeek, type WeeklyClass, type WeeklyPlan } from '../../../shared/weeklyPlan';
 import type { AcademyConfig } from '../../../shared/academyConfig';
-import type { SavedClass } from '../../../shared/weeklyChange';
+import type { OffPlace, SavedClass } from '../../../shared/weeklyChange';
 import { countText, reasonText, type PlanStudent } from './logic';
 import { ChangeBox, studentName } from './ChangeBox';
-import { fromProposal, hostOf, newTime, type Target } from './changeLogic';
+import { fromProposal, hostOf, newTime, placeKey, type Target } from './changeLogic';
 import type { WeekChange } from './useWeekChange';
 import { plural, Tile, timeText, Weeks } from './parts';
 
@@ -72,14 +72,16 @@ const PlaceButtons: React.FC<{ cls: SavedClass; place: { time_id: string; studen
   const button = (label: string, onClick: () => void, more = '') => (
     <Button size="sm" variant="ghost" className={cx('max-md:h-11', more)} aria-label={`${label}: ${who}`} onClick={onClick}>{label}</Button>
   );
+  /** Its own switch is being saved: not disabled, or the keyboard would lose it; a second click does nothing (useWeekChange). */
+  const mine = change.switching === placeKey(d);
   const at = `${studentName(place.student_id, look)}: ${WEEKDAYS[cls.weekday]} ${timeText(toMinutes(cls.start), look.h24)}`;
   return (
-    <div className="wk-acts">
+    <div className={cx('wk-acts', mine && 'opacity-60')} aria-busy={mine || undefined}>
       {on && button('Weeks', () => change.open({ kind: 'weeks', ...d }))}
       {on && button('Move', () => change.open({ kind: 'move', ...d, weekday: cls.weekday, start: '', into: '', batch_type: cls.batch_type ?? look.students.get(place.student_id)?.batch_type ?? '', coach_id: cls.coach_id ?? '', minutes: cls.minutes }))}
       {button('Delete', () => change.open({ kind: 'delete', class_id: cls.key, time_id: place.time_id, student_id: place.student_id }), 'text-danger-700!')}
-      <Toggle checked={on} disabled={!!change.switching || change.saving} label={<><span aria-hidden>{on ? 'ON' : 'OFF'}</span><span className="sr-only">Fixed time of {who}</span></>}
-        onChange={(next) => (next ? change.on({ kind: 'on', ...d }, `${at} is on again.`) : change.off(place.time_id, `${at} is off. The seat is free.`))} />
+      <Toggle checked={on} disabled={(!!change.switching && !mine) || change.saving} label={<><span aria-hidden>{on ? 'ON' : 'OFF'}</span><span className="sr-only">Fixed time of {who}</span></>}
+        onChange={(next) => (next ? change.on({ kind: 'on', ...d }, `${at} is on again.`) : change.off(d, `${at} is off. The seat is free.`))} />
     </div>
   );
 };
@@ -95,6 +97,9 @@ const ClassCard: React.FC<{ shown: ShownClass; look: Lookup }> = ({ shown: { cls
   const inRow = !!mine && 'time_id' in mine && !!saved && [...saved.students, ...saved.off].some((p) => p.time_id === mine.time_id);
   const tournament = cls.kind === 'tournament';
   const seats = look.config.batch_types.find((b) => b.code === cls.batch_type)?.max_size;
+  // One list for ON and OFF: a student who is switched off keeps the row, or the next click would hit somebody else
+  const rows: { student_id: string; weeks: number; on: boolean }[] = saved
+    ? [...places.map((p) => ({ ...p, on: true })), ...saved.off.map((p) => ({ ...p, on: false }))].sort((a, b) => (a.student_id < b.student_id ? -1 : 1)) : places.map((p) => ({ ...p, on: true }));
   const batch = cls.batch_id ? look.batches.get(cls.batch_id) : undefined;
   return (
     <article className="bg-surface border border-border rounded-lg px-4 pt-3 pb-1.5 mt-3">
@@ -119,32 +124,21 @@ const ClassCard: React.FC<{ shown: ShownClass; look: Lookup }> = ({ shown: { cls
         )}
       </div>
       {mine && !inRow && box}
-      {places.map((p) => {
+      {rows.map(({ on, ...p }) => {
         const s = look.students.get(p.student_id);
-        const time = saved?.students.find((x) => x.student_id === p.student_id);
+        const time = on ? saved?.students.find((x) => x.student_id === p.student_id) : p as OffPlace;
         return (
           <React.Fragment key={p.student_id}>
-          <div className={cx('wk-row', saved && 'wk-edit')}>
-            <div className="min-w-0">{tournament && s && <span className="mr-1.5"><StudentType type={s.batch_type} look={look} /></span>}<Name id={p.student_id} look={look} /></div>
-            <Weeks mask={p.weeks} />
-            <Count week={look.weeks.get(p.student_id)} />
-            {saved && time && <PlaceButtons cls={saved} place={time} on look={look} />}
-          </div>
-          {under(time?.time_id)}
+            <div className={cx('wk-row', saved && 'wk-edit')}>
+              <div className="min-w-0">{tournament && s && <span className="mr-1.5"><StudentType type={s.batch_type} look={look} /></span>}<Name id={p.student_id} look={look} /></div>
+              <Weeks mask={p.weeks} />
+              {on ? <Count week={look.weeks.get(p.student_id)} /> : <span className="text-fg-muted">off</span>}
+              {saved && time && <PlaceButtons cls={saved} place={time} on={on} look={look} />}
+            </div>
+            {under(time?.time_id)}
           </React.Fragment>
         );
       })}
-      {saved?.off.map((p) => (
-        <React.Fragment key={p.time_id}>
-          <div className="wk-row wk-edit">
-            <div className="min-w-0"><Name id={p.student_id} look={look} /></div>
-            <Weeks mask={p.weeks} />
-            <span className="text-fg-muted">off</span>
-            <PlaceButtons cls={saved} place={p} on={false} look={look} />
-          </div>
-          {under(p.time_id)}
-        </React.Fragment>
-      ))}
     </article>
   );
 };

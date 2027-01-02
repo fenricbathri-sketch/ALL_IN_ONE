@@ -69,6 +69,9 @@ export function wanted(d: Draft, week: SavedClass[], mustReplace = false): Wante
   }
 }
 
+/** A student in a class: stays the same when the time gets another id. */
+export const placeKey = (p: { class_id: string; student_id: string }): string => `${p.class_id} ${p.student_id}`;
+
 /** The class card the form belongs to; null: it stands above the cards. */
 export const hostOf = (d: Draft): string | null => (d.kind === 'add' ? null : d.class_id);
 
@@ -112,7 +115,11 @@ export function rebind(d: Draft, was: SavedClass[], now: SavedClass[]): Draft | 
   if (d.kind !== 'add' && !cls) return null;
   const weeks = (mine: number, timeId: string, newest: number): number => (mine === placeOf(was, timeId)?.weeks ? newest : mine);
   switch (d.kind) {
-    case 'add': return settle({ ...d, replaces: d.replaces && (sameTime(d.replaces, was, now)?.time_id ?? '') }, now);
+    case 'add': {
+      // It can also have been chosen after the week had loaded again; and a time that is off has nothing to give up
+      const t = d.replaces ? sameTime(d.replaces, now, now) ?? sameTime(d.replaces, was, now) : undefined;
+      return settle({ ...d, replaces: t?.on ? t.time_id : '' }, now);
+    }
     case 'delete_class': return d;
     case 'class': {
       const before = was.find((c) => c.key === d.class_id);
