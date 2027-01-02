@@ -245,7 +245,7 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
   - re-optimise `/reoptimise?month` :235, then `/reoptimise/prepare` :241
   - add an entry POST `/api/waiting-lists` :294
 
-**Absolute Schedule** (`weeklyPlan/`): a section of the Action Center, `?section=weekly`. `useWeeklyPlan.ts` loads, searches and repeats; `logic.ts` decides without React; all numbers come from `web/shared/weeklyPlan.ts`.
+**Absolute Schedule** (`weeklyPlan/`): a section of the Action Center, `?section=weekly`. `useWeeklyPlan.ts` loads, searches and repeats; `logic.ts` decides without React; all numbers come from `web/shared/weeklyPlan.ts`. Changing the saved week (L4b): `useWeekChange.ts` (one form: check, save, ON / OFF, Undo, take over), `changeLogic.ts` (its decisions), `ChangeBox.tsx` (the form in the class card), `LastChanges.tsx` (view `w_view=changes`). Rules: features/17, section 18.
 
 **Action Center** (`ActionCenter.tsx` and `actionCenter/`)
 - **ActionCenter.tsx**: tabs `SECTIONS` :38-48; advanced view at `?view=advanced`.

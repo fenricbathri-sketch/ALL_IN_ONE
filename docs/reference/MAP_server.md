@@ -373,7 +373,8 @@ All `rpc` arguments include `p_actor = ctx.actor.id` unless noted.
 | GET `/api/weekly-plan` (`weeklyPlan.ts`) | the saved week, the newest proposal for it, last search, names; looks a running search up and saves its answer (`core/weeklyPlan.ts`) | `weekly_plan_read`, `_input_hash`, `_names`, `/api/engine/tasks/:id` | proposal |
 | POST `/api/weekly-plan/search` `{auto}` | starts a search; automatic ones never twice for the same data | `/api/v2/weekly-plan/search`, `weekly_plan_search_start / _task / _finish` | proposal |
 | POST `/api/weekly-plan/preview` · `/apply` (`core/weeklyChange.ts`) | one change of the saved week: what it would do and the rules against it · checked again and saved; refused 409 `does_not_fit`, `stale` | `weekly_plan_change`, `/api/v2/weekly-plan/check` (not for OFF, Delete) | the week, change set `weekly_plan` |
-| POST `/api/weekly-plan/take-over` | a proposal becomes the week. Undo of all three: `/api/change-sets/:id/undo`, without the engine | `weekly_plan_take_over`, `weekly_plan_undo` | the week |
+| POST `/api/weekly-plan/take-over` | a proposal becomes the week; answers what of it goes against a rule (`problems`). Undo of all three: `/api/change-sets/:id/undo`, without the engine | `weekly_plan_take_over`, `weekly_plan_undo` | the week |
+| GET `/api/weekly-plan/changes` | the newest 30 changes of the saved week: title, who, when, the students by id | `change_sets`, `profiles` | — |
 | POST `/api/action-center/clashes/:id/dismiss` (`:130`) | keep class | `rpc schedule_clash_dismiss` | DB |
 | GET `/api/planning/capacity?month` (`planning.ts:98`) | capacity | `/api/v2/capacity` | — |
 | POST `/api/planning/whatif` (`:110`) | lever (`lever()` `:41`) → task | `/api/v2/planning/whatif` | — |

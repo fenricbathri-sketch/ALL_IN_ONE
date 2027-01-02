@@ -1,6 +1,6 @@
 # 17 · Absolute Weekly Schedule: the design to build
 
-Status 2027-01-02: **allowed by Bathri ("all 18 accepted , and Build B also"). Live: the tab, only to look at (L2), and the trial run (L3). On the branch: changing the saved week (L4a, section 17).** The building steps, Action Center and live updates are in `ABSOLUTE_WEEKLY_SCHEDULE.md` (main folder).
+Status 2027-01-02: **allowed by Bathri ("all 18 accepted , and Build B also"). Live: the tab, only to look at (L2), and the trial run (L3). On the branch: changing the saved week (L4a, section 17) and its buttons in the tab (L4b, section 18).** The building steps, Action Center and live updates are in `ABSOLUTE_WEEKLY_SCHEDULE.md` (main folder).
 The rules, the reasons and Bathri's two design texts word for word are in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md` ("the plan file"): rules 5.2, example month 5.3, points for the builder 5.8, ten answers 7.1, 18 accepted defaults 7.3, order 8.
 Marks: **[Bathri]** asked for by them, **[mine]** my proposal, they see it in the sample page of step L1 before it is built.
 
@@ -641,7 +641,7 @@ Known and left: (1) in the saved month a make-up seat counts for the rule "one c
 
 ## 17. Changing the saved week (L4a, 2027-01-02; on the branch, its tests: run 19)
 
-The week can be saved and changed: a proposal is taken over; classes and students are added, moved, switched off and on, deleted; each change can be undone. Database, engine check and server only: **no button yet (L4b), no month follows the week yet (L4c1).** In one picture: `docs/samples/absolute_schedule/change.svg`. How it was built, with the table of all operations and their fields: `docs/PLAN_L4_2027-01-02.md`, L4a.
+The week can be saved and changed: a proposal is taken over; classes and students are added, moved, switched off and on, deleted; each change can be undone. Database, engine check and server only; the buttons: section 18. **No month follows the week yet (L4c1).** In one picture: `docs/samples/absolute_schedule/change.svg`. How it was built, with the table of all operations and their fields: `docs/PLAN_L4_2027-01-02.md`, L4a.
 
 | Where | What |
 |---|---|
@@ -694,6 +694,38 @@ The week can be saved and changed: a proposal is taken over; classes and student
 
 ### For the next steps
 
-- **L4b:** the server answers a take-over with `id` and `first_day` only; `problems` has to be passed on to be shown. Nobody checks by hand changes for a third coach of one student, or for the most classes a month with the second coach (section 15): show a note. A class that is new has another id in every preview: look names up in `after`. `STUDENT_WINDOW` and `SLOT_ALLOWED` can come for many students at once: one line with the names. `students` of `GET /api/weekly-plan` has only current students, so a class can hold somebody the page does not know: a neutral word. Ids only in every answer, never a name.
+- **L4b (done, section 18):** a class that is new has another id in every preview: look names up in `after`. `STUDENT_WINDOW` and `SLOT_ALLOWED` can come for many students at once: one line with the names. `students` of `GET /api/weekly-plan` has only current students, so a class can hold somebody the page does not know: a neutral word. Ids only in every answer, never a name.
 - **L4c1:** the week with `mode = on` was tried in the database, not yet over HTTP. An exact Undo removes the classes it made; dates written from them must go too. `scheduler.data_version` is not moved yet. A later change of the class length in Settings leaves the saved classes as they are.
 - **L4d3:** until then a student who leaves or takes a break keeps the rows. Such a place is no problem for other changes of the class, because it was there before.
+
+## 18. The buttons in the tab (L4b, 2027-01-02; on the branch)
+
+The saved week is changed below the heatmap, where its classes stand. Nothing in the page decides what fits: each change of the form is checked by the server (section 17), and the page says the answer in words.
+
+| File (`web/src/features/weeklyPlan/`) | What |
+|---|---|
+| `changeLogic.ts` | every decision without React: form -> change, what can be chosen, problems as lines, who may save, the numbers after it, a newer proposal |
+| `useWeekChange.ts` | one open form at a time: check, save, ON / OFF, Undo, take over |
+| `ChangeBox.tsx` | the form in the class card, with the check and the field for the reason |
+| `LastChanges.tsx` | the third view: the newest 30 changes, each with Undo (`GET /api/weekly-plan/changes`) |
+| Tests | `web/server/lib/weeklyChangePage.test.ts`, `weeklyChangeRoutes.test.ts`, `weeklyPlanPage.test.ts` |
+
+**What a person sees**
+
+- **Without a saved week** the tab shows the proposal as before, with "Use as the fixed week". After it: "Your fixed week", with buttons. A newer proposal beside it is one line that says what it would bring; "Look at it" shows it without buttons (`w_plan=new`), "Replace the fixed week" asks first.
+- **Buttons of a class:** Add student, Change time or coach, Delete class. **Of a student in it:** Weeks, Move, Delete, and the switch ON / OFF. Above the list: Add a class (a box or a day), Add a time (a student). Under "Not covered": Add a time, and "Use this time" at a proposed second coach.
+- **The form opens in the card it is about,** a new time above the cards. One form at a time; choosing another box, view or student closes it.
+- **The check runs by itself** 0.3 seconds after the last choice: the classes afterwards, classes a month before and after, the covered number, what speaks against it. Red = nobody may, Save stays off. Yellow = an Admin may, with one reason for all of them. Grey = only to know, also a third coach and more classes with the second coach than Settings say (section 15).
+- **OFF and ON are saved at once,** with Undo in the message. When something speaks against ON, its form opens.
+- **A full week:** one more time only in the place of another one; the form asks which.
+
+**Rules for whoever changes this**
+
+- `seen` is taken when the form opens, and renewed only by "Look again". The week on the screen loads again by itself; taking `seen` from there would hide that somebody else changed the class.
+- Nothing that saves is ever repeated by itself. Is the connection lost while saving, the page says that it does not know, and loads the week.
+- What was chosen is never thrown away by somebody else's change, also not when the class itself is gone: the form then stands above the cards (`LooseBox`).
+- A class in which everybody is switched off has no number in the heatmap, but stands in the details of its box, so it can be switched on again.
+- **No `new_key`** (planned in section 10 for taking over single proposals): a proposed second coach only fills in the form, and the person chooses the class or a new one. So there is nothing to guess.
+- **The tab keeps its own repeats** (`repeatIn`): the shared check (`lib/missedReloads.ts`) repeats only what a counter started, not the first load and not the search.
+
+Not here: the switch for one date (L4d), the list of real dates (L4c1), the free times of a student (L4v).
