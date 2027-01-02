@@ -4,6 +4,7 @@
  */
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
+import { seenFields } from '../core/seen';
 import { queueResync } from '../core/resync';
 import { getAdmin, rpc } from '../core/supabase';
 import { levelsNow } from '../core/config';
@@ -171,7 +172,7 @@ export const peopleRoutes: RouteDef[] = [
     method: 'PATCH',
     path: '/api/coaches/:id/scheduling',
     auth: 'staff',
-    summary: 'Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role); optional limits {max_in_a_row, max_per_week} are saved in the same transaction',
+    summary: 'Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role); optional limits {max_in_a_row, max_per_week} are saved in the same transaction. The changed ones, and in `seen` what they were; 409 "stale" when somebody else changed one of them since',
     handler: async (ctx) => {
       const limits: Record<string, number | null> = {};
       const lim = ctx.body?.limits;
@@ -183,8 +184,9 @@ export const peopleRoutes: RouteDef[] = [
           limits[k] = v;
         }
       }
-      const r = await rpc<{ engine_key: string }>('coach_rules_save', {
+      const r = await rpc<{ engine_key: string }>('coach_rules_save_checked', {
         p_actor: ctx.actor.id, p_profile: uuidParam(ctx.params.id), p_fields: pick(ctx.body, COACH_FIELDS), p_limits: limits,
+        p_seen: seenFields(ctx.body, [...COACH_FIELDS, 'max_in_a_row', 'max_per_week']),
       });
       return ok({ success: true, engine_key: r.engine_key });
     },

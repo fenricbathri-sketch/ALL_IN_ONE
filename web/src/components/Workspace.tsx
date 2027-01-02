@@ -11,6 +11,7 @@ import { getThemeForWeekday } from '../lib/themes';
 import {
   fetchAllBatches,
   upsertBatch,
+  updateClass,
   deleteBatchWithPin,
   calculateTrackingStats,
   getSavedTrackingPeriod,
@@ -21,7 +22,7 @@ import { DateNavigation } from './DateNavigation';
 import { BatchCard } from './BatchCard';
 import { BatchModal, BatchFormData } from './BatchModal';
 import { copyClassTopics } from '../lib/curriculum';
-import { apiFetch } from '../lib/api';
+import { ApiError, apiFetch } from '../lib/api';
 import { DeletePinModal } from './DeletePinModal';
 import { DailyReportSection } from './DailyReportSection';
 import { HistorySearchModal } from './HistorySearchModal';
@@ -112,8 +113,12 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
 
   // Add or Edit batch save handler (errors are shown inside the modal)
   const handleSaveBatch = async (data: BatchFormData) => {
+    if (editingBatch && data.change) {
+      replaceOrAdd(await updateClass(editingBatch.id, data.change, userId));
+      flash('Batch saved successfully.');
+      return;
+    }
     const batchToSave: Batch = {
-      ...(editingBatch || {}),
       id: data.id || crypto.randomUUID(),
       user_id: userId,
       work_date: data.work_date,
@@ -126,7 +131,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
       class_status: data.class_status,
       syllabus_id: data.syllabus_id,
       student_ids: data.student_ids,
-      created_at: editingBatch ? editingBatch.created_at : new Date().toISOString(),
+      created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
     const saved = await upsertBatch(batchToSave, userId, userId, data.topics);
@@ -134,18 +139,19 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
     flash('Batch saved successfully.');
   };
 
-  // Quick toggle between General and Demo directly from the batch card
+  // Quick toggle between General and Demo directly from the batch card. Only the type is sent (a demo class has no homework), never the
+  // whole class as this list knows it: somebody else may have changed it meanwhile.
   const handleToggleBatchType = async (batch: Batch) => {
     const newType = batch.class_type === 'demo' ? 'general' : 'demo';
     try {
-      const saved = await upsertBatch(
-        { ...batch, class_type: newType, homework: newType === 'demo' ? '' : batch.homework, updated_at: new Date().toISOString() },
-        userId,
-        userId
-      );
-      replaceOrAdd(saved);
+      replaceOrAdd(await updateClass(batch.id, {
+        fields: { class_type: newType, homework: newType === 'demo' ? '' : batch.homework || '' },
+        seen: { class_type: batch.class_type, homework: batch.homework || '' },
+      }, userId));
     } catch (err: any) {
-      flash(err.message, 5000);
+      const changed = err instanceof ApiError && (err.code === 'stale' || err.code === 'not_found');
+      if (changed) void loadData();
+      flash(changed && err.code === 'stale' ? 'Someone else changed this class meanwhile, so nothing was saved. It is loaded again: please look at it first.' : err.message, 8000);
     }
   };
 

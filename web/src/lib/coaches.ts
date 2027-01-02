@@ -32,7 +32,8 @@ export async function listCoachProfiles(): Promise<CoachProfile[]> {
 /** Staff: add the COACH role to an account, or update its coach profile. */
 export async function saveCoachProfile(
   userId: string,
-  fields: { coach_status?: 'active' | 'inactive'; specialization?: string; experience?: string; availability?: string }
+  /** `seen` = what the changed details were when the form got them: compared before the save (409 "stale"). */
+  fields: { coach_status?: 'active' | 'inactive'; specialization?: string; experience?: string; availability?: string; seen?: Record<string, unknown> }
 ): Promise<{ created: boolean; impact?: { upcoming_classes: number; students_assigned: number } }> {
   return apiFetch(`/api/admin/users/${userId}/coach`, { method: 'PUT', body: fields });
 }
@@ -44,6 +45,7 @@ export async function updateMyProfile(fields: {
   contact_email?: string;
   specialization?: string;
   experience?: string;
+  seen?: Record<string, unknown>;
 }): Promise<void> {
   await apiFetch('/api/account/profile', { method: 'PATCH', body: fields });
 }

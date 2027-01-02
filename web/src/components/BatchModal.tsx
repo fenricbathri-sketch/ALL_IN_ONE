@@ -3,12 +3,15 @@ import { X } from 'lucide-react';
 import { PersonPicker } from './people/PersonPicker';
 import { Batch, BatchType, ClassStatus, Syllabus, WeekdayThemeConfig } from '../types';
 import { to12Hour, to24Hour, calculateEndTime, classTimesError } from '../lib/dateUtils';
-import { ClassTopic, Curriculum, fetchClassTopics, fetchCurriculum, topicSummary } from '../lib/curriculum';
+import { ClassTopic, Curriculum, classTopicsOf, fetchClassTopics, fetchCurriculum, topicPayload, topicSummary } from '../lib/curriculum';
+import { CLASS_GROUPS, ClassChange, classAsSaved } from '../lib/classSave';
+import { changedFields, Opened, same, startFrom } from '../lib/formChanges';
 import { listStudentNames } from '../lib/students';
 import { StudentIndex, buildStudentIndex, splitStudentNames, tidyClassName } from '../lib/studentNames';
 import { ClassStudentsField } from './classForm/ClassStudentsField';
-import { apiFetch } from '../lib/api';
+import { ApiError, apiFetch } from '../lib/api';
 import type { PersonOption } from '../features/people/api';
+import { FormConflict } from './FormConflict';
 import { TopicPicker } from './classForm/TopicPicker';
 import { Overlay, useDialogFocus } from './ui';
 import { useLeaveForm } from '../lib/useLeaveForm';
@@ -17,6 +20,28 @@ import { useLeaveForm } from '../lib/useLeaveForm';
 export type BatchFormData = Omit<Batch, 'id' | 'user_id' | 'created_at' | 'updated_at'> & {
   id?: string;
   topics: ClassTopic[];
+  /** An edited class: only what was changed here, for updateClass (lib/storage.ts). The other fields are never written back. */
+  change?: ClassChange;
+};
+
+/** A student linked to a class log, with the name kept there. */
+interface ClassLink { student_id: string; typed_name: string | null }
+type Picked = Map<string, { name: string; level: number | null }>;
+
+/** The students of a saved class: the linked ones and, for an older log, the typed names matched to the Students list; the rest stays as typed. */
+function studentsOf(links: ClassLink[], className: string, index: StudentIndex | null) {
+  const parsed = splitStudentNames(className, index);
+  const picked: Picked = new Map(links.map((l) => [l.student_id, { name: l.typed_name || '', level: null }]));
+  parsed.forEach((p) => p.student && !picked.has(p.student.id) && picked.set(p.student.id, { name: p.student.full_name, level: p.student.level }));
+  const linkedNames = new Set([...picked.values()].map((v) => v.name.toLowerCase()));
+  return { ids: [...picked.keys()], picked, others: parsed.filter((p) => !p.student && !linkedNames.has(p.name.toLowerCase())).map((p) => p.typed || p.name) };
+}
+
+/** Somebody else changed the same fields: their values, and the names behind the ids. */
+interface Theirs { current: Partial<Batch> & { topics?: unknown }; students?: ClassLink[]; topics?: any[] }
+const LABELS = {
+  work_date: 'Date', class_type: 'Batch type', start_time: 'Start time', end_time: 'End time', class_name: 'Students', student_ids: 'Students',
+  topics: 'Syllabus covered', homework: 'Homework', syllabus_id: 'Syllabus document', class_status: 'Status',
 };
 
 interface BatchModalProps {
@@ -67,10 +92,16 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   const touched = useRef(false);
   // Requirement 3: students by ID; names kept as typed (old logs, demo trial students); the text is rebuilt only when changed
   const [studentIds, setStudentIds] = useState<string[]>([]);
-  const [picked, setPicked] = useState<Map<string, { name: string; level: number | null }>>(new Map());
+  const [picked, setPicked] = useState<Picked>(new Map());
   const [others, setOthers] = useState<string[]>([]);
   const [namesDirty, setNamesDirty] = useState(false);
-  const [linksReady, setLinksReady] = useState(true);
+  /** The linked students of the class being edited; null = still loading, 'failed' = not known. */
+  const [links, setLinks] = useState<ClassLink[] | 'failed' | null>(null);
+  const linksReady = !editingBatch || links !== null;
+  const filled = useRef<typeof links>(null);
+  // Two people, one class: what an edited class was when the form got it. Only what was changed here is sent (lib/formChanges.ts).
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [theirs, setTheirs] = useState<Theirs | null>(null);
   // Manual test 2026-11-23 ("batch not adding"): a refusal was shown only at the TOP of this long form, out of sight
   // of the Add button — it looked as if nothing happened. It is now shown next to the button too, and scrolled to.
   const bottomErrorRef = useRef<HTMLDivElement | null>(null);
@@ -96,7 +127,10 @@ export const BatchModal: React.FC<BatchModalProps> = ({
       setSyllabusId(editingBatch.syllabus_id || '');
       setClassStatus(editingBatch.class_status || 'scheduled');
       setClassDate(editingBatch.work_date);
+      const { student_ids: _links, ...row } = editingBatch; // the students and the topics come from the two reads below
+      setOpened({ fields: classAsSaved(row), seen: { ...row } });
     } else {
+      setOpened(null);
       setClassDate(workDate);
       // Default for new batch
       setClassType('general');
@@ -113,6 +147,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
       setClassStatus('scheduled');
     }
     setValidationError('');
+    setTheirs(null);
     touched.current = false;
   }, [editingBatch, isOpen, workDate]);
 
@@ -121,26 +156,29 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   useEffect(() => {
     if (!isOpen || !editingBatch) return;
     let cancelled = false;
-    setLinksReady(false);
-    const ids = editingBatch.id && /^[0-9a-f-]{36}$/i.test(editingBatch.id)
-      ? apiFetch<{ students: { student_id: string; typed_name: string | null }[] }>(`/api/class-logs/${editingBatch.id}/students`).then((r) => r.students).catch(() => [])
-      : Promise.resolve([] as { student_id: string; typed_name: string | null }[]);
-    ids.then((links) => {
-      if (cancelled) return;
-      const parsed = splitStudentNames(editingBatch.class_name, studentIndex);
-      const map = new Map<string, { name: string; level: number | null }>();
-      links.forEach((l) => map.set(l.student_id, { name: l.typed_name || '', level: null }));
-      parsed.forEach((p) => p.student && !map.has(p.student.id) && map.set(p.student.id, { name: p.student.full_name, level: p.student.level }));
-      const linkedNames = new Set([...map.values()].map((v) => v.name.toLowerCase()));
-      setStudentIds([...map.keys()]);
-      setPicked(map);
-      setOthers(parsed.filter((p) => !p.student && !linkedNames.has(p.name.toLowerCase())).map((p) => p.typed || p.name));
-      setLinksReady(true);
-    });
+    setLinks(null);
+    apiFetch<{ students: ClassLink[] }>(`/api/class-logs/${editingBatch.id}/students`)
+      .then((r) => !cancelled && setLinks(r.students))
+      .catch(() => !cancelled && setLinks('failed'));
     return () => {
       cancelled = true;
     };
-  }, [editingBatch, isOpen, studentIndex]);
+  }, [editingBatch, isOpen]);
+
+  // Filled when they are read, and again when the Students list arrives later, but then never over students picked meanwhile.
+  useEffect(() => {
+    if (!isOpen || !editingBatch || !links || (namesDirty && filled.current === links)) return;
+    filled.current = links;
+    const s = studentsOf(links === 'failed' ? [] : links, className, studentIndex);
+    setStudentIds(s.ids);
+    setPicked(s.picked);
+    setOthers(s.others);
+    setNamesDirty(false);
+    // An older log: its matched students count as changed, so any Save links them. When the links could not be read, they are only sent
+    // after a change here, and the database then asks, because it never was "nothing".
+    const now = links === 'failed' ? { student_ids: s.ids } : { student_ids: links.map((l) => l.student_id) };
+    setOpened((o) => o && startFrom(o, classAsSaved(now), links === 'failed' ? { student_ids: null } : now));
+  }, [links, studentIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The latest official curriculum and the Students list (always fetched fresh when the form opens).
   const loadCurriculum = useCallback(() => {
@@ -175,15 +213,15 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     let cancelled = false;
     setTopicsReady(false);
     fetchClassTopics(editingBatch.id)
+      .catch(() => null)
       .then((saved) => {
         if (cancelled) return;
-        setTopics(saved.length ? saved : editingBatch.topic?.trim() ? [{ kind: 'manual', name: editingBatch.topic.trim().slice(0, 200) }] : []);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setTopics(editingBatch.topic?.trim() ? [{ kind: 'manual', name: editingBatch.topic.trim().slice(0, 200) }] : []);
-      })
-      .finally(() => !cancelled && setTopicsReady(true));
+        const shown: ClassTopic[] = saved?.length ? saved : editingBatch.topic?.trim() ? [{ kind: 'manual', name: editingBatch.topic.trim().slice(0, 200) }] : [];
+        setTopics(shown);
+        // Sent only when they are changed here: an older class keeps its whole text. Not read (null) = the database asks before it replaces them.
+        setOpened((o) => o && startFrom(o, { topics: topicPayload(shown) }, { topics: saved && topicPayload(saved) }));
+        setTopicsReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -218,16 +256,60 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     setEndTime24(calculateEndTime(val, duration));
   };
 
+  /** The readable name: the picked students (+ names kept as typed). An unchanged older class keeps its text exactly. */
+  const nameNow = () => tidyClassName(editingBatch && !namesDirty ? className : [...studentIds.map((id) => picked.get(id)?.name).filter(Boolean), ...others].join(', '));
+
+  /** The other person's values are known now: put into the form, or left alone. Either way the next Save is checked against them. */
+  const settle = (take: boolean) => {
+    if (!theirs) return;
+    const { current } = theirs;
+    if (take) {
+      if (current.work_date !== undefined) setClassDate(current.work_date);
+      if (current.class_type !== undefined) setClassType(current.class_type);
+      if (current.start_time !== undefined) setStartTime24(to24Hour(current.start_time));
+      if (current.end_time !== undefined) setEndTime24(to24Hour(current.end_time));
+      if (current.homework !== undefined) setHomework(current.homework || '');
+      if (current.class_status !== undefined) setClassStatus(current.class_status);
+      if (current.syllabus_id !== undefined) setSyllabusId(current.syllabus_id || '');
+      if (theirs.topics) setTopics(classTopicsOf(theirs.topics));
+      if (theirs.students) { // the effect above fills the students from these two
+        setClassName(current.class_name ?? nameNow());
+        setLinks(theirs.students);
+      }
+    }
+    setOpened((o) => o && startFrom(o, { ...classAsSaved(current), ...(theirs.topics ? { topics: current.topics } : {}) }, current));
+    setTheirs(null);
+  };
+
+  /** Both sides of the question in words: names instead of ids, the topics as on the report. */
+  const conflictBox = () => {
+    if (!theirs) return null;
+    const { class_name, student_ids, ...rest } = theirs.current;
+    const syllabus = (id?: string | null) => (id ? syllabuses.find((s) => s.id === id)?.title || 'another document' : '');
+    const names = (list: (string | null | undefined)[]) => list.filter(Boolean).join(', ');
+    const shown: Record<string, unknown> = { ...rest };
+    const mine: Record<string, unknown> = { work_date: classDate, class_type: classType, start_time: to12Hour(startTime24), end_time: to12Hour(endTime24), homework: classType === 'demo' ? '' : homework.trim(),
+      class_status: classStatus, syllabus_id: syllabus(syllabusId), topics: topicSummary(topics) };
+    if ('syllabus_id' in rest) shown.syllabus_id = syllabus(rest.syllabus_id);
+    if (theirs.topics) shown.topics = topicSummary(classTopicsOf(theirs.topics));
+    // of two that belong together one may be the same on both sides: only the difference is a question
+    for (const k of ['start_time', 'end_time', 'class_type', 'homework']) if (same(shown[k], mine[k])) delete shown[k];
+    // the name is the list of the students: one line for both, the linked students only when the name alone does not show the difference
+    if (class_name !== undefined && tidyClassName(class_name) !== nameNow()) [shown.class_name, mine.class_name] = [class_name, nameNow()];
+    else if (student_ids) [shown.student_ids, mine.student_ids] = [names((theirs.students || []).map((l) => l.typed_name)), names(studentIds.map((id) => picked.get(id)?.name))];
+    return (
+      <FormConflict theirs={shown} mine={mine} labels={LABELS} button={`"Update Batch"`} onTake={() => settle(true)} onKeep={() => settle(false)} />
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || theirs) return;
     if (!linksReady) {
       setValidationError('Please wait, the class\'s students are still loading.');
       return;
     }
-    // The readable name: the picked students (+ names kept as typed). An unchanged older class keeps its text exactly.
-    const built = [...studentIds.map((id) => picked.get(id)?.name).filter(Boolean), ...others].join(', ');
-    const cleanName = tidyClassName(editingBatch && !namesDirty ? className : built);
+    const cleanName = nameNow();
     if (classType === 'general' && studentIds.length === 0 && (!editingBatch || namesDirty)) {
       setValidationError('Pick at least one student from the Students list.');
       return;
@@ -268,23 +350,28 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      await onSave({
-        id: editingBatch?.id || newClassId.current || undefined,
-        work_date: allowDateChange ? classDate : editingBatch ? editingBatch.work_date : workDate,
+      const now: Omit<Batch, 'id' | 'user_id' | 'topic' | 'created_at' | 'updated_at'> = {
+        work_date: allowDateChange || editingBatch ? classDate : workDate,
         start_time: to12Hour(startTime24),
         end_time: to12Hour(endTime24),
         class_name: cleanName,
-        topic: topicSummary(topics),
-        topics,
         homework: classType === 'demo' ? '' : homework.trim(),
         class_type: classType,
         class_status: classStatus,
         syllabus_id: syllabusId || null,
         student_ids: studentIds,
+      };
+      await onSave({
+        ...now,
+        id: editingBatch?.id || newClassId.current || undefined,
+        topic: topicSummary(topics),
+        topics,
+        ...(editingBatch && opened ? { change: changedFields(opened, { ...classAsSaved(now), topics: topicPayload(topics) }, { groups: CLASS_GROUPS }) } : {}),
       });
       onClose();
     } catch (err: any) {
-      setValidationError(err?.message || 'Failed to save batch.');
+      if (err instanceof ApiError && err.code === 'stale' && err.details?.current) setTheirs(err.details);
+      else setValidationError(err?.message || 'Failed to save batch.');
     } finally {
       setIsSubmitting(false);
     }
@@ -335,7 +422,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} onInput={touch} onMouseDownCapture={(e) => { if ((e.target as HTMLElement).closest('button, [role="option"], label')) touch(); }} className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-5 sm:-mx-6 px-5 sm:px-6 pt-4 space-y-4">
+        <form onSubmit={handleSubmit} onInput={touch} onMouseDownCapture={(e) => { if ((e.target as HTMLElement).closest('button, [role="option"], label')) touch(); }} className="flex-1 min-h-0 overflow-y-auto overscroll-contain scroll-pb-20 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-4 space-y-4">
           {(instructor || allowDateChange) && (
             <div className="grid grid-cols-2 gap-3">
               {instructor && (
@@ -529,6 +616,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
               {validationError}
             </div>
           )}
+          {conflictBox()}
 
           {/* Action Buttons */}
           <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 py-3 bg-surface border-t border-neutral-100 flex items-center justify-end gap-2.5">
@@ -542,8 +630,8 @@ export const BatchModal: React.FC<BatchModalProps> = ({
             <button
               id="save-batch-submit-btn"
               type="submit"
-              disabled={isSubmitting}
-              className={`px-5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              disabled={isSubmitting || theirs !== null}
+              className={`px-5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isDemo
                   ? 'bg-primary-600 hover:bg-primary-700 text-on-primary '
                   : 'bg-primary-600 hover:bg-primary-700 text-on-primary '

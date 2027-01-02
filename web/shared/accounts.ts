@@ -7,6 +7,10 @@ export const AUTH_EMAIL_DOMAIN = 'accounts.clevermate.invalid';
 export const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,32}$/;
 export const MIN_PASSWORD_LENGTH = 8;
 
+/** The details of an account that several people can edit, with the names of the database: compared before a save (account_save_checked). */
+export const ACCOUNT_DETAILS = ['full_name', 'contact_email', 'phone', 'availability', 'specialization', 'experience'] as const;
+export type AccountDetail = (typeof ACCOUNT_DETAILS)[number];
+
 export function normalizeUsername(username: string): string {
   return (username || '').trim().toLowerCase();
 }

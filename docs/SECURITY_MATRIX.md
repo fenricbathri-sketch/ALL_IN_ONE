@@ -38,11 +38,11 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/academy-setup` | — | — | — | 🔒 settings | Setup wizard: was it finished, and may it still be used (only while the academy has no current students) |
 | `POST` | `/api/academy-setup` | — | — | — | 🔒 settings | Setup wizard: save the whole configuration with the level names (refused when the academy has current students; audited) |
 | `GET` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Own teaching hours (what the scheduling engine uses), the Admin's preferred timing (read-only) and the academy hours for the editor |
-| `PUT` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after |
+| `PUT` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after; 409 when an Admin changed them meanwhile |
 | `PUT` | `/api/account/display` | — | ✓ | ✓ | ✓ | Own text size and font style (100–175 %, standard / easy to read, bold); follows the person to every device; audited |
 | `POST` | `/api/account/login-id` | — | — | — | ✓ | The owner changes their own login ID (current password required; owner only, checked in the database; audited) |
 | `POST` | `/api/account/password` | — | ✓ | ✓ | ✓ | Change own password |
-| `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile |
+| `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile; 409 when an Admin changed the same details meanwhile |
 | `GET` | `/api/action-center/clashes` | — | — | ✓ | ✓ | Reschedule coach clashes waiting for a decision (both classes on each card) |
 | `POST` | `/api/action-center/clashes/:id/dismiss` | — | — | ✓ | ✓ | Keep the class where it is (with a reason; audited) |
 | `POST` | `/api/action-center/clashes/:id/options` | — | — | ✓ | ✓ | A clash card: the two ways out (the coach keeps the other class / takes the moved one), each with the free coach the engine found |
@@ -54,8 +54,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/admin/data/clear-all` | — | — | — | 🔒 settings | Super Admin + Force delete PIN + DELETE: clear all data (every student, the whole schedule, holidays, curriculum, audit history); accounts, coach rules and settings stay; hidden snapshot kept |
 | `GET` | `/api/admin/export` | — | — | — | 🔒 settings | Super Admin: download a JSON export (locked data only if unlocked now) |
 | `POST` | `/api/admin/users` | — | — | 🔒 settings | 🔒 settings | Create account (one of the five role combinations; an Admin never creates a Super Admin one) |
-| `PATCH` | `/api/admin/users/:id` | — | — | 🔒 settings | 🔒 settings | Update account / change role combination (Super Admin) / activate · deactivate; never the owner account |
-| `PUT` | `/api/admin/users/:id/coach` | — | — | 🔒 settings | 🔒 settings | Add / update coach role |
+| `PATCH` | `/api/admin/users/:id` | — | — | 🔒 settings | 🔒 settings | Update account / change role combination (Super Admin) / activate · deactivate; never the owner account; 409 when somebody else changed the same details meanwhile |
+| `PUT` | `/api/admin/users/:id/coach` | — | — | 🔒 settings | 🔒 settings | Add / update coach role; 409 when somebody else changed the same details meanwhile |
 | `POST` | `/api/admin/users/:id/delete` | — | — | — | 🔒 settings | Super Admin: delete an inactive / left account (Coach, Admin, Super Admin) completely; never the owner; refused while counted attendance exists; typed login ID |
 | `POST` | `/api/admin/users/:id/reset-password` | — | — | 🔒 settings | 🔒 settings | Reset password (never the owner account; Admins never a Super Admin) |
 | `GET` | `/api/attendance/approvers` | — | — | ✓ approver | ✓ | "Choose approvers": Admin and Super Admin accounts with their approver switch (Super Admins always approve) |
@@ -95,13 +95,13 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/coaches/:id/depart` | — | — | 🔒 settings | 🔒 settings | A coach left the academy: off every level list, coaching inactive, future classes kept and returned for review |
 | `PUT` | `/api/coaches/:id/max-in-a-row` | — | — | ✓ | ✓ | A coach's most classes in a row (empty = no limit; audited) |
 | `PUT` | `/api/coaches/:id/max-per-week` | — | — | ✓ | ✓ | H9 upgrade 9: a coach's most classes a week, Monday–Sunday (empty = no limit; audited) |
-| `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role); optional limits {max_in_a_row, max_per_week} are saved in the same transaction |
+| `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role); optional limits {max_in_a_row, max_per_week} are saved in the same transaction. The changed ones, and in `seen` what they were; 409 "stale" when somebody else changed one of them since |
 | `PATCH` | `/api/coaches/:id/tier` | — | — | 🔒 settings | 🔒 settings | A coach’s default tier (PRIMARY, NORMAL, LAST_RESORT) for every level without an override |
 | `GET` | `/api/coaches/scheduling` | — | — | ✓ | ✓ | Coach scheduling rules (availability, limits, levels and priority) for every coach account |
 | `GET` | `/api/compensation-requests` | — | — | ✓ | ✓ | Compensation requests (Action Center · Compensation): month / status / student filters, what is left to give |
 | `POST` | `/api/compensation-requests` | — | — | ✓ | ✓ | Create a compensation request (1–10 classes, day-wise times, Sunday override) — nothing is booked |
 | `GET` | `/api/compensation-requests/:id` | — | — | ✓ | ✓ | One compensation request + its classes as the schedule has them now |
-| `PUT` | `/api/compensation-requests/:id` | — | — | ✓ | ✓ | Edit a compensation request (count, times, Sunday override, note) |
+| `PUT` | `/api/compensation-requests/:id` | — | — | ✓ | ✓ | Edit a compensation request (count, times, Sunday override, note): the changed ones, and in `seen` what they were; 409 "stale" when somebody else changed one of them since |
 | `POST` | `/api/compensation-requests/:id/approve` | — | — | ✓ | ✓ | Book the ticked compensation classes (one change set, all-or-nothing, re-sync, Undo) and record them on the request |
 | `POST` | `/api/compensation-requests/:id/cancel` | — | — | ✓ | ✓ | Cancel a compensation request (reason; the row and the classes already given are kept) |
 | `POST` | `/api/compensation-requests/:id/classes/remove` | — | — | ✓ | ✓ | Take one given compensation class out of the schedule (change set, Undo) and record it on the request |
@@ -241,7 +241,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/records` | — | — | 🔒 records | 🔒 records | Tournament & achievement records (optionally one student) |
 | `POST` | `/api/records` | — | — | 🔒 records | 🔒 records | Create a record |
 | `DELETE` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Delete a record (soft) |
-| `PATCH` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Update a record |
+| `PATCH` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Update a record: the changed fields, and in `seen` what they were; 409 "stale" when somebody else changed one of them since |
 | `GET` | `/api/records/fide-default` | — | — | 🔒 records | 🔒 records | A student's current FIDE ID + rating of each format (the profile's values; latest FIDE ID kept for old screens) |
 | `GET` | `/api/records/settings` | — | — | 🔒 records | 🔒 records | "Enable Required Details" state |
 | `PUT` | `/api/records/settings` | — | — | 🔒 records | 🔒 records | Turn "Enable Required Details" on / off |

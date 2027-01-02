@@ -5,7 +5,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { saveClassCore, SaveNotConfirmedError, type ClassSaveDeps } from '../../src/lib/classSave';
+import { ApiError } from '../../src/lib/api';
+import { CLASS_GROUPS, classAsSaved, saveClassChange, saveClassCore, SaveNotConfirmedError, type ClassSaveDeps } from '../../src/lib/classSave';
+import { changedFields, startFrom } from '../../src/lib/formChanges';
 
 type Row = Record<string, unknown>;
 
@@ -124,4 +126,56 @@ test('a network error the client returns (not throws) is also "not confirmed"', 
   const db = fakeDb();
   const deps: ClassSaveDeps = { ...db.deps, update: async () => ({ rows: 0, error: { message: 'TypeError: Failed to fetch' } }) };
   await assert.rejects(saveClassCore(deps, ID, 'c', FIELDS), SaveNotConfirmedError);
+});
+
+test('a new class that was deleted before its second try: never "saved"', async () => {
+  const db = fakeDb();
+  const deps: ClassSaveDeps = { ...db.deps, update: async () => ({ rows: 0, error: null }), insert: async () => ({ error: { message: 'duplicate key', code: '23505' } }) };
+  await assert.rejects(saveClassCore(deps, ID, 'c', FIELDS, ['S1'], TOPICS), /deleted meanwhile/);
+  assert.equal(db.students.size + db.topics.size, 0, 'and its students and topics are not touched');
+});
+
+// ───────────────────────────── an edited class: two people, one class ─────────────────────────────
+
+const SAVED = {
+  id: ID, user_id: 'u1', work_date: '2027-01-04', start_time: '6:00 PM', end_time: '07:00 PM', class_name: 'Made Up One, ', topic: 'Forks', homework: ' Page 1 ',
+  class_type: 'general' as const, class_status: 'scheduled' as const, syllabus_id: null, notes: 'Own note', created_at: 'c', updated_at: 'u',
+};
+const openedClass = () => startFrom({ fields: classAsSaved(SAVED), seen: { ...SAVED } }, { student_ids: ['S1'], topics: [] });
+const now = (over: object = {}) => ({ ...classAsSaved({ ...SAVED, student_ids: ['S1'] }), topics: [], ...over });
+
+test('an edited class: a field nobody touched is never sent, whatever its writing in the database', () => {
+  assert.deepEqual(changedFields(openedClass(), now(), { groups: CLASS_GROUPS }), { fields: {}, seen: {} });
+  assert.deepEqual(changedFields(openedClass(), now({ class_status: 'completed' }), { groups: CLASS_GROUPS }), { fields: { class_status: 'completed' }, seen: { class_status: 'scheduled' } });
+  assert.ok(!('notes' in now()), 'the form does not show the notes, so it never sends them');
+});
+
+test('an edited class: times, name and students, type and homework are sent together, with what the database had', () => {
+  const change = (over: object) => changedFields(openedClass(), now(over), { groups: CLASS_GROUPS });
+  assert.deepEqual(change({ end_time: '08:00 PM' }), { fields: { start_time: '06:00 PM', end_time: '08:00 PM' }, seen: { start_time: '6:00 PM', end_time: '07:00 PM' } });
+  assert.deepEqual(change({ student_ids: ['S1', 'S2'] }), { fields: { class_name: 'Made Up One', student_ids: ['S1', 'S2'] }, seen: { class_name: 'Made Up One, ', student_ids: ['S1'] } });
+  assert.deepEqual(change({ class_type: 'demo', homework: '' }), { fields: { class_type: 'demo', homework: '' }, seen: { class_type: 'general', homework: ' Page 1 ' } });
+});
+
+test('an edited class: only given fields are written the way of the form; students in any order are the same', () => {
+  assert.deepEqual(classAsSaved({ homework: ' x ' }), { homework: 'x' });
+  assert.deepEqual(classAsSaved({ class_type: 'demo', homework: 'x' }), { class_type: 'demo', homework: '' });
+  assert.deepEqual(classAsSaved({ student_ids: ['b', 'a'] }), { student_ids: ['a', 'b'] });
+});
+
+test('an edited class: somebody else changed the same: an error with their values, one request, nothing else follows', async () => {
+  let calls = 0;
+  const details = { current: { homework: 'Theirs' } };
+  await assert.rejects(saveClassChange(async () => (calls++, { data: { ok: false, status: 409, error: 'stale', message: 'Nothing was saved.', details }, error: null }), ID, { fields: { homework: 'x' }, seen: { homework: 'y' } }),
+    (e: any) => e instanceof ApiError && e.status === 409 && e.code === 'stale' && e.details === details);
+  assert.equal(calls, 1);
+});
+
+test('an edited class: the answer is the class of the database; no connection is "not confirmed"; a refusal stays one', async () => {
+  const change = { fields: { homework: 'x' }, seen: { homework: 'y' } };
+  assert.deepEqual(await saveClassChange(async (id, c) => ({ data: { ok: true, class: { id, ...c.fields, class_status: 'completed' } }, error: null }), ID, change), { id: ID, homework: 'x', class_status: 'completed' });
+  await assert.rejects(saveClassChange(async () => { throw new TypeError('Failed to fetch'); }, ID, change), SaveNotConfirmedError);
+  await assert.rejects(saveClassChange(async () => ({ data: null, error: { message: 'TypeError: Failed to fetch' } }), ID, change), SaveNotConfirmedError);
+  await assert.rejects(saveClassChange(async () => ({ data: null, error: { message: 'You can only change your own classes.', code: '42501' } }), ID, change), /do not have permission/);
+  await assert.rejects(saveClassChange(async () => ({ data: { ok: false, status: 404, error: 'not_found', message: 'This class was deleted meanwhile. Nothing was saved.' }, error: null }), ID, change), /deleted meanwhile/);
 });

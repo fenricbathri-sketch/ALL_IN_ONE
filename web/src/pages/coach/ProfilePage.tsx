@@ -4,9 +4,12 @@ import { KeyRound } from 'lucide-react';
 import { useAuth, useProfile } from '../../app/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Textarea } from '../../components/ui';
-import { rolesLabel } from '../../types';
+import { rolesLabel, type UserProfile } from '../../types';
+import { useAccountDetails } from '../../features/people/useAccountDetails';
 import { ApiError } from '../../lib/api';
 import { AvailabilityEditor, AvailabilitySummary } from '../../components/people/AvailabilityEditor';
+import { FormConflict } from '../../components/FormConflict';
+import { same } from '../../lib/formChanges';
 import { AcademyConfig, Availability, normalizeAvailability, WEEKDAYS } from '../../../shared/academyConfig';
 
 /**
@@ -14,18 +17,31 @@ import { AcademyConfig, Availability, normalizeAvailability, WEEKDAYS } from '..
  * (coach_scheduling.general_availability). Saved here they apply from the next schedule build; the Admin's preferred timing
  * is shown read-only and must stay inside these hours.
  */
+interface MyHours { is_coach: boolean; config: AcademyConfig; general_availability: Availability | null; preferred_availability: Availability | null }
 const TeachingHoursCard: React.FC = () => {
-  const [data, setData] = useState<{ is_coach: boolean; config: AcademyConfig; general_availability: Availability | null; preferred_availability: Availability | null } | null>(null);
+  const [data, setData] = useState<MyHours | null>(null);
   const [value, setValue] = useState<Availability | null>(null);
+  // An Admin can change these hours too: a save says what they were when this card got them (2027-01-01)
+  const [seen, setSeen] = useState<Availability>({});
+  const [conflict, setConflict] = useState<Availability | null>(null);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
 
+  const startFrom = (hours: Availability | null): Availability => {
+    const week = normalizeAvailability(hours);
+    setSeen(hours ?? {});
+    setValue(week);
+    return week;
+  };
+  const load = async () => {
+    const r = await apiFetch<MyHours>('/api/account/availability');
+    setData(r);
+    return r;
+  };
   useEffect(() => {
-    apiFetch<any>('/api/account/availability')
-      .then((r) => { setData(r); setValue(normalizeAvailability(r.general_availability)); })
-      .catch((e) => setLoadError(e.message));
+    load().then((r) => startFrom(r.general_availability)).catch((e) => setLoadError(e.message));
   }, []);
 
   if (loadError) return <Card><CardHeader title="My teaching hours" /><Alert tone="danger">{loadError}</Alert></Card>;
@@ -37,14 +53,24 @@ const TeachingHoursCard: React.FC = () => {
     setMsg(null);
     setErrors({});
     try {
-      const r = await apiFetch<{ changed: boolean; general_availability: Availability; days_without_limit: number[] }>('/api/account/availability', { method: 'PUT', body: { general_availability: value } });
-      setValue(normalizeAvailability(r.general_availability));
+      // Nothing changed here: the hours of now are taken first, so newer ones of an Admin are neither put back nor asked about
+      const untouched = same(normalizeAvailability(seen), normalizeAvailability(value));
+      const was = untouched ? (await load()).general_availability ?? {} : seen;
+      const mine = untouched ? startFrom(was) : value;
+      const r = await apiFetch<{ changed: boolean; general_availability: Availability; days_without_limit: number[] }>('/api/account/availability',
+        { method: 'PUT', body: { general_availability: mine, seen: { general_availability: was } } });
+      startFrom(r.general_availability);
       const blocked = (r.days_without_limit || []).map((d) => WEEKDAYS[d]).filter(Boolean);
       const base = r.changed ? 'Saved. The scheduler uses these hours from the next schedule build.' : 'No change.';
       setMsg(blocked.length
         ? { tone: 'danger', text: `${base} Your daily class limit is 0 on ${blocked.join(', ')}, so no class is placed there; ask an Admin to raise it.` }
         : { tone: 'success', text: base });
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'stale' && err.details?.current) {
+        setConflict(normalizeAvailability(err.details.current.general_availability));
+        load().catch(() => undefined);             // the preferred timing below may be new, too; what was typed stays
+        return;
+      }
       if (err instanceof ApiError && err.details && typeof err.details === 'object') {
         setErrors(Object.fromEntries(Object.entries(err.details as Record<string, string>).map(([k, v]) => [`availability.${k}`, v])));
       }
@@ -54,6 +80,12 @@ const TeachingHoursCard: React.FC = () => {
     }
   };
 
+  /** The Admin's hours are known now: put into the editor, or left alone. Either way the next save is checked against them. */
+  const settle = (take: boolean) => {
+    if (take) startFrom(conflict);
+    else setSeen(conflict ?? {});
+    setConflict(null);
+  };
   const hasPreferred = Object.values(data.preferred_availability || {}).some((w) => (w as unknown[]).length > 0);
   return (
     <Card className="md:col-span-2">
@@ -65,39 +97,48 @@ const TeachingHoursCard: React.FC = () => {
             Preferred timing (set by the Admin, tried first): <AvailabilitySummary value={data.preferred_availability} />
           </div>
         )}
+        {conflict && (
+          <FormConflict theirs={{ general_availability: conflict }} mine={{ general_availability: value }} labels={{ general_availability: 'My teaching hours' }}
+            button="Save my hours" onTake={() => settle(true)} onKeep={() => settle(false)} />
+        )}
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-        <Button variant="primary" loading={busy} onClick={save}>Save my hours</Button>
+        <Button variant="primary" loading={busy} disabled={Boolean(conflict)} onClick={save}>Save my hours</Button>
       </div>
     </Card>
   );
 };
 
+const myDetails = (p: UserProfile) => ({ availability: p.availability || '', phone: p.phone || '', contact_email: p.contact_email || '' });
+
 /** Own profile: availability and work contact details (same endpoint as the workspace coach card). */
 export const ProfilePage: React.FC = () => {
   const profile = useProfile();
   const { coachProfile, reloadProfile } = useAuth();
-  const [availability, setAvailability] = useState(profile.availability || '');
-  const [phone, setPhone] = useState(profile.phone || '');
-  const [email, setEmail] = useState(profile.contact_email || '');
+  const [form, setForm] = useState(() => myDetails(profile));
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const details = useAccountDetails(form, (v) => setForm((f) => ({ ...f, ...v })), 'Save');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
 
+  // The profile is loaded again when any account changes: what was typed here stays
   useEffect(() => {
-    setAvailability(profile.availability || '');
-    setPhone(profile.phone || '');
-    setEmail(profile.contact_email || '');
-  }, [profile]);
+    details.follow(myDetails(profile));
+  }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
     try {
-      await apiFetch('/api/account/profile', { method: 'PATCH', body: { availability, phone, contact_email: email } });
+      const { fields, seen } = details.change();
+      if (Object.keys(fields).length) {
+        await apiFetch('/api/account/profile', { method: 'PATCH', body: { ...fields, seen } });
+        details.saved(fields);
+      }
       await reloadProfile();
       setMsg({ tone: 'success', text: 'Saved.' });
     } catch (err: any) {
-      setMsg({ tone: 'danger', text: err.message });
+      if (!details.isConflict(err)) setMsg({ tone: 'danger', text: err.message });
     } finally {
       setBusy(false);
     }
@@ -111,16 +152,17 @@ export const ProfilePage: React.FC = () => {
           <CardHeader title="My details" subtitle="Visible to Admins." />
           <form onSubmit={save} className="space-y-3">
             <Field label="Note about availability" htmlFor="avail" hint="Optional, for the Admin (e.g. exam weeks). Your teaching hours are set below.">
-              <Textarea id="avail" rows={3} value={availability} onChange={(e) => setAvailability(e.target.value)} placeholder="Enter a note (optional)" />
+              <Textarea id="avail" rows={3} value={form.availability} onChange={set('availability')} placeholder="Enter a note (optional)" />
             </Field>
             <Field label="Work phone" htmlFor="phone">
-              <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Enter phone number" />
+              <Input id="phone" value={form.phone} onChange={set('phone')} placeholder="Enter phone number" />
             </Field>
             <Field label="Work email" htmlFor="email">
-              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter email address" />
+              <Input id="email" type="email" value={form.contact_email} onChange={set('contact_email')} placeholder="Enter email address" />
             </Field>
+            {details.box}
             {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-            <Button type="submit" variant="primary" loading={busy}>
+            <Button type="submit" variant="primary" loading={busy} disabled={details.asking}>
               Save
             </Button>
           </form>

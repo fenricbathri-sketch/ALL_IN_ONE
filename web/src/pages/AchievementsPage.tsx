@@ -7,7 +7,9 @@ import { Award, ExternalLink, Medal, Plus, Trash2, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, RefreshButton, SearchInput, Select, Skeleton, Table, Tabs, Textarea, Toggle } from '../components/ui';
 import type { Column } from '../components/ui';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
+import { FormConflict } from '../components/FormConflict';
 import { apiFetch, ApiError } from '../lib/api';
+import { changedFields, differing, type Opened, startFrom } from '../lib/formChanges';
 import { didNotArrive } from '../lib/reads';
 import { getSupabase } from '../lib/supabase';
 import { StudentName } from '../features/students/StudentPanel';
@@ -215,6 +217,34 @@ export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }
   );
 };
 
+/** A result as the form writes it. Without the category FIDE its details are empty: the database empties them too. */
+const asForm = (r: Record<string, any>): Record<string, any> => ({
+  student_id: r.student_id || '',
+  tournament_name: r.tournament_name || '',
+  location: r.location || '',
+  category: r.category || '',
+  fide_format: r.fide_format || '',
+  fide_id: r.fide_id || '',
+  fide_rating: r.fide_rating ?? '',
+  position: r.position ?? '',
+  awards: r.awards || [],
+  evidence_url: r.evidence_url || '',
+  tournament_date: r.tournament_date || '',
+  notes: r.notes || '',
+  session_id: r.session_id || '',
+});
+const FIDE_FIELDS = ['category', 'fide_format', 'fide_id', 'fide_rating'];
+/** What is saved: numbers as text, the awards in the order the database keeps. */
+const asSaved = (f: Record<string, any>): Record<string, unknown> => ({
+  ...f, ...(f.category === 'fide' ? {} : { fide_format: '', fide_id: '' }),
+  fide_rating: f.category === 'fide' ? String(f.fide_rating) : '', position: String(f.position), awards: [...f.awards].sort(),
+});
+const FIELD_LABEL: Record<string, string> = {
+  student_id: 'Student', tournament_name: 'Tournament name', location: 'Tournament address or city', category: 'Category', fide_format: 'Format',
+  fide_id: 'FIDE ID', fide_rating: 'FIDE rating', position: 'Position secured', awards: 'Awards', evidence_url: 'Evidence', tournament_date: 'Date',
+  notes: 'Notes', session_id: 'Academy tournament',
+};
+
 const RecordForm: React.FC<{
   initial: Partial<RecordRow>;
   required: boolean;
@@ -223,21 +253,17 @@ const RecordForm: React.FC<{
   onSaved: (msg: string) => void;
 }> = ({ initial, required, fixedStudent, onClose, onSaved }) => {
   const { handleLockError } = useLockGate();
-  const [f, setF] = useState<Record<string, any>>({
-    student_id: initial.student_id || fixedStudent?.id || '',
-    tournament_name: initial.tournament_name || '',
-    location: initial.location || '',
-    category: initial.category || '',
-    fide_format: initial.fide_format || '',
-    fide_id: initial.fide_id || '',
-    fide_rating: initial.fide_rating ?? '',
-    position: initial.position ?? '',
-    awards: initial.awards || [],
-    evidence_url: initial.evidence_url || '',
-    tournament_date: initial.tournament_date || '',
-    notes: initial.notes || '',
-    session_id: (initial as any).session_id || '',
-  });
+  const [f, setF] = useState<Record<string, any>>(() => asForm({ ...initial, student_id: initial.student_id || fixedStudent?.id }));
+  // Two people edit one result: only what was changed here is sent, with what it was (2027-01-01)
+  const [opened, setOpened] = useState<Opened>(() => ({ fields: asSaved(asForm(initial)), seen: { ...initial } }));
+  const [conflict, setConflict] = useState<Record<string, unknown> | null>(null);
+  const settle = (theirs: Record<string, unknown>, take: boolean) => {
+    const values = Object.fromEntries(Object.entries(asForm(theirs)).filter(([k]) => k in theirs));
+    if (take) setF((x) => ({ ...x, ...values }));
+    setOpened((o) => startFrom(o, Object.fromEntries(Object.entries(asSaved(asForm({ ...o.fields, ...theirs }))).filter(([k]) => k in theirs)), theirs));
+    setConflict(null);
+    setMsg('');
+  };
   // Group D (I5): the tournament class this record came from, picked among the student's tournaments that month
   const [tourneys, setTourneys] = useState<{ id: string; label: string }[]>([]);
   // Phase 6: a list that could not be read says so instead of looking like "no tournament this month"
@@ -317,12 +343,15 @@ const RecordForm: React.FC<{
     setBusy(true);
     setMsg('');
     try {
-      const body = { ...f, fide_rating: f.fide_rating === '' ? '' : String(f.fide_rating), position: f.position === '' ? '' : String(f.position) };
-      const r = await apiFetch<{ warnings: string[] }>(initial.id ? `/api/records/${initial.id}` : '/api/records', { method: initial.id ? 'PATCH' : 'POST', body });
+      const all = asSaved(f);
+      const change = initial.id ? changedFields(opened, all, { groups: [FIDE_FIELDS] }) : null;
+      const r = await apiFetch<{ warnings: string[] }>(initial.id ? `/api/records/${initial.id}` : '/api/records',
+        { method: initial.id ? 'PATCH' : 'POST', body: change ? { ...change.fields, seen: change.seen } : all });
       onSaved(r.warnings?.length ? `Saved. ${r.warnings.join(' ')}` : 'Saved.');
     } catch (e) {
       if (handleLockError(e)) return;
-      if (e instanceof ApiError && e.details) {
+      if (e instanceof ApiError && e.code === 'stale' && e.details?.current) setConflict(e.details.current);
+      else if (e instanceof ApiError && e.details) {
         setErrors(e.details as Record<string, string>);
         setMsg(e.message);
       } else setMsg((e as Error).message);
@@ -344,7 +373,7 @@ const RecordForm: React.FC<{
             </Button>
           )}
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={save}>
+          <Button variant="primary" loading={busy} disabled={Boolean(conflict)} onClick={save}>
             Save
           </Button>
         </>
@@ -423,6 +452,13 @@ const RecordForm: React.FC<{
         <Field label="Notes" htmlFor="rf-notes">
           <Textarea id="rf-notes" rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Optional notes" />
         </Field>
+        {conflict && (
+          <FormConflict theirs={differing(conflict, asSaved(f))} mine={asSaved(f)} labels={FIELD_LABEL} people={{ student_id: 'student' }}
+            show={(k, v) => (k === 'category' && v ? CAT[String(v)] : k === 'fide_format' && v ? FMT[String(v)]
+              : k === 'awards' && Array.isArray(v) && v.length ? v.map((a) => AWARD[a] ?? a).join(', ')
+              : k === 'session_id' && v ? tourneys.find((x) => x.id === v)?.label ?? 'another tournament' : undefined)}
+            onTake={() => settle(conflict, true)} onKeep={() => settle(conflict, false)} />
+        )}
         {msg && <Alert tone="danger">{msg}</Alert>}
         <p className="text-xs text-fg-muted flex items-center gap-1"><Award className="w-3.5 h-3.5" /> Every change is recorded in the audit log.</p>
       </div>

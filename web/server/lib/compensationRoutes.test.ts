@@ -194,10 +194,14 @@ test('create / edit / cancel go to the database functions with checked input', a
   await refused(call('POST', '/api/compensation-requests', {}, { ...body, month: '2030-02' }), 400, /has passed/);
   await refused(call('POST', '/api/compensation-requests', {}, { ...body, windows: { Sunday: [{ start: '10:00', end: '11:00' }] } }), 400, /Sunday override/);
   await call('PUT', '/api/compensation-requests/:id', { id: REQ }, { ...body, count: 5, sunday_override: true, windows: { Sunday: [{ start: '10:00', end: '11:00' }] } });
-  assert.deepEqual([calls.rpc[1].fn, calls.rpc[1].args.p_count, calls.rpc[1].args.p_sunday], ['compensation_request_update', 5, true]);
+  assert.deepEqual([calls.rpc[1].fn, calls.rpc[1].args.p_fields.count, calls.rpc[1].args.p_fields.sunday_override, calls.rpc[1].args.p_seen],
+    ['compensation_request_update_checked', 5, true, {}]);
+  // only what was changed is passed on, with what it was
+  await call('PUT', '/api/compensation-requests/:id', { id: REQ }, { note: 'New', seen: { note: null, status: 'open' } });
+  assert.deepEqual([calls.rpc[2].args.p_fields, calls.rpc[2].args.p_seen], [{ note: 'New' }, { note: null }]);
   await call('POST', '/api/compensation-requests/:id/cancel', { id: REQ }, { reason: 'Parent asked to stop' });
-  assert.deepEqual([calls.rpc[2].fn, calls.rpc[2].args.p_reason], ['compensation_request_cancel', 'Parent asked to stop']);
-  assert.equal(calls.rpc.length, 3, 'a refused input never reaches the database');
+  assert.deepEqual([calls.rpc[3].fn, calls.rpc[3].args.p_reason], ['compensation_request_cancel', 'Parent asked to stop']);
+  assert.equal(calls.rpc.length, 4, 'a refused input never reaches the database');
 });
 
 test('DB-04: a compensation class of today that has started, or has attendance in, stays as it was (remove and replace)', async () => {

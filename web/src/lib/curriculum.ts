@@ -178,15 +178,18 @@ export async function fetchClassTopics(batchId: string): Promise<ClassTopic[]> {
     res = await db().from('batch_topics').select('topic_id, kind, name, level_number, level_name, position').eq('batch_id', batchId).order('position');
   }
   if (res.error) throw friendly(res.error);
-  return ((res.data || []) as any[]).map((r) =>
-    r.kind === 'manual'
-      ? { kind: 'manual', name: r.name }
-      : {
-          kind: 'curriculum', topic_id: r.topic_id, name: r.name, level_number: r.level_number, level_name: r.level_name || '',
-          finished: r.finished !== false, description: r.description ?? null, is_other: Boolean(r.description),
-        }
-  );
+  return classTopicsOf(res.data || []);
 }
+
+/** Rows of batch_topics as the form and the reports use them. */
+export const classTopicsOf = (rows: any[]): ClassTopic[] => rows.map((r) =>
+  r.kind === 'manual'
+    ? { kind: 'manual', name: r.name }
+    : {
+        kind: 'curriculum', topic_id: r.topic_id, name: r.name, level_number: r.level_number, level_name: r.level_name || '',
+        finished: r.finished !== false, description: r.description ?? null, is_other: Boolean(r.description),
+      }
+);
 
 /** Saves the "Syllabus Covered" topics of a class. Returns the summary text stored on the class. */
 export async function saveClassTopics(batchId: string, topics: ClassTopic[]): Promise<string | null> {

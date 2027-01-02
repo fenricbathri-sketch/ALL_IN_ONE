@@ -7,7 +7,11 @@
  * everything typed, and Save can be pressed again. The class id is chosen once per form (BatchModal), so a retry after
  * a reply that was lost after the commit updates the same class: never a second one.
  */
+import type { Batch } from '../types';
+import { ApiError } from './api';
 import type { ClassTopic } from './curriculum';
+import { to12Hour, to24Hour } from './dateUtils';
+import { tidyClassName } from './studentNames';
 
 export interface DbError { message: string; code?: string }
 
@@ -69,6 +73,7 @@ export async function saveClassCore(deps: ClassSaveDeps, id: string, createdAt: 
       // the same class was saved a moment ago (a second click, or a retry after a lost reply): update that one
       const again = await step(() => deps.update(id, fields));
       check(again.error);
+      if (again.rows === 0) throw new Error('This class was deleted meanwhile. Nothing was saved.');
     } else {
       check(error);
     }
@@ -91,4 +96,47 @@ export async function saveClassCore(deps: ClassSaveDeps, id: string, createdAt: 
     }
   }
   return out;
+}
+
+// ───────────────────────────── An edited class: two people, one class (2027-01-02) ─────────────────────────────
+
+/** What was changed on a class, and what it was when the form got it. Names as in the database, plus student_ids and topics. */
+export interface ClassChange { fields: Record<string, unknown>; seen: Record<string, unknown> }
+
+/** Belong together: one of them changed = both are sent and compared (the name is written from the students; a demo class has no homework). */
+export const CLASS_GROUPS = [['start_time', 'end_time'], ['class_name', 'student_ids'], ['class_type', 'homework']];
+
+/** Fields of a saved class the way the form writes them, so a field nobody touched is never sent. Only the fields that are given. */
+export function classAsSaved(c: Partial<Batch>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of ['work_date', 'class_type'] as const) if (c[k] !== undefined) out[k] = c[k];
+  for (const k of ['start_time', 'end_time'] as const) if (c[k] !== undefined) out[k] = to12Hour(to24Hour(c[k]));
+  if (c.class_name !== undefined) out.class_name = tidyClassName(c.class_name);
+  if (c.homework !== undefined) out.homework = c.class_type === 'demo' ? '' : (c.homework || '').trim();
+  if (c.class_status !== undefined) out.class_status = c.class_status || 'scheduled';
+  if (c.syllabus_id !== undefined) out.syllabus_id = c.syllabus_id || null;
+  if (c.student_ids !== undefined) out.student_ids = [...c.student_ids].sort();
+  return out;
+}
+
+/**
+ * Saves an edited class: the class, its students and its topics are one step in the database (class_log_save_checked), everything or nothing.
+ * It never makes a class: one that was deleted meanwhile is an error. Somebody else changed the same: ApiError "stale" with their values.
+ * Returns the class as it is now, with what other people changed.
+ */
+export async function saveClassChange(send: (id: string, change: ClassChange) => PromiseLike<{ data: any; error: DbError | null }>,
+                                      id: string, change: ClassChange): Promise<Record<string, unknown>> {
+  let r: { data: any; error: DbError | null };
+  try {
+    r = await send(id, change);
+  } catch (err) {
+    if (isNetworkError(err)) throw new SaveNotConfirmedError(id, err);
+    throw err;
+  }
+  if (r.error) {
+    if (isNetworkError(r.error)) throw new SaveNotConfirmedError(id, r.error);
+    throw refusal(r.error);
+  }
+  if (!r.data?.ok) throw new ApiError(r.data?.status ?? 400, r.data?.message || 'Could not save.', r.data?.error, r.data?.details);
+  return r.data.class;
 }

@@ -148,7 +148,8 @@ export const compensation = {
   student: (id: string, month: string) => apiFetch<StudentForm & { success: boolean }>(`/api/compensation-requests/student/${id}?month=${month}`),
   get: (id: string) => apiFetch<{ request: CompensationRequest; live_error: string | null }>(`/api/compensation-requests/${id}`),
   create: (b: RequestInput) => post<{ request: CompensationRequest }>('/api/compensation-requests', b),
-  update: (id: string, b: Omit<RequestInput, 'student_id' | 'month'>) =>
+  /** `b` = the changed values, `seen` = what they were when the form got the request: 409 "stale" when somebody else changed one since. */
+  update: (id: string, b: Partial<Omit<RequestInput, 'student_id' | 'month'>> & { seen: Record<string, unknown> }) =>
     apiFetch<{ request: CompensationRequest }>(`/api/compensation-requests/${id}`, { method: 'PUT', body: b }),
   /** The dry run: a saved request (its remaining classes, or one given class to replace) or the form's own values. */
   scan: (b: { request_id: string; replace_slot_id?: string } | RequestInput) => post<ScanResult>('/api/compensation-requests/scan', b),
