@@ -21,6 +21,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from app.config import level_id, main_batch_type
 from app.engine.time_utils import format_minutes_to_slot_time
+from app.engine_v2.prefs.models import to_minutes
 from app.engine_v2.rules import RULES, Violation, check, context_for_month, placement_for_class
 from app.engine_v2.rules.base import RuleContext
 from app.engine_v2.weekly_maker import NOBODY
@@ -42,13 +43,6 @@ AT_A_TIME = {"STUDENT_WINDOW", "SLOT_ALLOWED", "ENDS_BY_CLOSING", "COACH_WORKING
 ON_A_DAY = {"COACH_DAILY_CAP", "COACH_IN_A_ROW"}
 
 
-def _minutes(text: str) -> int:
-    hours, minutes = (int(x) for x in text.split(":"))
-    if not (0 <= hours < 24 and 0 <= minutes < 60):
-        raise ValueError("A class of this week has an impossible start.")
-    return hours * 60 + minutes
-
-
 def _every_week(record: Dict[str, Any]) -> Dict[str, Any]:
     """A copy of the student without anything that is only true for some dates."""
     prefs = record.get("schedule_prefs")
@@ -65,7 +59,7 @@ def _rows(week: Iterable[Dict[str, Any]], days: Sequence[date], config: Any) -> 
             there = [p["student"] for p in c["students"] if p["weeks"] >> n & 1]
             if there:
                 day = days[7 * n + (c["weekday"] - days[0].weekday()) % 7]
-                rows.append({"class_id": f"{c['key']}:{n}", "date": day.isoformat(), "time_slot": format_minutes_to_slot_time(_minutes(c["start"])),
+                rows.append({"class_id": f"{c['key']}:{n}", "date": day.isoformat(), "time_slot": format_minutes_to_slot_time(to_minutes(c["start"])),
                              "coach_name": c["coach"] or NOBODY, "student_ids": there,
                              **({"batch_type": c["batch_type"]} if c["kind"] == "regular" else
                                 {"batch_type": main_batch_type(config), "tournament": {"kind": "sunday", "duration_minutes": c["minutes"]}})})

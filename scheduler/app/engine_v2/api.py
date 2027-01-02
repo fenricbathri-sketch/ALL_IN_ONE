@@ -562,7 +562,7 @@ class FitClass(BaseModel):
     kind: Literal["regular", "tournament"]
     batch_type: Optional[str] = None
     weekday: int = Field(ge=0, le=6)
-    start: str
+    start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     minutes: int = Field(ge=1, le=1440)
     coach: Optional[str] = None
     students: List[FitPlace]

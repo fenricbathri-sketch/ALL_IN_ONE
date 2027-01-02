@@ -144,6 +144,6 @@ def test_the_route(fresh_db, use, monkeypatch):  # noqa: F811
     assert (r.status_code, said(r.json()["problems"])) == (200, ["LEVEL_MIX a - 5,6 1", "COACH_QUALIFIED a TRAINER1 6 1"])
     assert post([cls("a", TUE, "ANNA")]).json() == {"problems": []}
     assert post([cls("a", TUE, "ZZ_NOBODY")]).status_code == 400
-    for wrong in (cls("a", 7, "ANNA"), cls("a", TUE, ("ANNA", 16)), cls("a", TUE, ("ANNA", 0)), cls("a", TUE, "ANNA", kind="other"), cls("a", TUE, "ANNA", minutes=0)):
+    for wrong in (cls("a", 7, "ANNA"), cls("a", TUE, ("ANNA", 16)), cls("a", TUE, ("ANNA", 0)), cls("a", TUE, "ANNA", kind="other"), cls("a", TUE, "ANNA", minutes=0),
+                  cls("a", TUE, "ANNA", start="25:00")):
         assert post([wrong]).status_code == 422
-    assert post([cls("a", TUE, "ANNA", start="25:00")]).status_code == 400

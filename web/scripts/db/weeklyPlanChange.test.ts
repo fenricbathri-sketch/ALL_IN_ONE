@@ -242,6 +242,25 @@ week('people: a coach who stopped, a student who left, is on a break, or does no
   assert.equal(line(await change({ op: 'add', class: cls(2, '20:00'), students: [{ student_id: '11111111-1111-4111-8111-111111111111' }] })), STALE);
 });
 
+week('a break: asked for one student or for all at once, the answer is the same', async () => {
+  const breaks: Record<string, object[]> = {
+    A: [{ start_date: '2030-01-10', end_date: '2030-01-20' }], B: [{ start_date: '2030-01-10', end_date: null }], C: [{ start_date: '2030-01-10', end_date: '2030-01-20', status: 'cancelled' }],
+    D: [{ start_date: '2030-01-10', end_date: '2030-02-20', status: 'resumed', resumed_on: '2030-01-16' }], E: [{ start_date: '2030-01-10', end_date: '2030-01-20', applied_on: '2030-01-16' }],
+    F: [{ start_date: '2029-11-01', end_date: '2029-12-01', status: 'resumed' }, { start_date: '2030-01-16', end_date: '2030-01-17' }],
+  };
+  for (const [who, list] of Object.entries(breaks)) {
+    await sql(`insert into scheduler.student_prefs (student_id, data_json) values ($1, $2) on conflict (student_id) do update set data_json = excluded.data_json`,
+      [S[who], JSON.stringify({ breaks: list.map((b, n) => ({ break_id: `x${n}`, status: 'active', ...b })) })]);
+  }
+  const all: Record<string, string> = {}, each: Record<string, string> = {}, who = (list: any[]) => list.map((r) => names.get(r.id)).sort().join('');
+  for (const day of ['2029-11-15', '2030-01-09', '2030-01-10', '2030-01-15', '2030-01-16', '2030-01-17', '2030-01-20', '2030-01-21', '2030-06-01']) {
+    all[day] = who(await sql(`select b as id from app_private.students_on_break($1) b`, [day]));
+    each[day] = who(await sql(`select s.id from public.students s where public.student_on_break(s.id, $1)`, [day]));
+  }
+  assert.deepEqual(all, each);
+  assert.deepEqual([all['2030-01-09'], all['2030-01-15'], all['2030-01-16']], ['', 'ABD', 'ABEF'], 'a cancelled one never, one that was ended early until the day before');
+});
+
 week('tournaments: on a Sunday, without a coach, as long as somebody says. Every other class is as long as Settings say', async () => {
   const s = await add(sunday('11:00', { minutes: 90 }), 'ABCDEFGH'), key = s.after[0].key;
   assert.deepEqual([says(s.after), s.after[0].minutes, problems(s.problems)], ['Sun 11:00 - [A B C D E F G H]', 90, ''], 'no most number of players');

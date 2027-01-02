@@ -8,6 +8,7 @@
  * rest (POST /api/v2/weekly-plan/check, weekly_fit.py). Their answers become one list of problems, in codes and ids.
  * OFF, Delete and Undo add no problem, so they work while the engine sleeps. Undo: undoChangeSet in changeSets.ts.
  */
+import { isRealDate } from './dates';
 import { HttpError } from './http';
 import type { Actor } from './actor';
 import { SEARCH_PROGRAM, weeklyPlanDeps as deps, type Identity } from './weeklyPlan';
@@ -66,8 +67,7 @@ const readAllowed = (v: unknown): Allowed[] => (given(v) && (v as unknown[]).len
 
 /** Takes only what it knows. In particular never `checked`: that one is the server's own (saveChange). */
 export function readChange(body: any): WeeklyChange {
-  const from = given(body?.from) ? String(body.from) : undefined;
-  if (from !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from)) || new Date(from).toISOString().slice(0, 10) !== from)) bad('Choose a day.');
+  const from: string | undefined = !given(body?.from) ? undefined : isRealDate(body.from) ? body.from : bad('Choose a day.');
   const seen = Object.fromEntries(Object.entries(given(body?.seen) && typeof body.seen === 'object' ? body.seen : {})
     .filter(([k, n]) => UUID.test(k) && Number.isInteger(n)).map(([k, n]) => [k.toLowerCase(), n as number]));
   const all = { seen, ...(from ? { from } : {}), allow: readAllowed(body?.allow) };
