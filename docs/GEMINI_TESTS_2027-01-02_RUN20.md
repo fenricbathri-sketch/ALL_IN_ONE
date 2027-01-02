@@ -73,9 +73,9 @@ Must come out: exit code 0 everywhere, nothing failed, nothing skipped; security
 npx tsx scripts/stand-in.ts --engine 2>&1 | tee "$T/standin.log"
 ```
 
-Wait for `The app: http://localhost:3300` (about one minute); the page not there yet: wait 10 seconds more and reload. It stays open until the end of section 5. If it stops by itself: write down the row, start it again with `standin2.log`; everything is empty then, so do row 1 again and go on with the row where it stopped.
+Wait for `The app: http://localhost:3300` (about one minute); the page not there yet: wait 10 seconds more and reload. It stays open until the end of section 5. If it stops by itself: write down the row, start it again with `standin2.log`; everything is empty then, so do row 1 again and go on with the row where it stopped (row 7: first row 6 again; row 10: first rows 2 and 3 again, only these must be in the list then; row 18: first row 17 again).
 
-**Two windows at the same time,** each with a sign-in of its own (two browser contexts, not two tabs), 1440 × 1000: **A** = `zz_admin`, **B** = `zz_owner`. Password: any 8 characters or more, for example `standin-12345`. The app allows 120 requests a minute for each address: give each window its own, as below. "Too many requests" = wait one minute, no failure.
+**Two windows at the same time,** each with a sign-in of its own (two browser contexts, not two tabs), 1440 × 1000: **A** = `zz_admin`, **B** = `zz_owner`. Password: any 8 characters or more, for example `standin-12345`. The app allows 120 requests a minute for each address: give each window its own, as below. "Too many requests" = wait one minute, no failure. Open the addresses with `:3301` in a page of their own, never in A or B: an open form would be lost.
 
 ```python
 from playwright.sync_api import sync_playwright
@@ -92,49 +92,52 @@ with sync_playwright() as x:
     ...
 ```
 
-Start a script with `PYTHONIOENCODING=utf-8 python "$T/name.py"`. Put your scripts into `$T`. Wait for a thing on the page, not for seconds. What was saved stays in the stand-in when a script ends.
+Start a script with `PYTHONIOENCODING=utf-8 python "$T/name.py"`. Put your scripts into `$T`. Wait for a thing on the page, not for seconds. What was saved stays in the stand-in when a script ends; an open form and the place of a window do not. So do each row in one script, and rows 17 and 18 together in one. A mistake in your own script is no failure of the app: take back what the row has saved, correct the script, do the row again, and write that into the report.
+
+**A window nobody uses asks for changes less often** (after one minute every 30 seconds, after 5 minutes only every 2 minutes). That is right. So move the mouse in the waiting window just before each Save or switch in the other one, in 5a and 5b: `B.mouse.move(700, 500); B.mouse.move(720, 520)`. That is no click.
 
 **Where things are**
 - **The heatmap** is a `table`; a box is `.wk-cell`, a day is a button in its head. A click shows the classes below, in `.wk-details`. Each class is an `article`; each student in it is a `.wk-row`.
-- **Buttons of a class** (top right of its card): Add student, Change time or coach (a tournament: Change time), Delete class. **Of a student:** Weeks, Move, Delete, and the switch ON / OFF (`role=switch`). Above the list: **Add a class**. For a script: the full names begin with `Weeks: NAME`, `Move: NAME`, `Delete: NAME`, `Add a student`, `Change the class`, `Delete the class`; the switch is named `Fixed time of NAME, …`.
+- **Buttons of a class** (top right of its card): Add student, Change time or coach (a tournament: Change time), Delete class. **Of a student:** Weeks, Move, Delete, and the switch ON / OFF (`role=switch`). Above the list: **Add a class**. For a script: the full names begin with `Weeks: NAME`, `Move: NAME`, `Delete: NAME`, `Add a student`, `Change the class`, `Delete the class`; the switch is named `Fixed time of NAME, …`. If something speaks against ON, a form with the button "Switch on" opens instead: write the reason if it asks for one, press "Switch on". Right, no failure; write it into the report.
 - **The form** is `form.wk-box`, fields Student, Day, Start, Class, Batch type, Coach, Minutes, Reason. Student: type the name, then click the line in the list (`li[role=option]`). Under the fields stands what the check says ("Checking…" first, about a second).
-- **Save stays grey** as long as something is to be chosen, the check runs, or a **red** line stands there ("This does not fit"). A **yellow** line (warning sign) needs a text in the field **Reason**: write `zz_test_ agreed`. A grey line is only to know. Red lines: choose another day, start or coach, until there is none. That is how it should work, no failure.
+- **Save stays grey** as long as something is to be chosen, the check runs, or a **red** line stands there ("This does not fit"). A **yellow** line (warning sign) needs a text in the field **Reason**: write `zz_test_ agreed`. A grey line is only to know. Red lines: choose another day, start or coach (row 8: another student or class), until there is none. That is how it should work, no failure.
 - A message (bottom right) says what was saved, with **Undo**, for 10 seconds. A second message "Absolute Schedule · …" comes in every window: also right.
+- **Last changes** is a button above the heatmap, beside "Fixed week": a list of all changes, the newest first, each with its own Undo (`Undo: …`). "Fixed week" leads back to the heatmap; then click the box again. **Never press Undo at "Proposal taken over", except where row 18 says so:** the whole week would be gone.
 - The search of the app finds another week each time, so this file cannot name the classes. Choose them as the row says, and write names, day and time into the report.
 
 ### 5a. Each change, seen in both windows
 
-Both windows show the same box (row 2 on). Do the change in **A**. Measure the seconds from the click on Save (or the switch) until **B shows the new state by itself, without a reload and without a click**. Limit: 30 seconds. Then do what "Then" says; B must follow again (no time needed).
+Both windows show the same box (row 2 on). Do the change in **A**. Measure the seconds from the click on Save (or the switch) until **B shows the new state by itself, without a reload and without a click** (row 1: "Your fixed week"; rows 3 and 4: gone from the old box). Limit: 30 seconds. After that you may click a box in B to see the rest. Then do what "Then" says; B must follow again (no time needed). "Undo" = in the message, or, when the message is gone already (10 seconds), the first line of "Last changes". Both are right.
 
 | Row | In A | Must be, in A at once and in B within 30 seconds | Then |
 |---|---|---|---|
 | 1 | Wait until "Use as the fixed week" can be pressed (up to a minute), press it, "Use it" | "Your fixed week"; buttons below the heatmap after a click on a box | keep |
-| 2 | A box with a Squad or Group class: a student, **Weeks**, take one week away, Save | other weeks beside the student, one class a month less ("11 of 12") | Undo in the message |
-| 3 | The same student, **Move** to a day on which they have no class, Start of your choice, Class "A new class", Save | gone from this box; the new box counts one class more | Undo in the message |
+| 2 | A box with a Squad or Group class: a student with "12 of 12", **Weeks**, take one week away, Save | other weeks beside the student, one class a month less ("11 of 12") | Undo |
+| 3 | The same student, **Move** to a day on which they have no class, Start of your choice, Class "A new class", Save | gone from this box; the new box counts one class more | Undo |
 | 4 | A class, **Change time or coach**: another day, Save | the class stands in the box of the new day | Undo |
-| 5 | The same class: another coach of the list, Save | the new coach in the card | Undo |
-| 6 | A student, **Delete**, Delete | gone from the list, "classes a month" smaller | **keep**, for row 7 |
-| 7 | **Add a class** in the same box: the student of row 6, Class "A new class", Save. If the form asks which time it replaces, this student is full: take the student of row 6 | the student stands there again, in a class of their own | Undo, and Undo of row 6 in "Last changes" |
-| 8 | A class with a free seat, **Add student**: a student from "… not covered" (link at the top) | two students or more in this class, seats one more | Undo |
-| 9 | **Delete class**, Delete | the class is gone, the box counts one less | Undo: the same class, coach and students again |
-| 10 | View **Last changes** in both windows | each change of rows 1 to 9 with time and person; taken back ones say "Taken back" and by whom; B's list follows without a reload when A does one more Undo or change | – |
+| 5 | The same class: another coach of the list, best the one with the same name with or without "_ASSIST", not ZZ COACH, Save | the new coach in the card | Undo |
+| 6 | A class with two students or more: one student, **Delete**; read the form, then Delete. Write down the name and the box | the form says "NAME: 12 → 8 of 12 classes a month" (or other numbers, the second one smaller); then gone from the list | **keep**, for row 7 |
+| 7 | **Add a class** in the same box: the student of row 6, Class "A new class", Save. "Does it replace another time?" stays on "No, one more time". A red line about the coach: choose another coach, not another day or start. "The week of this student is full" = the wrong student, take the one of row 6 | the student stands there again, in a class of their own | First Undo of this row, only then Undo of row 6, in "Last changes" |
+| 8 | A class with a free seat, **Add student**: a student from "… not covered" (link at the top; write the name down, then click the box again), best of the same level. A yellow line is normal here: write the reason | two students or more in this class, seats one more | Undo |
+| 9 | **Delete class**, Delete | the class is gone, the box counts one less ("·" = none) | Undo: the same class, coach and students again |
+| 10 | Press **Last changes** in both windows. Look at the list, then in A: "Fixed week", a box, **Weeks** of one student, one week away, Save. B stays in the list | each change of rows 1 to 9 with time and person; taken back ones say "Taken back" and by whom. The new change comes into B's list without a reload | Undo of this change only |
 
 ### 5b. Things that must not go wrong
 
 | Row | Do | Must be |
 |---|---|---|
-| 11 | In A: the day **Sunday**, a tournament with three students or more. Switch the **first** student OFF, wait for the message, then ON at the same place | OFF: this student stays in the **first row**, "off", the next row is unchanged. ON: as before. The switch never jumps back for a moment |
-| 12 | A box with a class with **one** student: OFF. Then ON | OFF: the box counts one class less; the card **stays in its place** with the student "off". ON: as before |
-| 13 | Two forms at once: in A open **Move** of a student, choose day, start and "A new class", and the reason if it asks. Save nothing. In B: **Weeks** of the **same** student in the same class, take one week away, Save | A says within 30 seconds "The week has changed while this was open. What you have chosen is still here.", Save is grey. Day, start and reason in A are still yours. "Look again": the check runs, and the weeks in A are now B's. Save works |
+| 11 | In A: the day **Sunday**, a tournament with three students or more. Switch the **first** student OFF, wait for the message, then ON at the same place | OFF: this student stays in the **first row**, "off", the next row is unchanged. ON: as before. The switch never jumps back: read its `aria-checked` every 100 ms from the click until the message; it changes only once |
+| 12 | A box with a class with **one** student: OFF. Then ON | OFF: the box counts one class less ("·" = none); the card **stays in its place** with the student "off". ON: as before |
+| 13 | Two forms at once: in A open **Move** of a student, choose day, start and "A new class", and the reason if it asks. Save nothing. In B: **Weeks** of the **same** student in the same class, take one week away, Save | A says within 30 seconds "The week has changed while this was open. What you have chosen is still here.", Save is grey. Day and start in A are still yours (the field Reason is hidden now). "Look again": the check runs, the weeks in A are now B's, and your reason is there again if one is needed. Save works |
 | 14 | In A open **Weeks** of a student, take one away, save nothing. In B **Delete** the same student from the same class | A: "The week has changed …"; after "Look again": "Somebody else has deleted this …", Save is grey. Cancel closes it |
-| 15 | In A a student who is complete ("12 of 12"): **Add a class** in an empty box, choose this student | "The week of this student is full. Which time does the new one replace?"; Save stays grey until a time is chosen |
-| 16 | The engine sleeps: open `http://127.0.0.1:3301/__engine?is=sleep`. In A switch a student OFF, then **Move** of another student with all fields chosen | OFF works. The form says "The scheduling engine is waking up. The check starts by itself." Open `…/__engine?is=ok`: within 10 seconds the check is there without a click. Cancel |
-| 17 | Open `http://127.0.0.1:3301/__settings?monthly_quota=8`. Wait up to a minute | The fixed week stays as it is. A line comes by itself: "There is a newer proposal: … of … students covered …". "Look at it": the proposal **without** any change button. Stay there in B for row 18 |
-| 18 | In B "Replace the fixed week", do **not** confirm yet. In A change something and save it. Now in B press "Replace" | B: "The fixed week was not saved", A's change is still there. Once more "Replace the fixed week" and "Replace": "This is the fixed week now." "Undo" in the message: the week of A is back |
+| 15 | In A a student who is complete ("12 of 12"): **Add a class** in an empty box, choose this student | "The week of this student is full. Which time does the new one replace?"; Save stays grey until a time is chosen; then the check runs (a red or yellow line can still keep it grey, no failure). Cancel |
+| 16 | The engine sleeps: open `http://127.0.0.1:3301/__engine?is=sleep`. In A switch a student OFF, then **Move** of another student with all fields chosen | OFF works. The form says "The scheduling engine is waking up. The check starts by itself." Within 30 seconds after that open `…/__engine?is=ok`: within 10 seconds the check is there without a click (after a minute the form stops asking and shows "Check again": right, but then the row is `not proven`). Cancel |
+| 17 | Open `http://127.0.0.1:3301/__settings?monthly_quota=8`. Wait up to a minute | The classes of the fixed week stay as they are. Only the numbers change ("12 of 8" in red, almost nobody covered): right, the quota is lower now. A line comes by itself: "There is a newer proposal: … of … students covered …". "Look at it": the proposal **without** any change button. Stay there in B for row 18 |
+| 18 | In B "Replace the fixed week", do **not** confirm yet. In A switch one student OFF. Now in B press "Replace" | B: "The fixed week was not saved", A's student is still off. Once more "Replace the fixed week" and "Replace": "This is the fixed week now." "Undo" in the message: the week of A is back |
 | 19 | A third window, `zz_coach` (address 10.0.0.4), opens the same address | "Page not found … not available for your account", no heatmap, and nothing of the Schedule in the menu |
 | 20 | A at 390 × 844, then 768 × 1000, light and dark (button with the palette at the top right, or `document.documentElement.setAttribute('data-theme','dark')`): open **Move** in a class and choose a time with a yellow line | No sideways scrolling of the page, nothing cut off, everything can be read, Save and Cancel can be reached. Four pictures |
 
-**In all rows:** an empty page, an answer 500, or a red message that is not named here makes the row `failed`. Other errors in the browser console: under "Anything strange", with the row; "Failed to load resource" with 409 or 503 in rows 13 to 18 is right.
+**In all rows:** an empty page, an answer 500, or a red message that is not named here makes the row `failed`. The red lines under the fields of a form (see "Save stays grey") do not count. Other errors in the browser console: under "Anything strange", with the row; "Failed to load resource" with 409 or 503 in rows 13 to 18 is right.
 
 **End:** open `http://127.0.0.1:3301/__stop`. After half a minute the `netstat` line of section 2 must print nothing. Still a line: write it down and tell Bathri, stop no process yourself.
 
@@ -145,7 +148,7 @@ export T="$TEMP/clevermate-run20"
 tail -n +1 "$T"/*.log > /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_LOG_RUN20.txt
 ```
 
-The report: `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_REPORT_2027-01-02_RUN20.md`. Pictures, of failures and of row 20: `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_PICTURES_RUN20/`. In it:
+The report: `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_REPORT_2027-01-02_RUN20.md`. Pictures, of failures and of row 20: `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_PICTURES_RUN20/`. In the report:
 1. Commit and free memory.
 2. Sections 3 and 4: one row for each command: exit code, passed, failed, skipped, time, one word of rule 6. Below it the sum 636 with its three numbers.
 3. Section 5a: 10 rows: what you chose, what you **saw**, the seconds until B had it, one word of rule 6. Section 5b: 10 rows: what you saw, one word.
