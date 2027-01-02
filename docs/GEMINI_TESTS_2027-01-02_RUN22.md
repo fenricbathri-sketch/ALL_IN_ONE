@@ -35,7 +35,7 @@ Must come out: exit code 0 everywhere; unit **609** passed, security **77**, not
 
 ## 3. The browser
 
-Start the stand-in and the windows A and B as in run 20, section 5. Then row 1 of run 20 (take over the proposal), **and load the page in A again**, so that the message with Undo of the whole week is gone.
+Start the stand-in and the windows A and B as in run 20, section 5. Then row 1 of run 20 (take over the proposal), **and load the page in A again**, so that the message with Undo of the whole week is gone. If the stand-in stops by itself: start it again with `standin2.log`, do row 1 **of run 20** again, load A again, and go on with the row where it stopped (row 7 of run 20: first its row 6).
 
 **Late and lost answers.** These two lines go into your script; they change only the page that is open, and `normal()` or a reload ends it:
 
@@ -46,25 +46,25 @@ def normal(): A.evaluate("() => { if (window.__f) window.fetch = window.__f; }")
 REFUSED = {'success': False, 'error': 'The week has changed. Look again', 'message': 'The week has changed. Look again', 'code': 'stale'}
 ```
 
-Call `normal()` after each row, and Cancel a form that is still open.
+**"At once" = the very next line of your script:** no waiting, no reading, no picture between the two clicks. Was the answer there before the second click, that is a mistake in your script: do the row again. Call `normal()` after each row, and Cancel a form that is still open.
 
 | Row | In A | Must be |
 |---|---|---|
-| 1 | A student, **Weeks**, take one week away, wait until Save can be pressed. `delay('weekly-plan/apply', 1200, REFUSED)`, Save, and at once click another box | A red message "Not saved" with "The week has changed. Look again" |
+| 1 | A box with two students or more: **Weeks** of one student, take one week away, wait until Save can be pressed. `delay('weekly-plan/apply', 1200, REFUSED)`, Save, and at once click another box | A red message "Not saved" with "The week has changed. Look again" |
 | 2 | The same with `delay('weekly-plan/apply', 1200)`: Save, and at once **Move** of another student in the same box | The message with Undo comes (the weeks are saved), and the form "Move …" is still open. It may say "The week has changed while this was open": right, it was your own save. Then Undo |
 | 3 | `delay('weekly-plan/preview', 0, 'lost')`, then **Move** of a student with all fields chosen: "The connection was lost. Nothing was saved." and "Check again". Now `normal()`, `delay('weekly-plan$', 1500)`, press "Check again" and at once choose another Day. Wait 3 seconds | The Day you chose last is still there |
-| 4 | The same up to "Check again", but then at once **Cancel**. Wait 3 seconds | No form comes back |
+| 4 | As row 3: the lost check, then `normal()`, `delay('weekly-plan$', 1500)`, and press "Check again". But now, instead of another Day, at once **Cancel**. Wait 3 seconds | No form comes back |
 | 5 | `delay('weekly-plan/apply', 0, 'lost')`, switch a student OFF | "The connection was lost", "It is not known whether this was saved. Look at the week before you try again." Nowhere "Nothing was changed" |
 | 6 | The day **Sunday**, a tournament with students of two batch types. **Weeks** of the first one, then above the heatmap the button of the **other** batch type | The form is still there. Cancel, then "All" |
 | 7 | "… not covered", **Add a time** of the first student, then **Add a time** of the last one | The form is for the last student, in sight, and the keyboard is in its field Day (`document.activeElement`) |
 | 8 | **Delete** of a student, then only the key Escape. The same with **Weeks** | The form is closed, the keyboard is on the button you had pressed |
-| 9 | In a page of its own `http://127.0.0.1:3301/__engine?is=fail`, then `…/__settings?monthly_quota=10`. Move the mouse in A every few seconds, up to a minute | The fixed week stays. A yellow line: "… Your fixed week stays as it is." with "Search again". Then `…/__engine?is=ok` and `…/__settings?monthly_quota=12` |
-| 10 | A student with "12 of 12": switch one time OFF. Then **Add a class** on the same weekday at another start for this student ("A new class", reason if it asks), Save: now ON of the first time is a second class on one day. `delay('weekly-plan/preview', 1500)`, switch the first time ON, and at once **Move** of another student in the same box | The message "Not switched on", and the form "Move …" is still open. Cancel. `normal()`, ON again: the form with "Switch on" opens. Cancel |
+| 9 | In a page of its own `http://127.0.0.1:3301/__engine?is=fail`, then `…/__settings?monthly_quota=10`. Move the mouse in A every few seconds, up to a minute | The fixed week stays. A yellow line: "… Your fixed week stays as it is." with "Search again". Then `…/__engine?is=ok` and `…/__settings?monthly_quota=12`. When the students show "… of 12" again, press "Search again" once; go on when the yellow line is gone. A line about a newer proposal is right |
+| 10 | A box with two students or more, Monday to Saturday, no tournament: switch one student with "12 of 12" OFF. Then **Add a class** on the same weekday at another start for this student ("A new class"; "Does it replace another time?" stays on "No, one more time"; reason if it asks), Save. Click the first box again: now ON of the first time is a second class on one day. `delay('weekly-plan/preview', 1500)`, switch the first time ON, and at once **Move** of another student in the same box | The message "Not switched on", and the form "Move …" is still open. Cancel. `normal()`, ON again: the form with "Switch on" opens. Cancel |
 | 11 | **Add a class** on a weekday at the **last** start of the list (8:00 PM) for one student of "… not covered", Save. Then click the time **8:00 PM** at the left of the heatmap and switch OFF everybody who is still ON there. In a page of its own `http://127.0.0.1:3301/__settings?class_minutes=90&slot_step_minutes=90`; move the mouse in A, up to a minute | The heatmap has other rows now, but 8:00 PM is still there; a click on this time shows the cards with the students "off", and ON can be pressed (do not press it). Then `…/__settings?class_minutes=60&slot_step_minutes=60` |
 
 After row 11 wait until the rows of one hour and "monthly quota 12" are back and no search is running. A line about a newer proposal is right.
 
-**Once more from run 20, exactly as written there,** because these files were changed: its rows **3, 6, 7, 11, 13, 14**, in this order. Row 3 begins there with "The same student": take a student with "12 of 12" of a Squad or Group class, Monday to Saturday. Both windows must have the page open.
+**Once more from run 20, exactly as written there,** because these files were changed: its rows **3, 6, 7, 11, 13, 14**, in this order. Row 3 begins there with "The same student": take a student with "12 of 12". Rows 3, 6 and 7: a Squad or Group class, Monday to Saturday, never a tournament. For these three the text above the table in 5a of run 20 counts too (the same box in both windows, how to measure, 30 seconds, "Undo"). Both windows must have the page open.
 
 **In all rows:** an empty page or an answer 500 makes the row `failed`. Failed requests in the console in rows 1, 3, 4, 5, 9 and 10 are made on purpose.
 
@@ -77,4 +77,4 @@ tail -n +1 "$T"/*.log > /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMI
 git -C /c/Users/Bathrinath/Downloads/Clevermate-test status --short
 ```
 
-`git status` must print nothing. The report: `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_REPORT_2027-01-02_RUN22.md`, in it: commit and memory; one row for each command (exit code, passed, failed, skipped, time); one row for each of the 11 rows and the 6 rows of run 20 (what you saw, for the six also the seconds until B had it, one word of rule 6); each failure complete, with a picture in `docs/fixes/GEMINI_PICTURES_RUN22/`; "Anything strange". Tell Bathri in three lines: what passed, what failed, where the report is.
+`git status` must print nothing. The report: `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_REPORT_2027-01-02_RUN22.md`, in it: commit and memory; one row for each command (exit code, passed, failed, skipped, time); one row for each of the 11 rows and the 6 rows of run 20 (what you saw, for rows 3, 6 and 7 of run 20 also the seconds until B had it, one word of rule 6); each failure complete, with a picture in `docs/fixes/GEMINI_PICTURES_RUN22/`; "Anything strange". Tell Bathri in three lines: what passed, what failed, where the report is.
