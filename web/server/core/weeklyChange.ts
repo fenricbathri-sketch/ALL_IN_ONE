@@ -37,7 +37,7 @@ const bad = (message: string): never => { throw new HttpError(400, message, 'inv
 const given = (v: unknown): boolean => v !== undefined && v !== null;
 const id = (v: unknown, message: string): string => (typeof v === 'string' && UUID.test(v) ? v.toLowerCase() : bad(message));
 const int = (v: unknown, from: number, to: number, message: string): number => (Number.isInteger(v) && (v as number) >= from && (v as number) <= to ? v as number : bad(message));
-const list = (v: unknown, message: string): any[] => (Array.isArray(v) && v.length > 0 && v.length <= MANY ? v : bad(message));
+const list = (v: unknown, message: string): any[] => (Array.isArray(v) && v.length > 0 ? (v.length > MANY ? bad('That is too many at once.') : v) : bad(message));
 const weekday = (v: unknown) => int(v, 0, 6, 'Choose a weekday.');
 const weeks = (v: unknown) => int(v, 1, 15, 'Choose at least one week of the month.');
 const start = (v: unknown): string => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : bad('Choose a start time.'));
@@ -160,24 +160,23 @@ async function look(actor: Actor, change: WeeklyChange): Promise<Looked> {
 
 // ── Look, save, take over ────────────────────────────────────────────────────
 
-export async function previewChange(actor: Actor, change: WeeklyChange): Promise<ChangeResult> {
-  const { first_day, problems, before, after, dropped } = await look(actor, change);
-  return { first_day, problems, before, after, dropped };
-}
+const forPage = ({ first_day, problems, before, after, dropped }: ChangeResult): ChangeResult => ({ first_day, problems, before, after, dropped });
+
+export const previewChange = async (actor: Actor, change: WeeklyChange): Promise<ChangeResult> => forPage(await look(actor, change));
 
 export async function saveChange(actor: Actor, change: WeeklyChange): Promise<Saved> {
   const save = (more: object) => deps.rpc<Saved>('weekly_plan_change', { p_actor: actor.id, p_change: { ...change, ...more }, p_save: true });
-  const only = ({ id, first_day, before, after, dropped }: Saved, problems: ChangeProblem[]): Saved => ({ id, first_day, problems, before, after, dropped });
   if (!ASKS_THE_ENGINE.has(change.op)) {
     const saved = await save({ allow: [] });
-    return only(saved, saved.problems);
+    return { id: saved.id, ...forPage(saved) };
   }
   for (let left = TRIES; ; left--) {
     const found = await look(actor, change);
-    if (found.problems.some((p) => p.override !== 'note' && !p.allowed)) throw new HttpError(409, TEXT.doesNotFit, 'does_not_fit', { problems: found.problems });
+    if (found.problems.some((p) => p.override !== 'note' && !p.allowed)) throw new HttpError(409, TEXT.doesNotFit, 'does_not_fit', forPage(found));
     try {
       const reasons = (change.allow ?? []).filter((a) => found.problems.some((p) => p.allowed && allows(a, p)));                    // a reason nobody needs is not kept
-      return only(await save({ allow: reasons, checked: found.revision }), found.problems);
+      const saved = await save({ allow: reasons, checked: found.revision });
+      return { id: saved.id, ...forPage({ ...saved, problems: found.problems }) };
     } catch (err) {
       if (!(err instanceof HttpError) || err.code !== 'moved_on') throw err;
       if (left <= 1) throw new HttpError(409, TEXT.stale, 'stale');

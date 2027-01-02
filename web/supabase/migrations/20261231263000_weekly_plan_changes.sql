@@ -313,16 +313,17 @@ begin
   return v_time;
 end $$;
 
-/* A tournament is on a Sunday and may have a length of its own. Every other class is as long as Settings say: the rule book measures the hours of
-   coaches, students and the academy with that length. */
-create or replace function app_private.weekly_plan_form(p_kind text, p_weekday int, p_minutes int)
+/* A tournament is on a Sunday and may have a length of its own. Every other class is as long as Settings say, or stays as long as it was (p_was):
+   the rule book measures the hours of coaches, students and the academy with that length. */
+create or replace function app_private.weekly_plan_form(p_kind text, p_weekday int, p_start time, p_minutes int, p_was int default null)
 returns void language plpgsql stable security definer set search_path = '' as $$
 declare v_usual int := (select a.class_minutes from public.academy_settings a where a.id = 1);
 begin
   if p_kind = 'tournament' then
     if p_weekday <> 6 then raise exception 'A tournament is on a Sunday.' using errcode = '22023'; end if;
-  elsif p_minutes <> v_usual then raise exception 'Every class takes % minutes, as set in Settings.', v_usual using errcode = '22023';
+  elsif p_minutes <> v_usual and p_minutes is distinct from p_was then raise exception 'Every class takes % minutes, as set in Settings.', v_usual using errcode = '22023';
   end if;
+  if extract(epoch from p_start) / 60 + coalesce(p_minutes, v_usual) > 1440 then raise exception 'A class ends on the day it starts.' using errcode = '22023'; end if;
 end $$;
 
 /* One operation. Gives { action, title, classes: the classes it made, changes: for the audit }. What does not fit is found afterwards. */
@@ -343,12 +344,12 @@ begin
         if v_in ->> 'coach_id' is not null then raise exception 'The coach of a tournament is chosen for each Sunday.' using errcode = '22023'; end if;
       elsif not exists (select 1 from public.academy_batch_types b where b.code = v_in ->> 'batch_type' and b.active) then
         raise exception 'Choose a batch type that is in use.' using errcode = '22023';
-      elsif v_in ->> 'coach_id' is null then raise exception 'Choose a coach.' using errcode = '22023';
+      elsif not exists (select 1 from public.profiles a where a.id = (v_in ->> 'coach_id')::uuid) then raise exception 'Choose a coach.' using errcode = '22023';
       end if;
       if v_in ->> 'batch_id' is not null and not exists (select 1 from scheduler.batches b where b.batch_id = v_in ->> 'batch_id') then
         raise exception 'This batch does not exist any more.' using errcode = '22023';
       end if;
-      perform app_private.weekly_plan_form(v_in ->> 'kind', (v_in ->> 'weekday')::int, (v_in ->> 'minutes')::int);
+      perform app_private.weekly_plan_form(v_in ->> 'kind', (v_in ->> 'weekday')::int, (v_in ->> 'start')::time, (v_in ->> 'minutes')::int);
       insert into public.weekly_classes (kind, batch_type, batch_id, source, created_by)
       values (coalesce(v_in ->> 'kind', 'regular'), case when v_in ->> 'kind' is distinct from 'tournament' then v_in ->> 'batch_type' end, v_in ->> 'batch_id', 'person', p_actor)
       returning * into v_class;
@@ -436,14 +437,14 @@ begin
     v_new := v_term;
     if p_input ? 'coach_id' then
       if v_class.kind = 'tournament' then raise exception 'The coach of a tournament is chosen for each Sunday.' using errcode = '22023'; end if;
-      if p_input ->> 'coach_id' is null then raise exception 'Choose a coach.' using errcode = '22023'; end if;
+      if not exists (select 1 from public.profiles a where a.id = (p_input ->> 'coach_id')::uuid) then raise exception 'Choose a coach.' using errcode = '22023'; end if;
       v_new.coach_id := (p_input ->> 'coach_id')::uuid;
     end if;
     v_new.weekday := coalesce((p_input ->> 'weekday')::int, v_term.weekday);
     v_new.start_time := coalesce((p_input ->> 'start')::time, v_term.start_time);
     v_new.minutes := coalesce((p_input ->> 'minutes')::int, v_term.minutes);
     if v_new is not distinct from v_term then raise exception 'Nothing changes.' using errcode = '22023'; end if;
-    perform app_private.weekly_plan_form(v_class.kind, v_new.weekday, case when v_new.minutes <> v_term.minutes then v_new.minutes end);
+    perform app_private.weekly_plan_form(v_class.kind, v_new.weekday, v_new.start_time, v_new.minutes, v_term.minutes);
     perform app_private.weekly_plan_end_terms(array[v_term.class_id], p_from);
     insert into public.weekly_class_terms (class_id, weekday, start_time, minutes, coach_id, level_from, level_to, valid_from, allowed, created_by)
     values (v_term.class_id, v_new.weekday, v_new.start_time, v_new.minutes, v_new.coach_id, v_term.level_from, v_term.level_to,
