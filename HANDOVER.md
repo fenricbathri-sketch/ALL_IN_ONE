@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 48 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 49 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now (cycle 48).** **(1) No silent overwriting in six more forms (point 5 d): written, seen with two people and the real engine, corrected; boxes 1 to 8 are done. Its tests have never run: they are Gemini's run 16, and it is Gemini's turn now.** Folder `../Clevermate-forms`, branch `forms-no-overwrite`, last commit `47d9807`. Not live. **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01, `668d592`. L4, L4v, L5 and L6 are not built. Everything is committed, no program is running.
@@ -310,3 +310,4 @@ Cycles 1 to 46: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 47 | 2027-01-02 | **Railway deploys again. Live and checked: the corrections of runs 9 to 12 (`080f077`), then L3 (engine `2748b6b`, migration `20261231260000`, website `668d592`).** Forms: `main` merged in, box 6 written (`5b19348`), the advisor asked before; the stand-in got `--engine` (`48d3972`, not proven). Stopped by Bathri before any of it had run. Skills asked for and not used: `deep-research`, `archify` (table in section 4), `egm` (only a person can start them) |
 | 48 | 2027-01-02 | **Forms, boxes 6, 7 and 8 done.** The stand-in with the real engine is proven; all forms seen with two people. Corrected: a mixture in results and compensation requests (`b3f73aa`), the question out of sight on a phone (`47d9807`). The file for run 16 is written, checked by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor twice; `deep-research`, `archify` not needed (table in section 4), the `egm` skills only as two helpers |
+| 49 | 2027-01-02 | Started at run 16: Gemini's report is there but not finished (web part complete, nothing failed; golden snapshot not finished twice; engine group 1 of 4 passed), Gemini is still testing |
