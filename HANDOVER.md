@@ -1,6 +1,6 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 53 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 54 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
 **Where we are now (cycle 53).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a: done, run 19 passed completely, not live. L4b (the buttons): code, tests and documents finished (`fc050b2`), every operation seen in the browser with two windows, ten mistakes found and corrected; its tests were never run. The file for run 20 is written; open is only: two helpers read it, then it goes to the tester.** Exactly: `docs/PLAN_L4_2027-01-02.md`, "Where L4b stands", step 5. L4c1 to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
@@ -329,3 +329,4 @@ Cycles 1 to 51: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 52 | 2027-01-02 | **L4a finished** (the last check passed; run 19 written, asked of the advisor, read by two helpers, corrected; folder `../Clevermate-test` made). **L4b: the code is written, not yet looked at.** Stopped by Bathri before the chat got full: "we never going to allow this to make a autocompact" |
 | 53 | 2027-01-02 | **Run 19 worked in: L4a passed completely. L4b finished in code** (`fc050b2`): tests, section 18 of the 17 file, decisions, maps; tried in the browser with two windows, ten mistakes corrected; `design:accessibility-review`, `design:design-critique` and the advisor asked, worked in. The file for run 20 is written. Stopped by Bathri ("stop here") before the two helpers had read it |
+| 54 | 2027-01-02 | Started at step 5 of L4b: two helpers read the file for run 20 |
