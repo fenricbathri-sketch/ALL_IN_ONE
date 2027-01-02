@@ -83,7 +83,7 @@
 .wk-acts { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; justify-content: flex-end; }
 .wk-acts label { align-items: center; margin-left: 8px; min-width: 76px; gap: 8px; }
 .wk-acts label > button { margin-top: 0; }
-.wk-box { display: grid; gap: 12px; margin: 4px 0 12px; padding: 14px 16px; border: 1px solid var(--cm-border-strong); border-radius: var(--cm-radius-md); background: var(--cm-surface-muted); font-size: .875rem; }
+.wk-box { display: grid; gap: 12px; margin: 4px 0 12px; padding: 14px 16px; border: 1px solid var(--cm-border-strong); border-radius: var(--cm-radius-md); background: var(--cm-surface-muted); font-size: .875rem; scroll-margin: calc(var(--cm-topbar-height) + 12px) 0 12px; }
 .wk-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-items: start; }
 .wk-fields .wk-wide { grid-column: span 2; }
 .wk-change { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 100px; gap: 4px 20px; align-items: center; padding: 10px 0; font-size: .875rem; }
