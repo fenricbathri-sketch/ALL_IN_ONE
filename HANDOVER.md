@@ -3,11 +3,11 @@
 **Cycle 51 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 51).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
+**Where we are now (cycle 51).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a is being built:** database (`20261231263000`), engine check and server are written and committed; what is still open in it stands in `docs/PLAN_L4_2027-01-02.md`, "Where L4a stands". L4b to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
-1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. **Done and live, 2027-01-02.** Open, for the L4 chat: merge `main` (`0a08f70`) into `absolute-week`, after one of its own commits. For Bathri: sync Multi-Branch (text in section 6).
-2. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only. Its migrations start at `20261231263000`.
+1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. **Done and live, 2027-01-02;** merged into `absolute-week` (`979f79e`). For Bathri: sync Multi-Branch (text in section 6).
+2. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; how: `docs/PLAN_L4_2027-01-02.md`), one part after the other. Next free migration number: `20261231264000`.
 
 **WORK FAST (Bathri, 2027-01-02): everything that is left gets built now, one part after the other, each with a target of 1 to 2 hours.** Tokens do not matter. The targets are aims: no test, no security check and no "ask first" is left out for them; a part that takes longer is told to Bathri at once, and the work goes on.
 
@@ -22,7 +22,7 @@ Bathri is the owner of the academy and of this app; the words of the project are
 | L6 | Everything ready for turning on; the turning on itself waits for Bathri's yes | 1 h |
 
 The L4 chat may cut L4a to L4d differently after looking into the code. **L6 comes after L4c and L4d:** a place that does not write the week would lose its change in the next month (plan 5.8, point 5). Until L6 the week is only a plan, so each tested part can go live by itself. While the tester tests one part, the next one is built. Multi-Branch: one sync after Finish class is live, one at the end.
-**Finish class is released** (2027-01-02, from `../Clevermate-forms`). The L4 chat merges `main` into `absolute-week` after one of its own commits.
+**Finish class is released** (2027-01-02, from `../Clevermate-forms`) and merged into `absolute-week`.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
@@ -31,7 +31,7 @@ The L4 chat may cut L4a to L4d differently after looking into the code. **L6 com
 
 **The folder `../Clevermate-forms`** now stands on the branch `finish-class-keeps` (point 1). Its old branch `forms-no-overwrite` is live and no longer needed. Point 1 is live, so the folder is no longer needed: `git worktree remove ../Clevermate-forms` (not done yet).
 
-**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `0a08f70` everywhere: here and on both GitHub copies; `absolute-week` holds the code up to `9b7aa08`, Finish class still has to be merged into it.
+**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `0a08f70` everywhere: here and on both GitHub copies; `absolute-week` holds it too, and L4a on top.
 
 **Warning:** the next part of task L goes live only with a new yes from Bathri. A small fix of the live site is made on `main`, then merged into `absolute-week`.
 
@@ -47,12 +47,12 @@ The L4 chat may cut L4a to L4d differently after looking into the code. **L6 com
 Model and effort I set: Opus 5.6, max. If you are not running on it, tell me first.
 Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules and decisions are in them: follow them,
-do not ask me again, do nothing twice. Then raise the cycle (50 becomes 51), add its log line, commit.
+do not ask me again, do nothing twice. Then raise the cycle by one, add its log line, commit.
 
 Work fast: the table under "WORK FAST" at the top of HANDOVER.md, 1 to 2 hours for each part. I say yes to it.
-NEXT STEP: cut L4 into its parts with the advisor, write them into section 5, then build L4a at once.
-When L4a is ready for the tester, give me its prompt and go on with L4b.
-Finish class is live (0a08f70): after one of your own commits, merge main into absolute-week.
+NEXT STEP: a new report of the tester first. Then the first part of L4 that is not ticked in section 5
+(L4a, b, c1, c2, d1, d2, d3), from where docs/PLAN_L4_2027-01-02.md says it stands; then the next part.
+When a part is ready for the tester, write its test file and give me its prompt.
 Skills: as the table in HANDOVER.md, section 4, says.
 ALLOWED: work on this computer, on the branch absolute-week.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
