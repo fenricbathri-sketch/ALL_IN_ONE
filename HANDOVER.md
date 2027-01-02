@@ -9,13 +9,20 @@ Bathri is the owner of the academy and of this app; the words of the project are
 1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. Steps 2 to 4 are done. Next is its step 5: work in the report of run 18 (`docs/fixes/GEMINI_REPORT_2027-01-02_RUN18.md`; not there yet = Bathri has to give the tester the prompt of section 4), then step 6, the release. Folder `../Clevermate-forms`, branch `finish-class-keeps`.
 2. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only. Its migrations start at `20261231263000`.
 
-**DEADLINE (Bathri, 2027-01-02, 14:10): the Claude Code subscription ends on 2027-01-03, about 17:30. Everything should be as far as possible by then; tokens do not matter.** Claude's plan, **proposed, Bathri has not said yes yet:**
-1. Finish class: run 18, then release (the chat of cycle 50 waits for the report and does it in `../Clevermate-forms`).
-2. L4 cut into parts first, then **L4a** the week is saved (take over a proposal; add, move, ON / OFF, delete, other coach, Undo: database and server), **L4b** the same below the heatmap in the tab.
-3. **L5**, the four attendance numbers: does not wait for the fixed week to be turned on, so it is useful at once. Look first whether that is true in the code.
-4. **L4v** only if there is time. 5. Sync to Multi-Branch: once after Finish class is live, once at the end.
-6. **3 January, 14:00: nothing new is begun.** Last tests, release, this file, the sync text.
-**Not before the deadline: L6 and the switch in all other places** (17 file, section 14). Turned on before every place writes the week, a change made in an old place would be forgotten in the next month (plan 5.8, point 5). Until L6 the week is only a plan, so a half-finished L4 can go live without harm.
+**WORK FAST (Bathri, 2027-01-02): everything that is left gets built now, one part after the other, each with a target of 1 to 2 hours.** Tokens do not matter. The targets are aims: no test, no security check and no "ask first" is left out for them; a part that takes longer is told to Bathri at once, and the work goes on.
+
+| Part | What | Target |
+|---|---|---|
+| L4a | The week is saved: take over a proposal; add, move, ON / OFF, delete, other coach, Undo (database and server) | 2 h |
+| L4b | The same in the tab, below the heatmap | 2 h |
+| L4c | The maker writes the real months; problems become cards in Action Center | 2 h |
+| L4d | The switch "Absolute schedule" in all other places (17 file, section 14) | 2 h |
+| L4v | Absolute vacant batches | 1 to 2 h |
+| L5 | The four attendance numbers | 1 h |
+| L6 | Everything ready for turning on; the turning on itself waits for Bathri's yes | 1 h |
+
+The L4 chat may cut L4a to L4d differently after looking into the code. **L6 comes after L4c and L4d:** a place that does not write the week would lose its change in the next month (plan 5.8, point 5). Until L6 the week is only a plan, so each tested part can go live by itself. While the tester tests one part, the next one is built. Multi-Branch: one sync after Finish class is live, one at the end.
+**Finish class (run 18) is released by the chat of cycle 50,** in `../Clevermate-forms`. The L4 chat does not touch that folder or `main`.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
@@ -37,25 +44,22 @@ Bathri is the owner of the academy and of this app; the words of the project are
 **It stays this short, under 20 lines (Bathri, 2026-12-30: "why everytime this much of big prompt"), and has nothing to fill in** (twice the < > came back empty). Only the model line, the cycle numbers, NEXT STEP, ALLOWED and ASK ME FIRST change; the lines about raising the cycle and saving stay in every prompt (Bathri: "we often delete the entire session"). Rules go into section 2, decisions into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 2, finished work into section 3: never into the prompt.
 
 ```
-Model and effort I set: Opus 5.6, high. If you are not running on it, tell me first.
+Model and effort I set: Opus 5.6, max. If you are not running on it, tell me first.
 Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
-Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
-are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (50 becomes 51), add its
-log line and commit (its section 7).
+Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules and decisions are in them: follow them,
+do not ask me again, do nothing twice. Then raise the cycle (50 becomes 51), add its log line, commit.
 
-NEXT STEP: "Exactly what is left" at the top of HANDOVER.md, point 1: Finish class. Do the open steps of
-docs/PLAN_finish_class_2027-01-02.md in their order, from step 5 on (the report of run 18). Code only in the folder
-../Clevermate-forms, branch finish-class-keeps. Never begin L4 in this chat.
+Work fast: the table under "WORK FAST" at the top of HANDOVER.md, 1 to 2 hours for each part. I say yes to it.
+NEXT STEP: cut L4 into its parts with the advisor, write them into section 5, then build L4a at once.
+When L4a is ready for the tester, give me its prompt and go on with L4b.
+Another chat releases Finish class: do not touch ../Clevermate-forms or main.
 Skills: as the table in HANDOVER.md, section 4, says.
-Chat too long? Stop after a finished tick box, never in the middle.
-ALLOWED: work on this computer, on these two branches. Release Finish class when run 18 has no failure.
+ALLOWED: work on this computer, on the branch absolute-week.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
 
-I often delete the whole chat. So after each point, and before you stop, save everything in these two
-files as section 7 says, also the prompt for the next cycle, and commit.
-At the end tell me in simple words: what is done, what is left, what you need from me. Then give me the
-prompt for the tester (ChatGPT Astra 6.3) if there is a new one, and the next prompt in this same form.
+Save and commit after each point, also the prompt for the next cycle. At the end tell me in simple words:
+what is done, what is left, what you need from me. Then give me the prompt for the tester (ChatGPT Astra 6.3)
+and the next prompt in this same form.
 ```
 
 ---
