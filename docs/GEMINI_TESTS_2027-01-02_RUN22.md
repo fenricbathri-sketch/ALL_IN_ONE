@@ -2,7 +2,7 @@
 
 For the tester, ChatGPT "Astra 6.3". Commands about 2 minutes, then a short browser part. This run decides whether L4a and L4b may go live.
 
-**What was changed since run 21:** only four files of the page, `web/src/features/weeklyPlan/`. A code review found mistakes that show only when an answer comes late or not at all, for example: Save pressed, another box clicked, the save refused, and nobody was told.
+**What was changed since run 21:** only five files of the page, `web/src/features/weeklyPlan/`. A code review found mistakes that show only when an answer comes late or not at all, for example: Save pressed, another box clicked, the save refused, and nobody was told.
 
 **Read `docs/GEMINI_TESTS_2027-01-02_RUN20.md` first** (same folder as this file). Its section 1 (rules) and the beginning of its section 5 (the stand-in, the two windows, "A window nobody uses …", "Where things are") count here too, with `clevermate-run22` for the temporary folder and RUN22 for the report, log and pictures. Do not run its commands or rows again, only those below. Something fails: no second run (except the two cases of its rule 8), no repair.
 
@@ -12,14 +12,14 @@ For the tester, ChatGPT "Astra 6.3". Commands about 2 minutes, then a short brow
 ls /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes | grep RUN22
 export T="$TEMP/clevermate-run22"; mkdir -p "$T"; ls "$T"
 cd /c/Users/Bathrinath/Downloads/Clevermate-test/web; pwd; git rev-parse --short HEAD
-git diff --quiet d945df1 -- . ../scheduler && echo "code is right"
+git diff --quiet bcfdb69 -- . ../scheduler && echo "code is right"
 git diff --name-only 337dcff -- . ../scheduler
 git status --short
 python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
 netstat -ano | grep LISTEN | grep -E ":(3300|3301|3302|3303) "
 ```
 
-Must be: nothing from both `ls`; `/c/Users/Bathrinath/Downloads/Clevermate-test/web`; `d945df1`; "code is right"; exactly four files, `ChangeBox.tsx`, `WeekDetails.tsx`, `WeeklySection.tsx`, `useWeekChange.ts`; nothing from `git status`; at least 4 GB; nothing from `netstat`. Anything else: stop and tell Bathri (the owner).
+Must be: nothing from both `ls`; `/c/Users/Bathrinath/Downloads/Clevermate-test/web`; `bcfdb69`; "code is right"; exactly five files of `web/src/features/weeklyPlan/`: `ChangeBox.tsx`, `WeekDetails.tsx`, `WeeklySection.tsx`, `useWeekChange.ts`, `weeklyPlan.css`; nothing from `git status`; at least 4 GB; nothing from `netstat`. Anything else: stop and tell Bathri (the owner).
 
 ## 2. The commands
 
@@ -35,7 +35,14 @@ Must come out: exit code 0 everywhere; unit **609** passed, security **77**, not
 
 ## 3. The browser
 
-Start the stand-in and the windows A and B as in run 20, section 5. Then row 1 of run 20 (take over the proposal), **and load the page in A again**, so that the message with Undo of the whole week is gone. If the stand-in stops by itself: start it again with `standin2.log`, do row 1 **of run 20** again, load A again, and go on with the row where it stopped (row 7 of run 20: first its row 6).
+Start the stand-in in a terminal of its own:
+
+```bash
+export T="$TEMP/clevermate-run22"; cd /c/Users/Bathrinath/Downloads/Clevermate-test/web; echo "$T"; pwd
+npx tsx scripts/stand-in.ts --engine 2>&1 | tee "$T/standin.log"
+```
+
+The first line is also the one for every other new terminal. Then the windows A and B as in run 20, section 5. Then row 1 of run 20 (take over the proposal), **and load the page in A again**, so that the message with Undo of the whole week is gone. If the stand-in stops by itself: start it again with `standin2.log`, do row 1 **of run 20** again, load A again, and go on with the row where it stopped (row 7 of run 20: first its row 6).
 
 **Late and lost answers.** These two lines go into your script; they change only the page that is open, and `normal()` or a reload ends it:
 
@@ -56,10 +63,10 @@ REFUSED = {'success': False, 'error': 'The week has changed. Look again', 'messa
 | 4 | As row 3: the lost check, then `normal()`, `delay('weekly-plan$', 1500)`, and press "Check again". But now, instead of another Day, at once **Cancel**. Wait 3 seconds | No form comes back |
 | 5 | `delay('weekly-plan/apply', 0, 'lost')`, switch a student OFF | "The connection was lost", "It is not known whether this was saved. Look at the week before you try again." Nowhere "Nothing was changed" |
 | 6 | The day **Sunday**, a tournament with students of two batch types. **Weeks** of the first one, then above the heatmap the button of the **other** batch type | The form is still there. Cancel, then "All" |
-| 7 | "… not covered", **Add a time** of the first student, then **Add a time** of the last one | The form is for the last student, in sight, and the keyboard is in its field Day (`document.activeElement`) |
+| 7 | "… not covered", **Add a time** of the first student, then **Add a time** of the last one | The form is for the last student, all of its title can be seen below the bar at the top, and the keyboard is in its field Day (`document.activeElement`) |
 | 8 | **Delete** of a student, then only the key Escape. The same with **Weeks** | The form is closed, the keyboard is on the button you had pressed |
-| 9 | In a page of its own `http://127.0.0.1:3301/__engine?is=fail`, then `…/__settings?monthly_quota=10`. Move the mouse in A every few seconds, up to a minute | The fixed week stays. A yellow line: "… Your fixed week stays as it is." with "Search again". Then `…/__engine?is=ok` and `…/__settings?monthly_quota=12`. When the students show "… of 12" again, press "Search again" once; go on when the yellow line is gone. A line about a newer proposal is right |
-| 10 | A box with two students or more, Monday to Saturday, no tournament: switch one student with "12 of 12" OFF. Then **Add a class** on the same weekday at another start for this student ("A new class"; "Does it replace another time?" stays on "No, one more time"; reason if it asks), Save. Click the first box again: now ON of the first time is a second class on one day. `delay('weekly-plan/preview', 1500)`, switch the first time ON, and at once **Move** of another student in the same box | The message "Not switched on", and the form "Move …" is still open. Cancel. `normal()`, ON again: the form with "Switch on" opens. Cancel |
+| 9 | In a page of its own `http://127.0.0.1:3301/__engine?is=fail`, then `…/__settings?monthly_quota=10`. Move the mouse in A every few seconds, up to a minute | The fixed week stays. A yellow line: "… Your fixed week stays as it is." with the button "Search again" (before it a grey line with the same last words and no button: wait for the yellow one). Then `…/__engine?is=ok` and `…/__settings?monthly_quota=12`. When the students show "… of 12" again, press "Search again" once; go on when the yellow line is gone. A line about a newer proposal is right |
+| 10 | A box with two students or more, Monday to Saturday, no tournament: switch one student with "12 of 12" OFF. Then **Add a class** on the same weekday at another start for this student ("A new class"; "Does it replace another time?" stays on "No, one more time"; reason if it asks), Save. Click the first box again: now ON of the first time is a second class on one day. `delay('weekly-plan/preview', 1500)`, switch the first time ON, and at once **Move** of another student in the same box | The message "Not switched on", and the form "Move …" is still open. Cancel. `normal()`, ON again: the form with "Switch on" opens; the button stays grey and a red line stands there: right, write no reason. Cancel |
 | 11 | **Add a class** on a weekday at the **last** start of the list (8:00 PM) for one student of "… not covered", Save. Then click the time **8:00 PM** at the left of the heatmap and switch OFF everybody who is still ON there. In a page of its own `http://127.0.0.1:3301/__settings?class_minutes=90&slot_step_minutes=90`; move the mouse in A, up to a minute | The heatmap has other rows now, but 8:00 PM is still there; a click on this time shows the cards with the students "off", and ON can be pressed (do not press it). Then `…/__settings?class_minutes=60&slot_step_minutes=60` |
 
 After row 11 wait until the rows of one hour and "monthly quota 12" are back and no search is running. A line about a newer proposal is right.
