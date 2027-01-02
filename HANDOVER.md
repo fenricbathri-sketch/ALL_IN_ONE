@@ -52,7 +52,7 @@ do not ask me again, do nothing twice. Then raise the cycle (50 becomes 51), add
 Work fast: the table under "WORK FAST" at the top of HANDOVER.md, 1 to 2 hours for each part. I say yes to it.
 NEXT STEP: cut L4 into its parts with the advisor, write them into section 5, then build L4a at once.
 When L4a is ready for the tester, give me its prompt and go on with L4b.
-Another chat releases Finish class: do not touch ../Clevermate-forms or main.
+Finish class is live (0a08f70): after one of your own commits, merge main into absolute-week.
 Skills: as the table in HANDOVER.md, section 4, says.
 ALLOWED: work on this computer, on the branch absolute-week.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
@@ -120,7 +120,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 
 **Seen on the live site after the releases of L2 and L3:** every page opened without a failed request, all 24 schedule tables the same before and after the trial run (archive, "Moved here in cycle 48"). That a coach is refused was only tested (security tests), not with a coach's login on the live site.
 
-**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together, the last time: passed on `2853960`, branch `absolute-week`** (Gemini's run 15, 2027-01-01: web 77 + 543 + 575, engine 1896 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 26 + 141 + 88). **On `47d9807`, branch `forms-no-overwrite`** (run 16, 2027-01-02, each number compared with the log): web 77 + 564 + 604, types, contrast, build, engine 1906 (1904 passed, 2 only for Postgres), KPI gate 5, Postgres 26 + 150 + 88 + 26; golden snapshot 4 (run 17). `main` and `absolute-week` hold exactly this code. Do not run them again while no code changes.
+**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together, the last time: passed on `2853960`, branch `absolute-week`** (Gemini's run 15, 2027-01-01: web 77 + 543 + 575, engine 1896 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 26 + 141 + 88). **On `47d9807`, branch `forms-no-overwrite`** (run 16, 2027-01-02, each number compared with the log): web 77 + 564 + 604, types, contrast, build, engine 1906 (1904 passed, 2 only for Postgres), KPI gate 5, Postgres 26 + 150 + 88 + 26; golden snapshot 4 (run 17). **On `0a08f70`, now `main`** (run 18, 2027-01-02): web 77 + 566 + 612, types, contrast, build; the engine is the one of `47d9807`, so its results still count. `absolute-week` holds the code of `47d9807` until `main` is merged into it. Do not run them again while no code changes.
 
 ---
 
@@ -140,7 +140,7 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
   - [x] c) **The release of the corrections of runs 9 to 12: live and checked, 2027-01-01 (cycle 47),** `080f077`; what was seen: archive, "Moved here in cycle 48".
   - [x] d) **Six other forms with the same protection (Bathri's yes, 2027-01-01): live and checked, 2027-01-02 (cycle 49).** Plan, decisions, what was found and how to build the next such form: `docs/PLAN_no_silent_overwrite_2027-01-01.md`.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (**run 18 is open**, it waits for the tester; the pattern for the next one, with its file name):
+**The prompt for Gemini stays short, because every rule is in the test file** (run 18 is **done**, do not give it out again; this is the pattern for the next one: put in its folder and file name):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate-forms (Windows 11, Git Bash).
@@ -151,7 +151,7 @@ If its check at the start is not right, stop and tell me.
 At the end three lines: what passed, what failed, where the report is.
 ```
 
-All reports up to run 17 (`docs/fixes/GEMINI_REPORT_*`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
+All reports up to run 18 (`docs/fixes/GEMINI_REPORT_*`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
 
 **Skills Bathri named, and where each fits.** Do not load all of them at the start: each one costs room.
 
