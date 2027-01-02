@@ -6,26 +6,28 @@
 
 **What was wrong (read in the code, 2027-01-02; the first description to Bathri was wrong in one point):** "Edit" on a waiting request already opens with the corrected text. The correction was lost only (a) when the coach's form was already open while the Admin corrected, and (b) when the form opened empty although a request for the same class waited ("Log a class", same date and time; or the list of requests was not loaded yet).
 
-**How it is solved:** the form sends only the details the coach changed since it opened (`changedLog`), the server passes on only what was sent (`finishLog`), the database keeps what is not sent. An older window sends everything and works as before. Attendance (who is ticked) is replaced by each submit, as today. The coach's own list of classes and the Admin's pages read the same class log, so nothing else has to change.
+**How it is solved (corrected in cycle 50):** the form sends its whole class log and the names of the details the coach changed since it opened (`sentLog`, `changed`), the server passes both on (`finishLog`). Into a request that still waits the database saves only the changed ones. When none waits any more, because it was **withdrawn** while the form was open, a new class log begins and gets everything the form shows. (The first version sent only the changes: after a withdrawal homework, note and topics would have been lost. Found by reading, before any test.) An older window sends no `changed` and works as before. Attendance (who is ticked) is replaced by each submit, as today. The coach's own list of classes and the Admin's pages read the same class log, so nothing else has to change.
 
 ## Where
 
-Folder `C:\Users\Bathrinath\Downloads\Clevermate-forms`, branch **`finish-class-keeps`**, made from `main` (`9b7aa08`), commit `60267d5`. Not pushed, not live. The engine (`scheduler/`) is not touched.
+Folder `C:\Users\Bathrinath\Downloads\Clevermate-forms`, branch **`finish-class-keeps`**, made from `main` (`9b7aa08`), commits `60267d5`, `0a08f70`. Not pushed, not live. The engine (`scheduler/`) is not touched.
 
 | File (in `web/`) | What |
 |---|---|
-| `supabase/migrations/20261231262000_finish_class_keeps_corrections.sql` | `finish_class`, three lines different from the live body (20261231248000): the class type is kept when it is not sent. Grants as before |
+| `supabase/migrations/20261231262000_finish_class_keeps_corrections.sql` | `finish_class`, a few lines different from the live body (20261231248000): `changed`, and the class type is kept when it is not among them. Grants as before |
 | `server/routes/attendance.ts` | `finishLog` |
-| `src/features/attendance/editRequest.ts` | `changedLog`, `EMPTY_LOG` |
+| `src/features/attendance/editRequest.ts` | `sentLog`, `EMPTY_LOG` |
 | `src/features/attendance/FinishClassForm.tsx` | uses them |
-| `scripts/db/finishClassKeeps.test.ts` | new, 6 tests |
+| `scripts/db/finishClassKeeps.test.ts` | new, 8 tests |
 | `server/lib/editRequest.test.ts` | 2 new tests (4 in the file) |
+| `scripts/stand-in.ts` | new switch `/__class?start=09:00`: a class of today for zz_coach; without it "Edit" could not be seen there |
 
 ## Steps, in this order
 
 - [x] 1. Code and tests written, types clean (2027-01-02, cycle 49). **No test has run, nobody has looked at the page.**
-- [ ] 2. Look at it in the stand-in with two people (`npx tsx scripts/stand-in.ts`, HANDOVER section 5; zz_admin and a coach, each window with its own `X-Forwarded-For`): cases (a) and (b) above, "Edit" opened after the correction, the coach changes the same detail afterwards, a first class with nothing written. Correct what is found.
-- [ ] 3. Write `docs/GEMINI_TESTS_2027-01-02_RUN18.md` for the tester (ChatGPT "Astra 6.3", Bathri: give it as much testing as useful, browser too). Pattern: the files of run 16 and 17, their rules stay (only test, change nothing, never the live site or a real database). In it: the new database file alone (6), `editRequest.test.ts` (4), then types, security (77), all unit tests (564 + 2 = 566), all database tests (604 + 6 = 610), contrast, build; then the browser part with two windows in the stand-in, the cases of step 2 and the six forms of `docs/PLAN_no_silent_overwrite_2027-01-01.md`. **Not** the engine suites, the golden snapshot and the KPI gate: the engine has not changed since run 16 and 17. Count the tests again before writing numbers.
+- [x] 2. Looked at in the stand-in with a coach, an Admin and the Super Admin, each in a window of their own (2027-01-02, cycle 50). **All as Bathri wants it:** the form open since before the correction, only attendance changed: stays "Page 12"; topics and class type of the Admin stay too; "Edit" opens with the corrected text; the coach changes it afterwards: the coach's text counts, and the Admin sees it; "Log a class" again for the same time with nothing written: one class, "Page 12"; withdrawn in another window while the form was open: nothing lost; an empty first class is saved; approved while the form was open: "already reviewed", nothing changed.
+  Two older rules of the Admin's form "Edit" (Coaches → Classes), seen there, not changed: a **demo** class has no homework there, so a switch to Demo empties the homework; and it saves only with at least one topic, although a coach may submit without one.
+- [ ] 3. Write `docs/GEMINI_TESTS_2027-01-02_RUN18.md` for the tester (ChatGPT "Astra 6.3", Bathri: give it as much testing as useful, browser too). Pattern: the files of run 16 and 17, their rules stay (only test, change nothing, never the live site or a real database). In it: the new database file alone (8), `editRequest.test.ts` (4), then types, security (77), all unit tests (564 + 2 = 566), all database tests (604 + 8 = 612), contrast, build; then the browser part with two windows in the stand-in, the cases of step 2 and the six forms of `docs/PLAN_no_silent_overwrite_2027-01-01.md`. **Not** the engine suites, the golden snapshot and the KPI gate: the engine has not changed since run 16 and 17. Count the tests again before writing numbers.
 - [ ] 4. Two helpers read that file (`egm:egm-comprehension`, `egm:egm-implementation-readiness`); correct it; put the short prompt with its name into HANDOVER section 4; give it to Bathri.
 - [ ] 5. Work the report in, each number compared with the log. A failed new test can be a mistake in the test: look first.
 - [ ] 6. Release, only when nothing failed (Bathri's yes for tested work: HANDOVER, top). No engine step. Look at both GitHub copies; `main` forward to this branch; `npm run db:migrate:dry` (only one function: no row, no value), `npm run db:migrate`; push to both; live check; then `main` into `absolute-week`.
