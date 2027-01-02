@@ -6,7 +6,7 @@
  *   • the engine gets codes, for every day on which the week is another one; the page gets ids; what the engine is not asked about; asleep,
  *     refusing, an answer that does not fit
  *   • saved only when every problem has its reason, and only on the week that was looked at
- *   • Undo of such a change: the database alone; the words for every rule
+ *   • Undo of such a change: the database alone; the list of the last changes; the words for every rule
  * The database side: scripts/db/weeklyPlanChange.test.ts, the rules: scheduler/tests/test_weekly_fit.py. Made-up data only.
  */
 import { test, beforeEach, after } from 'node:test';
@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { HttpError } from '../core/http';
 import { Router } from '../core/router';
 import { changeSetDeps, undoChangeSet } from '../core/changeSets';
+import { weekChangesDeps } from '../core/weeklyChange';
 import { weeklyPlanDeps, type Identity } from '../core/weeklyPlan';
 import { moduleOfPath } from '../routes/audit';
 import { weeklyPlanRoutes } from '../routes/weeklyPlan';
@@ -48,12 +49,12 @@ const window = { rule: 'STUDENT_WINDOW', kind: 'hard', override: 'with_reason', 
 const reason = { rule: 'STUDENT_WINDOW', student_id: BEN, coach_id: null, value: '1 17:00', amount: 1, reason: 'The family agreed' };
 
 let calls: { fn: string; a: any }[], engineAsked: { path: string; body: any }[], own: ChangeProblem[], rules: () => any, revision: number, movedOn: number;
-let weeks: { day: string; week: SavedClass[]; before: SavedClass[] }[];
-const original = { ...weeklyPlanDeps }, originalSets = { ...changeSetDeps }, log = console.error;
+let weeks: { day: string; week: SavedClass[]; before: SavedClass[] }[], taken: ChangeProblem[];
+const original = { ...weeklyPlanDeps }, originalSets = { ...changeSetDeps }, originalList = { ...weekChangesDeps }, log = console.error;
 
 async function database(fn: string, a: any): Promise<any> {
   calls.push({ fn, a });
-  if (fn === 'weekly_plan_take_over') return { ok: true, saved: true, id: SET, first_day: DAY, problems: [] };
+  if (fn === 'weekly_plan_take_over') return { ok: true, saved: true, id: SET, first_day: DAY, problems: taken };
   assert.equal(fn, 'weekly_plan_change');
   const answer = { ok: true, first_day: DAY, problems: own, before, after: changed, dropped: [] };
   if (!a.p_save) return structuredClone({ ...answer, saved: false, weeks, touched: [TUE], revision });
@@ -62,14 +63,14 @@ async function database(fn: string, a: any): Promise<any> {
 }
 
 beforeEach(() => {
-  calls = []; engineAsked = []; own = []; weeks = [{ day: DAY, week, before }]; revision = 7; movedOn = 0; rules = () => ({ problems: [] });
+  calls = []; engineAsked = []; own = []; weeks = [{ day: DAY, week, before }]; revision = 7; movedOn = 0; taken = []; rules = () => ({ problems: [] });
   Object.assign(weeklyPlanDeps, {
     rpc: database, identity: async () => ids, config: async () => config,
     enginePost: async (path: string, body: any) => { engineAsked.push({ path, body }); return rules(); },
   });
   console.error = () => undefined;
 });
-after(() => { Object.assign(weeklyPlanDeps, original); Object.assign(changeSetDeps, originalSets); console.error = log; });
+after(() => { Object.assign(weeklyPlanDeps, original); Object.assign(changeSetDeps, originalSets); Object.assign(weekChangesDeps, originalList); console.error = log; });
 
 const router = new Router({
   resolveActor: async (who) => {
@@ -224,9 +225,36 @@ test('somebody else saved between the look and the save: looked at again, up to 
 
 test('a proposal is taken over with the number of the search program, and the plan the person saw', async () => {
   const r = await send('take-over', { proposal: SET, replace: 12, p_program: 9 });
-  assert.deepEqual([r.status, r.body], [200, { success: true, id: SET, first_day: DAY }]);
+  assert.deepEqual([r.status, r.body], [200, { success: true, id: SET, first_day: DAY, problems: [] }]);
   await send('take-over', { proposal: SET });
   assert.deepEqual(calls.map((c) => c.a), [12, null].map((n) => ({ p_actor: ACTORS.admin.id, p_proposal: SET, p_program: 1, p_replace: n })));
+});
+
+test('what of a proposal goes against a rule is named in the answer, so the page can say it', async () => {
+  taken = [problem('CLASS_SIZE', { override: 'with_reason', amount: 9, facts: { most: 8 } })];
+  const r = await send('take-over', { proposal: SET });
+  assert.deepEqual([r.status, r.body.problems.map((p: ChangeProblem) => [p.rule, p.amount])], [200, [['CLASS_SIZE', 9]]]);
+});
+
+test('the last changes: a coach is refused; who did it by name, whose times became other ones by id, and nothing else of the saved record', async () => {
+  const list = (who: string) => router.handle({ method: 'GET', path: '/api/weekly-plan/changes', body: null, authorization: who ? `Bearer ${who}` : null } as any) as Promise<any>;
+  let read = 0;
+  const set = (more: object) => ({ id: SET, title: 'Absolute Schedule: a student added', status: 'applied', plan: { before, after: changed, input: { secret: 'x' } },
+    applied_at: '2030-01-02T00:00:00Z', applied_by: ACTORS.admin.id, undone_at: null, undone_by: null, ...more });
+  weekChangesDeps.read = async () => {
+    read++;
+    return { names: new Map([[ACTORS.admin.id, 'zz Admin']]), rows: [set({}),
+      set({ status: 'undone', undone_at: '2030-01-03T00:00:00Z', undone_by: ACTORS.owner.id, plan: { before: [cls(TUE, 1, ALPHA, ANNA)], after: [cls(TUE, 1, NO_KEY, ANNA)] } }), set({ title: null, applied_by: null, plan: null })] };
+  };
+  for (const [who, status] of [['coach', 403], [`fa_${'A'.repeat(43)}`, 401], ['', 401]] as const) assert.equal((await list(who)).status, status);
+  assert.equal(read, 0, 'nothing is read for somebody who is refused');
+  const r = await list('admin');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.changes, [
+    { id: SET, title: 'a student added', status: 'applied', at: '2030-01-02T00:00:00Z', by: 'zz Admin', undone_at: null, undone_by: null, student_ids: [BEN] },
+    { id: SET, title: 'a student added', status: 'undone', at: '2030-01-02T00:00:00Z', by: 'zz Admin', undone_at: '2030-01-03T00:00:00Z', undone_by: null, student_ids: [ANNA] },
+    { id: SET, title: '', status: 'applied', at: '2030-01-02T00:00:00Z', by: null, undone_at: null, undone_by: null, student_ids: [] },
+  ], 'another coach is another time for everybody in the class; a name nobody knows any more is left out');
 });
 
 test('Undo of a change of the week asks the database alone: no engine, no month is published again', async () => {

@@ -8,6 +8,7 @@ import {
   boxKey, countText, failText, gapBefore, heatStep, NEUTRAL, nextBox, nextStep, pageState, playersOf, reasonText, repeatIn, searchNotAsked, typeColours, usualQuota, weeklyLink,
   type PlanAnswer, type PlanStudent,
 } from '../../src/features/weeklyPlan/logic';
+import type { SavedClass } from '../../shared/weeklyChange';
 import type { StudentWeek, WeeklyClass } from '../../shared/weeklyPlan';
 
 const pupil = (id: string, more: Partial<PlanStudent> = {}): PlanStudent =>
@@ -81,6 +82,16 @@ test('a week on the screen is never taken away, only a line above it says what h
   assert.deepEqual(pageState(answer({ out_of_date: true }), false, 'waking'), { body: 'plan', note: 'waking' });
   assert.deepEqual(pageState(answer({ out_of_date: true, last_search: last('failed') }), false, null), { body: 'plan', note: 'failed' });
   assert.deepEqual(pageState(answer({ out_of_date: true, last_search: last('failed') }), false, 'asking'), { body: 'plan', note: 'searching' }, 'a new try replaces the old failure');
+});
+
+test('the saved week (L4b) stays on the screen too: without a proposal, without a student, whatever a search does', () => {
+  const week = [{ key: 'c1' } as SavedClass];
+  assert.deepEqual(pageState(answer({ week, proposal: null, last_search: null, out_of_date: true }), false, null), { body: 'plan', note: 'old' });
+  assert.deepEqual(pageState(answer({ week, students: [pupil('a', { on_break: true })] }), false, null), { body: 'plan', note: null }, 'everybody on a break');
+  assert.deepEqual(pageState(answer({ week, students: [] }), false, null), { body: 'plan', note: null });
+  assert.deepEqual(pageState(answer({ week, proposal: null, last_search: last('running') }), false, null), { body: 'plan', note: 'searching' });
+  assert.deepEqual(pageState(answer({ week, proposal: null, last_search: last('failed') }), false, null), { body: 'plan', note: 'failed' });
+  assert.deepEqual(pageState(answer({ week }), true, null), { body: 'plan', note: null }, 'a load that failed keeps the week');
 });
 
 test('the heatmap has four steps: the fullest box is the strongest, one class alone is no hot spot', () => {
