@@ -3,15 +3,21 @@
  * (server/lib/weeklyPlanPage.test.ts). The numbers themselves are in shared/weeklyPlan.ts and nowhere else.
  */
 import type { AcademyConfig } from '../../../shared/academyConfig';
+import type { SavedClass } from '../../../shared/weeklyChange';
 import type { PlanRow, ShortReason, StudentWeek, WeeklyClass, WeeklyPlan, WeeklyStudent } from '../../../shared/weeklyPlan';
 
 // ── What the server answers (GET /api/weekly-plan) ───────────────────────────
 
 export interface PlanStudent extends WeeklyStudent { code: string | null; name: string; level: number | null }
 export interface PlanAnswer {
+  /** proposal: the week is only a plan, classes are made the old way. on: the months follow it (step L6). */
   mode: string;
   revision: number;
-  proposal: { id: string; made_at: string; plan: WeeklyPlan } | null;
+  /** The saved week, empty until a proposal is taken over, and the revision of each of its classes (also of those that begin later). */
+  week: SavedClass[];
+  revisions: Record<string, number>;
+  /** accepted_at: it became the saved week. */
+  proposal: { id: string; made_at: string; plan: WeeklyPlan; accepted_at: string | null } | null;
   last_search: { id: string; state: 'running' | 'ok' | 'failed'; message: string | null; started_at: string; finished_at: string | null } | null;
   /** The data has changed since the proposal; also true when there is no proposal yet. */
   out_of_date: boolean;
@@ -53,14 +59,15 @@ export interface PageState {
   note: 'searching' | 'waking' | 'old' | 'failed' | null;
 }
 
-/** "A new one is being searched" is said only when a search really runs. A proposal on the screen is never taken away. */
+/** "A new one is being searched" is said only when a search really runs. A week on the screen, saved or proposed, is never taken away. */
 export function pageState(a: PlanAnswer | null, error: boolean, busy: Busy): PageState {
   if (!a) return { body: error ? 'error' : 'loading', note: null };
-  if (!a.students.some((s) => !s.on_break)) return { body: 'empty', note: null };
+  const saved = a.week.length > 0;
+  if (!saved && !a.students.some((s) => !s.on_break)) return { body: 'empty', note: null };
   const running = a.last_search?.state === 'running' || busy === 'asking';
   const now = running ? 'searching' as const : busy === 'waking' ? 'waking' as const : null;
   const failed = a.last_search?.state === 'failed';
-  if (!a.proposal) return { body: now ?? (failed ? 'failed' : 'none'), note: null };
+  if (!a.proposal && !saved) return { body: now ?? (failed ? 'failed' : 'none'), note: null };
   return { body: 'plan', note: now ?? (failed ? 'failed' : a.out_of_date ? 'old' : null) };
 }
 

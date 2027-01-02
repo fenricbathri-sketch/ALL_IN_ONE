@@ -26,6 +26,8 @@ export interface WeeklyPlanState {
   /** repeats: the app asks again by itself. */
   error: { text: string; forbidden: boolean; repeats: boolean } | null;
   reload: () => Promise<void>;
+  /** The newest answer, also before the page has drawn it. */
+  newest: () => PlanAnswer | null;
   searchAgain: () => void;
 }
 
@@ -41,6 +43,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
   /** The repeats have ended without an answer. A mark of its own: the load after the last refused search works and starts the count again. */
   const gaveUp = useRef(false);
   const timer = useRef<number | undefined>(undefined);
+  const newest = useRef<PlanAnswer | null>(null);
   const latest = useLatest();
   const setBusy = (b: Busy) => {
     busyNow.current = b;
@@ -83,18 +86,20 @@ export function useWeeklyPlan(): WeeklyPlanState {
   const search = useRef<(auto: boolean, tries?: number) => Promise<void>>(async () => undefined);
   /** true: it failed and has said so. */
   const load = useCallback(async (): Promise<boolean> => {
-    // while the engine wakes up, the search that waits has the timer; it loads by itself afterwards
-    if (busyNow.current === 'waking') return false;
+    // While the engine wakes up, the search that waits keeps the timer and decides what comes next; a saved change still has to be shown
+    const waking = () => busyNow.current === 'waking';
     const mine = latest();
-    window.clearTimeout(timer.current);
+    if (!waking()) window.clearTimeout(timer.current);
     try {
       const a = await apiFetch<PlanAnswer>('/api/weekly-plan');
       if (!mine() || !alive.current) return false;
       setWeekStart(a.config.basics?.week_starts_on);
+      newest.current = a;
       setData(a);
       setBusyState(busyNow.current);
       setError(null);
       running.current = a.last_search?.state === 'running';
+      if (waking()) return false;
       const next = nextStep(a, asked.current, busyNow.current);
       // Before a search it is not over yet: loads that work and searches that are refused would go round for ever
       if (next !== 'search') repeats.current = 0;
@@ -105,6 +110,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
     } catch (e) {
       if (!mine() || !alive.current) return false;
       setBusyState(busyNow.current);
+      if (waking()) return say(e, true), true;
       const lost = didNotArrive(e); // a refusal (signed out, no access any more) is an answer: asking again changes nothing
       if (lost && running.current) later(load, POLL_MS);
       say(e, lost && (running.current || repeat(load)));
@@ -181,5 +187,5 @@ export function useWeeklyPlan(): WeeklyPlanState {
     await load();
   };
 
-  return { data, state: pageState(data, !!error, busy), error, reload, searchAgain: () => void search.current(false) };
+  return { data, state: pageState(data, !!error, busy), error, reload, newest: () => newest.current, searchAgain: () => void search.current(false) };
 }

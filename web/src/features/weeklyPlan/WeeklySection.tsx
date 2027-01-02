@@ -1,14 +1,16 @@
 /**
  * Action Center → Absolute Schedule (docs/features/17_absolute_weekly_schedule.md, sections 2 to 4, 10 "The look"): one fixed week for
- * every student as a heatmap, start times × seven days. Step L2: a proposal, only to look at. What will change it (switch, Weeks, Move,
- * Delete, Add, Change coach) is not here, and no other tab of the Action Center knows about it yet.
- * Two views: the fixed week, and (step L3e) the same week tried as one month beside the saved month (TrialView.tsx). Nothing is saved.
- * Address: /schedule/attention?section=weekly, &student=<id> marks a student, &w_view=month the second view. The filters are in the address too.
+ * every student as a heatmap, start times × seven days. Step L4b (section 18): a proposal is taken over and is then the saved week, which is
+ * changed in the details below. Until step L6 it is a plan: no month follows it, and no other tab of the Action Center knows about it.
+ * Views: the fixed week; (step L3e) the newest proposal tried as one month beside the saved month (TrialView.tsx), nothing is saved; the last
+ * changes with Undo. A newer proposal beside a saved week is a look of its own, without buttons.
+ * Address: /schedule/attention?section=weekly, &student=<id> marks a student, &w_view=month or =changes another view, &w_plan=new the newer
+ * proposal. The filters are in the address too.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RotateCw, SlidersHorizontal } from 'lucide-react';
-import { Alert, Button, Card, cx, EmptyState, Select } from '../../components/ui';
+import { Alert, Button, Card, ConfirmDialog, cx, EmptyState, Select } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { toMinutes, WEEKDAYS } from '../../../shared/academyConfig';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
@@ -20,43 +22,64 @@ import {
 import { boxKey, failText, playersOf, typeColours, usualQuota, type PageState, type PlanAnswer } from './logic';
 import { useWeeklyPlan, type WeeklyPlanState } from './useWeeklyPlan';
 import { HeatWaiting, Legend, WeekHeat, type Choice } from './WeekHeat';
-import { ClassList, MissingList, studentMeta, type Lookup } from './WeekDetails';
+import { AddTime, ClassList, LooseBox, MissingList, studentMeta, type Lookup } from './WeekDetails';
+import { asPlan, newerThan, startIn, startsOn, type Newer } from './changeLogic';
+import { LastChanges } from './LastChanges';
+import { useWeekChange, type WeekChange } from './useWeekChange';
+import type { SavedClass } from '../../../shared/weeklyChange';
 import { Figure, hue, plural, Tile, timeText } from './parts';
 import { TrialView } from './TrialView';
 import { useTrial } from './useTrial';
 import './weeklyPlan.css';
 
-const NO_CLASSES: WeeklyClass[] = [];
+type Shown = 'saved' | 'proposal';
 const ROW_LABEL: Record<number, string> = { 30: '30 minutes', 60: '1 hour', 90: '1 hour 30', 120: '2 hours', 180: '3 hours' };
 const madeAt = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export const WeeklySection: React.FC = () => {
   const plan = useWeeklyPlan();
   const trial = useTrial(); // above the views: its report stays when the view changes
+  const change = useWeekChange(plan); // above the views too: a note above the week must not take a form away
   const [params, setParams] = useSearchParams();
   const { data, state } = plan;
   if (!data || state.body !== 'plan') return <Waiting plan={plan} body={state.body} message={data?.last_search?.message ?? null} />;
-  const view = params.get('w_view') === 'month' ? 'month' : 'week';
+  const saved = data.week.length > 0;
+  const asked = params.get('w_view');
+  const view = asked === 'month' || asked === 'changes' ? asked : 'week';
+  const shown: Shown = saved && !(params.get('w_plan') === 'new' && data.proposal) ? 'saved' : 'proposal';
   /** student: shown in the fixed week, and Back leads to the report again. */
   const go = (to: typeof view, student?: string) => setParams((prev) => {
     const p = new URLSearchParams(prev);
-    if (to === 'month') p.set('w_view', to); else p.delete('w_view');
+    if (to !== 'week') p.set('w_view', to); else p.delete('w_view');
     if (student) p.set('student', student);
     return p;
   }, { replace: !student });
+  const look = (to: Shown) => {
+    change.close();
+    setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      if (to === 'proposal') p.set('w_plan', 'new'); else p.delete('w_plan');
+      return p;
+    }, { replace: true });
+  };
   return (
     <div>
-      <Notes plan={plan} data={data} />
+      <Notes plan={plan} data={data} shown={shown} change={change} onShow={look} />
       <div role="group" aria-label="View" className="wk-seg">
         <button type="button" aria-pressed={view === 'week'} onClick={() => go('week')}>Fixed week</button>
-        <button type="button" aria-pressed={view === 'month'} onClick={() => go('month')}>Try as a month</button>
+        <button type="button" aria-pressed={view === 'month'} onClick={() => { change.close(); go('month'); }}>Try as a month</button>
+        <button type="button" aria-pressed={view === 'changes'} onClick={() => { change.close(); go('changes'); }}>Last changes</button>
       </div>
-      {view === 'month'
-        ? <TrialView data={data} trial={trial} onStudent={(id) => go('week', id)} onSearch={plan.searchAgain} />
-        : <Week data={data} plan={plan} />}
+      {view === 'month' && saved && <p className="text-sm text-fg-muted mt-4">This tries the newest proposal of the search, not your own changes of the fixed week.</p>}
+      {view === 'month' ? <TrialView data={data} trial={trial} onStudent={(id) => go('week', id)} onSearch={plan.searchAgain} />
+        : view === 'changes' ? <LastChanges data={data} change={change} />
+        : <Week key={shown} data={data} plan={plan} change={shown === 'saved' ? change : null} />}
     </div>
   );
 };
+
+/** The switched-off times of a class; a class of a proposal has none. */
+const offOf = (c: WeeklyClass): { student_id: string; weeks: number }[] => (c as Partial<SavedClass>).off ?? [];
 
 const errorText = (e: WeeklyPlanState['error']): string => (e ? `${e.text}${e.repeats ? ' The app tries again by itself.' : ''}` : '');
 
@@ -92,26 +115,67 @@ const Waiting: React.FC<{ plan: WeeklyPlanState; body: PageState['body']; messag
   );
 };
 
-const Notes: React.FC<{ plan: WeeklyPlanState; data: PlanAnswer }> = ({ plan, data }) => {
+const Notes: React.FC<{ plan: WeeklyPlanState; data: PlanAnswer; shown: Shown; change: WeekChange; onShow: (s: Shown) => void }> = ({ plan, data, shown, change, onShow }) => {
+  const saved = data.week.length > 0;
+  const newer = useMemo(() => newerThan(data.week, data.proposal, data.students), [data]);
   const again = <Button size="sm" onClick={plan.searchAgain}>Search again</Button>;
   const note = plan.state.note;
   const row = 'flex flex-wrap items-center gap-x-3 gap-y-1';
   return (
     <div className="space-y-2 mb-4">
-      <Alert tone="neutral" className={row}>
-        <b className="font-semibold text-fg">A proposal, only to look at</b><span>Classes are still made the old way.</span><span className="tabular-nums">Made {madeAt(data.proposal!.made_at)}</span>
-      </Alert>
-      {note === 'searching' && <Alert tone="warning">Something has changed since this proposal. A new one is being searched, this one stays until then.</Alert>}
-      {note === 'waking' && <Alert tone="warning">The scheduling engine is waking up. The search for a new proposal starts by itself.</Alert>}
-      {note === 'old' && <Alert tone="warning" className={row}><span>Students, coaches or settings have changed since this proposal.</span>{again}</Alert>}
-      {note === 'failed' && <Alert tone="warning" className={row}><span>{failText(data.last_search?.message)}{data.out_of_date ? '' : ' The week below still fits the data.'}</span>{again}</Alert>}
+      {shown === 'saved' ? (
+        <Alert tone="neutral" className={row}>
+          <b className="font-semibold text-fg">Your fixed week</b><span>{data.mode === 'on' ? 'The months follow it.' : 'A plan so far: classes are still made the old way.'}</span>
+        </Alert>
+      ) : (
+        <Alert tone="neutral" className={row}>
+          <b className="font-semibold text-fg">{saved ? 'The newest proposal, only to look at' : 'A proposal, only to look at'}</b><span>Classes are still made the old way.</span><span className="tabular-nums">Made {madeAt(data.proposal!.made_at)}</span>
+          {saved && <Button size="sm" onClick={() => onShow('saved')}>Back to your fixed week</Button>}
+          <TakeOver data={data} change={change} newer={newer} busy={note === 'searching' || note === 'waking'} onDone={() => onShow('saved')} />
+        </Alert>
+      )}
+      {shown === 'saved' && newer && !data.out_of_date && note !== 'searching' && (
+        <Alert tone="info" className={row}>
+          <span>There is a newer proposal: {newer.covered[1]} of {newer.of} students covered, your fixed week has {newer.covered[0]}. It changes the times of {plural(newer.changed, 'student')}.</span>
+          <Button size="sm" onClick={() => onShow('proposal')}>Look at it</Button>
+        </Alert>
+      )}
+      {shown === 'saved' && (note === 'searching' || note === 'waking') && <p className="text-sm text-fg-muted" role="status">{note === 'waking' ? 'The scheduling engine is waking up, then a new proposal is searched.' : 'A new proposal is being searched.'} Your fixed week stays as it is.</p>}
+      {shown === 'proposal' && note === 'searching' && <Alert tone="warning">Something has changed since this proposal. A new one is being searched, this one stays until then.</Alert>}
+      {shown === 'proposal' && note === 'waking' && <Alert tone="warning">The scheduling engine is waking up. The search for a new proposal starts by itself.</Alert>}
+      {shown === 'proposal' && note === 'old' && <Alert tone="warning" className={row}><span>Students, coaches or settings have changed since this proposal.</span>{again}</Alert>}
+      {shown === 'proposal' && note === 'failed' && <Alert tone="warning" className={row}><span>{failText(data.last_search?.message)}{data.out_of_date ? '' : ' The week below still fits the data.'}</span>{again}</Alert>}
       {plan.error && <Alert tone="danger" className={row}><span>{errorText(plan.error)}</span><Button size="sm" onClick={() => void plan.reload()}>Try again</Button></Alert>}
     </div>
   );
 };
 
-const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, plan }) => {
-  const week: WeeklyPlan = data.proposal!.plan;
+/** A proposal becomes the fixed week. The question keeps what the person saw: another change meanwhile is noticed by the server. */
+const TakeOver: React.FC<{ data: PlanAnswer; change: WeekChange; newer: Newer | null; busy: boolean; onDone: () => void }> = ({ data, change, newer, busy, onDone }) => {
+  const [ask, setAsk] = useState<{ proposal: string; replace: number | null } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const saved = data.week.length > 0;
+  const save = async () => {
+    setSaving(true);
+    const done = await change.takeOver(ask!.proposal, ask!.replace);
+    setSaving(false);
+    setAsk(null);
+    if (done) onDone();
+  };
+  return (
+    <>
+      <Button size="sm" variant="primary" disabled={busy || data.out_of_date} onClick={() => setAsk({ proposal: data.proposal!.id, replace: saved ? data.revision : null })}>{saved ? 'Replace the fixed week' : 'Use as the fixed week'}</Button>
+      {data.out_of_date && !busy && <span>It is older than the data, so it cannot be used.</span>}
+      <ConfirmDialog open={!!ask} danger={saved} busy={saving} title={saved ? 'Replace the whole fixed week?' : 'Use this proposal as the fixed week?'} confirmLabel={saved ? 'Replace' : 'Use it'}
+        message={saved ? `Your own changes go, and ${newer ? `the times of ${plural(newer.changed, 'student')} change` : 'every class is the one of the proposal'}. Undo in "Last changes" brings them back.` : 'You can then change each class and each student below the heatmap. No class of a month changes.'}
+        onConfirm={() => void save()} onClose={() => { if (!saving) setAsk(null); }} />
+    </>
+  );
+};
+
+/** `change`: only for the saved week; without it there are no buttons. */
+const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState; change: WeekChange | null }> = ({ data, plan, change: edit }) => {
+  const week: WeeklyPlan = useMemo(() => (edit ? asPlan(data.week, data.proposal?.plan ?? null) : data.proposal!.plan), [!!edit, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const { config } = data;
 
   // ── The address: filters and the marked student, changed together in one step ──
@@ -146,6 +210,10 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
 
   // ── The numbers, all from shared/weeklyPlan.ts ──
   const shown = useMemo(() => shownClasses(week.classes, people, config, { types: chosen, coach: coach || null, level: level ? Number(level) : null }), [week, people, config, chosen, coach, level]);
+  const allOff = useMemo(() => {
+    const there = week.classes.filter((c) => !c.students.length && offOf(c).length).map((c) => ({ ...c, students: offOf(c) }));
+    return shownClasses(there, people, config, { types: chosen, coach: coach || null, level: level ? Number(level) : null }).map((x) => ({ cls: week.classes.find((c) => c.key === x.cls.key)!, places: [] }));
+  }, [week, people, config, chosen, coach, level]);
   const rows = useMemo(() => rowsOf(config, week.classes, size), [config, week, size]);
   const lines = useMemo(() => cellsOf(rows, shown, unit, config).filter((l) => !view.hideEmpty || l.cells.some((c) => c.classes.length > 0)), [rows, shown, unit, config, view.hideEmpty]);
   const totals = useMemo(() => totalsOf(shown, unit, config), [shown, unit, config]);
@@ -179,6 +247,7 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
   }, [marked, week, boxOf]);
 
   const choose = (c: Choice) => {
+    edit?.close();
     setChoice(c);
     if (c.kind === 'student') change({ student: c.id });
     else if (student) change({ student: '' });
@@ -203,8 +272,9 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
   const look: Lookup = useMemo(() => ({
     config, students: people, weeks: everyone, colours, typeName, h24: view.h24,
     coaches: new Map(data.coaches.map((c) => [c.id, c.name])), batches: new Map(data.batches.map((b) => [b.id, b.name])),
-    onStudent: (id) => { setChoice({ kind: 'student', id }); change({ student: id }); },
-  }), [config, people, everyone, colours, typeName, view.h24, data.coaches, data.batches, change]);
+    onStudent: (id) => { edit?.close(); setChoice({ kind: 'student', id }); change({ student: id }); },
+    edit: edit ? { change: edit, week: data.week, coaches: data.coaches } : undefined,
+  }), [config, people, everyone, colours, typeName, view.h24, data, change, edit]);
 
   const toggle = (code: string) => {
     const next = chosen.includes(code) ? chosen.filter((c) => c !== code) : [...chosen, code];
@@ -266,7 +336,7 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
 
       <WeekHeat lines={lines} totals={totals} unit={unit} days={days} colours={colours} typeName={typeName} filtered={filtered} single={(chosen.length || types.length) === 1}
         gap={Math.max(config.slot_step_minutes, size ?? 0, 60)} h24={view.h24} side={view.side} months={view.months} mark={mark} choice={choice} onChoose={choose} />
-      {!shown.length && <p className="text-sm text-fg-muted mt-2">{week.classes.length ? 'No class fits this filter.' : 'The proposal has no classes. The students who are not covered say why.'}</p>}
+      {!shown.length && <p className="text-sm text-fg-muted mt-2">{week.classes.length ? 'No class fits this filter.' : edit ? 'The fixed week has no class with a student.' : 'The proposal has no classes. The students who are not covered say why.'}</p>}
       <Legend colour={colours.get(chosen[0] ?? types[0]?.code ?? '')} unit={unit} filtered={filtered} tournaments={shown.some((s) => s.cls.kind === 'tournament')} coachNeeded={shown.some((s) => coachNeeded(s.cls))} mark={mark?.name ?? null} />
 
       <p className="sr-only" role="status">{said}</p>
@@ -279,25 +349,32 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState }> = ({ data, pla
   function details(): React.ReactNode {
     const order = (c: WeeklyClass) => days.indexOf(c.weekday) * 1440 + toMinutes(c.start);
     const row = choice?.kind === 'cell' || choice?.kind === 'row' ? rows.find((r) => r.from === choice.from) : undefined;
+    const loose = <LooseBox classes={[]} look={look} />;
     if (student && !marked) return <p className="text-sm text-fg-muted">This student is not in the fixed week. They have left, or they start after the end of next month.</p>;
-    if (!choice || ((choice.kind === 'cell' || choice.kind === 'row') && !row)) return <p className="text-sm text-fg-muted">Choose a box, a day, a time or a student. The classes show here.</p>;
+    if (!choice || ((choice.kind === 'cell' || choice.kind === 'row') && !row)) return <>{loose}<p className="text-sm text-fg-muted">Choose a box, a day, a time or a student. The classes show here{edit ? ', and you can change them here' : ''}.</p></>;
     if (choice.kind === 'missing') return <MissingList missing={missing} plan={week} helped={helped} look={look} />;
     if (choice.kind === 'student') {
       const s = people.get(choice.id), w = everyone.get(choice.id);
       if (!s || !w) return null;
-      const own = week.classes.filter((c) => c.students.some((p) => p.student_id === s.id)).sort((a, b) => order(a) - order(b));
+      const own = week.classes.filter((c) => [...c.students, ...offOf(c)].some((p) => p.student_id === s.id)).sort((a, b) => order(a) - order(b));
       const need = s.monthly ? weekNeedText(weekNeed(s.monthly, players.has(s.id))) : '';
       return (
         <ClassList title={`${displayStudentName(s.name)}, ${typeName(s.batch_type ?? '')}${s.level === null ? '' : `, ${levelLabel(s.level)}`}`} meta={studentMeta(w, need, s)}
-          classes={own.map((cls) => ({ cls, places: cls.students }))} look={look} empty={s.on_break ? 'No fixed times during a break.' : 'No fixed time yet.'} />
+          classes={own.map((cls) => ({ cls, places: cls.students }))} look={look} empty={s.on_break ? 'No fixed times during a break.' : 'No fixed time yet.'}
+          add={edit && !s.on_break && <AddTime primary look={look} label="Add a time" student={s} />} />
       );
     }
     const inRow = (c: WeeklyClass) => !row || (row.from <= toMinutes(c.start) && toMinutes(c.start) < row.to);
-    const list = shown.filter((x) => (choice.kind === 'row' || x.cls.weekday === choice.day) && inRow(x.cls)).sort((a, b) => order(a.cls) - order(b.cls));
+    // A class in which everybody is switched off has no number in the heatmap, but it must be found to be switched on again
+    const list = [...shown, ...allOff].filter((x) => (choice.kind === 'row' || x.cls.weekday === choice.day) && inRow(x.cls)).sort((a, b) => order(a.cls) - order(b.cls));
     const title = choice.kind === 'row' ? `${timeText(choice.from, view.h24)}, all days` : choice.kind === 'day' ? WEEKDAYS[choice.day] : `${WEEKDAYS[choice.day]} ${timeText(choice.from, view.h24)}`;
     const students = new Set(list.flatMap((x) => x.places.map((p) => p.student_id))).size;
-    const meta = `${plural(list.length, 'class', 'classes')}, ${plural(list.reduce((n, x) => n + monthOf(x.places), 0), 'class', 'classes')} a month, ${plural(students, 'student')}, ${plural(list.reduce((n, x) => n + freeSeats(x.cls, config), 0), 'free seat')}`;
-    return <ClassList title={title} meta={list.length ? meta : ''} classes={list} look={look} empty="No class here." />;
+    const meta = `${plural(list.filter((x) => x.places.length).length, 'class', 'classes')}, ${plural(list.reduce((n, x) => n + monthOf(x.places), 0), 'class', 'classes')} a month, ${plural(students, 'student')}, ${plural(list.reduce((n, x) => n + freeSeats(x.cls, config), 0), 'free seat')}`;
+    const day = choice.kind === 'row' ? null : choice.day;
+    const add = edit && day !== null && (
+      <AddTime primary look={look} label="Add a class" about={title} at={{ weekday: day, start: row ? startIn(startsOn(config, day, data.week), row) : '', ...(coach && coach !== COACH_NEEDED ? { coach_id: coach } : {}), ...(chosen.length === 1 ? { batch_type: chosen[0] } : {}) }} />
+    );
+    return <ClassList title={title} meta={list.length ? meta : ''} classes={list} look={look} empty="No class here." add={add} />;
   }
 };
 

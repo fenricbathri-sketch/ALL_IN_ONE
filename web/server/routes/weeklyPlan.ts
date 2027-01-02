@@ -9,12 +9,13 @@
  * Step L4a, the saved week (section 17). No month follows it yet.
  *   POST /api/weekly-plan/preview    one change → the changed classes before and after, and the rules against it. Nothing is saved
  *   POST /api/weekly-plan/apply      the same change, checked again and saved. Undo: POST /api/change-sets/:id/undo
- *   POST /api/weekly-plan/take-over  { proposal, replace } → the proposal becomes the week
+ *   POST /api/weekly-plan/take-over  { proposal, replace } → the proposal becomes the week; `problems`: what was accepted with it
+ *   GET  /api/weekly-plan/changes    the newest changes: what, when, who, whose times (ids)
  * Admins and Super Admins only. No contact or fee data. Coaches and families have no route to the plan.
  */
 import { ok } from '../core/http';
 import type { RouteDef } from '../core/router';
-import { previewChange, readChange, saveChange, takeOver } from '../core/weeklyChange';
+import { lastChanges, previewChange, readChange, saveChange, takeOver } from '../core/weeklyChange';
 import { inputHash, readPlan, settleSearch, startSearch, startTrial, trialResult, weeklyPlanDeps as deps, weekStudents } from '../core/weeklyPlan';
 
 interface Names { coaches: { id: string; name: string; active: boolean }[]; batches: { id: string; name: string }[] }
@@ -84,5 +85,12 @@ export const weeklyPlanRoutes: RouteDef[] = [
     auth: 'staff',
     summary: 'Absolute Schedule: a proposal becomes the saved week (audited; Undo: the change set)',
     handler: async (ctx) => ok({ success: true, ...(await takeOver(ctx.actor, ctx.body)) }),
+  },
+  {
+    method: 'GET',
+    path: '/api/weekly-plan/changes',
+    auth: 'staff',
+    summary: 'Absolute Schedule: the newest changes of the saved week, each with its id for Undo (no contact data)',
+    handler: async () => ok({ success: true, changes: await lastChanges() }),
   },
 ];

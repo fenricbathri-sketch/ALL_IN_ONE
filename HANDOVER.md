@@ -3,7 +3,7 @@
 **Cycle 52 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 52).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a is built, both reviews are worked in (`a3dad9b`), everything was tried once by hand and worked;** left: one small check, the test file for run 19, the tester's folder (about 30 minutes), then the tester. Exactly: `docs/PLAN_L4_2027-01-02.md`, "Where L4a stands". L4b to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
+**Where we are now (cycle 52).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a is finished; run 19 is written and handed to Bathri for the tester, its report is not there yet. L4b: all code written, types clean, not yet looked at in a browser, no tests;** exactly: `docs/PLAN_L4_2027-01-02.md`, "Where L4b stands". L4c1 to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
 1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. **Done and live, 2027-01-02;** merged into `absolute-week` (`979f79e`). For Bathri: sync Multi-Branch (text in section 6).
@@ -29,6 +29,8 @@ The L4 chat may cut L4a to L4d differently after looking into the code. **L6 com
 **Decided by Bathri, 2027-01-02 ("we are always go with the last update"):** (1) **Contacts: nothing to build,** the last save counts, as today. (2) **Finish class:** what an Admin corrected in the class log stays when the coach sends the waiting request again, and the coach sees the corrected value too ("it shows only page 12"), in the waiting request and after the approval. **No question box there** ("we don't do confusion things"). If the coach changes that detail afterwards, the coach's is the last update and counts.
 **The tester is now ChatGPT "Astra 6.3" (Bathri, 2027-01-02), no longer Gemini:** big test files are fine, browser tests too. The rules stay: it only tests. "Gemini" in older text means the tester.
 
+**The folder `../Clevermate-test`** stands on the code for run 19: change nothing in it while the tester works.
+
 **The folder `../Clevermate-forms`** now stands on the branch `finish-class-keeps` (point 1). Its old branch `forms-no-overwrite` is live and no longer needed. Point 1 is live, so the folder is no longer needed: `git worktree remove ../Clevermate-forms` (not done yet).
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `0a08f70` everywhere: here and on both GitHub copies; `absolute-week` holds it too, and L4a on top.
@@ -50,9 +52,10 @@ Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules and decisions are i
 do not ask me again, do nothing twice. Then raise the cycle by one, add its log line, commit.
 
 Work fast. Before each part tell me in one line how long it takes.
-NEXT STEP: finish L4a; what is open stands in docs/PLAN_L4_2027-01-02.md, "Where L4a stands" (30 minutes).
-Give me the prompt for the tester at once. While it is tested, build L4b, the buttons in the tab
-"Absolute Schedule". I say yes to both. L4c comes in a session of its own.
+NEXT STEP: finish L4b; what is open stands in docs/PLAN_L4_2027-01-02.md, "Where L4b stands" (75 minutes).
+First look for the report of run 19, docs/fixes/GEMINI_REPORT_2027-01-02_RUN19.md: work it in when it is there.
+No report: the tester is still at work, so start nothing heavy before I say that golden and KPI are finished.
+Then give me the prompt for run 20. L4c comes in a session of its own.
 Skills: as the table in HANDOVER.md, section 4, says.
 ALLOWED: work on this computer, on the branch absolute-week.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
@@ -70,6 +73,7 @@ and the next prompt in this same form.
 - Right after reading: raise the cycle number, add the log line, commit (section 7).
 - When the prompt and this file do not agree about the work, this file is right. Do the open steps in their order, each exactly as written, leave none out.
 - Save after every step: write what was done and found into the file the task names, tick the step, commit. Never keep a finding only in the chat.
+- **Never let the chat reach auto-compact (Bathri, 2027-01-02):** before it gets full, save, write the next prompt from the exact place where the work stopped, give it, stop. Build without wasting time; the tester tests.
 - One big step for each chat (a report of Gemini, or one step like L2h), then stop. Stop earlier when the chat gets long, and at once when Bathri writes "stop".
 - A skill, the advisor or a helper agent only at the step where the table in section 4 names it, or when Bathri names it. All of them are allowed.
 - One tester at a time: on 2026-12-31 Claude and Gemini got the same prompt, and Claude wrote over Gemini's report (put back word for word).
@@ -324,4 +328,4 @@ Cycles 1 to 48: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Then Finish class begun (Bathri's answer), stopped by Bathri after the code and tests were written, none run. Before it: migration, server routes and engine read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
 | 50 | 2027-01-02 | **Finish class, steps 2 to 4 of its plan.** Found by reading and closed: after a withdrawal the class log would have been saved empty (`0a08f70`). Every case seen with three people. The file for run 18 is written, read by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
 | 51 | 2027-01-02 | **L4 cut into seven parts with the advisor; L4a built (database, engine, server), not yet tested by the tester.** Every operation tried in memory and over HTTP. Two reviews found eight mistakes that counted (an OFF could be refused, seats not counted for each week, a stopped Sunday coach blocked a whole proposal, the engine asked about the first day only, students missing in the audit …), all corrected in `a3dad9b`. Skills as Bathri named them; not installed: grill-me, improve-codebase-architecture, goal, debug, run-skill-generator, skill-finder, skill-doctor. The 5-hour limit was reached once (16:50). Stopped by Bathri: "give me a prompt so that i can continue this in next session" |
-| 52 | 2027-01-02 | Started at step L4a, "Where L4a stands": the last small check, the file for run 19, the tester's folder; then L4b |
+| 52 | 2027-01-02 | **L4a finished** (the last check passed; run 19 written, asked of the advisor, read by two helpers, corrected; folder `../Clevermate-test` made). **L4b: the code is written, not yet looked at.** Stopped by Bathri before the chat got full: "we never going to allow this to make a autocompact" |

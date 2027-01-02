@@ -1,0 +1,218 @@
+/**
+ * One change of the saved week at a time (step L4b; docs/features/17_absolute_weekly_schedule.md, section 18): the form, the check, saving, Undo.
+ *   - `seen`, what this person knew of the week, is taken when the form opens and renewed only by "Look again". The week on the screen loads
+ *     again by itself every few seconds; taking it from there would hide that somebody else changed the class meanwhile
+ *   - every change of the form is checked by the server (a moment after the last key). Save works only on the check that belongs to the form
+ *   - nothing that saves is ever repeated by itself
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ApiError, apiFetch, isUnanswered } from '../../lib/api';
+import { useLatest } from '../../lib/useLatest';
+import { toast } from '../../components/ui';
+import type { ChangeProblem, ChangeResult } from '../../../shared/weeklyChange';
+import { hostOf, isFull, mayBeSaved, reasonsFor, wanted, type Draft, type Wanted } from './changeLogic';
+import type { PlanAnswer } from './logic';
+import type { WeeklyPlanState } from './useWeeklyPlan';
+
+const CHECK_MS = 300;
+const WAKE_MS = 5_000;
+const WAKE_TRIES = 12;
+
+/** What is known about the form. `of`: the change this answer belongs to. */
+type Look =
+  | { state: 'rest' | 'checking' | 'waking' }
+  | { state: 'ready'; of: string; result: ChangeResult }
+  | { state: 'failed'; of: string; text: string }
+  | { state: 'stale' };
+
+export interface WeekChange {
+  draft: Draft | null;
+  /** null: something is still to be chosen. */
+  ready: boolean;
+  look: Look;
+  reason: string;
+  /** The form or a switch is being saved. */
+  saving: boolean;
+  /** The time whose switch is being saved. */
+  switching: string | null;
+  error: string | null;
+  canSave: boolean;
+  open: (d: Draft) => void;
+  set: (d: Draft) => void;
+  setReason: (r: string) => void;
+  close: () => void;
+  lookAgain: () => void;
+  save: (said: string) => void;
+  /** Switches one time off at once; the message has the Undo. */
+  off: (timeId: string, said: string) => void;
+  /** Switches it on again at once. Is there a problem, the form opens with it. */
+  on: (d: Extract<Draft, { kind: 'weeks' | 'on' }>, said: string) => void;
+  undo: (id: string) => Promise<void>;
+  takeOver: (proposal: string, replace: number | null) => Promise<boolean>;
+}
+
+const post = <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: 'POST', body });
+const LOST = 'The connection was lost, so it is not known whether this was saved. Look at the week before you try again.';
+const text = (e: unknown): string => (isUnanswered(e) ? LOST : String((e as Error)?.message || 'This did not work. Nothing was saved.'));
+type Saved = Omit<ChangeResult, 'problems'> & { id: string };
+
+export function useWeekChange(plan: WeeklyPlanState): WeekChange {
+  const { data } = plan;
+  const now = useRef<PlanAnswer | null>(data);
+  now.current = data;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  const [look, setLook] = useState<Look>({ state: 'rest' });
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [switching, setSwitching] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [again, setAgain] = useState(0);
+  const latest = useLatest();
+  const opener = useRef<Element | null>(null);
+
+  const change = useMemo((): Wanted | null => {
+    if (!draft || !data) return null;
+    const mustReplace = draft.kind === 'add' && isFull(data.week, data.students.find((s) => s.id === draft.student_id));
+    return wanted(draft, data.week, mustReplace);
+  }, [draft, data]);
+  const key = change ? JSON.stringify(change) : '';
+
+  /** A class of this change is another one now than when the form was opened. */
+  const moved = useMemo(() => {
+    if (!draft || !data || saving) return false;
+    const ids = [hostOf(draft), 'into' in draft ? draft.into : null, ...(look.state === 'ready' ? look.result.before.map((c) => c.key) : [])];
+    return ids.some((id) => !!id && seen[id] !== undefined && data.revisions[id] !== seen[id]);
+  }, [draft, data, look, seen, saving]);
+  const shown: Look = moved ? { state: 'stale' } : look;
+
+  // ── The check ──
+  useEffect(() => {
+    const mine = latest();
+    if (!key) return setLook({ state: 'rest' });
+    setLook({ state: 'checking' });
+    setError(null);
+    let timer = 0;
+    const ask = async (tries: number) => {
+      try {
+        const result = await post<ChangeResult>('/api/weekly-plan/preview', { ...JSON.parse(key), seen });
+        if (mine()) setLook({ state: 'ready', of: key, result });
+      } catch (e) {
+        if (!mine()) return;
+        if (e instanceof ApiError && e.code === 'stale') return setLook({ state: 'stale' });
+        if (e instanceof ApiError && e.code === 'scheduler_waking' && tries < WAKE_TRIES) {
+          setLook({ state: 'waking' });
+          timer = window.setTimeout(() => void ask(tries + 1), WAKE_MS);
+          return;
+        }
+        setLook({ state: 'failed', of: key, text: isUnanswered(e) ? 'The connection was lost. Nothing was saved.' : text(e) });
+      }
+    };
+    timer = window.setTimeout(() => void ask(0), CHECK_MS);
+    return () => {
+      latest(); // an answer that is still on its way belongs to the form as it was
+      window.clearTimeout(timer);
+    };
+  }, [key, seen, again, latest]);
+
+  const close = () => {
+    setDraft(null);
+    setReason('');
+    setError(null);
+    const back = opener.current;
+    opener.current = null;
+    // After the form has left the page, and only when nothing else took the keyboard
+    window.setTimeout(() => {
+      if (back instanceof HTMLElement && back.isConnected && document.activeElement === document.body) back.focus({ preventScroll: true });
+    }, 0);
+  };
+  const open = (d: Draft, problem?: ChangeResult) => {
+    opener.current = document.activeElement;
+    setSeen(now.current?.revisions ?? {});
+    setReason('');
+    setError(null);
+    setDraft(d);
+    if (problem) setLook({ state: 'checking' });
+  };
+
+  const told = (id: string, said: string, dropped = 0) =>
+    toast.show(said, { ...(dropped ? { detail: 'What was planned for later at this time ends too.' } : {}), onUndo: () => undo(id) });
+
+  const undo = async (id: string) => {
+    try {
+      await post(`/api/change-sets/${id}/undo`, { reason: 'Undone in the Absolute Schedule' });
+      toast.show('Taken back.');
+    } catch (e) {
+      toast.show('Not taken back', { tone: 'danger', detail: text(e), timeout: 12_000 });
+    }
+    await plan.reload();
+  };
+
+  const save = async (said: string) => {
+    if (!change || saving || shown.state !== 'ready' || shown.of !== key) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const r = await post<Saved>('/api/weekly-plan/apply', { ...change, seen, allow: reasonsFor(shown.result.problems, reason) });
+      // The week is right before the form goes, so nobody sees the old one for a moment
+      await plan.reload();
+      close();
+      told(r.id, said, r.dropped.length);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'stale') setLook({ state: 'stale' });
+      else if (e instanceof ApiError && e.code === 'does_not_fit' && e.details?.problems) {
+        setLook({ state: 'ready', of: key, result: e.details as ChangeResult });
+        setError('Somebody else saved a change meanwhile. Nothing was saved, look at the check again.');
+      } else {
+        setError(text(e));
+        if (isUnanswered(e)) await plan.reload();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const flip = async (timeId: string, body: object, said: string, problem?: () => void) => {
+    if (switching || saving) return;
+    setSwitching(timeId);
+    try {
+      const r = await post<Saved>('/api/weekly-plan/apply', { ...body, seen: now.current?.revisions ?? {} });
+      await plan.reload();
+      told(r.id, said, r.dropped.length);
+    } catch (e) {
+      if (problem && e instanceof ApiError && e.code === 'does_not_fit') problem();
+      else toast.show('Nothing was changed', { tone: 'danger', detail: text(e), timeout: 12_000 });
+      if (isUnanswered(e) || (e instanceof ApiError && e.code === 'stale')) await plan.reload();
+    } finally {
+      setSwitching(null);
+    }
+  };
+
+  return {
+    draft, ready: !!change, look: shown, reason, saving, switching, error,
+    canSave: !!change && !saving && shown.state === 'ready' && shown.of === key && mayBeSaved(shown.result.problems, reason),
+    open: (d) => open(d), set: setDraft, setReason, close,
+    lookAgain: () => void plan.reload().then(() => {
+      setSeen(plan.newest()?.revisions ?? {});
+      setError(null);
+      setAgain((n) => n + 1);
+    }),
+    save: (said) => void save(said),
+    off: (id, said) => void flip(id, { op: 'off', time_ids: [id] }, said),
+    on: (d, said) => void flip(d.time_id, { op: 'on', time_id: d.time_id }, said, () => open(d)),
+    undo,
+    takeOver: async (proposal, replace) => {
+      try {
+        const r = await post<{ id: string; problems: ChangeProblem[] }>('/api/weekly-plan/take-over', { proposal, ...(replace === null ? {} : { replace }) });
+        await plan.reload();
+        const n = r.problems.filter((p) => p.override !== 'note').length;
+        toast.show('This is the fixed week now.', { ...(n ? { detail: `${n} of its times go against a rule of the academy and were accepted as proposed.` } : {}), onUndo: () => undo(r.id) });
+        return true;
+      } catch (e) {
+        toast.show('The fixed week was not saved', { tone: 'danger', detail: text(e), timeout: 12_000 });
+        await plan.reload();
+        return false;
+      }
+    },
+  };
+}

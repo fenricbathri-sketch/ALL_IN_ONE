@@ -12,12 +12,12 @@ import type { StudentWeek, WeeklyClass } from '../../shared/weeklyPlan';
 
 const pupil = (id: string, more: Partial<PlanStudent> = {}): PlanStudent =>
   ({ id, code: id.toUpperCase(), name: `Test Pupil ${id}`, batch_type: 'S', level: 3, monthly: 8, on_break: false, ...more });
-const proposal: PlanAnswer['proposal'] = { id: 'p1', made_at: '2030-01-01T00:00:00Z', plan: { version: 1, classes: [], short: [] } };
+const proposal: PlanAnswer['proposal'] = { id: 'p1', made_at: '2030-01-01T00:00:00Z', plan: { version: 1, classes: [], short: [] }, accepted_at: null };
 const last = (state: 'running' | 'ok' | 'failed', message: string | null = null): PlanAnswer['last_search'] =>
   ({ id: 's1', state, message, started_at: '2030-01-01T00:00:00Z', finished_at: state === 'running' ? null : '2030-01-01T00:00:05Z' });
 /** A good proposal that fits the data; each test changes only what it is about. */
 const answer = (more: Partial<PlanAnswer> = {}): PlanAnswer => ({
-  mode: 'proposal', revision: 0, proposal, last_search: last('ok'), out_of_date: false, students: [pupil('a')], coaches: [], batches: [], config: {} as PlanAnswer['config'], ...more,
+  mode: 'proposal', revision: 0, week: [], revisions: {}, proposal, last_search: last('ok'), out_of_date: false, students: [pupil('a')], coaches: [], batches: [], config: {} as PlanAnswer['config'], ...more,
 });
 
 test('next step: ask again only while a search runs', () => {

@@ -11,6 +11,7 @@
 import { isRealDate } from './dates';
 import { HttpError } from './http';
 import type { Actor } from './actor';
+import { getAdmin } from './supabase';
 import { SEARCH_PROGRAM, weeklyPlanDeps as deps, type Identity } from './weeklyPlan';
 import { allBatchTypes, toMinutes, type AcademyConfig } from '../../shared/academyConfig';
 import { allows, type Allowed, type ChangeProblem, type ChangeResult, type PlaceWanted, type SavedClass, type WeeklyChange } from '../../shared/weeklyChange';
@@ -186,9 +187,46 @@ export async function saveChange(actor: Actor, change: WeeklyChange): Promise<Sa
 }
 
 /** replace: the revision of the plan the person saw, when a week is there already. */
-export async function takeOver(actor: Actor, body: any): Promise<{ id: string; first_day: string }> {
+export async function takeOver(actor: Actor, body: any): Promise<{ id: string; first_day: string; problems: ChangeProblem[] }> {
   const proposal = id(body?.proposal, 'Choose a proposal.');
   const replace = given(body?.replace) ? int(body.replace, 0, 2_000_000_000, TEXT.stale) : null;
-  const r = await deps.rpc<Saved>('weekly_plan_take_over', { p_actor: actor.id, p_proposal: proposal, p_program: SEARCH_PROGRAM, p_replace: replace });
-  return { id: r.id, first_day: r.first_day };
+  const r = await deps.rpc<Saved & Pick<ChangeResult, 'problems'>>('weekly_plan_take_over', { p_actor: actor.id, p_proposal: proposal, p_program: SEARCH_PROGRAM, p_replace: replace });
+  return { id: r.id, first_day: r.first_day, problems: r.problems ?? [] };
+}
+
+// ── The list of changes, each with its Undo ──────────────────────────────────
+
+export interface WeekChangeLine {
+  id: string; title: string; status: 'applied' | 'undone'; at: string; by: string | null; undone_at: string | null; undone_by: string | null;
+  /** Whose times became other ones; the page has their names. Empty for a proposal. */
+  student_ids: string[];
+}
+const placesIn = (classes: SavedClass[] | null | undefined): Map<string, string> => {
+  const out = new Map<string, string[]>();
+  for (const c of classes ?? []) for (const s of c.students) out.set(s.student_id, [...(out.get(s.student_id) ?? []), `${c.key} ${c.weekday} ${c.start} ${c.minutes} ${c.coach_id} ${s.weeks}`]);
+  return new Map([...out].map(([k, v]) => [k, v.sort().join('|')]));
+};
+
+/** The newest 30; replaceable in tests. */
+export const weekChangesDeps = {
+  read: async (): Promise<{ rows: any[]; names: Map<string, string> }> => {
+    const { data, error } = await getAdmin().from('change_sets').select('id, title, status, plan, applied_at, applied_by, undone_at, undone_by')
+      .eq('kind', 'weekly_plan').order('applied_at', { ascending: false }).limit(30);
+    if (error) throw new HttpError(500, 'Could not load the changes.');
+    const ids = [...new Set((data ?? []).flatMap((c: any) => [c.applied_by, c.undone_by]).filter(Boolean))];
+    const people = ids.length ? await getAdmin().from('profiles').select('id, full_name').in('id', ids) : { data: [], error: null };
+    if (people.error) throw new HttpError(500, 'Could not load the changes.');
+    return { rows: data ?? [], names: new Map((people.data ?? []).map((p: any) => [p.id, p.full_name])) };
+  },
+};
+
+export async function lastChanges(): Promise<WeekChangeLine[]> {
+  const { rows, names } = await weekChangesDeps.read();
+  return rows.map((c) => {
+    const was = placesIn(c.plan?.before), is = placesIn(c.plan?.after);
+    return {
+      id: c.id, title: String(c.title ?? '').replace(/^Absolute Schedule: /, ''), status: c.status, at: c.applied_at, by: names.get(c.applied_by) ?? null, undone_at: c.undone_at, undone_by: names.get(c.undone_by) ?? null,
+      student_ids: [...new Set([...was.keys(), ...is.keys()])].filter((id) => was.get(id) !== is.get(id)),
+    };
+  });
 }
