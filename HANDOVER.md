@@ -6,7 +6,7 @@ Bathri is the owner of the academy and of this app; the words of the project are
 **Where we are now (cycle 49).** **(1) No silent overwriting in six more forms (point 5 d): written, seen with two people and the real engine, corrected; boxes 1 to 8 are done. Gemini's run 16, all suites on `47d9807`: nothing failed, only the golden snapshot has no result. Now the short run 17 (Gemini's turn), then the release.** Folder `../Clevermate-forms`, branch `forms-no-overwrite`, last commit `47d9807`. Not live. **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01, `668d592`. L4, L4v, L5 and L6 are not built. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
-1. **Gemini's run 17** (about 25 minutes; Bathri gives Gemini the prompt of section 4; no `docs/fixes/GEMINI_REPORT_2027-01-02_RUN17.md` yet = nothing to do: say so and stop): `docs/GEMINI_TESTS_2027-01-02_RUN17.md`, the golden snapshot once more and the five live security checks. Work it in: the golden snapshot must say `4 passed`, the five checks ✅; other ❌ lines there come from the stand-in, compare each one.
+1. [x] Gemini's run 17: golden snapshot 4 passed, the five security checks passed; worked in 2027-01-02 (plan).
 2. **The release of the forms,** only when nothing failed; Bathri's yes is there (below). **Exactly in the order of the plan** (`docs/PLAN_no_silent_overwrite_2027-01-01.md`, "The order of the release"): the engine needs a commit of its own, never push `5b19348` as "engine first".
 3. L4, in a chat of its own.
 
