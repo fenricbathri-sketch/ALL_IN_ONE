@@ -397,8 +397,11 @@ async def record_recent_changes(request, call_next):
         if path == "/api/master/batches" and request.method == "POST":
             raw_ok = b"".join([c async for c in response.body_iterator])
             try:
-                saved = (json.loads(raw_ok).get("batch") or {}).get("batch_name")
-                if saved and saved != body.get("batch_name"):
+                batch = json.loads(raw_ok).get("batch") or {}
+                saved, seen = batch.get("batch_name"), body.get("seen")
+                if isinstance(seen, dict):  # an edit sends what its form shows; the line says what the batch is now
+                    _, title, detail, *_ = describe_change(request.method, path, batch, {}, ctx)
+                if saved and saved != body.get("batch_name") and (not isinstance(seen, dict) or "batch_name" in seen):
                     title = f"Batch saved: {saved}"
                     detail = f"Saved under the standard name {saved} (typed: {body.get('batch_name')}). " + detail
             except Exception:
@@ -882,6 +885,10 @@ class MasterBatchRequest(BaseModel):
     notes: Optional[str] = ""
     # The admin confirmed that newly enrolled students leave the other batches they are in
     remove_from_other_batches: Optional[bool] = False
+    # An edit: the fields changed in the form and what each was when it opened; every other field stays as stored
+    # (routers/master.py, _edited_batch). Left out = the whole batch is written as it is sent.
+    seen: Optional[Dict[str, Any]] = None
+    is_new: Optional[bool] = None  # a new batch: refused when its ID belongs to another one
 
 def move_students_into_batch(batch: Dict[str, Any], student_ids: List[str], remove_from_others: bool = False):
     """

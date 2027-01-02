@@ -12,6 +12,7 @@ from app.config import (active_config, batch_type_config, batch_type_rank, canon
                         main_batch_type, official_levels)
 from app.engine.reason_text import join_words
 from app.models.student import student_rating
+from app.storage.database import batch_id_exists_db
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
 globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__") and k not in ("ACTIVE_DATA", "CURRENT_CONFIG")})
@@ -144,19 +145,76 @@ def get_master_coaches():
     }
 
 
-@router.post("/api/master/batches")
-def save_master_batch(req: MasterBatchRequest):
-    ensure_active_data()
-    b_dict = req.model_dump()
-    
+# Two people, one batch (2027-01-02). An edit names the fields its form changed, and what each of them was when the form opened
+# (`seen`). They are compared with the stored batch here, under the one write lock (main.serialize_writes): the same field changed by
+# somebody else = nothing is saved, 409 "stale" with the values of now. Everything else stays as it is stored.
+BATCH_FORM_FIELDS = ("batch_name", "batch_type", "level", "capacity_min", "capacity_max", "fixed_trainer", "weekly_slots", "student_ids", "notes")
+# Answered together: a size means something only for its type, and a fixed trainer must teach the level
+BATCH_FIELD_GROUPS = ({"batch_type", "capacity_min", "capacity_max"}, {"level", "fixed_trainer"})
+# What the checks of a batch look at: one of these, changed by somebody else, can be why this form's change is refused
+BATCH_CHECKED_FIELDS = ("batch_type", "capacity_min", "capacity_max", "level", "fixed_trainer", "student_ids")
+
+
+def _own_sizes(b_type: str):
+    """(minimum, maximum) of the batch type itself: what an empty size means."""
+    type_max = batch_max_capacity(b_type, _m.CURRENT_CONFIG)
+    type_min = max(1, int(getattr(batch_type_config(b_type, _m.CURRENT_CONFIG), "min_capacity", 1) or 1))
+    return (min(type_min, type_max) if type_max else type_min), type_max
+
+
+def _comparable_batch(b: Dict[str, Any]) -> Dict[str, Any]:
+    """The form's fields as they are compared: spaces, other spellings, the order of the students and an empty size are no difference."""
+    b_type = normalize_batch_type(b.get("batch_type")) or str(b.get("batch_type") or "")
+    own_min, own_max = _own_sizes(b_type)
+    return {
+        "batch_name": " ".join(str(b.get("batch_name") or "").split()),
+        "batch_type": b_type,
+        "level": str(b.get("level") or ""),
+        "capacity_min": own_min if b.get("capacity_min") is None else b["capacity_min"],
+        "capacity_max": own_max if b.get("capacity_max") is None else b["capacity_max"],
+        "fixed_trainer": canonical_coach_name(str(b.get("fixed_trainer") or "").strip() or "Unassigned"),
+        "weekly_slots": [str(x) for x in b.get("weekly_slots") or []],
+        "student_ids": {str(x) for x in b.get("student_ids") or []},
+        "notes": str(b.get("notes") or ""),
+    }
+
+
+def _ask_about(stored: Dict[str, Any], fields) -> HTTPException:
+    """409 with the stored values of these fields, and of those that are answered together with them: the form asks which one counts."""
+    asked = set(fields)
+    for group in BATCH_FIELD_GROUPS:
+        if asked & group:
+            asked |= group
+    return HTTPException(status_code=409, detail={
+        "message": "Someone else changed this batch while the form was open. Nothing was saved yet.",
+        "code": "stale", "current": {k: stored.get(k) for k in BATCH_FORM_FIELDS if k in asked}})
+
+
+def _edited_batch(stored: Optional[Dict[str, Any]], sent: Dict[str, Any], seen: Dict[str, Any]) -> Dict[str, Any]:
+    """The stored batch with the fields this form changed; 409 when it is gone, or when one of them is not what the form saw."""
+    if stored is None:
+        raise HTTPException(status_code=409, detail="This batch was archived meanwhile. Nothing was saved.")
+    changed = [k for k in BATCH_FORM_FIELDS if k in seen]
+    mine = {**stored, **{k: sent[k] for k in changed}}
+    if "batch_name" in changed:
+        mine["batch_name"] = _saved_batch_name(mine)     # a Save that is repeated is compared with the name it was saved under
+    before, now, after = (_comparable_batch(x) for x in ({**stored, **{k: seen[k] for k in changed}}, stored, mine))
+    stale = [k for k in changed if now[k] != before[k] and now[k] != after[k]]
+    if stale:
+        raise _ask_about(stored, stale)
+    return {**mine, "students": [], "remove_from_other_batches": sent.get("remove_from_other_batches")}
+
+
+def _saved_batch_name(b_dict: Dict[str, Any]) -> str:
+    """The name a batch is saved under."""
     from app.constants.batch_naming import normalize_batch_name_to_subdivision, parse_batch_subdivision_name
-    parsed = parse_batch_subdivision_name(b_dict["batch_name"])
     if not is_reference_academy():
         # The academy names its own batches: the name is kept as typed
-        b_dict["batch_name"] = " ".join(str(b_dict["batch_name"] or "").split())
-        if not b_dict["batch_name"]:
+        name = " ".join(str(b_dict["batch_name"] or "").split())
+        if not name:
             raise HTTPException(status_code=400, detail="Give the batch a name.")
-    elif not parsed:
+        return name
+    if not parse_batch_subdivision_name(b_dict["batch_name"]):
         # A free-text name becomes the standard subdivision name; its number is the first one no other batch uses
         taken = {str(b.get("batch_name") or "").strip().upper() for b in _m.ACTIVE_DATA.get("batches", [])
                  if b.get("batch_id") != b_dict.get("batch_id")}
@@ -169,8 +227,28 @@ def save_master_batch(req: MasterBatchRequest):
             )
             if candidate.upper() not in taken:
                 break
-        b_dict["batch_name"] = candidate
-    
+        return candidate
+    return b_dict["batch_name"]
+
+
+@router.post("/api/master/batches")
+def save_master_batch(req: MasterBatchRequest):
+    ensure_active_data()
+    sent = req.model_dump()
+    seen, is_new = sent.pop("seen", None), sent.pop("is_new", None)
+    if seen is not None:
+        seen = {k: v for k, v in seen.items() if k in req.model_fields_set}     # a field that was not sent was not changed
+    stored = next((b for b in _m.ACTIVE_DATA.get("batches", []) if b.get("batch_id") == req.batch_id), None)
+    if is_new:
+        # A new batch never takes the place of another one; the same Save once more (its answer was lost) is no other batch
+        if stored is not None and _comparable_batch({**sent, "batch_name": _saved_batch_name(sent)}) != _comparable_batch(stored):
+            raise HTTPException(status_code=409, detail=f"Batch ID {req.batch_id} is already used by {stored.get('batch_name')}. Choose another ID, or leave it empty.")
+        if stored is None and batch_id_exists_db(req.batch_id):
+            raise HTTPException(status_code=409, detail=f"Batch ID {req.batch_id} belongs to an archived batch. Choose another ID, or leave it empty.")
+    b_dict = sent if seen is None else _edited_batch(stored, sent, seen)
+    previous = stored or {}
+    b_dict["batch_name"] = _saved_batch_name(b_dict)
+
     # Hard limits from config: one of the academy's batch types, its capacity, only students of that type
     b_type = normalize_batch_type(b_dict.get("batch_type"))
     if not b_type:
@@ -181,13 +259,52 @@ def save_master_batch(req: MasterBatchRequest):
     if clash:
         raise HTTPException(status_code=400, detail=f"Batch name {b_dict.get('batch_name')} is already used by {clash.get('batch_id')}. Choose another name.")
     b_dict["batch_type"] = b_type
-    type_max = batch_max_capacity(b_type, _m.CURRENT_CONFIG)
+    try:
+        _check_batch(b_dict, previous, b_type)
+    except HTTPException:
+        # Refused, and perhaps only because of something somebody else changed, which this form does not show yet: ask about that first
+        if seen is not None:
+            shown, now = _comparable_batch(sent), _comparable_batch(previous)
+            others = [k for k in BATCH_CHECKED_FIELDS if k in req.model_fields_set and k not in seen and shown[k] != now[k]]
+            if others:
+                raise _ask_about(previous, others)
+        raise
+
+    # Hydrate student details if student_ids provided
+    if b_dict.get("student_ids"):
+        id_set = set(b_dict["student_ids"])
+        b_dict["students"] = [
+            {
+                "student_id": s["student_id"],
+                "student_name": s["student_name"],
+                "student_level": s.get("student_level", b_dict["level"]),
+                "rating": student_rating(s, "-"),
+                "fixed_trainer": b_dict["fixed_trainer"]
+            }
+            for s in _m.ACTIVE_DATA["students"] if s["student_id"] in id_set
+        ]
+    b_dict["student_count"] = len(b_dict.get("students", []))
+    
+    _m.ACTIVE_DATA["batches"] = [b for b in _m.ACTIVE_DATA.get("batches", []) if b["batch_id"] != req.batch_id]
+    _m.ACTIVE_DATA["batches"].append(b_dict)
+    save_single_batch_db(b_dict)
+    ids = b_dict["student_ids"]
+    newly_added = [x for x in ids if x not in (previous.get("student_ids") or [])]
+    remove_others = bool(b_dict.pop("remove_from_other_batches", False))
+    move_students_into_batch(b_dict, newly_added, remove_from_others=remove_others)
+    _follow_roster(b_dict, previous.get("student_ids") or [], ids, previous.get("batch_name"))
+    sync_active_schedule_master_data()
+    ScheduleEventBus.emit_change(current_month())
+    return {"status": "success", "batch": b_dict}
+
+
+def _check_batch(b_dict: Dict[str, Any], previous: Dict[str, Any], b_type: str) -> None:
+    """400 when the batch breaks a limit: its sizes, a level or fixed trainer chosen now, a student who cannot join. Fills an empty size."""
+    own_min, type_max = _own_sizes(b_type)
     # CUST-04: an omitted size is the type's own (a custom 2-3 or 6-12 type no longer gets 1 and 8); a given one is checked,
     # never replaced (0 is not "left out"). A batch with fewer students than its minimum is allowed (the page warns).
-    t_conf = batch_type_config(b_type, _m.CURRENT_CONFIG)
-    type_min = max(1, int(getattr(t_conf, "min_capacity", 1) or 1))
     if b_dict.get("capacity_min") is None:
-        b_dict["capacity_min"] = min(type_min, type_max) if type_max else type_min
+        b_dict["capacity_min"] = own_min
     if b_dict.get("capacity_max") is None:
         b_dict["capacity_max"] = type_max
     if b_dict["capacity_min"] < 1:
@@ -202,7 +319,6 @@ def save_master_batch(req: MasterBatchRequest):
     b_dict["student_ids"] = ids
     if len(ids) > b_dict["capacity_max"]:
         raise HTTPException(status_code=400, detail=f"{len(ids)} students do not fit: this batch holds at most {b_dict['capacity_max']}.")
-    previous = next((b for b in _m.ACTIVE_DATA.get("batches", []) if b.get("batch_id") == req.batch_id), {})
     # CUST-05: a level or fixed trainer chosen now must be valid now; an edit that keeps both keeps them (history)
     trainer = str(b_dict.get("fixed_trainer") or "").strip() or "Unassigned"
     b_dict["fixed_trainer"] = trainer
@@ -230,32 +346,6 @@ def save_master_batch(req: MasterBatchRequest):
             raise HTTPException(status_code=400, detail=f"Unknown student '{sid}'.")
         if normalize_batch_type(s.get("batch_type")) != b_type:
             raise HTTPException(status_code=400, detail=f"{s.get('student_name')} ({sid}) is a {s.get('batch_type')} student and cannot join a {b_type} batch.")
-    
-    # Hydrate student details if student_ids provided
-    if b_dict.get("student_ids"):
-        id_set = set(b_dict["student_ids"])
-        b_dict["students"] = [
-            {
-                "student_id": s["student_id"],
-                "student_name": s["student_name"],
-                "student_level": s.get("student_level", b_dict["level"]),
-                "rating": student_rating(s, "-"),
-                "fixed_trainer": b_dict["fixed_trainer"]
-            }
-            for s in _m.ACTIVE_DATA["students"] if s["student_id"] in id_set
-        ]
-    b_dict["student_count"] = len(b_dict.get("students", []))
-    
-    _m.ACTIVE_DATA["batches"] = [b for b in _m.ACTIVE_DATA.get("batches", []) if b["batch_id"] != req.batch_id]
-    _m.ACTIVE_DATA["batches"].append(b_dict)
-    save_single_batch_db(b_dict)
-    newly_added = [x for x in ids if x not in (previous.get("student_ids") or [])]
-    remove_others = bool(b_dict.pop("remove_from_other_batches", False))
-    move_students_into_batch(b_dict, newly_added, remove_from_others=remove_others)
-    _follow_roster(b_dict, previous.get("student_ids") or [], ids, previous.get("batch_name"))
-    sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change(current_month())
-    return {"status": "success", "batch": b_dict}
 
 
 def _follow_roster(batch: Dict[str, Any], before: List[str], after: List[str], old_name: Optional[str] = None) -> None:
