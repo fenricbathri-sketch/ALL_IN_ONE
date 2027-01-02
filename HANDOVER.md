@@ -7,7 +7,7 @@ Bathri is the owner of the academy and of this app; the words of the project are
 
 **Exactly what is left, in this order:**
 1. [x] Gemini's run 17: golden snapshot 4 passed, the five security checks passed; worked in 2027-01-02 (plan).
-2. **The release of the forms,** only when nothing failed; Bathri's yes is there (below). **Exactly in the order of the plan** (`docs/PLAN_no_silent_overwrite_2027-01-01.md`, "The order of the release"): the engine needs a commit of its own, never push `5b19348` as "engine first".
+2. **The release of the forms: pushed 2027-01-02** (engine `aeb673b` seen live, migration `20261231261000` applied, website `9b7aa08`, both GitHub copies). Left: the live check (two windows, one student form, one batch).
 3. L4, in a chat of its own.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c and L3. It also covers the release of the forms after a clean run 16. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
