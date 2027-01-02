@@ -3,20 +3,19 @@
 **Cycle 49 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 49).** **(1) No silent overwriting in six more forms (point 5 d): written, seen with two people and the real engine, corrected; boxes 1 to 8 are done. Gemini's run 16, all suites on `47d9807`: nothing failed, only the golden snapshot has no result. Now the short run 17 (Gemini's turn), then the release.** Folder `../Clevermate-forms`, branch `forms-no-overwrite`, last commit `47d9807`. Not live. **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01, `668d592`. L4, L4v, L5 and L6 are not built. Everything is committed, no program is running.
+**Where we are now (cycle 49).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. Everything is committed, no program is running, nobody is testing.
 
 **Exactly what is left, in this order:**
-1. [x] Gemini's run 17: golden snapshot 4 passed, the five security checks passed; worked in 2027-01-02 (plan).
-2. **The release of the forms: pushed 2027-01-02** (engine `aeb673b` seen live, migration `20261231261000` applied, website `9b7aa08`, both GitHub copies). Left: the live check (two windows, one student form, one batch).
-3. L4, in a chat of its own.
+1. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only.
+2. Contacts and Finish class with the same protection: **only after Bathri's answer** (below).
 
-**Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c and L3. It also covers the release of the forms after a clean run 16. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
+**Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
-**Asked, no answer yet** (ask once more at the end, go on without it): does the Contacts page get the same protection, and Finish class (a waiting request sent again writes over what an Admin changed in that class log)?
+**Asked, explained with an example on 2027-01-02, no answer yet:** does the Contacts page get the same protection against overwriting, and Finish class (a waiting request sent again writes over what an Admin changed in that class log)? Claude recommends yes to both. Found by reading: plan of the forms, "Progress".
 
-**`../Clevermate-forms` belongs to Gemini until the report of run 17 is there:** change nothing in it, switch no branch, merge nothing, start nothing heavy on this computer. In this folder documents may be committed.
+**The folder `../Clevermate-forms`** (branch `forms-no-overwrite`) is merged and no longer needed; it can stay for the two forms above. Remove it later with `git worktree remove ../Clevermate-forms`.
 
-**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `668d592` everywhere: here and on both GitHub copies; `absolute-week` holds the same code. `forms-no-overwrite` holds `main` too (merged on 2027-01-02).
+**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `9b7aa08` everywhere: here and on both GitHub copies; `absolute-week` holds the same code (merged on 2027-01-02).
 
 **Warning:** the next part of task L goes live only with a new yes from Bathri. A small fix of the live site is made on `main`, then merged into `absolute-week`.
 
@@ -37,13 +36,11 @@ are in them: follow them, do not ask me about them again, do nothing twice.
 Right after reading, before any other work, raise the cycle in HANDOVER.md (49 becomes 50), add its
 log line and commit (its section 7).
 
-NEXT STEP: "Exactly what is left" at the top of HANDOVER.md, from its first open point, in that order:
-Gemini's report of run 17 (docs/fixes/GEMINI_REPORT_2027-01-02_RUN17.md), then the release of the
-forms. Code only in the folder ../Clevermate-forms, branch forms-no-overwrite. Never begin L4.
+NEXT STEP: "Exactly what is left" at the top of HANDOVER.md: L4, its first part. First cut L4 into
+parts in ABSOLUTE_WEEKLY_SCHEDULE.md, section 5, then build only the first one. Code only in this folder.
 Skills: as the table in HANDOVER.md, section 4, says.
 Chat too long? Stop after a finished tick box, never in the middle.
-ALLOWED: work on this computer, on these two branches. The release of the forms (push, migration) when
-run 17 is worked in and nothing failed.
+ALLOWED: work on this computer, on this branch. Nothing of L4 goes live (no push, no live migration).
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
 
 I often delete the whole chat. So after each point, and before you stop, save everything in these two
@@ -87,7 +84,7 @@ Then give me the Gemini prompt if there is a new one, and the next prompt in thi
 - Never put real names, phones, family codes, keys or PINs in files, tests, commits or this file.
 - Never read `.env*`, `.ssh` or credentials. `gh` and `git remote` are blocked. Do not work around a refused command. "The automatic check" in this file is Claude Code's own check of each command.
 - A migration goes live only after a dry run; if it would change or remove existing rows in a way the task did not ask for, ask first.
-- Live migrations are never edited (all up to `20261231260000`). A fix is a new, later file.
+- Live migrations are never edited (all up to `20261231261000`). A fix is a new, later file.
 - Leave these untracked files alone, they are not Claude's: `.claude/`, `.vscode/`, `ACADEMY_TEST_PLAN.md`,
   `CLAUDE_CODE_FULL_PROJECT_FIX.md`, `CLAUDE_CODE_LOGICAL_FIXES.md`, `docs/qa/`, root `package-lock.json`. Stage files by name, never `git add -A`.
 
@@ -95,7 +92,7 @@ Then give me the Gemini prompt if there is a new one, and the next prompt in thi
 
 ## 3. What is done
 
-Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last code commit that is **seen** live: `668d592` (2027-01-01), the same on both GitHub copies; live database: all migrations up to `20261231260000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
+Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last code commit that is **seen** live: `9b7aa08` (2027-01-02), the same on both GitHub copies; live database: all migrations up to `20261231261000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
 
 **Task L. L2 (the tab only to look at) is live since 2026-12-30, `acefc81`; its parts and commits: archive, "Moved here in cycle 34".** After it:
 
@@ -105,12 +102,12 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | **Corrections of run 9 (F01 to F07)**, migration `20261231259000`. **Live and checked 2027-01-01** | `01381ad` to `907c19b` | tested, runs 10 to 13 |
 | L3d, points 2 to 4, and L3e (live since 2027-01-01) | `89ccc60` to `9c6196c` | tested, runs 13 and 14; rows: archive, "Moved here in cycle 46" |
 | L3e g), the trial run with the demo data (`scheduler/bench/weekly_trial_demo.py`) and L3f, the view `scheduler.weekly_plan`, migration `20261231260000` (**live since 2027-01-01**, `668d592`) | `40b7b11`, `cd3e9b2`, `a5f01f9` | the trial run was done once, 2027-01-01; run 15: view 10 of 10 |
-| Two people, one form: six forms (not live) | `98966d1` to `47d9807`, branch `forms-no-overwrite` | seen in the stand-in, 1280 and 390 wide, light and dark; tested, run 16; golden snapshot and five live checks open (run 17) |
+| **Two people, one form: six forms. Live and checked 2027-01-02**, engine `aeb673b`, migration `20261231261000`, website `9b7aa08` | `98966d1` to `47d9807` | tested, runs 16 and 17 (golden snapshot 4, five live checks); on the live site, two windows: a batch, a student and the own Profile asked first, other fields of both stayed. Not seen live: results, compensation requests, coach rules, class logs (seen in the stand-in) |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Seen on the live site after the releases of L2 and L3:** every page opened without a failed request, all 24 schedule tables the same before and after the trial run (archive, "Moved here in cycle 48"). That a coach is refused was only tested (security tests), not with a coach's login on the live site.
 
-**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together, the last time: passed on `2853960`, branch `absolute-week`** (Gemini's run 15, 2027-01-01: web 77 + 543 + 575, engine 1896 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 26 + 141 + 88). **On `47d9807`, branch `forms-no-overwrite`** (run 16, 2027-01-02, each number compared with the log): web 77 + 564 + 604, types, contrast, build, engine 1906 (1904 passed, 2 only for Postgres), KPI gate 5, Postgres 26 + 150 + 88 + 26; golden snapshot: no result yet. Do not run them again while no code changes.
+**Not tested yet:** Publish on the live site (left to Bathri); real phones; phone notifications; coming back to the window with a real mouse click (L2h, 9 B). **All suites together, the last time: passed on `2853960`, branch `absolute-week`** (Gemini's run 15, 2027-01-01: web 77 + 543 + 575, engine 1896 of which 2 only for Postgres, golden snapshot 4, KPI gate 5, Postgres 26 + 141 + 88). **On `47d9807`, branch `forms-no-overwrite`** (run 16, 2027-01-02, each number compared with the log): web 77 + 564 + 604, types, contrast, build, engine 1906 (1904 passed, 2 only for Postgres), KPI gate 5, Postgres 26 + 150 + 88 + 26; golden snapshot 4 (run 17). `main` and `absolute-week` hold exactly this code. Do not run them again while no code changes.
 
 ---
 
@@ -121,16 +118,16 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
 - [x] **1 to 3. Gemini's reports about the tab, L2h, release of L2.** Done 2026-12-30 (cycles 24 to 27); their text: archive, end.
 - [x] **4. L3, the maker as a trial run.** Cut into L3a to L3f (cycle 28), one part for each chat. L3a done 2026-12-31 (cycle 31), L3b done 2027-01-01 (run 11), L3c done 2027-01-01 (run 12). L3d done 2027-01-01 (run 13). L3e done 2027-01-01 (run 14; its point g in cycle 43). L3f done 2027-01-01 (run 15, all suites: nothing failed). **Released 2027-01-01 (cycle 47): engine `2748b6b`, migration `20261231260000`, website `668d592`; what was seen: section 3.** The design of the maker is settled (17 file, section 16): do not start again. It saves nothing.
 
-- [ ] **5. The corrections of run 9 (cycle 32).** Decisions: `docs/DECISIONS.md`, the five lines of 2026-12-31. The code is finished; do not build it again.
+- [x] **5. The corrections of run 9 (cycle 32), and six more forms. Done 2027-01-02.** Decisions: `docs/DECISIONS.md`, the five lines of 2026-12-31. The code is finished; do not build it again.
 
   **Done and committed;** what each finding changed and in which files: archive, "Moved here in cycle 40".
 
   **To do, in this order:**
   - [x] b) Gemini's report of run 11 (2027-01-01), worked in; its text: archive, "Moved here in cycle 36".
   - [x] c) **The release of the corrections of runs 9 to 12: live and checked, 2027-01-01 (cycle 47),** `080f077`; what was seen: archive, "Moved here in cycle 48".
-  - [ ] d) **Yes from Bathri (2027-01-01, "yes for all"):** six other forms get the same protection against overwriting as the student form. **All six are written, looked at and corrected (cycles 44 to 48, `98966d1` to `47d9807`) and tested.** Run 16: nothing failed. Left: run 17, then the release. Plan, decisions and what was found: `docs/PLAN_no_silent_overwrite_2027-01-01.md`. Migration `20261231261000`; the engine changes too.
+  - [x] d) **Six other forms with the same protection (Bathri's yes, 2027-01-01): live and checked, 2027-01-02 (cycle 49).** Plan, decisions, what was found and how to build the next such form: `docs/PLAN_no_silent_overwrite_2027-01-01.md`.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (run 16 is done; this is run 17):
+**The prompt for Gemini stays short, because every rule is in the test file** (run 17 is done, **no run is open**; the pattern for the next one, with its file name):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate-forms (Windows 11, Git Bash).
@@ -141,7 +138,7 @@ If its check at the start is not right, stop and tell me.
 At the end three lines: what passed, what failed, where the report is.
 ```
 
-All reports up to run 16 (`docs/fixes/GEMINI_REPORT_*`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
+All reports up to run 17 (`docs/fixes/GEMINI_REPORT_*`) are worked in; what the big one says for L4 stands in `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 7. Read "Anything strange" of a report as carefully as its failures. Pattern for the next test file: the L2g file; its steps were tried once in the stand-in before it was handed over, and two helpers found about twenty unclear or wrong places (`egm:egm-comprehension` reads it as a stranger, `egm:egm-implementation-readiness` checks it against the code). Do both again. A test may import nothing that leads to `web/src/lib/display.ts`: it loads fonts (CSS), which Node cannot. That is why `src/lib/auditText.ts` and `src/features/schedule/recentChange.ts` are files of their own.
 
 **Skills Bathri named, and where each fits.** Do not load all of them at the start: each one costs room.
 
@@ -199,7 +196,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231262000` (`20261231260000_weekly_plan_view.sql` is the last live one; `261000` is on `forms-no-overwrite` only). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231262000` (`20261231261000_no_silent_overwrite_forms.sql` is the last live one). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -238,7 +235,7 @@ new achievement.
 environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCHEDULER_URL` to a dead address. Stop everything you started afterwards. The whole `scripts/test-security.ts` runs against it in half a
 minute (`TEST_API_BASE`, a made-up `TEST_DELETE_PIN`): do that before a live run. Embedded selects (`a(b)`) must be answered too. With `TRUST_PROXY=1` and a different `X-Forwarded-For` for each request the request limit does not slow it down.
 Three checks fail there only because it has no file storage and no login blocking.
-- **The whole app without live data (since cycle 22): `cd web && npx tsx scripts/stand-in.ts`**, sign-in and switches stand at the top of that file; end with `http://127.0.0.1:3301/__stop`. Its engine knows only the weekly search: Break, Student left, batches and building a month end with "Scheduler is waking up" there. Only on `forms-no-overwrite`: **`--engine` starts the real engine on the same made-up database; proven in cycle 48** (batches; building a month takes 6 seconds), up in half a minute. Each window of a browser script needs an address of its own (`X-Forwarded-For`), or the limit of 120 requests a minute stops it. `--watch` shows a changed page file at once.
+- **The whole app without live data (since cycle 22): `cd web && npx tsx scripts/stand-in.ts`**, sign-in and switches stand at the top of that file; end with `http://127.0.0.1:3301/__stop`. Its engine knows only the weekly search: Break, Student left, batches and building a month end with "Scheduler is waking up" there. **`--engine` starts the real engine on the same made-up database; proven in cycle 48** (batches; building a month takes 6 seconds), up in half a minute. Each window of a browser script needs an address of its own (`X-Forwarded-For`), or the limit of 120 requests a minute stops it. `--watch` shows a changed page file at once.
 - Measuring contrast in the test browser: switch transitions off first (`*{transition:none!important}`). What is below the edge is not painted and keeps its old colours for a second or more, which looks like 1.02 : 1.
 - With `DISABLE_HMR=true` the local web server keeps old files: restart it after a change (then the Settings PIN is asked again).
 - The Playwright browser can be held by an older Claude session ("Browser is already in use"): ask Bathri before closing that Chrome window. The sign-in stays saved.
@@ -247,18 +244,18 @@ Three checks fail there only because it has no file storage and no login blockin
 
 ## 6. Text for the Multi-Branch project
 
-Up to date on 2027-01-01 (live code `668d592`).
+Up to date on 2027-01-02 (live code `9b7aa08`).
 
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
-Sync from Clevermate. Its last code commit is 668d592 (repository fenricbathri-sketch/ALL_IN_ONE).
+Sync from Clevermate. Its last code commit is 9b7aa08 (repository fenricbathri-sketch/ALL_IN_ONE).
 Read docs/branch/README.md, "The family app", first. Keep this order:
 1. Sync normally up to 222bb12 (four older commits are still waiting) and run the tests.
 2. Run: git merge -s ours e2ceda6
    Use exactly e2ceda6, never main. This marks Clevermate's 6 family commits as already
    here, because this project has its own copy of the family app.
-3. Sync the rest as usual, up to 668d592: commits that change only documents, 1 sign-in fix (4422cc9),
+3. Sync the rest as usual, up to 9b7aa08: commits that change only documents, 1 sign-in fix (4422cc9),
    "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), three corrected
    texts (80bb939), the fix of Edit on a waiting class (c90869a, its test e205315), the workspace by
    account type (e062ddb), one shared full-colour layer behind every box (251c926, dd76f2d) and a text in Change role
@@ -272,6 +269,8 @@ Read docs/branch/README.md, "The family app", first. Keep this order:
    has its own versions of the functions 257000 re-creates (live_version, Clear all, Force delete), keep them and add only the weekly lines.
    Then the student form that never overwrites silently (01381ad to 907c19b, migration 20261231259000: one function, no row changed), and
    "Try as a month" (up to 668d592, migration 20261231260000: one view, no row changed): engine first, then the migration, then the website.
+   Then the same protection in six more forms (up to 9b7aa08, migration 20261231261000: only new functions, no row changed): the engine
+   (aeb673b) first, then the migration, then the website.
 4. Keep this project's own FAMILY_TOKEN_PEPPER, and never allow CLEV as an academy code.
 Run all tests. Ask me before you change the live database or push to main.
 ```
@@ -299,7 +298,7 @@ Run all tests. Ask me before you change the live database or push to main.
 attendance records belong to them: four, all reversed, they count for nothing. Only a Force delete removes them. Also the account's seven class logs `zz_test_Class A`, `B`, `C` of 2026-12-28 and `zz_test_Scheduled 1` to `4` of
 2026-12-29 (Coaches → Classes; Delete there needs the deletion PIN), its seven requests (four approved, three withdrawn), and one closed web deletion request `zz_test Parent` on the Mobile app page. No test class, no test family.
 From cycle 13 (J8): four students in Students → Deleted, `zz_test_Ind` CMI3011, `zz_test_Group` CMG4010, `zz_test_Own` CMG4011, `zz_test_Squad` CMS4011 (only a Force delete removes them), and the draft month **February 2027**, built again with the normal settings and without test students.
-The app has no button that removes one draft month; it is only a draft and may be built again at any time.
+From cycle 49: the archived empty batch `zz_test_Batch` (B-MYE4HMOO). The app has no button that removes one draft month; it is only a draft and may be built again at any time.
 
 ## 8. Log
 
@@ -308,4 +307,4 @@ Cycles 1 to 47: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | Cycle | Date | In one line |
 |---|---|---|
 | 48 | 2027-01-02 | **Forms, boxes 6, 7 and 8 done.** The stand-in with the real engine is proven; all forms seen with two people. Corrected: a mixture in results and compensation requests (`b3f73aa`), the question out of sight on a phone (`47d9807`). The file for run 16 is written, checked by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor twice; `deep-research`, `archify` not needed (table in section 4), the `egm` skills only as two helpers |
-| 49 | 2027-01-02 | **Run 16 worked in: nothing failed; the golden snapshot ended twice without a result** (terminal closed), so run 17. Meanwhile: everything that goes live read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
+| 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Before it: everything that goes live read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
