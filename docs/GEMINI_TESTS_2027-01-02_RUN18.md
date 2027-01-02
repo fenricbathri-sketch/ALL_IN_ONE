@@ -13,7 +13,9 @@ For the tester, ChatGPT "Astra 6.3". Section 3 and 4: about 10 minutes, mostly w
 3. Never touch a real database or the live site: no `npm run dev`, `db:migrate`, `db:migrate:dry`, `test:security`, `repair:engine-sync`, `check:integrity`. In the browser only `http://localhost:3300` and `http://127.0.0.1:3301`.
 4. Do not open `.env` files, `.ssh`, or anything in `legacy/`. Install nothing.
 5. Git Bash, one command after the other; only the stand-in of section 5 stays open beside the browser. "Segmentation fault", "paging file is too small", "Zone Allocation failed", "out of memory" = the computer, not the app: ask Bathri (the owner) to close other programs, wait for the answer, repeat that command once with `b` in the log name (`db2b.log`, in all places of the line). Again the same: `blocked`, go on. Never close programs yourself.
-6. Write each result into the report right after the step, only what you really saw: `passed` (exit code 0, nothing failed, nothing skipped), `failed`, `blocked` (why), `not run` (why), `not proven`. Never "passed" for something you did not see.
+6. Write each result into the report right after the step, only what you really saw:
+   - `passed`: a command: exit code 0, nothing failed, nothing skipped, exactly the number of tests given here. A browser row: you saw every single thing under "Must be".
+   - `not proven`: no failure, but another number of tests, or one thing you could not see. `failed`, `blocked` (why), `not run` (why).
 7. Only one tester at a time: if the report of section 6 is there already and you did not write it, stop and tell Bathri.
 8. Something fails: no second run (except rule 5), no repair. Copy the whole block of the failed test (what was expected, what came) and go on. The tests of section 3 are new, a failure can be a mistake in the test: do not judge it.
 
@@ -32,11 +34,13 @@ netstat -ano | grep LISTEN | grep -E ":(3300|3301|3302|3303) "
 
 Must be: nothing from both `ls`; `/c/Users/Bathrinath/Downloads/Clevermate-forms`; `finish-class-keeps`; a commit number (into the report); `code is right`; nothing from `git status`; at least 4 GB; nothing from `netstat`. Anything else: stop and tell Bathri. All right: make the report file now.
 
-**In every new terminal first:**
+**Now, before section 3, and again first in every new terminal:**
 
 ```bash
 export T="$TEMP/clevermate-run18"; cd /c/Users/Bathrinath/Downloads/Clevermate-forms/web; echo "$T"; pwd
 ```
+
+The last line must be `/c/Users/Bathrinath/Downloads/Clevermate-forms/web`.
 
 One command = one whole line with everything after each `;`. Never split a line, or the exit code is wrong. The last line of each log is its exit code; no such line = still running, wait.
 
@@ -63,7 +67,7 @@ time npm run build > "$T/build.log" 2>&1; echo "build, exit code: $?" | tee -a "
 git status --short
 ```
 
-Must come out: exit code 0 everywhere, `fail 0`, `skipped 0`; security `77 passed, 0 failed`; unit **566**; the three database parts together **612**. Fewer: `not proven`, write all numbers. The last command prints nothing.
+Must come out: exit code 0 everywhere, `fail 0`, `skipped 0`; security `77 passed, 0 failed`; unit **566**; the three database parts together **612**: a row of its own, add the numbers you saw. The last command prints nothing.
 
 The scheduling engine, its golden snapshot and the KPI gate are **not** run: nothing in `scheduler/` changed since runs 16 and 17.
 
@@ -75,7 +79,7 @@ The scheduling engine, its golden snapshot and the KPI gate are **not** run: not
 npx tsx scripts/stand-in.ts --engine 2>&1 | tee "$T/standin.log"
 ```
 
-Wait for the line `The app: http://localhost:3300`, about one minute. It stays open until the end of section 5. If you have to start it again, everything is empty again: begin the table you are in from its start.
+Wait for the line `The app: http://localhost:3300`, about one minute; the page not there yet: wait 10 seconds more and reload. It stays open until the end of section 5. If it stops by itself: write down the row, start it again with `standin2.log` in the line; everything is empty then, so begin the table you are in from its start (no second run in the sense of rule 8). A failure you saw before stays in the report.
 
 **Three windows,** each with a sign-in of its own (separate browser profiles or contexts, not three tabs): **coach** = `zz_coach`, **admin** = `zz_admin`, **boss** = `zz_owner` (Super Admin). The password is any text of 8 characters or more, for example `standin-12345`. Page says "No access": Sign out, sign in again. The app allows 120 requests a minute for each address: with a script give each window an address of its own as below. "Too many requests" = wait one minute, no failure.
 
@@ -98,45 +102,54 @@ with sync_playwright() as x:
     ...
 ```
 
-**Where things are**
-- A class for the coach: open `http://127.0.0.1:3301/__class?start=09:00`. It appears on the coach's page `/today` under "My classes today" as `zz Class 09:00` with three students and the button **Finish class** (later **Edit**). Another time = another class. Reload the coach's page after it.
-- In that form: Homework `#fc-hw`, note `#fc-notes`, class type `#fc-type`, a topic = click its name in the list, for example "Board setup". The button at the bottom is **Submit (number of ticked students)**.
-- The Admin corrects: `/coaches` → tab **Classes** → the pencil (title "Edit") in the row of the class. Homework `#batch-homework`; a topic: press `L1` first, then its name; save with **Update Batch**. It saves only with at least one topic: that is an older rule, no failure. A class of the type "Demo" has no homework field there: also an older rule.
-- Approve: **boss** on `/approvals`. (`zz_admin` is no approver and sees "Page not found" there: right.)
-- "Must be" is read in a form that was opened new after the step, never in one that was open before.
+All windows close at the end of the `with` block: **one whole row must run inside one block.**
 
-**5a. Finish class.** In every row from 2 on the class has been sent with homework `Page 10`, note `Went well`, topic `Board setup`, all three students, unless the row says something else. Each row with a new class (other start time).
+**Where things are**
+- A class for the coach: open `http://127.0.0.1:3301/__class?start=09:00`, then reload the coach's page `/today`. Under "My classes today" stands `zz Class 09:00` with three students and the button **Finish class** (later **Edit**). Any time of the day works, also a later one than now; the same time twice does nothing.
+- In that form: all three students are ticked when it opens. Homework `#fc-hw`, note `#fc-notes`, class type `#fc-type`. A topic: type its name into `#topic-search`, click it in the list; it must appear under "Selected". The button at the bottom is **Submit (number of ticked students)**.
+- The Admin corrects: `/coaches` → tab **Classes** → the pencil (title "Edit") in the row of the class. Homework `#batch-homework`, topics as above, save with **Update Batch**; wait for "Class updated.". It saves only with at least one topic: an older rule, no failure.
+- Approve: **boss** on `/approvals`. (`zz_admin` is no approver and sees "Page not found" there: right.) Several requests wait there and on `/more/requests`: each shows its class name and time, take the one of your row.
+
+**How to read a result**
+- A message: at once, where it appears. Saved values: **first reload the page in that window** (F5), then open the form and read. The same for the Admin. Without the reload a window may show its own old copy.
+- **"Leaves it open"** = no reload, no reopening until Submit. Check just before Submit that this form still shows the OLD value (for example `Page 10`) and write that into the report. Shows it the new one: begin the row again with another start time. Otherwise the row proves nothing.
+
+**5a. Finish class.** **Standard send** = homework `Page 10`, note `Went well`, topic `Board setup`, all three students ticked, Submit. Rows 2 to 6, 8 and 9 begin **after** a standard send, each with a class of its own. Start times: row 1 `09:00`, row 2 `10:00`, 3 `11:00`, 4 `12:00`, 5 `13:00`, 6 `14:00`, 8 `15:00`, 9 `16:00`, 10 `17:00`, 11 `18:00` and `19:00`. Need another: `20:00`, `21:00`.
 
 | Nr | What you do | Must be |
 |---|---|---|
-| 1 | Coach: Finish class as above, Submit | "Submitted for approval (3 students)."; badge "Pending approval"; Edit opens with all four things |
-| 2 | Coach opens Edit and **leaves it open**. Admin: homework `Page 12`. Coach: untick one student, Submit | "Updated — your request is still waiting for approval."; Edit shows `Page 12`, the note, the topic, two students. Admin sees `Page 12` too |
-| 3 | The same, but the Admin adds the topic "Piece capture" and the coach changes only the homework to `Page 11` | both topics, `Page 11` |
-| 4 | The Admin makes it `Page 12`; **after that** the coach opens Edit (shows `Page 12`), writes `Page 15`, Submit | `Page 15`, also for the Admin: the last update counts |
-| 5 | Coach opens Edit, empties the homework and takes the topic out, Submit | homework empty, no topic, the note is still there |
-| 6 | Coach opens Edit and leaves it open. Admin: class type Demo (button "Demo (30 min)"). Coach: only the note, `Second note`, Submit | type "Demo class", `Second note` |
-| 7 | Coach: **Log a class** (button at the top), start time `08:00`, name `zz Extra`, add one student, homework `Page 10`, topic "Board setup", Submit. Admin: `Page 12`. Coach: again **Log a class**, `08:00`, `zz Extra`, the same student and one more, nothing else, Submit | "Updated — …"; the Admin has **one** class `zz Extra`, with `Page 12` and the topic |
-| 8 | Coach opens Edit and leaves it open. In a second tab of the coach: `/more/requests` → Withdraw this request. Back in the open form: untick one student, Submit | "Submitted for approval (2 students)."; Edit shows homework, note and topic, nothing is lost |
-| 9 | Admin: `Page 12`. Coach opens Edit and leaves it open. Boss approves the request. Coach: homework `Page 99`, Submit | the form says "This class was already reviewed. Ask an Admin to correct it."; after Cancel: badge "Approved", no Edit button; the Admin still sees `Page 12` and one class |
-| 10 | Coach: Finish class with nothing written, only Submit | it is saved; Edit opens with empty fields, "General class" |
-| 11 | Rows 1 and 2 once more at 390 × 844 in the coach's window, in the dark look if you find the switch | everything can be read and pressed, nothing is covered; one picture of the open form |
+| 1 | Coach: Finish class, standard send | "Submitted for approval (3 students)."; badge "Pending approval"; Edit opens with `Page 10`, `Went well`, `Board setup`, three students |
+| 2 | Coach opens Edit and **leaves it open**. Admin: homework `Page 12`. Coach: untick one student, Submit | "Updated — your request is still waiting for approval."; Edit shows `Page 12`, `Went well`, `Board setup`, two students. The Admin sees `Page 12` too |
+| 3 | Coach opens Edit and **leaves it open**. Admin: only adds the topic "Piece capture". Coach: only homework `Page 11`, Submit | both topics, `Page 11`, `Went well`, three students; the Admin sees the same |
+| 4 | Admin: `Page 12`. **After that** the coach reloads and opens Edit (shows `Page 12`), writes `Page 15`, Submit | `Page 15`, also for the Admin: the last update counts |
+| 5 | Coach opens Edit, empties the homework and takes the topic out, Submit | homework empty, no topic, `Went well` is still there |
+| 6 | Coach opens Edit and **leaves it open**. Admin: class type Demo (button "Demo (30 min)"). Coach: only the note, `Second note`, Submit | "Demo class (not in the daily report)", `Second note`, the topic is still there. The homework is **empty**: the Admin's form empties it for a Demo class, an older rule, no failure |
+| 7 | No class address here. Coach: **Log a class** (button at the top), start time `08:00`, name `zz Extra`, add one student, homework `Page 10`, topic "Board setup", Submit. Admin: `Page 12`. Coach: again **Log a class**, `08:00`, `zz Extra`, the same student and one more, nothing else, Submit | "Updated — your request is still waiting for approval."; the Admin has **one** class `zz Extra`, with `Page 12` and the topic; its request on `/more/requests` has two students |
+| 8 | Coach opens Edit and **leaves it open**. In a second tab of the same coach: `/more/requests` → **Withdraw** at this class, confirm with **Withdraw**. Back in the open form: untick one student, Submit | "Submitted for approval (2 students)."; Edit shows `Page 10`, `Went well`, `Board setup`: nothing is lost |
+| 9 | Admin: `Page 12`. Coach reloads, opens Edit and **leaves it open**. Boss approves this request. Coach: homework `Page 99`, Submit | the form says "This class was already reviewed. Ask an Admin to correct it."; after Cancel and a reload: badge "Approved", no Edit button; the Admin has one class, still `Page 12` |
+| 10 | Coach: Finish class with nothing written, only Submit | "Submitted for approval (3 students)."; Edit opens with empty homework and note, no topic, "General class" |
+| 11 | Rows 1 and 2 once more, the coach's window 390 × 844, in the dark look if you find the switch | everything can be read and pressed, nothing is covered; one picture of the open form |
 
-**5b. The six forms of the last release, a short look that they still ask.** They are live, this change does not touch them. Windows **admin** and **boss**. For each form make one record if there is none, then:
+**5b. The six forms of the last release, a short look that they still ask.** They are live, this change does not touch them. Windows **admin** and **boss**. For each form make one record if there is none, and **use a new value for every save**: texts `A1` (admin) and `B1` (boss), then `A2` and `B2`; numbers inside the limits of the table. Reload both windows before each round. Save with the form's own button.
+
+**First, once, as boss:** `/schedule/months` → this month → **Build schedule** → **Confirm**, wait until it is finished, **Close**. Do not publish. (Without a built month no compensation request can be saved.)
+
+Then for each form:
 - **Round 1, different fields:** both open the same record. Admin changes field X, saves. Boss (the form was open all the time) changes field Y, saves. Must be: no question, both changes are there.
 - **Round 2, the same field:** both open it again. Admin changes X, saves. Boss changes X to something else, saves. Must be: "Someone else changed this detail while the form was open. Nothing was saved yet.", with both values. Press **Use theirs**, save: the Admin's value stays. Do round 2 once more with **Keep mine**, save: the value of boss stays.
 
 | Form | Where | X | Y |
 |---|---|---|---|
-| Tournament result | `/achievements` → the button **Record**; later a click on its row | Tournament name `#rf-name` | Notes `#rf-notes` |
-| Compensation request | `/schedule/attention?section=compensation` → New request, **Save without searching**; later Edit on its card, **Save changes** | Note `#cmp-note` | Classes owed `#cmp-count` |
-| Coach rules | `/coaches` → tab Overview → "Scheduling rules" → Edit | Most classes a week `#cr-week` | Most classes in a row `#cr-row` |
-| Account | `/coaches` → tab Coaches → the edit button of a made-up coach | Full name | Phone |
-| Class log | `/coaches` → tab Classes → the pencil of a class of 5a that is not "Demo" | Homework `#batch-homework` | one more topic |
-| Batch | `/batches` → Edit | Notes `#bf-notes` | Maximum `#bf-max`, one more than now |
+| Tournament result | `/achievements` → the button **Record**; fill in student, name, city, category; later a click on its row | Tournament name `#rf-name` | Notes `#rf-notes` |
+| Compensation request | `/schedule/attention?section=compensation` → **New request**: student `#cmp-student` (type `A1`, click the name), the month just built; no time under "When can the student come?": add one on a weekday; **Save without searching**. Later Edit on its card, **Save changes** | Note `#cmp-note` | Classes owed `#cmp-count`, 1 to 10 |
+| Coach rules | `/coaches` → tab Overview → "Scheduling rules" → Edit of a made-up coach, for example Kirthi, not zz Coach | Most classes a week `#cr-week`, 1 to 60 | Most classes in a row `#cr-row`, 1 to 12 |
+| Account | `/coaches` → tab Coaches → **Edit account** (the pencil, not the cap) of a made-up coach; **Save changes** | Full name `#user-form-name` | Phone `#user-form-phone`, a made-up number |
+| Class log | `/coaches` → tab Classes → the pencil of the class of row 2 (after a new start: make a class and a standard send first) | Homework `#batch-homework` | one more topic |
+| Batch | `/batches` → Edit of a **Group** batch (its name begins with `G`) | Notes `#bf-notes` | Minimum `#bf-min`, write `5` (empty = the usual size) |
 
-A button you do not find, or a field that is not there for one of the two: `not run`, say what you saw, go on. In a batch a red note "Not saved: Batch saved: …" for a few seconds after the question is known.
+A button you do not find, or a field that is not there for one of the two: `not run`, say what you saw, go on. Batch only: when the question appears, a red note "Not saved: Batch saved: …" shows for a few seconds. That is known, no failure.
 
-**In all rows also look for:** an empty page, a red message you did not expect, an error in the browser console or an answer 500. Write them under "Anything strange", with the row.
+**In all rows:** an empty page, an answer 500 or a red message that is not named here makes the row `failed`, also when the values are right. Other errors in the browser console: under "Anything strange", with the row.
 
 **End:** open `http://127.0.0.1:3301/__stop`. After half a minute the `netstat` line of section 2 must print nothing. Still a line: write it down and tell Bathri, stop no process yourself.
 

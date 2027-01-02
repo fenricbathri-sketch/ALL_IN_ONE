@@ -3,10 +3,10 @@
 **Cycle 50 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 50).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. **(3) Finish class keeps an Admin's correction: code and tests written (`60267d5`, not live), no test has run; stopped there by Bathri.** Everything is committed, no program is running, nobody is testing.
+**Where we are now (cycle 50).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. **(3) Finish class keeps an Admin's correction: built, a gap closed, every case seen in the stand-in with three people (`0a08f70`, not live). Its test file, run 18, waits for the tester; no test has run yet.** Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
-1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. Next is its step 2 (look at it in the stand-in), then the file for run 18. Folder `../Clevermate-forms`, branch `finish-class-keeps`.
+1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. Steps 2 to 4 are done. Next is its step 5: work in the report of run 18 (`docs/fixes/GEMINI_REPORT_2027-01-02_RUN18.md`; not there yet = Bathri has to give the tester the prompt of section 4), then step 6, the release. Folder `../Clevermate-forms`, branch `finish-class-keeps`.
 2. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only. Its migrations start at `20261231263000`.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
@@ -33,11 +33,11 @@ Model and effort I set: Opus 5.6, high. If you are not running on it, tell me fi
 Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (49 becomes 50), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (50 becomes 51), add its
 log line and commit (its section 7).
 
 NEXT STEP: "Exactly what is left" at the top of HANDOVER.md, point 1: Finish class. Do the open steps of
-docs/PLAN_finish_class_2027-01-02.md in their order, from step 2 on. Code only in the folder
+docs/PLAN_finish_class_2027-01-02.md in their order, from step 5 on (the report of run 18). Code only in the folder
 ../Clevermate-forms, branch finish-class-keeps. Never begin L4 in this chat.
 Skills: as the table in HANDOVER.md, section 4, says.
 Chat too long? Stop after a finished tick box, never in the middle.
@@ -128,11 +128,11 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
   - [x] c) **The release of the corrections of runs 9 to 12: live and checked, 2027-01-01 (cycle 47),** `080f077`; what was seen: archive, "Moved here in cycle 48".
   - [x] d) **Six other forms with the same protection (Bathri's yes, 2027-01-01): live and checked, 2027-01-02 (cycle 49).** Plan, decisions, what was found and how to build the next such form: `docs/PLAN_no_silent_overwrite_2027-01-01.md`.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (run 17 is done, **no run is open**; the pattern for the next one, with its file name):
+**The prompt for Gemini stays short, because every rule is in the test file** (**run 18 is open**, it waits for the tester; the pattern for the next one, with its file name):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate-forms (Windows 11, Git Bash).
-Read C:\Users\Bathrinath\Downloads\Clevermate\docs\GEMINI_TESTS_2027-01-02_RUN17.md completely, then do exactly what it says, in its order.
+Read C:\Users\Bathrinath\Downloads\Clevermate\docs\GEMINI_TESTS_2027-01-02_RUN18.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.
@@ -236,7 +236,7 @@ new achievement.
 environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCHEDULER_URL` to a dead address. Stop everything you started afterwards. The whole `scripts/test-security.ts` runs against it in half a
 minute (`TEST_API_BASE`, a made-up `TEST_DELETE_PIN`): do that before a live run. Embedded selects (`a(b)`) must be answered too. With `TRUST_PROXY=1` and a different `X-Forwarded-For` for each request the request limit does not slow it down.
 Three checks fail there only because it has no file storage and no login blocking.
-- **The whole app without live data (since cycle 22): `cd web && npx tsx scripts/stand-in.ts`**, sign-in and switches stand at the top of that file; end with `http://127.0.0.1:3301/__stop`. Its engine knows only the weekly search: Break, Student left, batches and building a month end with "Scheduler is waking up" there. **`--engine` starts the real engine on the same made-up database; proven in cycle 48** (batches; building a month takes 6 seconds), up in half a minute. Each window of a browser script needs an address of its own (`X-Forwarded-For`), or the limit of 120 requests a minute stops it. `--watch` shows a changed page file at once.
+- **The whole app without live data (since cycle 22): `cd web && npx tsx scripts/stand-in.ts`**, sign-in and switches stand at the top of that file; end with `http://127.0.0.1:3301/__stop`. Its engine knows only the weekly search: Break, Student left, batches and building a month end with "Scheduler is waking up" there. **`--engine` starts the real engine on the same made-up database; proven in cycle 48** (batches; building a month takes 6 seconds), up in half a minute. `/__class?start=09:00` gives zz_coach a class of today (Finish class, Edit; on the branch `finish-class-keeps`). Each window of a browser script needs an address of its own (`X-Forwarded-For`), or the limit of 120 requests a minute stops it. `--watch` shows a changed page file at once.
 - Measuring contrast in the test browser: switch transitions off first (`*{transition:none!important}`). What is below the edge is not painted and keeps its old colours for a second or more, which looks like 1.02 : 1.
 - With `DISABLE_HMR=true` the local web server keeps old files: restart it after a change (then the Settings PIN is asked again).
 - The Playwright browser can be held by an older Claude session ("Browser is already in use"): ask Bathri before closing that Chrome window. The sign-in stays saved.
@@ -303,10 +303,9 @@ From cycle 49: the archived empty batch `zz_test_Batch` (B-MYE4HMOO). The app ha
 
 ## 8. Log
 
-Cycles 1 to 47: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
+Cycles 1 to 48: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 
 | Cycle | Date | In one line |
 |---|---|---|
-| 48 | 2027-01-02 | **Forms, boxes 6, 7 and 8 done.** The stand-in with the real engine is proven; all forms seen with two people. Corrected: a mixture in results and compensation requests (`b3f73aa`), the question out of sight on a phone (`47d9807`). The file for run 16 is written, checked by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor twice; `deep-research`, `archify` not needed (table in section 4), the `egm` skills only as two helpers |
 | 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Then Finish class begun (Bathri's answer), stopped by Bathri after the code and tests were written, none run. Before it: migration, server routes and engine read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
-| 50 | 2027-01-02 | Started at Finish class, step 2 of its plan (look at it in the stand-in) |
+| 50 | 2027-01-02 | **Finish class, steps 2 to 4 of its plan.** Found by reading and closed: after a withdrawal the class log would have been saved empty (`0a08f70`). Every case seen with three people. The file for run 18 is written, read by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |

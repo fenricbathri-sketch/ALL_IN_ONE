@@ -589,3 +589,7 @@ All reports up to run 15 (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`
 | Cycle | Date | In one line |
 |---|---|---|
 | 47 | 2027-01-02 | **Railway deploys again. Live and checked: the corrections of runs 9 to 12 (`080f077`), then L3 (engine `2748b6b`, migration `20261231260000`, website `668d592`).** Forms: `main` merged in, box 6 written (`5b19348`), the advisor asked before; the stand-in got `--engine` (`48d3972`, not proven). Stopped by Bathri before any of it had run. Skills asked for and not used: `deep-research`, `archify` (table in section 4), `egm` (only a person can start them) |
+
+## Moved here in cycle 50: the log line of cycle 48
+
+| 48 | 2027-01-02 | **Forms, boxes 6, 7 and 8 done.** The stand-in with the real engine is proven; all forms seen with two people. Corrected: a mixture in results and compensation requests (`b3f73aa`), the question out of sight on a phone (`47d9807`). The file for run 16 is written, checked by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor twice; `deep-research`, `archify` not needed (table in section 4), the `egm` skills only as two helpers |
