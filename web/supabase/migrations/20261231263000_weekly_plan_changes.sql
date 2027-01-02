@@ -3,7 +3,7 @@
 -- The fixed week can be changed: a proposal is taken over, classes and students are added, moved, switched off and on, deleted, and every
 -- change can be undone. Only the server calls these functions; no page does yet (L4b), and no month follows the week yet (L4c).
 -- No existing row or value changes. Safe to run more than once.
---   1. the tables: one check goes, change_sets knows the kind "weekly_plan"
+--   1. the tables: one check goes, one comes, change_sets knows the kind "weekly_plan"
 --   2. looking: the week on one day, what does not fit, the fingerprint of a class
 --   3. writing: the first day, how rows end, the operations, taking over, undoing
 --   4. one transaction around all of them          5. the functions for the server, and who may call them
@@ -16,6 +16,9 @@
 -- It compared the numbers of the levels. An academy may put its levels in another order (curriculum_levels.sort_order), and the engine
 -- gives the lowest and the highest one in that order.
 alter table public.weekly_class_terms drop constraint if exists weekly_class_terms_level_check;
+-- A class ends on the day it starts: two classes are compared by their minutes on one day.
+alter table public.weekly_class_terms drop constraint if exists weekly_class_terms_same_day_check;
+alter table public.weekly_class_terms add constraint weekly_class_terms_same_day_check check (extract(epoch from start_time) / 60 + minutes <= 1440);
 
 alter table public.change_sets drop constraint if exists change_sets_kind_v8;
 alter table public.change_sets drop constraint if exists change_sets_kind_v9;
@@ -227,19 +230,32 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 
 /* From which day a change counts. While the week is only a plan: always the 1st of this month, a plan has no "from the 12th". In the real week:
-   the chosen day, today at the earliest; tomorrow when today's class of one of these weekly classes can no longer be changed. */
-create or replace function app_private.weekly_plan_first_day(p_from date, p_classes uuid[])
+   the chosen day, today at the earliest; tomorrow when a class of today has begun or has attendance. That is asked of the classes as they are
+   (p_classes), as they come back (p_terms, for Undo) and as they will be (p_form: the weekday and the start that were chosen). */
+create or replace function app_private.weekly_plan_first_day(p_from date, p_classes uuid[], p_form jsonb, p_terms uuid[])
 returns date language plpgsql stable security definer set search_path = '' as $$
 declare v_today date := public.ist_today(); v_day date := coalesce(p_from, v_today);
 begin
   if (select s.mode from public.weekly_plan_state s where s.id = 1) = 'proposal' then return date_trunc('month', v_today::timestamp)::date; end if;
   if v_day < v_today then raise exception 'A change cannot begin in the past.' using errcode = '22023'; end if;
   if v_day > v_today + 366 then raise exception 'A change can begin within a year.' using errcode = '22023'; end if;
-  if v_day = v_today and exists (select 1 from public.class_sessions s join unnest(p_classes) as c(id) on s.session_key like 'wk:' || c.id || ':%'
-                                 where s.class_date = v_today and app_private.class_date_frozen(s.session_key)) then
-    v_day := v_today + 1;
+  if v_day > v_today then return v_day; end if;
+  if exists (select 1 from public.class_sessions s join unnest(p_classes) as c(id) on s.session_key like 'wk:' || c.id || ':%'
+             where s.class_date = v_today and app_private.class_date_frozen(s.session_key))
+     or exists (
+       select 1 from (
+         select t.weekday::int, t.start_time from public.weekly_class_terms t                       -- no saved date yet: its weekly time says it
+         where (t.id = any (p_terms) or (t.class_id = any (p_classes) and t.valid_from <= v_today and (t.valid_to is null or t.valid_to >= v_today)))
+           and not exists (select 1 from public.class_sessions s where s.session_key = 'wk:' || t.class_id || ':' || to_char(v_today, 'YYYY-MM-DD'))
+         union all
+         select coalesce((p_form ->> 'weekday')::int, t.weekday), coalesce((p_form ->> 'start')::time, t.start_time)
+         from (values (1)) as one(n) left join public.weekly_class_terms t on t.class_id = (p_form ->> 'class_id')::uuid
+           and t.valid_from <= v_today and (t.valid_to is null or t.valid_to >= v_today)
+         where p_form ?| array['weekday', 'start']) x(weekday, start_time)
+       where x.weekday = extract(isodow from v_today)::int - 1 and v_today + x.start_time <= now() at time zone public.academy_tz()) then
+    return v_today + 1;
   end if;
-  return v_day;
+  return v_today;
 end $$;
 
 /* Ends these times. What was planned for the same place later ends with them; with p_all also what was planned for the student in another class
@@ -262,7 +278,7 @@ $$;
 
 /* Stops a change with an answer for the person. weekly_plan_run takes back what was written and gives the answer. */
 create or replace function app_private.weekly_plan_refuse(p_error text, p_message text, p_details jsonb default '{}'::jsonb)
-returns void language plpgsql immutable set search_path = '' as $$
+returns void language plpgsql set search_path = '' as $$
 begin
   raise exception '%', p_message using errcode = 'WP409',
     detail = jsonb_build_object('ok', false, 'error', p_error, 'status', 409, 'message', p_message, 'details', p_details)::text;
@@ -340,6 +356,7 @@ begin
       if v_s.replaces is not null then
         v_time := app_private.weekly_plan_time(v_s.replaces, p_from);
         if v_time.student_id <> v_s.student_id then raise exception 'That time belongs to another student.' using errcode = '22023'; end if;
+        if v_time.class_id = v_term.class_id and v_time.weeks = v_s.weeks then raise exception 'Nothing changes.' using errcode = '22023'; end if;
         v_new := app_private.weekly_plan_term(v_time.class_id, p_from);
         v_before := coalesce(v_before, app_private.weekly_plan_when(v_new.weekday, v_new.start_time));
         perform app_private.weekly_plan_end_times(array[v_time.id], p_from, 'moved', true);
@@ -385,7 +402,9 @@ begin
   when 'off', 'delete' then
     v_ids := array(select distinct x::uuid from jsonb_array_elements_text(p_input -> 'time_ids') x);
     if cardinality(v_ids) = 0 then raise exception 'Choose at least one time.' using errcode = '22023'; end if;
-    for v_s in select i.id, w.ended_as = 'off' and (w.valid_to < p_from or w.valid_to < w.valid_from) as is_off from unnest(v_ids) as i(id) left join public.weekly_times w on w.id = i.id loop
+    for v_s in select i.id, w.ended_as = 'off' and (w.valid_to < p_from or w.valid_to < w.valid_from)
+                        and not exists (select 1 from public.weekly_times n where n.previous_id = w.id) as is_off
+               from unnest(v_ids) as i(id) left join public.weekly_times w on w.id = i.id loop
       if v_op = 'delete' and v_s.is_off then
         update public.weekly_times set ended_as = 'deleted' where id = v_s.id;                         -- it leaves the list; no date changes
         v_time := (select w from public.weekly_times w where w.id = v_s.id);
@@ -467,11 +486,12 @@ begin
   end loop;
   update public.weekly_proposals set accepted_at = now() where id = v_p.id;
   select count(distinct x ->> 'student_id')::int into v_students from jsonb_array_elements(v_p.plan -> 'classes') c, jsonb_array_elements(c -> 'students') x;
-  return jsonb_build_object('action', 'proposal_taken_over', 'title', format('%s classes, %s students', jsonb_array_length(v_made), v_students), 'classes', v_made);
+  return jsonb_build_object('action', 'proposal_taken_over', 'classes', v_made, 'title',
+    case when jsonb_array_length(v_made) = 1 then '1 class' else jsonb_array_length(v_made) || ' classes' end || ', ' || case when v_students = 1 then '1 student' else v_students || ' students' end);
 end $$;
 
-/* Takes a change back. As long as nothing of it has run, its rows are put back exactly: then the change before it can be undone too. Otherwise
-   what it made ends, and what it had ended starts again from p_from as new rows. */
+/* Takes a change back. As long as nothing of it has run (the week is only a plan, or the change is still ahead), its rows are put back exactly:
+   then the change before it can be undone too. Otherwise what it made ends, and what it had ended starts again from p_from as new rows. */
 create or replace function app_private.weekly_plan_back(p_actor uuid, p_set public.change_sets, p_from date)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_r jsonb := p_set.result; v_made uuid[]; v_was jsonb := p_set.result -> 'changed';
@@ -482,7 +502,7 @@ begin
   v_made := array(select (x ->> 'id')::uuid from jsonb_array_elements(v_r -> 'created') x);
   update public.weekly_proposals set accepted_at = null where id = (v_r ->> 'proposal')::uuid;
 
-  if p_from <= (v_r ->> 'first_day')::date then
+  if p_from <= (v_r ->> 'first_day')::date or (select s.mode from public.weekly_plan_state s where s.id = 1) = 'proposal' then
     delete from public.weekly_times where id = any (v_made);
     delete from public.weekly_class_terms where id = any (v_made);
     delete from public.weekly_classes where id in (select x::uuid from jsonb_array_elements_text(v_r -> 'classes') x);
@@ -515,14 +535,15 @@ begin
 end $$;
 
 -- ═══ 4. One transaction around all of them ═══════════════════════════════════════════════════════════════════════════
-/* p_save = false: everything is done and taken back, so the preview says exactly what saving would do.
+/* p_save = false: everything is done and taken back, so the preview says exactly what saving would do. Saving can name the `revision` of the
+   preview (`checked`): then it saves only on the week that was looked at, also for what the engine's rule book was asked in between.
    Everybody waits for the one before: students, then coaches, then the week, always in this order. The functions of a later step that change a
    student or a coach first (L4d3) hold those rows already when they come here. */
 create or replace function app_private.weekly_plan_run(p_actor uuid, p_input jsonb, p_save boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_op text := p_input ->> 'op'; v_set public.change_sets%rowtype; v_times uuid[]; v_students uuid[]; v_classes uuid[]; v_from date; v_days date[];
-  v_before jsonb; v_rows jsonb; v_week jsonb; v_done jsonb; v_made jsonb; v_written jsonb; v_touched uuid[]; v_problems jsonb; v_answer jsonb; v_result jsonb; v_id uuid; v_label text; v_text text;
+  v_before jsonb; v_rows jsonb; v_week jsonb; v_done jsonb; v_made jsonb; v_written jsonb; v_touched uuid[]; v_ended uuid[]; v_problems jsonb; v_answer jsonb; v_result jsonb; v_id uuid; v_label text; v_text text;
   c_lists constant jsonb := '[]'::jsonb;
 begin
   perform public.require_staff_actor(p_actor);
@@ -556,7 +577,9 @@ begin
       select w.class_id from public.weekly_times w where w.id = any (v_times)
       union select (p_input ->> 'class_id')::uuid union select (p_input #>> '{class,class_id}')::uuid
       union select m::uuid from jsonb_object_keys(coalesce(v_set.result -> 'marks', '{}'::jsonb)) m);
-  v_from := app_private.weekly_plan_first_day((p_input ->> 'from')::date, v_classes);
+  v_from := app_private.weekly_plan_first_day((p_input ->> 'from')::date, v_classes, coalesce(p_input -> 'class', p_input),
+    array(select (c ->> 'id')::uuid from jsonb_array_elements(coalesce(v_set.result -> 'changed', c_lists)) c));
+  v_from := greatest(v_from, (v_set.result ->> 'first_day')::date);                 -- Undo of a change that is still ahead: nothing is different before
   -- the days on which the week is another one: its first day, and every day from then on when a row starts or has ended
   v_days := array(select v_from union select d from (
       select unnest(array[t.valid_from, t.valid_to + 1]) from public.weekly_class_terms t where t.valid_to is null or t.valid_to >= t.valid_from
@@ -568,6 +591,9 @@ begin
   v_week := app_private.weekly_plan_week(v_from);
 
   begin
+    if p_save and (p_input ->> 'checked')::int <> (select s.revision from public.weekly_plan_state s where s.id = 1) then
+      perform app_private.weekly_plan_refuse('stale', 'The week has changed. Look again.');
+    end if;
     v_done := case v_op when 'take_over' then app_private.weekly_plan_take(p_actor, p_input, v_from)
                         when 'undo' then app_private.weekly_plan_back(p_actor, v_set, v_from)
                         else app_private.weekly_plan_edit(p_actor, p_input, v_from) end;
@@ -594,13 +620,22 @@ begin
           order by p.rule, p.key, p.day, p.amount desc) n;
 
     v_answer := jsonb_build_object('ok', true, 'saved', false, 'first_day', v_from, 'problems', v_problems);
+    if v_op not in ('take_over', 'undo') then
+      -- what was planned for a later day and ends with this change, so the person can be told
+      v_ended := array(select (x ->> 'id')::uuid from jsonb_array_elements(v_written -> 'changed') x);
+      v_answer := v_answer || jsonb_build_object('dropped', (
+        select coalesce(jsonb_agg(jsonb_build_object('class_id', d.class_id, 'student_id', d.student_id, 'from', d.valid_from) order by d.valid_from, d.class_id, d.student_id), c_lists)
+        from (select t.class_id, null::uuid as student_id, t.valid_from from public.weekly_class_terms t where t.id = any (v_ended) and t.valid_from > v_from
+              union all select w.class_id, w.student_id, w.valid_from from public.weekly_times w where w.id = any (v_ended) and w.valid_from > v_from) d));
+    end if;
     if v_op <> 'take_over' then
       v_answer := v_answer || jsonb_build_object(
         'before', (select coalesce(jsonb_agg(c), c_lists) from jsonb_array_elements(v_week) c where (c ->> 'key')::uuid = any (v_touched)),
         'after', app_private.weekly_plan_week(v_from, v_touched));
     end if;
     if not p_save then
-      v_answer := v_answer || jsonb_build_object('week', app_private.weekly_plan_week(v_from), 'new_classes', v_made);
+      v_answer := v_answer || jsonb_build_object('week', app_private.weekly_plan_week(v_from), 'new_classes', v_made,
+        'revision', (select s.revision from public.weekly_plan_state s where s.id = 1));
       raise exception 'Only a preview.' using errcode = 'WP001';
     end if;
     if exists (select 1 from jsonb_array_elements(v_problems) p where not (p ->> 'allowed')::boolean) then
@@ -619,7 +654,7 @@ begin
         'marks', (select jsonb_object_agg(c, app_private.weekly_plan_mark(c)) from unnest(v_touched) c));
       insert into public.change_sets (kind, title, months, status, input, plan, result, created_by, applied_by, applied_at)
       values ('weekly_plan', format('Absolute Schedule: %s, %s', v_label, v_done ->> 'title'), array[to_char(v_from, 'YYYY-MM')], 'applied',
-              (p_input - array['seen', 'allow']) || jsonb_build_object('title', v_done ->> 'title'),
+              (p_input - array['seen', 'allow', 'checked']) || jsonb_build_object('title', v_done ->> 'title'),
               jsonb_build_object('before', v_answer -> 'before', 'after', v_answer -> 'after'), v_result, p_actor, p_actor, now())
       returning id into v_id;
     end if;
@@ -639,7 +674,8 @@ begin
 end $$;
 
 -- ═══ 5. The functions for the server ═════════════════════════════════════════════════════════════════════════════════
-/* p_change: { op, …, seen: {class: revision}, from, allow: [{rule, student_id, coach_id, value, amount, reason}] }; docs/PLAN_L4_2027-01-02.md. */
+/* p_change: { op, …, seen: {class: revision}, from, checked: revision of the preview, allow: [{rule, student_id, coach_id, value, amount, reason}] };
+   docs/PLAN_L4_2027-01-02.md. */
 create or replace function public.weekly_plan_change(p_actor uuid, p_change jsonb, p_save boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
