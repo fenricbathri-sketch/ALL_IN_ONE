@@ -117,7 +117,7 @@ export function problemText(p: ChangeProblem, words: ChangeWords): string {
     case 'BATCH_TYPE_MATCH': return `${student} is ${studentType}; the class is ${type(p.class_id ? words.cls(p.class_id)?.batch_type : null)}.`;
     case 'TOURNAMENT_ELIGIBLE': return `${student} does not play on Sundays: the level or the batch type is not marked for it.`;
     case 'TOURNAMENT_BATCH_TYPES': return `${student} is ${studentType}; this batch type does not play tournaments.`;
-    case 'TOURNAMENT_LEVELS': return `${levelsText(p.facts.levels)} do not play the same tournament.`;
+    case 'TOURNAMENT_LEVELS': return p.facts.levels?.length === 1 ? `No tournament is planned for ${levelsText(p.facts.levels)}.` : `${levelsText(p.facts.levels)} do not play the same tournament.`;
     case 'COACH_ACTIVE': return `${coach} does not teach any more.`;
     case 'COORDINATOR_NO_REGULAR': return `${coach} only runs tournaments.`;
     case 'COACH_QUALIFIED': return `${coach} is not listed for ${Number(p.value) ? levelLabel(Number(p.value)) : 'this level'}.`;

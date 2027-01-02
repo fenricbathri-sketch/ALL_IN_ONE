@@ -121,16 +121,18 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
     };
   }, [key, seen, again, latest]);
 
+  // The form has left the page: the keyboard goes back, when nothing else took it. Its button can be gone with the class (moved, deleted)
+  useEffect(() => {
+    const back = opener.current;
+    if (draft || !back) return;
+    opener.current = null;
+    if (document.activeElement === document.body) (back instanceof HTMLElement && back.isConnected ? back : document.querySelector<HTMLElement>('.wk-details'))?.focus({ preventScroll: true });
+  }, [draft]);
+
   const close = () => {
     setDraft(null);
     setReason('');
     setError(null);
-    const back = opener.current;
-    opener.current = null;
-    // After the form has left the page, and only when nothing else took the keyboard
-    window.setTimeout(() => {
-      if (back instanceof HTMLElement && back.isConnected && document.activeElement === document.body) back.focus({ preventScroll: true });
-    }, 0);
   };
   const open = (d: Draft) => {
     opener.current = document.activeElement;

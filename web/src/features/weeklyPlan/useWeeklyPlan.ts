@@ -85,7 +85,8 @@ export function useWeeklyPlan(): WeeklyPlanState {
 
   const search = useRef<(auto: boolean, tries?: number) => Promise<void>>(async () => undefined);
   /** true: it failed and has said so. */
-  const load = useCallback(async (): Promise<boolean> => {
+  const loading = useRef<Promise<boolean> | null>(null);
+  const load = useCallback((): Promise<boolean> => (loading.current = (async () => {
     // While the engine wakes up, the search that waits keeps the timer and decides what comes next; a saved change still has to be shown
     const waking = () => busyNow.current === 'waking';
     const mine = latest();
@@ -116,7 +117,7 @@ export function useWeeklyPlan(): WeeklyPlanState {
       say(e, lost && (running.current || repeat(load)));
       return true;
     }
-  }, [latest]);
+  })()), [latest]);
 
   search.current = async (auto, tries = 0) => {
     asked.current = true;
@@ -181,10 +182,12 @@ export function useWeeklyPlan(): WeeklyPlanState {
   useLiveVersion(fresh, ['students', 'config', 'schedule', 'accounts']);
   useLiveVersion(load, ['weekly_plan', 'schedule', 'config', 'students', 'accounts']);
 
-  /** "Try again" in the red line. */
+  /** After an own change, and "Try again" in the red line. Done when the newest load is: the change counters can start one at the same moment, and then only that one counts. */
   const reload = async () => {
     if (gaveUp.current) fresh();
-    await load();
+    let mine = load();
+    await mine;
+    while (loading.current && loading.current !== mine) await (mine = loading.current);
   };
 
   return { data, state: pageState(data, !!error, busy), error, reload, newest: () => newest.current, searchAgain: () => void search.current(false) };

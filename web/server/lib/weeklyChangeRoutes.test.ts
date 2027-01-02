@@ -299,5 +299,6 @@ test('every rule has its own sentence, with names and no code', () => {
   for (const why of ['overlap', 'alone', 'level'] as const) assert.match(says('COACH_NO_OVERLAP', { coach_id: ALPHA, value: '1', facts: { weekday: 1, why } }), /^Coach Alpha .* Tuesday/);
   assert.equal(says('COACH_NO_OVERLAP', { coach_id: ALPHA, value: '1 16:30', amount: 3, facts: { weekday: 1, why: 'classes', most: 2 } }), 'Coach Alpha would have 3 classes at once on Tuesday at 4:30 PM; the most allowed is 2.');
   assert.equal(says('COACH_NO_OVERLAP', { coach_id: ALPHA, value: '1 16:30', amount: 9, facts: { weekday: 1, why: 'students', most: 8 } }), 'Coach Alpha would have 9 students at once on Tuesday at 4:30 PM; the most allowed is 8.');
+  assert.deepEqual([[2], [2, 7]].map((levels) => says('TOURNAMENT_LEVELS', { facts: { levels } })), ['No tournament is planned for Level 2.', 'Level 2 and Level 7 do not play the same tournament.']);
   assert.match(says('SOMETHING_NEW', {}), /speaks against it \(something new\)/, 'a rule that comes later still says something');
 });

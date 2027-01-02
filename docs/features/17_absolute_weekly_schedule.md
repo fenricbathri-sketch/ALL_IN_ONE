@@ -722,6 +722,10 @@ The saved week is changed below the heatmap, where its classes stand. Nothing in
 **Rules for whoever changes this**
 
 - `seen` is taken when the form opens, and renewed only by "Look again". The week on the screen loads again by itself; taking `seen` from there would hide that somebody else changed the class.
+- **"Look again" puts the form on the newest week** (`rebind`): a changed time has another id, so it is found again by class and student. What the person chose stays; what they left alone becomes what it is now, so nobody's change is taken back unasked. Gone, or switched the other way: the form says so and cannot be saved.
+- **ON is only looked at first** and saved when nothing speaks against it: a refused save is a line in the audit log and a message on every Admin's screen.
+- **`reload()` of `useWeeklyPlan` waits for the newest load:** the change counters start one at the same moment, and only the newest one is shown.
+- A list never moves under the finger: a class that is switched off completely stays in its place.
 - Nothing that saves is ever repeated by itself. Is the connection lost while saving, the page says that it does not know, and loads the week.
 - What was chosen is never thrown away by somebody else's change, also not when the class itself is gone: the form then stands above the cards (`LooseBox`).
 - A class in which everybody is switched off has no number in the heatmap, but stands in the details of its box, so it can be switched on again.
