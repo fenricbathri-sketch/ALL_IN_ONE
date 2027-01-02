@@ -16,12 +16,13 @@ coaches (web/server/routes/enginePrefs.ts).
   POST /api/v2/vacant-batches/plan    Group J: one student into one vacant batch as apply-many ops (suggested / manual override)
   POST /api/v2/weekly-plan/search     Absolute Weekly Schedule: one fixed week for the whole academy as a queued task (nothing saved)
   POST /api/v2/weekly-plan/trial      ... and a proposal of it as one month, as a trial run beside the saved one: a queued task (nothing saved)
+  POST /api/v2/weekly-plan/check      ... and the rule book about one change of the saved week (nothing saved)
   POST /api/v2/handover/pool|evaluate|suggest   coach break handover: classes, one coach tested, suggestions (read-only)
 """
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.engine import clock
 from app.storage.database import read_only_request
@@ -547,6 +548,43 @@ def weekly_plan_trial_api(req: WeeklyTrialRequest):
     task = engine_queue.enqueue_task("weekly_plan_trial", {"month": req.month, "plan": req.plan, "plan_id": req.plan_id,
                                                            "scope": f"weekly_trial:{req.month}:{digest(req.plan)}"})
     return {"task": task.to_dict()}
+
+
+# POST /api/v2/weekly-plan/check    {week, before, touched}: the whole week after a change, the changed classes before it -> what the change
+#                                   adds to the rule book's problems (weekly_fit.py). Answers at once, saves nothing
+class FitPlace(BaseModel):
+    student: str
+    weeks: int = Field(ge=1, le=15)
+
+
+class FitClass(BaseModel):
+    key: str
+    kind: Literal["regular", "tournament"]
+    batch_type: Optional[str] = None
+    weekday: int = Field(ge=0, le=6)
+    start: str
+    minutes: int = Field(ge=1, le=1440)
+    coach: Optional[str] = None
+    students: List[FitPlace]
+
+
+class WeeklyFitRequest(BaseModel):
+    week: List[FitClass]
+    before: List[FitClass] = []
+    touched: List[str]
+
+
+@router.post("/api/v2/weekly-plan/check")
+@read_only_request
+def weekly_plan_check_api(req: WeeklyFitRequest):
+    from app.engine_v2.weekly_fit import problems_of
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    try:
+        return {"problems": problems_of([c.model_dump() for c in req.week], [c.model_dump() for c in req.before], req.touched,
+                                        m.ACTIVE_DATA["students"], m.ACTIVE_DATA["coaches"], m.CURRENT_CONFIG, clock.today())}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # ─── "Smallest change" explanations (Group H, H9 upgrade 8) ───

@@ -1,0 +1,194 @@
+/**
+ * Absolute Weekly Schedule, step L4a: one change of the saved week (docs/features/17_absolute_weekly_schedule.md, section 17).
+ *   readChange     a request → a change; refuses everything that cannot be one
+ *   previewChange  what it would do and what speaks against it. Saves nothing
+ *   saveChange     the same again, then saved. What the page saw in its preview is never trusted
+ *   takeOver       the newest proposal becomes the week
+ * Two places know the rules: the database what it keeps itself (weekly_plan_change, migration 20261231263000), the engine's rule book the
+ * rest (POST /api/v2/weekly-plan/check, weekly_fit.py). Their answers become one list of problems, in codes and ids.
+ * OFF, Delete and Undo add no problem, so they work while the engine sleeps. Undo: undoChangeSet in changeSets.ts.
+ */
+import { HttpError } from './http';
+import type { Actor } from './actor';
+import { SEARCH_PROGRAM, weeklyPlanDeps as deps, type Identity } from './weeklyPlan';
+import { allBatchTypes, toMinutes, type AcademyConfig } from '../../shared/academyConfig';
+import { allows, type Allowed, type ChangeProblem, type ChangeResult, type PlaceWanted, type SavedClass, type WeeklyChange } from '../../shared/weeklyChange';
+
+/** What weekly_plan_change answers without saving: also the whole week after it, and the revision of the week it was worked out on. */
+interface Looked extends ChangeResult { week: SavedClass[]; revision: number }
+export type Saved = ChangeResult & { id: string };
+
+const TEXT = {
+  stale: 'The week has changed. Look again.',
+  doesNotFit: 'This does not fit. Nothing was saved.',
+  noCode: 'One of these students has no Student ID yet. Give them one first.',
+  noKey: 'This coach is not set up for the schedule yet (People → Coaches).',
+  unknown: 'The engine does not know one of these students yet. Try again in a minute.',
+  answer: 'The engine could not check this change. Nothing was saved. Try again in a minute.',
+};
+const TRIES = 4;                                           // somebody else saved between the look and the save: look again, this many times
+const ASKS_THE_ENGINE = new Set<WeeklyChange['op']>(['add', 'weeks', 'on', 'class']);
+
+// ── A request → a change ─────────────────────────────────────────────────────
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MANY = 100;                                          // more students, times or reasons than any one change has
+const bad = (message: string): never => { throw new HttpError(400, message, 'invalid'); };
+const given = (v: unknown): boolean => v !== undefined && v !== null;
+const id = (v: unknown, message: string): string => (typeof v === 'string' && UUID.test(v) ? v.toLowerCase() : bad(message));
+const int = (v: unknown, from: number, to: number, message: string): number => (Number.isInteger(v) && (v as number) >= from && (v as number) <= to ? v as number : bad(message));
+const list = (v: unknown, message: string): any[] => (Array.isArray(v) && v.length > 0 && v.length <= MANY ? v : bad(message));
+const weekday = (v: unknown) => int(v, 0, 6, 'Choose a weekday.');
+const weeks = (v: unknown) => int(v, 1, 15, 'Choose at least one week of the month.');
+const start = (v: unknown): string => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : bad('Choose a start time.'));
+const minutes = (v: unknown, from: string | undefined): number => {
+  const n = int(v, 30, 180, 'A class takes 30 to 180 minutes.');
+  return from && toMinutes(from) + n > 24 * 60 ? bad('A class ends on the day it starts.') : n;
+};
+const coach = (v: unknown) => id(v, 'Choose a coach.');
+const student = (v: unknown) => id(v, 'Choose a student.');
+const time = (v: unknown) => id(v, 'Choose a time of a student.');
+
+function readPlaces(v: unknown): PlaceWanted[] {
+  const places = list(v, 'Choose at least one student.').map((s): PlaceWanted => ({
+    student_id: student(s?.student_id), weeks: given(s?.weeks) ? weeks(s.weeks) : 15, ...(given(s?.replaces) ? { replaces: time(s.replaces) } : {}),
+  }));
+  return new Set(places.map((p) => p.student_id)).size < places.length ? bad('A student is twice in the list.') : places;
+}
+
+const readAllowed = (v: unknown): Allowed[] => (given(v) && (v as unknown[]).length !== 0 ? list(v, 'The reasons cannot be read.') : []).map((a) => ({
+  rule: /^[A-Z_]{3,40}$/.test(String(a?.rule)) ? String(a.rule) : bad('The reasons cannot be read.'),
+  student_id: given(a.student_id) ? student(a.student_id) : null, coach_id: given(a.coach_id) ? coach(a.coach_id) : null,
+  value: String(a.value ?? '').slice(0, 60), amount: int(a.amount, 0, 10_000, 'The reasons cannot be read.'),
+  reason: String(a.reason ?? '').trim().slice(0, 500) || bad('Write a reason.'),
+}));
+
+/** Takes only what it knows. In particular never `checked`: that one is the server's own (saveChange). */
+export function readChange(body: any): WeeklyChange {
+  const from = given(body?.from) ? String(body.from) : undefined;
+  if (from !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(from)) || new Date(from).toISOString().slice(0, 10) !== from)) bad('Choose a day.');
+  const seen = Object.fromEntries(Object.entries(given(body?.seen) && typeof body.seen === 'object' ? body.seen : {})
+    .filter(([k, n]) => UUID.test(k) && Number.isInteger(n)).map(([k, n]) => [k.toLowerCase(), n as number]));
+  const all = { seen, ...(from ? { from } : {}), allow: readAllowed(body?.allow) };
+  switch (body?.op) {
+    case 'add': {
+      const c = body.class ?? {};
+      if (given(c.class_id)) return { ...all, op: 'add', class: { class_id: id(c.class_id, 'Choose a class.') }, students: readPlaces(body.students) };
+      const kind = c.kind === 'tournament' ? 'tournament' : 'regular', begins = start(c.start);
+      if (kind === 'tournament' && given(c.coach_id)) bad('The coach of a tournament is chosen for each Sunday.');
+      return {
+        ...all, op: 'add', students: readPlaces(body.students),
+        class: {
+          kind, weekday: weekday(c.weekday), start: begins, ...(given(c.minutes) ? { minutes: minutes(c.minutes, begins) } : {}),
+          batch_type: kind === 'tournament' ? null : String(c.batch_type ?? '').slice(0, 10) || bad('Choose a batch type.'),
+          coach_id: kind === 'tournament' ? null : coach(c.coach_id), batch_id: given(c.batch_id) ? String(c.batch_id).slice(0, 80) : null,
+        },
+      };
+    }
+    case 'weeks': return { ...all, op: 'weeks', time_id: time(body.time_id), weeks: weeks(body.weeks) };
+    case 'on': return { ...all, op: 'on', time_id: time(body.time_id), ...(given(body.weeks) ? { weeks: weeks(body.weeks) } : {}) };
+    case 'off':
+    case 'delete': return { ...all, op: body.op, time_ids: [...new Set(list(body.time_ids, 'Choose at least one time.').map(time))] };
+    case 'class': {
+      const begins = given(body.start) ? start(body.start) : undefined;
+      return {
+        ...all, op: 'class', class_id: id(body.class_id, 'Choose a class.'), ...(given(body.weekday) ? { weekday: weekday(body.weekday) } : {}),
+        ...(begins ? { start: begins } : {}), ...(given(body.minutes) ? { minutes: minutes(body.minutes, begins) } : {}), ...(given(body.coach_id) ? { coach_id: coach(body.coach_id) } : {}),
+      };
+    }
+    case 'delete_class': return { ...all, op: 'delete_class', class_id: id(body.class_id, 'Choose a class.') };
+    default: return bad('Unknown change.');
+  }
+}
+
+// ── What speaks against it ───────────────────────────────────────────────────
+
+/** The week in the engine's codes. Only what the change itself names has to have one: a student without a Student ID or a coach who is not set
+ *  up, somewhere else in the week, is no reason to refuse this change. */
+function forEngine(classes: SavedClass[], ids: Identity, config: AcademyConfig) {
+  const types = new Map(allBatchTypes(config).map((b) => [b.code, b.engine_code]));
+  return classes.map((c) => ({
+    key: c.key, kind: c.kind, batch_type: c.kind === 'regular' ? types.get(c.batch_type ?? '') ?? null : null, weekday: c.weekday, start: c.start, minutes: c.minutes,
+    coach: ids.coachKey(c.coach_id), students: c.students.map((s) => ({ student: ids.code(s.student_id), weeks: s.weeks })).filter((s) => s.student),
+  }));
+}
+
+/** The rules the engine's rule book has for the changed classes. */
+async function askEngine(actor: Actor, change: WeeklyChange, found: Looked): Promise<ChangeProblem[]> {
+  const [ids, config] = await Promise.all([deps.identity(), deps.config()]);
+  if (change.op === 'add' && change.students.some((s) => !ids.code(s.student_id))) throw new HttpError(409, TEXT.noCode, 'no_student_code');
+  const named = change.op === 'class' ? change.coach_id : change.op === 'add' && !('class_id' in change.class) ? change.class.coach_id : null;
+  if (named && !ids.coachKey(named)) throw new HttpError(409, TEXT.noKey, 'no_coach_key');
+  let answer: any;
+  try {
+    answer = await deps.enginePost('/api/v2/weekly-plan/check', { week: forEngine(found.week, ids, config), before: forEngine(found.before, ids, config), touched: found.after.map((c) => c.key) },
+      actor, 'check this change', 20_000);
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.code === 'scheduler_waking' || err.code === 'scheduler_slow' || err.code === 'scheduler_not_configured') throw err;
+    throw new HttpError(err.status === 409 ? 409 : 502, err.status === 409 ? TEXT.unknown : TEXT.answer, 'engine_refused');        // its own text can hold a code
+  }
+  const classes = new Map(found.after.map((c) => [c.key, c]));
+  const people = new Map(found.after.flatMap((c) => c.students.map((s) => [ids.code(s.student_id), s.student_id] as const)));
+  try {
+    if (!Array.isArray(answer?.problems)) throw new Error('no list');
+    return answer.problems.map((p: any): ChangeProblem => {
+      const cls = classes.get(p.class), who = p.student == null ? null : people.get(String(p.student).toUpperCase());
+      if (!cls || who === undefined || !/^[A-Z_]+$/.test(p.rule) || !Number.isInteger(p.amount) || !['hard', 'needs_ok', 'soft'].includes(p.kind) || !['never', 'with_reason'].includes(p.override)) {
+        throw new Error(`a problem of ${JSON.stringify(p?.rule)}`);
+      }
+      return {
+        rule: p.rule, override: p.kind === 'soft' ? 'note' : p.override, class_id: cls.key, student_id: who, coach_id: p.coach == null ? null : cls.coach_id,
+        value: String(p.value ?? ''), amount: p.amount, facts: p.facts ?? {}, allowed: false,
+      };
+    });
+  } catch (err: any) {
+    console.error('[weekly-plan] the answer about a change does not fit:', err?.message);
+    throw new HttpError(502, TEXT.answer, 'engine_refused');
+  }
+}
+
+const ORDER = { never: 0, with_reason: 1, note: 2 };
+
+async function look(actor: Actor, change: WeeklyChange): Promise<Looked> {
+  const found = await deps.rpc<Looked>('weekly_plan_change', { p_actor: actor.id, p_change: change, p_save: false });
+  const problems = [...found.problems, ...(ASKS_THE_ENGINE.has(change.op) ? await askEngine(actor, change, found) : [])];
+  return {
+    ...found,
+    problems: problems.map((p) => ({ ...p, allowed: p.override === 'with_reason' && (change.allow ?? []).some((a) => allows(a, p)) })).sort((a, b) => ORDER[a.override] - ORDER[b.override]),
+  };
+}
+
+// ── Look, save, take over ────────────────────────────────────────────────────
+
+export async function previewChange(actor: Actor, change: WeeklyChange): Promise<ChangeResult> {
+  const { first_day, problems, before, after, dropped } = await look(actor, change);
+  return { first_day, problems, before, after, dropped };
+}
+
+export async function saveChange(actor: Actor, change: WeeklyChange): Promise<Saved> {
+  const save = (more: object) => deps.rpc<Saved>('weekly_plan_change', { p_actor: actor.id, p_change: { ...change, ...more }, p_save: true });
+  const only = ({ id, first_day, before, after, dropped }: Saved, problems: ChangeProblem[]): Saved => ({ id, first_day, problems, before, after, dropped });
+  if (!ASKS_THE_ENGINE.has(change.op)) {
+    const saved = await save({ allow: [] });
+    return only(saved, saved.problems);
+  }
+  for (let left = TRIES; ; left--) {
+    const found = await look(actor, change);
+    if (found.problems.some((p) => p.override !== 'note' && !p.allowed)) throw new HttpError(409, TEXT.doesNotFit, 'does_not_fit', { problems: found.problems });
+    try {
+      const reasons = (change.allow ?? []).filter((a) => found.problems.some((p) => p.allowed && allows(a, p)));                    // a reason nobody needs is not kept
+      return only(await save({ allow: reasons, checked: found.revision }), found.problems);
+    } catch (err) {
+      if (!(err instanceof HttpError) || err.code !== 'moved_on') throw err;
+      if (left <= 1) throw new HttpError(409, TEXT.stale, 'stale');
+    }
+  }
+}
+
+/** replace: the revision of the plan the person saw, when a week is there already. */
+export async function takeOver(actor: Actor, body: any): Promise<{ id: string; first_day: string }> {
+  const proposal = id(body?.proposal, 'Choose a proposal.');
+  const replace = given(body?.replace) ? int(body.replace, 0, 2_000_000_000, TEXT.stale) : null;
+  const r = await deps.rpc<Saved>('weekly_plan_take_over', { p_actor: actor.id, p_proposal: proposal, p_program: SEARCH_PROGRAM, p_replace: replace });
+  return { id: r.id, first_day: r.first_day };
+}

@@ -15,7 +15,7 @@ import { schedulerFetch } from './scheduler';
 import { parseClock } from '../lib/sessions';
 
 export type ChangeSetKind = 'absence_reschedule' | 'holiday' | 'holiday_compensation' | 'tournament' | 'grand_tournament' | 'bulk' | 'student_change'
-  | 'waiting_offer' | 'golden_swap' | 'event_repair' | 'class_reschedule' | 'reoptimise' | 'compensation_request' | 'vacant_batch' | 'coach_handover';
+  | 'waiting_offer' | 'golden_swap' | 'event_repair' | 'class_reschedule' | 'reoptimise' | 'compensation_request' | 'vacant_batch' | 'coach_handover' | 'weekly_plan';
 
 /** Group J: Compensation Management (approve classes / remove one / replace one) — recorded on public.compensation_requests. */
 export const COMPENSATION_KINDS = new Set<string>(['compensation_request']);
@@ -23,6 +23,9 @@ export const COMPENSATION_KINDS = new Set<string>(['compensation_request']);
 export const VACANT_KINDS = new Set<string>(['vacant_batch']);
 /** BREAK_HANDOVER_BUILD_PROMPT: a coach's classes handed to cover coaches (break / short leave) — public.class_handovers. */
 export const HANDOVER_KINDS = new Set<string>(['coach_handover']);
+/** Absolute Weekly Schedule, step L4a: a change of the saved week. It is saved at once (never a preview here) and changes no class of a month, so its
+    Undo is one database function (weekly_plan_undo) and nothing of the engine. */
+export const WEEKLY_KINDS = new Set<string>(['weekly_plan']);
 
 /** Group H, H4: an offer to the first student on a waiting list, or a golden-hour swap (moves an existing student). */
 export const WAITING_KINDS = new Set<string>(['waiting_offer', 'golden_swap', 'reoptimise']);
@@ -235,6 +238,10 @@ async function bookkeep(actor: Actor, cs: any, exIds: string[], results: any[]) 
 export async function undoChangeSet(actor: Actor, id: string, reason: string, resync: (months: string[]) => Promise<void>) {
   const cs = await loadSet(id);
   if (cs.status !== 'applied') throw new HttpError(409, `This change is ${cs.status}, so there is nothing to undo.`, 'conflict');
+  if (WEEKLY_KINDS.has(cs.kind)) {
+    const { first_day, before, after } = await changeSetDeps.rpc<any>('weekly_plan_undo', { p_actor: actor.id, p_id: id, p_reason: reason });
+    return { first_day, before, after, months: [] };
+  }
   // Group J: everything that would refuse the Undo is asked BEFORE the engine reverts anything (attended class, a later
   // change on the same classes, more classes than requested) — the rpc answers 409 with the reason
   if (COMPENSATION_KINDS.has(cs.kind)) await changeSetDeps.rpc('compensation_change_undo_check', { p_id: id });

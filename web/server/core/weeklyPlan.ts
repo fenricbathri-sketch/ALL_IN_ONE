@@ -18,6 +18,7 @@ import { rpc } from './supabase';
 import { enginePost, identity } from './changeSets';
 import { allBatchTypes, usableBatchTypes, type AcademyConfig } from '../../shared/academyConfig';
 import { addMonths } from '../../shared/coachAttendance';
+import type { SavedClass } from '../../shared/weeklyChange';
 import {
   PAIR_KINDS, summaryOf, type Comparison, type MonthSide, type PlanSummary, type RuleLine, type SecondCoachPlace, type ShortReason, type StudentCompared, type TrialResult,
   type UsualTime, type WeeklyClass, type WeeklyPlan, type WeeklyStudent,
@@ -53,7 +54,9 @@ export interface LastSearch {
 }
 export interface PlanRead {
   mode: string; on_from: string | null; revision: number;
-  proposal: { id: string; made_at: string; input_hash: string; plan: WeeklyPlan; summary: SavedSummary } | null;
+  /** The saved week of today, and the revision of every class that runs or is planned (step L4a). */
+  week: SavedClass[]; revisions: Record<string, number>;
+  proposal: { id: string; made_at: string; input_hash: string; plan: WeeklyPlan; summary: SavedSummary; accepted_at: string | null } | null;
   last_search: LastSearch | null;
   students: PlanStudent[];
 }
