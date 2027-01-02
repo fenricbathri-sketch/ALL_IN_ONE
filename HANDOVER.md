@@ -1,9 +1,9 @@
 # HANDOVER: Clevermate, from one session to the next
 
-**Cycle 50 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
+**Cycle 51 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 50).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. **(3) Finish class keeps an Admin's correction: built, a gap closed, every case seen in the stand-in with three people (`0a08f70`, not live). Its test file, run 18, waits for the tester; no test has run yet.** Everything is committed, no program is running.
+**Where we are now (cycle 51).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. **(3) Finish class keeps an Admin's correction: built, a gap closed, every case seen in the stand-in with three people (`0a08f70`, not live). Its test file, run 18, waits for the tester; no test has run yet.** Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
 1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. Steps 2 to 4 are done. Next is its step 5: work in the report of run 18 (`docs/fixes/GEMINI_REPORT_2027-01-02_RUN18.md`; not there yet = Bathri has to give the tester the prompt of section 4), then step 6, the release. Folder `../Clevermate-forms`, branch `finish-class-keeps`.
@@ -321,3 +321,4 @@ Cycles 1 to 48: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Then Finish class begun (Bathri's answer), stopped by Bathri after the code and tests were written, none run. Before it: migration, server routes and engine read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
 | 50 | 2027-01-02 | **Finish class, steps 2 to 4 of its plan.** Found by reading and closed: after a withdrawal the class log would have been saved empty (`0a08f70`). Every case seen with three people. The file for run 18 is written, read by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
+| 51 | 2027-01-02 | Started at step L4: cut it into parts with the advisor, then build L4a |
