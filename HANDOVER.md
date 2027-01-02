@@ -9,6 +9,14 @@ Bathri is the owner of the academy and of this app; the words of the project are
 1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. Steps 2 to 4 are done. Next is its step 5: work in the report of run 18 (`docs/fixes/GEMINI_REPORT_2027-01-02_RUN18.md`; not there yet = Bathri has to give the tester the prompt of section 4), then step 6, the release. Folder `../Clevermate-forms`, branch `finish-class-keeps`.
 2. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only. Its migrations start at `20261231263000`.
 
+**DEADLINE (Bathri, 2027-01-02, 14:10): the Claude Code subscription ends on 2027-01-03, about 17:30. Everything should be as far as possible by then; tokens do not matter.** Claude's plan, **proposed, Bathri has not said yes yet:**
+1. Finish class: run 18, then release (the chat of cycle 50 waits for the report and does it in `../Clevermate-forms`).
+2. L4 cut into parts first, then **L4a** the week is saved (take over a proposal; add, move, ON / OFF, delete, other coach, Undo: database and server), **L4b** the same below the heatmap in the tab.
+3. **L5**, the four attendance numbers: does not wait for the fixed week to be turned on, so it is useful at once. Look first whether that is true in the code.
+4. **L4v** only if there is time. 5. Sync to Multi-Branch: once after Finish class is live, once at the end.
+6. **3 January, 14:00: nothing new is begun.** Last tests, release, this file, the sync text.
+**Not before the deadline: L6 and the switch in all other places** (17 file, section 14). Turned on before every place writes the week, a change made in an old place would be forgotten in the next month (plan 5.8, point 5). Until L6 the week is only a plan, so a half-finished L4 can go live without harm.
+
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
 **Decided by Bathri, 2027-01-02 ("we are always go with the last update"):** (1) **Contacts: nothing to build,** the last save counts, as today. (2) **Finish class:** what an Admin corrected in the class log stays when the coach sends the waiting request again, and the coach sees the corrected value too ("it shows only page 12"), in the waiting request and after the approval. **No question box there** ("we don't do confusion things"). If the coach changes that detail afterwards, the coach's is the last update and counts.
