@@ -7,7 +7,7 @@ Bathri is the owner of the academy and of this app; the words of the project are
 
 **Exactly what is left, in this order:**
 1. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only.
-2. Contacts and Finish class with the same protection: **only after Bathri's answer** (below).
+2. Contacts and Finish class with the same protection: **only after Bathri's answer** (below). **A yes = this comes before L4.** Build it in `../Clevermate-forms`, not here, so that it can go live without unfinished L4 code; first `git merge --ff-only main` there. It takes the next free migration number, L4 the one after.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
@@ -102,7 +102,7 @@ Everything up to cycle 13 is **live and tested** (family app, My coaching, the f
 | **Corrections of run 9 (F01 to F07)**, migration `20261231259000`. **Live and checked 2027-01-01** | `01381ad` to `907c19b` | tested, runs 10 to 13 |
 | L3d, points 2 to 4, and L3e (live since 2027-01-01) | `89ccc60` to `9c6196c` | tested, runs 13 and 14; rows: archive, "Moved here in cycle 46" |
 | L3e g), the trial run with the demo data (`scheduler/bench/weekly_trial_demo.py`) and L3f, the view `scheduler.weekly_plan`, migration `20261231260000` (**live since 2027-01-01**, `668d592`) | `40b7b11`, `cd3e9b2`, `a5f01f9` | the trial run was done once, 2027-01-01; run 15: view 10 of 10 |
-| **Two people, one form: six forms. Live and checked 2027-01-02**, engine `aeb673b`, migration `20261231261000`, website `9b7aa08` | `98966d1` to `47d9807` | tested, runs 16 and 17 (golden snapshot 4, five live checks); on the live site, two windows: a batch, a student and the own Profile asked first, other fields of both stayed. Not seen live: results, compensation requests, coach rules, class logs (seen in the stand-in) |
+| **Two people, one form: six forms. Live and checked 2027-01-02**, engine `aeb673b`, migration `20261231261000`, website `9b7aa08` | `98966d1` to `47d9807` | tested, runs 16 and 17 (golden snapshot 4, five live checks); on the live site, two windows with the same sign-in: a batch, a student and the own Profile asked first, other fields of both stayed. Not seen live: results, compensation requests, coach rules, class logs (seen in the stand-in) |
 | The stand-in for the whole app, `web/scripts/stand-in.ts` + `stand-in-guard.cjs` | `2fb776e`, `61988e3` | runs; proven that it reaches nothing live; dates as Supabase sends them |
 
 **Seen on the live site after the releases of L2 and L3:** every page opened without a failed request, all 24 schedule tables the same before and after the trial run (archive, "Moved here in cycle 48"). That a coach is refused was only tested (security tests), not with a coach's login on the live site.
@@ -307,4 +307,4 @@ Cycles 1 to 47: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | Cycle | Date | In one line |
 |---|---|---|
 | 48 | 2027-01-02 | **Forms, boxes 6, 7 and 8 done.** The stand-in with the real engine is proven; all forms seen with two people. Corrected: a mixture in results and compensation requests (`b3f73aa`), the question out of sight on a phone (`47d9807`). The file for run 16 is written, checked by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor twice; `deep-research`, `archify` not needed (table in section 4), the `egm` skills only as two helpers |
-| 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Before it: everything that goes live read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
+| 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Before it: migration, server routes and engine read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
