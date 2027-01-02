@@ -583,3 +583,9 @@ All reports up to run 15 (`docs/fixes/GEMINI_REPORT_2026-12-30.md`, `…_L2f.md`
 - [x] c) **The release of the corrections of runs 9 to 12: live and checked, 2027-01-01, 19:02 UTC (cycle 47).** Railway deployed again after the empty commit `080f077`; the live page is `index-CO50c4MY.js`, `/api/health` 200. Seen on the live site: a demo student edited, saved and put back (only the changed field was sent, with its earlier value); two windows on the same field: the question came, "Use theirs" took the other value; everything is back as it was.
 
 **Seen on the live site after the release:** the tab, a box and its details, "not covered" (13), 390 wide, Today, Schedule, Settings; no failed request, no error in the browser. **The same for L3 (2027-01-01):** "Try as a month" for February 11 seconds, for January 6; a checksum of all 24 schedule tables was the same before and after; Today, Schedule, Settings, Batches open without a failed request. Without sign-in the address answers 401; that a coach is refused was only tested before (security tests), not with a coach's login on the live site.
+
+**Moved here in cycle 49 (log of cycle 47):**
+
+| Cycle | Date | In one line |
+|---|---|---|
+| 47 | 2027-01-02 | **Railway deploys again. Live and checked: the corrections of runs 9 to 12 (`080f077`), then L3 (engine `2748b6b`, migration `20261231260000`, website `668d592`).** Forms: `main` merged in, box 6 written (`5b19348`), the advisor asked before; the stand-in got `--engine` (`48d3972`, not proven). Stopped by Bathri before any of it had run. Skills asked for and not used: `deep-research`, `archify` (table in section 4), `egm` (only a person can start them) |

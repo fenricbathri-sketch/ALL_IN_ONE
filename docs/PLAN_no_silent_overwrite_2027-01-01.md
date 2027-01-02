@@ -83,6 +83,7 @@ For each form, tests in `web/scripts/db/` (written, not run; they go into Gemini
   - The head of migration `20261231261000` says that `260000` is on its own branch; since `main` was merged it is here too. Only the comment; correct it before the migration is live, or never.
 - **2027-01-02 (cycle 49), while run 16 was running.**
   - **Golden snapshot of run 16: no result, twice.** Both logs: `3221225794` (Windows could not start a helper program) and no exit line, so the terminal was closed in the middle (after 5 and after 76 seconds). Nothing was compared; "the engine's answers changed" is only the fixed text of that test. Not a difference, and not a proof either: it must pass once before the release. Nobody records it again.
+  - **Run 16 is finished and worked in: nothing failed.** Forms 29 + 51 + 17, on Postgres 26 (9 + 17, there for the first time), all suites with the expected numbers (604 and 1906). "Tests not run" in the boxes above is no longer true.
   - **Run 17, `docs/GEMINI_TESTS_2027-01-02_RUN17.md`:** the golden snapshot once more, and the five live security checks against the stand-in. Read by both helpers.
   - **Everything that goes live was read once more** (migration, server routes, engine): no mistake found. `class_log_save_checked` runs with the owner's rights, so its rules were compared with those of the table `batches`: the same people, the same columns, no trigger is passed by.
   - **The order of the release, exactly (the engine is not in a commit of its own: `5b19348` holds website code too and stands on top of forms 1 to 5; pushed as "engine first" it would put the website live before its database functions).** In the folder `Clevermate`, after run 16 and run 17:
@@ -91,5 +92,5 @@ For each form, tests in `web/scripts/db/` (written, not run; they go into Gemini
     3. In `Clevermate/web`: `npm run db:migrate:dry` (only new functions: no row, value or column), `npm run db:migrate`.
     4. Push `main` to both copies, live check (two windows, one student form, one batch), then `main` into `absolute-week`.
 - **How each form was built, do the next ones the same way:** one pure function "the form's values as they are saved", with the names of the database; `opened` = these values and the record at opening; `changedFields(opened, now, { groups })` at Save; on 409 `stale` the box `FormConflict`, and `settle(theirs, take)` with `startFrom`. Server: `seenFields(body, keys)`. Save is switched off while the box is open.
-- **Checked so far:** types, contrast, all migrations load, every form seen with two people (box 7). **No test ran.**
+- **Checked so far:** types, contrast, all migrations load, every form seen with two people (box 7), all suites (run 16) except the golden snapshot.
 - **For tests:** functions in `app_private` cannot be called through `t.service` (refused, seen 2027-01-01); use `t.db.query`. No route and no form is finished before its second writer is looked for: that is how 3b was found.
