@@ -7,11 +7,12 @@ Bathri is the owner of the academy and of this app; the words of the project are
 
 **Exactly what is left, in this order:**
 1. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only.
-2. Contacts and Finish class with the same protection: **only after Bathri's answer** (below). **A yes = this comes before L4.** Build it in `../Clevermate-forms`, not here, so that it can go live without unfinished L4 code; first `git merge --ff-only main` there. It takes the next free migration number, L4 the one after.
+2. **Before L4: Finish class keeps an Admin's correction** (decided below). Build it in `../Clevermate-forms`, not here; first `git merge --ff-only main` there. Next free migration number; L4 takes the one after.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
-**Asked, explained with an example on 2027-01-02, no answer yet:** does the Contacts page get the same protection against overwriting, and Finish class (a waiting request sent again writes over what an Admin changed in that class log)? Claude recommends yes to both. Found by reading: plan of the forms, "Progress".
+**Decided by Bathri, 2027-01-02 ("we are always go with the last update"):** (1) **Contacts: nothing to build,** the last save counts, as today. (2) **Finish class:** what an Admin corrected in the class log stays when the coach sends the waiting request again, and the coach sees the corrected value too ("it shows only page 12"), in the waiting request and after the approval. **No question box there** ("we don't do confusion things"). If the coach changes that detail afterwards, the coach's is the last update and counts.
+**The tester is now ChatGPT "Astra 6.3" (Bathri, 2027-01-02), no longer Gemini:** big test files are fine, browser tests too. The rules stay: it only tests. "Gemini" in older text means the tester.
 
 **The folder `../Clevermate-forms`** (branch `forms-no-overwrite`) is merged and no longer needed; it can stay for the two forms above. Remove it later with `git worktree remove ../Clevermate-forms`.
 
