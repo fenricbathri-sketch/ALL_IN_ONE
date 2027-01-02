@@ -125,6 +125,7 @@ export function problemText(p: ChangeProblem, words: ChangeWords): string {
     case 'COACH_WEEKLY_CAP': return `${coach} would have ${p.amount} classes a week; the most allowed is ${most}.`;
     case 'COACH_IN_A_ROW': return `${coach} would have ${p.amount} classes in a row on ${weekday}; the most allowed is ${most}.`;
     case 'ENDS_BY_CLOSING': return `A class on ${when} would end after closing time.`;
+    case 'SUNDAY_TOURNAMENTS_ONLY': return 'On Sundays there are only tournaments.';
     case 'COACH_NO_OVERLAP': switch (p.facts.why) {
       case 'alone': return `${coach} would have two classes at once on ${weekday}, and one of their batch types runs only alone.`;
       case 'level': return `${coach} would have classes of different levels at once on ${weekday}; the settings do not allow that.`;
