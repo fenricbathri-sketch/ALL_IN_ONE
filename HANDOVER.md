@@ -6,10 +6,11 @@ Bathri is the owner of the academy and of this app; the words of the project are
 **Where we are now (cycle 48).** **(1) No silent overwriting in six more forms (point 5 d): written, seen with two people and the real engine, corrected; boxes 1 to 8 are done. Its tests have never run: they are Gemini's run 16, and it is Gemini's turn now.** Folder `../Clevermate-forms`, branch `forms-no-overwrite`, last commit `47d9807`. Not live. **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01, `668d592`. L4, L4v, L5 and L6 are not built. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
-1. **Gemini's run 16:** Bathri gives Gemini the prompt of section 4; its file is `docs/GEMINI_TESTS_2027-01-02_RUN16.md`. No report yet (`docs/fixes/GEMINI_REPORT_2027-01-02_RUN16.md` is not there) = nothing to do: say so and stop.
+1. **Gemini's run 16, still being tested** (looked at 2027-01-02, 12:18: the web part is complete and passed, KPI gate and engine groups 1 and 2 passed; open: groups 3 and 4, Postgres). Finished = `docs/fixes/GEMINI_LOG_RUN16.txt` is there. **Its golden snapshot has no result** (its terminal was closed twice, nothing was compared): that is repeated in run 17.
 2. **Work the report in** (compare each number with the log). A failed new test can be a mistake in the test: look first, correct it in `../Clevermate-forms`, and have only that file tested again.
-3. **The release of the forms,** only when nothing failed; Bathri's yes is there (below). First the five live security checks that run 16 leaves out (plan, "Box 8"). Look whether `main` moved (`docs/PLAN_no_silent_overwrite_2027-01-01.md`, "Where the work is"), then section 5, "Release", in this order: engine, migration `20261231261000`, website, live check (two windows, one student form, one batch).
-4. L4, in a chat of its own.
+3. **Gemini's run 17** (about 25 minutes, after run 16): `docs/GEMINI_TESTS_2027-01-02_RUN17.md`, the golden snapshot once more and the five live security checks. Work it in: the golden snapshot must say `4 passed`, the five checks ✅; other ❌ lines there come from the stand-in, compare each one.
+4. **The release of the forms,** only when nothing failed; Bathri's yes is there (below). **Exactly in the order of the plan** (`docs/PLAN_no_silent_overwrite_2027-01-01.md`, "The order of the release"): the engine needs a commit of its own, never push `5b19348` as "engine first".
+5. L4, in a chat of its own.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c and L3. It also covers the release of the forms after a clean run 16. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
