@@ -102,7 +102,7 @@ with sync_playwright() as x:
     ...
 ```
 
-All windows close at the end of the `with` block: **one whole row must run inside one block.**
+Start a script with `PYTHONIOENCODING=utf-8 python "$T/name.py"`, or it stops at the first arrow or dash it prints. Let it wait for a thing on the page (`wait_for`), not for seconds: a list can need some seconds. One row = one short script with a time limit, only one script at a time. All windows close at the end of the `with` block: **one whole row must run inside one block.**
 
 **Where things are**
 - A class for the coach: open `http://127.0.0.1:3301/__class?start=09:00`, then reload the coach's page `/today`. Under "My classes today" stands `zz Class 09:00` with three students and the button **Finish class** (later **Edit**). Any time of the day works, also a later one than now; the same time twice does nothing.
@@ -130,7 +130,7 @@ All windows close at the end of the `with` block: **one whole row must run insid
 | 10 | Coach: Finish class with nothing written, only Submit | "Submitted for approval (3 students)."; Edit opens with empty homework and note, no topic, "General class" |
 | 11 | Rows 1 and 2 once more, the coach's window 390 × 844, in the dark look if you find the switch | everything can be read and pressed, nothing is covered; one picture of the open form |
 
-**5b. The six forms of the last release, a short look that they still ask.** They are live, this change does not touch them. Windows **admin** and **boss**. For each form make one record if there is none, and **use a new value for every save**: texts `A1` (admin) and `B1` (boss), then `A2` and `B2`; numbers inside the limits of the table. Reload both windows before each round. Save with the form's own button.
+**5b. The six forms of the last release, a short look that they still ask.** They are live, this change does not touch them. Windows **admin** and **boss**. For each form make one record if there is none, and **use a new value for every save**: texts `A1` (admin) and `B1` (boss), then `A2` and `B2`; numbers inside the limits of the table. Reload both windows before each round. Save with the form's own button. **Always take the record the table names, never "the first one": the lists change their order after a save.**
 
 **First, once, as boss:** `/schedule/months` → this month → **Build schedule** → **Confirm**, wait until it is finished, **Close**. Do not publish. (Without a built month no compensation request can be saved.)
 
@@ -140,12 +140,12 @@ Then for each form:
 
 | Form | Where | X | Y |
 |---|---|---|---|
-| Tournament result | `/achievements` → the button **Record**; fill in student, name, city, category; later a click on its row | Tournament name `#rf-name` | Notes `#rf-notes` |
+| Tournament result | `/achievements` → the button **Record**; fill in student (type `A1`, click the name), name, city `zz City`, category, **Save**; later a click on the row with `zz City` | Tournament name `#rf-name` | Notes `#rf-notes` |
 | Compensation request | `/schedule/attention?section=compensation` → **New request**: student `#cmp-student` (type `A1`, click the name), the month just built; no time under "When can the student come?": add one on a weekday; **Save without searching**. Later Edit on its card, **Save changes** | Note `#cmp-note` | Classes owed `#cmp-count`, 1 to 10 |
-| Coach rules | `/coaches` → tab Overview → "Scheduling rules" → Edit of a made-up coach, for example Kirthi, not zz Coach | Most classes a week `#cr-week`, 1 to 60 | Most classes in a row `#cr-row`, 1 to 12 |
-| Account | `/coaches` → tab Coaches → **Edit account** (the pencil, not the cap) of a made-up coach; **Save changes** | Full name `#user-form-name` | Phone `#user-form-phone`, a made-up number |
+| Coach rules | `/coaches` → tab Overview → "Scheduling rules" → Edit of **Kirthi_Assist** (there is also a Kirthi) | Most classes a week `#cr-week`, 1 to 60 | Most classes in a row `#cr-row`, 1 to 12 |
+| Account | `/coaches` → tab Coaches → **Edit account** (the pencil, not the cap) of **Kirthi**, not Kirthi_Assist; names here `Kirthi A1`, `Kirthi B1` …; **Save changes** | Full name `#user-form-name` | Phone `#user-form-phone`, a made-up number |
 | Class log | `/coaches` → tab Classes → the pencil of the class of row 2 (after a new start: make a class and a standard send first) | Homework `#batch-homework` | one more topic |
-| Batch | `/batches` → Edit of a **Group** batch (its name begins with `G`) | Notes `#bf-notes` | Minimum `#bf-min`, write `5` (empty = the usual size) |
+| Batch | `/batches` → Edit of **G Level 2 Batch 1** | Notes `#bf-notes` | Minimum `#bf-min`, write `5` (empty = the usual size) |
 
 A button you do not find, or a field that is not there for one of the two: `not run`, say what you saw, go on. Batch only: when the question appears, a red note "Not saved: Batch saved: …" shows for a few seconds. That is known, no failure.
 
