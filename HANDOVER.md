@@ -3,7 +3,7 @@
 **Cycle 49 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 48).** **(1) No silent overwriting in six more forms (point 5 d): written, seen with two people and the real engine, corrected; boxes 1 to 8 are done. Its tests have never run: they are Gemini's run 16, and it is Gemini's turn now.** Folder `../Clevermate-forms`, branch `forms-no-overwrite`, last commit `47d9807`. Not live. **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01, `668d592`. L4, L4v, L5 and L6 are not built. Everything is committed, no program is running.
+**Where we are now (cycle 49).** **(1) No silent overwriting in six more forms (point 5 d): written, seen with two people and the real engine, corrected; boxes 1 to 8 are done. Gemini is testing it (run 16): nothing failed so far. After it comes the short run 17, then the release.** Folder `../Clevermate-forms`, branch `forms-no-overwrite`, last commit `47d9807`. Not live. **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01, `668d592`. L4, L4v, L5 and L6 are not built. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
 1. **Gemini's run 16, still being tested** (looked at 2027-01-02, 12:18: the web part is complete and passed, KPI gate and engine groups 1 and 2 passed; open: groups 3 and 4, Postgres). Finished = `docs/fixes/GEMINI_LOG_RUN16.txt` is there. **Its golden snapshot has no result** (its terminal was closed twice, nothing was compared): that is repeated in run 17.
@@ -16,7 +16,7 @@ Bathri is the owner of the academy and of this app; the words of the project are
 
 **Asked, no answer yet** (ask once more at the end, go on without it): does the Contacts page get the same protection, and Finish class (a waiting request sent again writes over what an Admin changed in that class log)?
 
-**`../Clevermate-forms` belongs to Gemini until the report of run 16 is there:** change nothing in it, switch no branch, merge nothing, start nothing heavy on this computer. In this folder documents may be committed.
+**`../Clevermate-forms` belongs to Gemini until the report of run 17 is there:** change nothing in it, switch no branch, merge nothing, start nothing heavy on this computer. In this folder documents may be committed.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `668d592` everywhere: here and on both GitHub copies; `absolute-week` holds the same code. `forms-no-overwrite` holds `main` too (merged on 2027-01-02).
 
@@ -36,16 +36,16 @@ Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
-Right after reading, before any other work, raise the cycle in HANDOVER.md (48 becomes 49), add its
+Right after reading, before any other work, raise the cycle in HANDOVER.md (49 becomes 50), add its
 log line and commit (its section 7).
 
 NEXT STEP: "Exactly what is left" at the top of HANDOVER.md, from its first open point, in that order:
-Gemini's report of run 16 (docs/fixes/GEMINI_REPORT_2027-01-02_RUN16.md), then the release of the
-forms. Code only in the folder ../Clevermate-forms, branch forms-no-overwrite. Never begin L4.
+Gemini's reports of run 16 and run 17 (docs/fixes/GEMINI_REPORT_2027-01-02_RUN16.md and _RUN17.md),
+then the release of the forms. Code only in the folder ../Clevermate-forms, branch forms-no-overwrite. Never begin L4.
 Skills: as the table in HANDOVER.md, section 4, says.
 Chat too long? Stop after a finished tick box, never in the middle.
 ALLOWED: work on this computer, on these two branches. The release of the forms (push, migration) when
-run 16 is worked in and nothing failed.
+run 16 and run 17 are worked in and nothing failed.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
 
 I often delete the whole chat. So after each point, and before you stop, save everything in these two
@@ -130,13 +130,13 @@ Tasks A to K are done (archive). **Open: task L, build the Absolute Weekly Sched
   **To do, in this order:**
   - [x] b) Gemini's report of run 11 (2027-01-01), worked in; its text: archive, "Moved here in cycle 36".
   - [x] c) **The release of the corrections of runs 9 to 12: live and checked, 2027-01-01 (cycle 47),** `080f077`; what was seen: archive, "Moved here in cycle 48".
-  - [ ] d) **Yes from Bathri (2027-01-01, "yes for all"):** six other forms get the same protection against overwriting as the student form. **All six are written, looked at and corrected (cycles 44 to 48, `98966d1` to `47d9807`); no test has run.** Left: Gemini's run 16, then the release. Plan, decisions and what was found: `docs/PLAN_no_silent_overwrite_2027-01-01.md`. Migration `20261231261000`; the engine changes too.
+  - [ ] d) **Yes from Bathri (2027-01-01, "yes for all"):** six other forms get the same protection against overwriting as the student form. **All six are written, looked at and corrected (cycles 44 to 48, `98966d1` to `47d9807`); no test has run.** Left: Gemini's run 16 (being tested) and run 17, then the release. Plan, decisions and what was found: `docs/PLAN_no_silent_overwrite_2027-01-01.md`. Migration `20261231261000`; the engine changes too.
 
-**The prompt for Gemini stays short, because every rule is in the test file** (run 15 is done; this is run 16):
+**The prompt for Gemini stays short, because every rule is in the test file** (run 16 was given on 2027-01-02; this is run 17, to be given when run 16 is finished):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate-forms (Windows 11, Git Bash).
-Read C:\Users\Bathrinath\Downloads\Clevermate\docs\GEMINI_TESTS_2027-01-02_RUN16.md completely, then do exactly what it says, in its order.
+Read C:\Users\Bathrinath\Downloads\Clevermate\docs\GEMINI_TESTS_2027-01-02_RUN17.md completely, then do exactly what it says, in its order.
 Only test: repair, change and commit nothing, never touch a real database or the live site.
 Write each result into the report the file names, right after the step, and only what you really saw.
 If its check at the start is not right, stop and tell me.
@@ -311,4 +311,4 @@ Cycles 1 to 46: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 47 | 2027-01-02 | **Railway deploys again. Live and checked: the corrections of runs 9 to 12 (`080f077`), then L3 (engine `2748b6b`, migration `20261231260000`, website `668d592`).** Forms: `main` merged in, box 6 written (`5b19348`), the advisor asked before; the stand-in got `--engine` (`48d3972`, not proven). Stopped by Bathri before any of it had run. Skills asked for and not used: `deep-research`, `archify` (table in section 4), `egm` (only a person can start them) |
 | 48 | 2027-01-02 | **Forms, boxes 6, 7 and 8 done.** The stand-in with the real engine is proven; all forms seen with two people. Corrected: a mixture in results and compensation requests (`b3f73aa`), the question out of sight on a phone (`47d9807`). The file for run 16 is written, checked by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor twice; `deep-research`, `archify` not needed (table in section 4), the `egm` skills only as two helpers |
-| 49 | 2027-01-02 | Started at run 16: Gemini's report is there but not finished (web part complete, nothing failed; golden snapshot not finished twice; engine group 1 of 4 passed), Gemini is still testing |
+| 49 | 2027-01-02 | Started while Gemini was testing run 16 (nothing failed; the golden snapshot ended twice without a result). Meanwhile: everything that goes live read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
