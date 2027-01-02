@@ -1,8 +1,10 @@
 -- Finish class, a waiting request sent again: what an Admin corrected in its class log meanwhile stays (Bathri, 2027-01-02: "we are always go
--- with the last update", no question box). The form sends only the details the coach changed; a detail that is not sent keeps its value of now.
--- Latest body: 20261231248000. New: the class type too is kept when it is not sent (topic, homework, notes and topics already were). Only this
--- function changes, no row. Safe to run more than once. Take back: run its body of 20261231248000 again; an older form sends everything and
--- works with both.
+-- with the last update", no question box). The form sends its whole class log and, in `changed`, the names of the details the coach changed:
+--   * a request waits: only those are saved, the rest keeps its value of now;
+--   * none waits any more (withdrawn while the form was open): the new class log gets everything the form shows, nothing is lost.
+-- Without `changed` (an older window) everything that is sent is saved, as before.
+-- Latest body: 20261231248000. New: `changed`, and the class type is kept when it is not among them. Only this function changes, no row.
+-- Safe to run more than once. Take back: run its body of 20261231248000 again; it does not know `changed` and saves everything, as before.
 
 create or replace function public.finish_class(
   p_actor uuid, p_session_id uuid, p_manual jsonb, p_student_ids uuid[], p_log jsonb
@@ -16,7 +18,7 @@ declare
   v_key    text;
   v_log    uuid;
   v_res    jsonb;
-  v_type   text := case p_log ->> 'class_type' when 'demo' then 'demo' when 'general' then 'general' end;   -- null = not sent
+  v_type   text;
   v_names  text;
 begin
   if not public.is_active_coach(p_actor) then
@@ -53,6 +55,13 @@ begin
   -- Reuse the class log of a still-pending request for the same class.
   select r.class_log_id into v_log from public.attendance_requests r
   where r.coach_id = p_actor and r.session_key = v_key and r.status = 'pending' and r.class_log_id is not null;
+
+  -- Into that one only what the coach changed: an Admin may have corrected the rest since the form opened. The topic line goes with the topics.
+  if v_log is not null and jsonb_typeof(p_log -> 'changed') = 'array' then
+    select coalesce(jsonb_object_agg(d.key, d.value), '{}') into p_log
+    from jsonb_each(p_log) d where (p_log -> 'changed') ? (case d.key when 'topic' then 'topics' else d.key end);
+  end if;
+  v_type := case p_log ->> 'class_type' when 'demo' then 'demo' when 'general' then 'general' end;   -- null = not changed
 
   -- DB-01 (2026-12-23): the class log and the request are one savepoint. A refused request (who may not be marked) rolls the
   -- class log back and is returned as it came (`details.blocked` included) so the form can untick them; any other error is raised.

@@ -18,6 +18,7 @@
  *   /__trial?is=ok | same | refused | unbuilt   the next trial runs: differences | none | the checks refuse the month | it was never built the old way
  *   /__settings?class_minutes=90&slot_step_minutes=90&monthly_quota=10&week_starts_on=6&tournaments=on     any of them
  *   /__types?add=6                              more batch types (for more than eight)
+ *   /__class?start=09:00                        a class of today for zz_coach with three students, for Finish class (again with another time: one more)
  *   /__database?fail=on | off                   the next reads of the page end with an error
  *   /__stop                                     stops everything this program started
  * The app allows 120 requests a minute for each address: a browser script gives each window its own (header X-Forwarded-For, for example 10.0.0.2).
@@ -446,6 +447,13 @@ async function control(route: string, params: [string, string][]): Promise<Reply
   } else if (route === '/__types') {
     for (const [i, code] of [...'BCDEFHJKLMNOPQ'].slice(0, Number(p.add || 0)).entries()) await query({ kind: 'service' }, `insert into public.academy_batch_types (code, name, engine_code, min_size, max_size, one_on_one, sort_order) values ('${code}', 'Extra ${code}', '${code}', 1, 4, false, ${100 + i}) on conflict do nothing`);
     await query({ kind: 'service' }, 'update public.academy_settings set version = version + 1 where id = 1');
+  } else if (route === '/__class') {
+    const start = /^([01]\d|2[0-3]):[0-5]\d$/.test(p.start ?? '') ? p.start : '09:00';
+    await query({ kind: 'service' }, `with c as (
+      insert into public.class_sessions (session_key, class_date, start_time, end_time, coach_id, coach_name, batch_label, kind, source, status)
+      select 'stand-in-' || public.att_today() || '-${start}', public.att_today(), '${start}', time '${start}' + interval '1 hour', id, full_name, 'zz Class ${start}', 'regular', 'scheduler', 'scheduled'
+      from public.profiles where username = 'zz_coach' on conflict do nothing returning id)
+      insert into public.class_session_students (session_id, student_id) select c.id, s.id from c, (select id from public.students where status = 'current' order by full_name limit 3) s`);
   } else if (route === '/__stop') setTimeout(stop, 200);
   else return { status: 404 };
   return { status: 200, body: { done: route, engine, trial: month, broken } };

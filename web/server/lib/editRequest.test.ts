@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changedLog, editedAttendance, EMPTY_LOG, type FinishLog } from '../../src/features/attendance/editRequest';
+import { editedAttendance, EMPTY_LOG, sentLog, type FinishLog } from '../../src/features/attendance/editRequest';
 import { finishLog } from '../routes/attendance';
 
 const roster = [{ id: 'a' }, { id: 'b' }];
@@ -19,17 +19,20 @@ test('Edit opens with what was submitted: the absent student stays unticked, an 
 
 const log: FinishLog = { class_type: 'general', homework: 'Page 10', notes: 'n', topics: [{ id: 'x', kind: 'curriculum', topic_id: 't1', name: 'Forks' } as any] };
 
-test('Finish class sends only what was changed: an untouched detail is not in the request', () => {
-  assert.deepEqual(changedLog(log, log), {});
-  assert.deepEqual(changedLog(log, { ...log, homework: 'Page 11' }), { homework: 'Page 11' });
-  assert.deepEqual(changedLog(log, { ...log, homework: '', topics: [] }), { homework: '', topics: [] });
-  assert.deepEqual(changedLog(EMPTY_LOG, EMPTY_LOG), {});
-  assert.deepEqual(changedLog(EMPTY_LOG, log), { homework: 'Page 10', notes: 'n', topics: [{ topic_id: 't1', finished: true }] });
+test('Finish class sends the whole class log and names what was changed: an untouched detail is not among them', () => {
+  const whole = { class_type: 'general', homework: 'Page 10', notes: 'n', topics: [{ topic_id: 't1', finished: true }] };
+  assert.deepEqual(sentLog(log, log), { ...whole, changed: [] });
+  assert.deepEqual(sentLog(log, { ...log, homework: 'Page 11' }), { ...whole, homework: 'Page 11', changed: ['homework'] });
+  assert.deepEqual(sentLog(log, { ...log, homework: '', topics: [] }), { ...whole, homework: '', topics: [], changed: ['homework', 'topics'] });
+  assert.deepEqual(sentLog(EMPTY_LOG, EMPTY_LOG), { class_type: 'general', homework: '', notes: '', topics: [], changed: [] });
+  assert.deepEqual(sentLog(EMPTY_LOG, log), { ...whole, changed: ['homework', 'notes', 'topics'] });
 });
 
-test('the server passes on only what was sent; emptied is not the same as left out', () => {
-  assert.deepEqual(finishLog({}), {});
-  assert.deepEqual(finishLog({ homework: '' }), { homework: '' });
-  assert.deepEqual(finishLog({ topics: [] }, []), { topic: '', topics: [] });
-  assert.deepEqual(finishLog({ homework: 'Page 1', notes: '', class_type: 'x' }), { homework: 'Page 1', notes: '', class_type: 'general' });
+test('the server passes on the names of changed details, only real ones; an older window names none', () => {
+  const empty = { topic: '', homework: '', notes: '', class_type: 'general' };
+  assert.deepEqual(finishLog({}), empty);
+  assert.deepEqual(finishLog({ homework: 'Page 1', class_type: 'x', topics: [] }), { ...empty, homework: 'Page 1', topics: [] });
+  assert.deepEqual(finishLog({ changed: [] }), { ...empty, changed: [] });
+  assert.deepEqual(finishLog({ changed: ['notes', 'user_id', 'homework', 5] }), { ...empty, changed: ['homework', 'notes'] });
+  assert.equal((finishLog({ topics: Array(31).fill({ name: 'x' }) }).topics as unknown[]).length, 30);
 });

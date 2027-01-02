@@ -24,12 +24,14 @@ export interface FinishLog { class_type: 'general' | 'demo'; homework: string; n
 export const EMPTY_LOG: FinishLog = { class_type: 'general', homework: '', notes: '', topics: [] };
 
 /**
- * What is sent: only what the coach changed since the form opened. The rest stays as it is stored, also when an Admin corrected it while
- * this form was open, or when the form opened empty although a request for the same class already waits (Log a class, same date and time).
+ * What is sent: the whole class log, and which details the coach changed since the form opened. Into a waiting request only those are saved:
+ * the rest stays as it is stored, also when an Admin corrected it while this form was open, or when the form opened empty although a request
+ * for the same class already waits (Log a class, same date and time). The whole is for a request that was withdrawn meanwhile: a new class
+ * log begins then, and what the coach sees in the form must be in it.
  */
-export function changedLog(opened: FinishLog, now: FinishLog) {
+export function sentLog(opened: FinishLog, now: FinishLog) {
   const plain = (l: FinishLog) => ({ class_type: l.class_type, homework: l.homework, notes: l.notes, topics: topicPayload(l.topics) });
-  return changedFields({ fields: plain(opened), seen: {} }, plain(now)).fields;
+  return { ...plain(now), changed: Object.keys(changedFields({ fields: plain(opened), seen: {} }, plain(now)).fields) };
 }
 
 /** The coach's own class log of the request (their own rows only, by the database's rules). Throws when it cannot be read. */

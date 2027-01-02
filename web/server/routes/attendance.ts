@@ -206,17 +206,20 @@ export async function listRequests(ctx: RouteContext, deps: { admin?: any; rpc?:
 /** ISO date + n days. */
 const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+const LOG_DETAILS = ['class_type', 'homework', 'notes', 'topics'];
 /**
- * The class log of Finish class: only what was sent. A detail that is left out stays as it is stored, so a waiting request that is sent
- * again never takes back what an Admin corrected meanwhile (finish_class, 20261231262000). Topics bring their own text: theirs replaces it.
+ * The class log of Finish class: everything the form shows, and in `changed` which details the coach changed. Into a request that still
+ * waits only those are saved, so it never takes back what an Admin corrected meanwhile (finish_class, 20261231262000). An older window
+ * sends no `changed`: everything counts, as before.
  */
-export function finishLog(log: any, topics?: unknown[]): Record<string, unknown> {
+export function finishLog(log: any): Record<string, unknown> {
   return {
-    ...(log.topic !== undefined || topics ? { topic: text(log.topic, 500) ?? '' } : {}),
-    ...(log.homework !== undefined ? { homework: text(log.homework, 2000) ?? '' } : {}),
-    ...(log.notes !== undefined ? { notes: text(log.notes, 2000) ?? '' } : {}),
-    ...(log.class_type !== undefined ? { class_type: log.class_type === 'demo' ? 'demo' : 'general' } : {}),
-    ...(topics ? { topics } : {}),
+    topic: text(log.topic, 500) ?? '',
+    homework: text(log.homework, 2000) ?? '',
+    notes: text(log.notes, 2000) ?? '',
+    class_type: log.class_type === 'demo' ? 'demo' : 'general',
+    ...(Array.isArray(log.topics) ? { topics: log.topics.slice(0, 30) } : {}),
+    ...(Array.isArray(log.changed) ? { changed: LOG_DETAILS.filter((k) => log.changed.includes(k)) } : {}),
   };
 }
 
@@ -286,14 +289,12 @@ export const attendanceRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const { session, man } = classTarget(ctx.body);
       const ids = uuidList(ctx.body?.student_ids);
-      const log = ctx.body?.log || {};
-      const topics = Array.isArray(log.topics) ? log.topics.slice(0, 30) : undefined;
       const res = await rpc('finish_class', {
         p_actor: ctx.actor.id,
         p_session_id: session,
         p_manual: man,
         p_student_ids: ids,
-        p_log: finishLog(log, topics),
+        p_log: finishLog(ctx.body?.log || {}),
       });
       return ok({ success: true, ...res }, 201);
     },

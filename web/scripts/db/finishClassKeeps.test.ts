@@ -6,16 +6,16 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDb, TestDb } from './harness';
 import { finishLog } from '../../server/routes/attendance';
-import { changedLog, EMPTY_LOG, type FinishLog } from '../../src/features/attendance/editRequest';
+import { EMPTY_LOG, sentLog, type FinishLog } from '../../src/features/attendance/editRequest';
 
 let t: TestDb;
 let owner: string, admin: string, coach: string, other: string, s1: string, s2: string;
 const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 const rpc = async (fn: string, args: unknown[]) => (await t.service(`select public.${fn}(${args.map((_, i) => '$' + (i + 1)).join(', ')}) r`, args))[0].r;
-/** As the form and the server do it: only what differs from what the form opened with. */
+/** As the form and the server do it: everything, and the names of what differs from what the form opened with. */
 const send = async (start: string, students: string[], opened: FinishLog, now: FinishLog, who = coach) => {
-  const log = JSON.parse(JSON.stringify(changedLog(opened, now)));
-  const r = await rpc('finish_class', [who, null, JSON.stringify({ date: day, start_time: start }), `{${students.join(',')}}`, JSON.stringify(finishLog(log, log.topics))]);
+  const log = JSON.parse(JSON.stringify(sentLog(opened, now)));
+  const r = await rpc('finish_class', [who, null, JSON.stringify({ date: day, start_time: start }), `{${students.join(',')}}`, JSON.stringify(finishLog(log))]);
   assert.equal(r.ok, true, JSON.stringify(r));
   return r;
 };
@@ -79,10 +79,30 @@ test('"Log a class" opened empty for a class that already waits: its class log i
   assert.deepEqual(await read(coach, r.class_log_id), { homework: 'Page 10', notes: 'Went well', class_type: 'general', topic: 'Forks' });
 });
 
+test('withdrawn while the form was open: the new class log has everything the form showed, nothing is lost', async () => {
+  const seen: FinishLog = { ...first, class_type: 'demo' };
+  const r = await send('15:00', [s1, s2], EMPTY_LOG, seen);
+  assert.equal((await rpc('attendance_withdraw', [coach, r.request_id])).ok, true);
+  const again = await send('15:00', [s1], seen, seen);
+  assert.equal(again.replaced, false);
+  assert.notEqual(again.class_log_id, r.class_log_id);
+  assert.deepEqual(await read(coach, again.class_log_id), { homework: 'Page 10', notes: 'Went well', class_type: 'demo', topic: 'Forks' });
+  assert.deepEqual((await t.service(`select name from public.batch_topics where batch_id = $1`, [again.class_log_id])).map((x) => x.name), ['Forks']);
+});
+
+test('a class already approved is not changed by a form that was still open', async () => {
+  const r = await send('16:00', [s1], EMPTY_LOG, first);
+  await correct(r.class_log_id, `homework = 'Page 12'`);
+  assert.equal((await rpc('attendance_review', [admin, r.request_id, `{${s1}}`, '[]', null])).ok, true);
+  await assert.rejects(send('16:00', [s1], first, { ...first, homework: 'Page 11' }), /already reviewed/);
+  assert.equal((await read(coach, r.class_log_id)).homework, 'Page 12');
+  assert.equal((await t.service(`select count(*)::int n from public.batches where user_id = $1 and work_date = $2 and start_time = '04:00 PM'`, [coach, day]))[0].n, 1, 'no second class log');
+});
+
 test('a first class with nothing written is saved as a general class; an older window that sends everything works as before', async () => {
   const r = await send('13:00', [s1], EMPTY_LOG, EMPTY_LOG);
   assert.deepEqual(await read(coach, r.class_log_id), { homework: '', notes: '', class_type: 'general', topic: '' });
-  const old = finishLog({ class_type: 'demo', homework: 'Page 1', notes: '', topics: [] }, []);
+  const old = finishLog({ class_type: 'demo', homework: 'Page 1', notes: '', topics: [] });
   assert.equal((await rpc('finish_class', [coach, null, JSON.stringify({ date: day, start_time: '13:00' }), `{${s1}}`, JSON.stringify(old)])).ok, true);
   assert.deepEqual(await read(coach, r.class_log_id), { homework: 'Page 1', notes: '', class_type: 'demo', topic: '' });
 });

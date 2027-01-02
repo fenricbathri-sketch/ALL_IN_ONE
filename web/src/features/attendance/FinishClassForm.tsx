@@ -9,7 +9,7 @@ import { ClassTopic, Curriculum, fetchCurriculum } from '../../lib/curriculum';
 import { getSupabase } from '../../lib/supabase';
 import { attendanceApi, NotMarkable } from './api';
 import { useLatest } from '../../lib/useLatest';
-import { changedLog, editedAttendance, EMPTY_LOG, fetchClassLog } from './editRequest';
+import { editedAttendance, EMPTY_LOG, fetchClassLog, sentLog } from './editRequest';
 import type { AttendanceRequest } from './api';
 import type { ClassSession } from '../sessions/api';
 import { clock } from '../sessions/api';
@@ -29,7 +29,7 @@ interface StudentLite {
  * notes) and the attendance request are submitted together. Roster comes pre-filled from the schedule,
  * everyone ticked; untick absentees, add a make-up / guest student. Without a session = "Log a class".
  * `editing` = the class's request that still waits (Edit): the form opens with what was submitted, never blank, because a
- * submit replaces the students of the request. Of the class log only what was changed here is sent, so an Admin's correction stays.
+ * submit replaces the students of the request. Of the class log only what was changed here is saved, so an Admin's correction stays.
  * Until the class log is loaded, nothing can be submitted.
  */
 export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?: AttendanceRequest | null; onClose: () => void; onDone: (msg: string) => void }> = ({ session, editing = null, onClose, onDone }) => {
@@ -47,7 +47,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?:
   const [notes, setNotes] = useState('');
   const [curriculum, setCurriculum] = useState<Curriculum | null>(null);
   const [curriculumError, setCurriculumError] = useState('');
-  /** The class log as this form got it: only what differs from it is sent. */
+  /** The class log as this form got it: what differs from it was changed here. */
   const [openedLog, setOpenedLog] = useState(EMPTY_LOG);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -139,7 +139,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?:
         session_id: session?.id || null,
         manual: session ? null : { date, start_time: start, batch_label: label || undefined },
         student_ids: [...present],
-        log: changedLog(openedLog, { class_type: classType, homework, notes, topics }),
+        log: sentLog(openedLog, { class_type: classType, homework, notes, topics }),
       });
       onDone(r.replaced ? 'Updated — your request is still waiting for approval.' : `Submitted for approval (${present.size} student${present.size > 1 ? 's' : ''}).`);
     } catch (e: any) {
