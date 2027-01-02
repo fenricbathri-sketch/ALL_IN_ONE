@@ -141,6 +141,7 @@ const Notes: React.FC<{ plan: WeeklyPlanState; data: PlanAnswer; shown: Shown; c
         </Alert>
       )}
       {shown === 'saved' && (note === 'searching' || note === 'waking') && <p className="text-sm text-fg-muted" role="status">{note === 'waking' ? 'The scheduling engine is waking up, then a new proposal is searched.' : 'A new proposal is being searched.'} Your fixed week stays as it is.</p>}
+      {shown === 'saved' && note === 'failed' && <Alert tone="warning" className={row}><span>{failText(data.last_search?.message)} Your fixed week stays as it is.</span>{again}</Alert>}
       {shown === 'proposal' && note === 'searching' && <Alert tone="warning">Something has changed since this proposal. A new one is being searched, this one stays until then.</Alert>}
       {shown === 'proposal' && note === 'waking' && <Alert tone="warning">The scheduling engine is waking up. The search for a new proposal starts by itself.</Alert>}
       {shown === 'proposal' && note === 'old' && <Alert tone="warning" className={row}><span>Students, coaches or settings have changed since this proposal.</span>{again}</Alert>}
@@ -214,7 +215,8 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState; change: WeekChan
     const there = week.classes.filter((c) => !c.students.length && offOf(c).length).map((c) => ({ ...c, students: offOf(c) }));
     return shownClasses(there, people, config, { types: chosen, coach: coach || null, level: level ? Number(level) : null }).map((x) => ({ cls: week.classes.find((c) => c.key === x.cls.key)!, places: [] }));
   }, [week, people, config, chosen, coach, level]);
-  const rows = useMemo(() => rowsOf(config, week.classes, size), [config, week, size]);
+  // A class in which everybody is switched off keeps its row, or nobody could switch it on again there
+  const rows = useMemo(() => rowsOf(config, week.classes.map((c) => (c.students.length ? c : { ...c, students: offOf(c) })), size), [config, week, size]);
   const lines = useMemo(() => cellsOf(rows, shown, unit, config).filter((l) => !view.hideEmpty || l.cells.some((c) => c.classes.length > 0)), [rows, shown, unit, config, view.hideEmpty]);
   const totals = useMemo(() => totalsOf(shown, unit, config), [shown, unit, config]);
   const classTotals = useMemo(() => totalsOf(shown, 'classes', config), [shown, config]);
@@ -350,12 +352,12 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState; change: WeekChan
     const order = (c: WeeklyClass) => days.indexOf(c.weekday) * 1440 + toMinutes(c.start);
     const row = choice?.kind === 'cell' || choice?.kind === 'row' ? rows.find((r) => r.from === choice.from) : undefined;
     const loose = <LooseBox classes={[]} look={look} />;
-    if (student && !marked) return <p className="text-sm text-fg-muted">This student is not in the fixed week. They have left, or they start after the end of next month.</p>;
+    if (student && !marked) return <>{loose}<p className="text-sm text-fg-muted">This student is not in the fixed week. They have left, or they start after the end of next month.</p></>;
     if (!choice || ((choice.kind === 'cell' || choice.kind === 'row') && !row)) return <>{loose}<p className="text-sm text-fg-muted">Choose a box, a day, a time or a student. The classes show here{edit ? ', and you can change them here' : ''}.</p></>;
     if (choice.kind === 'missing') return <MissingList missing={missing} plan={week} helped={helped} look={look} />;
     if (choice.kind === 'student') {
       const s = people.get(choice.id), w = everyone.get(choice.id);
-      if (!s || !w) return null;
+      if (!s || !w) return loose;
       const own = week.classes.filter((c) => [...c.students, ...offOf(c)].some((p) => p.student_id === s.id)).sort((a, b) => order(a) - order(b));
       const need = s.monthly ? weekNeedText(weekNeed(s.monthly, players.has(s.id))) : '';
       return (

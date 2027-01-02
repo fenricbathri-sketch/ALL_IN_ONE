@@ -33,9 +33,11 @@ export const ChangeBox: React.FC<{ change: WeekChange; week: SavedClass[]; look:
   const d = change.draft!;
   const box = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    box.current?.querySelector<HTMLElement>('input:not([type="checkbox"]), select, button')?.focus({ preventScroll: true });
+    const first = (kind: string) => box.current?.querySelector<HTMLElement>(`${kind}:not(:disabled)`);
+    // A student who is chosen already stands first as a "Remove" button: not that one. Nothing to fill in: Cancel, so that Escape works
+    ((d.kind === 'add' && !d.student_id ? first('input') : first('select') ?? first('input')) ?? first('button'))?.focus({ preventScroll: true });
     box.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The check makes the form taller: its end, with Save, stays in sight
   const state = change.look.state;
   useEffect(() => {

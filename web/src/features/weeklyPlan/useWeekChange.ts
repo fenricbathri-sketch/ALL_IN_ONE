@@ -5,6 +5,7 @@
  *     puts the form on the newest week (rebind)
  *   - every change of the form is checked by the server (a moment after the last key). Save works only on the check that belongs to the form
  *   - nothing that saves is ever repeated by itself
+ *   - an answer belongs to the form it was asked for (`form`): is that one closed or another one open, a message says what came of it
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, apiFetch, isUnanswered } from '../../lib/api';
@@ -30,6 +31,8 @@ type Look =
 
 export interface WeekChange {
   draft: Draft | null;
+  /** Another number for each form that is opened. */
+  form: number;
   /** null: something is still to be chosen. */
   ready: boolean;
   look: Look;
@@ -55,9 +58,15 @@ export interface WeekChange {
 }
 
 const post = <T,>(path: string, body: unknown) => apiFetch<T>(path, { method: 'POST', body });
-const LOST = 'The connection was lost, so it is not known whether this was saved. Look at the week before you try again.';
+const UNKNOWN = 'It is not known whether this was saved. Look at the week before you try again.';
+const LOST = `The connection was lost. ${UNKNOWN}`;
 const text = (e: unknown): string => (isUnanswered(e) ? LOST : String((e as Error)?.message || 'This did not work. Nothing was saved.'));
 type Saved = Omit<ChangeResult, 'problems'> & { id: string };
+/** `saving`: something was to be saved, so without an answer nobody knows whether it was. */
+const failed = (title: string, e: unknown, saving = true) => {
+  const lost = isUnanswered(e);
+  toast.show(lost && saving ? 'The connection was lost' : title, { tone: 'danger', detail: !lost ? text(e) : saving ? UNKNOWN : 'The connection was lost. Nothing was saved.', timeout: 12_000 });
+};
 
 export function useWeekChange(plan: WeeklyPlanState): WeekChange {
   const { data } = plan;
@@ -76,6 +85,11 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
   const [again, setAgain] = useState(0);
   const latest = useLatest();
   const opener = useRef<Element | null>(null);
+  const drafted = useRef(draft);
+  drafted.current = draft;
+  const [form, setForm] = useState(0);
+  const formNow = useRef(0);
+  const nextForm = () => setForm(++formNow.current);
 
   const change = useMemo((): Wanted | null => {
     if (!draft || !data) return null;
@@ -130,11 +144,13 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
   }, [draft]);
 
   const close = () => {
+    nextForm();
     setDraft(null);
     setReason('');
     setError(null);
   };
   const open = (d: Draft) => {
+    nextForm();
     opener.current = document.activeElement;
     filledIn.current = now.current?.week ?? [];
     setGone(false);
@@ -152,23 +168,27 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
       await post(`/api/change-sets/${id}/undo`, { reason: 'Undone in the Absolute Schedule' });
       toast.show('Taken back.');
     } catch (e) {
-      toast.show('Not taken back', { tone: 'danger', detail: text(e), timeout: 12_000 });
+      failed('Not taken back', e);
     }
     await plan.reload();
   };
 
   const save = async (said: string) => {
     if (!change || saving || shown.state !== 'ready' || shown.of !== key) return;
+    const mine = formNow.current;
     setSaving(true);
     setError(null);
     try {
       const r = await post<Saved>('/api/weekly-plan/apply', { ...change, seen, allow: reasonsFor(shown.result.problems, reason) });
       // The week is right before the form goes, so nobody sees the old one for a moment
       await plan.reload();
-      close();
+      if (formNow.current === mine) close();
       told(r.id, said, r.dropped.length);
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'stale') setLook({ state: 'stale' });
+      if (formNow.current !== mine) {
+        failed('Not saved', e);
+        await plan.reload();
+      } else if (e instanceof ApiError && e.code === 'stale') setLook({ state: 'stale' });
       else if (e instanceof ApiError && e.code === 'does_not_fit' && e.details?.problems) {
         setLook({ state: 'ready', of: key, result: e.details as ChangeResult });
         setError('Somebody else saved a change meanwhile. Nothing was saved, look at the check again.');
@@ -184,38 +204,48 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
   const flip = async (place: string, body: object, said: string, problem?: () => void) => {
     if (switching || saving) return;
     setSwitching(place);
+    const mine = formNow.current;
+    let asked = false;
+    // A form that was opened meanwhile is not taken away
+    const trouble = () => (formNow.current === mine ? problem!() : toast.show('Not switched on', { tone: 'warning', detail: 'Something speaks against it. Switch it on again to see what.', timeout: 12_000 }));
     try {
       const known = now.current?.revisions ?? {};
       // Only looked at first: a refused save is a line in the audit log and a message on every Admin's screen
-      if (problem && !mayBeSaved((await post<ChangeResult>('/api/weekly-plan/preview', { ...body, seen: known })).problems, '')) return problem();
+      if (problem && !mayBeSaved((await post<ChangeResult>('/api/weekly-plan/preview', { ...body, seen: known })).problems, '')) return void trouble();
+      asked = true;
       const r = await post<Saved>('/api/weekly-plan/apply', { ...body, seen: known });
       await plan.reload();
       told(r.id, said, r.dropped.length);
     } catch (e) {
       // Asleep: the form waits for the engine and then says more
-      if (problem && e instanceof ApiError && (e.code === 'does_not_fit' || e.code === 'scheduler_waking')) problem();
-      else toast.show('Nothing was changed', { tone: 'danger', detail: text(e), timeout: 12_000 });
+      if (problem && e instanceof ApiError && (e.code === 'does_not_fit' || e.code === 'scheduler_waking')) trouble();
+      else failed('Nothing was changed', e, asked || !problem);
       if (isUnanswered(e) || (e instanceof ApiError && e.code === 'stale')) await plan.reload();
     } finally {
       setSwitching(null);
     }
   };
 
+  const lookAgain = async () => {
+    const mine = formNow.current;
+    await plan.reload();
+    // What was chosen while the week loaded counts, and a form that was closed stays closed
+    const newest = plan.newest(), d = drafted.current;
+    if (formNow.current !== mine || !newest || !d) return;
+    const next = rebind(d, filledIn.current, newest.week);
+    setError(null);
+    if (!next) return setGone(true);
+    filledIn.current = newest.week;
+    setSeen(newest.revisions);
+    setDraft(next);
+    setAgain((n) => n + 1);
+  };
+
   return {
-    draft, ready: !!change, look: shown, reason, saving, switching, error,
+    draft, form, ready: !!change, look: shown, reason, saving, switching, error,
     canSave: !!change && !saving && shown.state === 'ready' && shown.of === key && mayBeSaved(shown.result.problems, reason),
     open, set: setDraft, setReason, close,
-    lookAgain: () => void plan.reload().then(() => {
-      const newest = plan.newest();
-      if (!newest || !draft) return;
-      const next = rebind(draft, filledIn.current, newest.week);
-      setError(null);
-      if (!next) return setGone(true);
-      filledIn.current = newest.week;
-      setSeen(newest.revisions);
-      setDraft(next);
-      setAgain((n) => n + 1);
-    }),
+    lookAgain: () => void lookAgain(),
     save: (said) => void save(said),
     off: (d, said) => void flip(placeKey(d), { op: 'off', time_ids: [d.time_id] }, said),
     on: (d, said) => void flip(placeKey(d), { op: 'on', time_id: d.time_id }, said, () => open(d)),
@@ -228,7 +258,7 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
         toast.show('This is the fixed week now.', { ...(n ? { detail: `${n} of its times go against a rule of the academy and were accepted as proposed.` } : {}), onUndo: () => undo(r.id) });
         return true;
       } catch (e) {
-        toast.show('The fixed week was not saved', { tone: 'danger', detail: text(e), timeout: 12_000 });
+        failed('The fixed week was not saved', e);
         await plan.reload();
         return false;
       }

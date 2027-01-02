@@ -92,14 +92,16 @@ const savedOf = (cls: WeeklyClass, look: Lookup): SavedClass | undefined => (loo
 const ClassCard: React.FC<{ shown: ShownClass; look: Lookup }> = ({ shown: { cls, places }, look }) => {
   const saved = savedOf(cls, look), change = look.edit?.change, draft = change?.draft ?? null;
   const mine = draft && saved && hostOf(draft) === cls.key ? draft : null;
-  const box = mine && <ChangeBox key={`${mine.kind}${'time_id' in mine ? mine.time_id : ''}`} change={change!} week={look.edit!.week} look={look} />;
+  const box = mine && <ChangeBox key={change!.form} change={change!} week={look.edit!.week} look={look} />;
   const under = (timeId: string | undefined) => (mine && 'time_id' in mine && mine.time_id === timeId ? box : null);
-  const inRow = !!mine && 'time_id' in mine && !!saved && [...saved.students, ...saved.off].some((p) => p.time_id === mine.time_id);
   const tournament = cls.kind === 'tournament';
   const seats = look.config.batch_types.find((b) => b.code === cls.batch_type)?.max_size;
   // One list for ON and OFF: a student who is switched off keeps the row, or the next click would hit somebody else
   const rows: { student_id: string; weeks: number; on: boolean }[] = saved
     ? [...places.map((p) => ({ ...p, on: true })), ...saved.off.map((p) => ({ ...p, on: false }))].sort((a, b) => (a.student_id < b.student_id ? -1 : 1)) : places.map((p) => ({ ...p, on: true }));
+  const timeOf = ({ on, ...p }: typeof rows[number]) => (on ? saved?.students.find((x) => x.student_id === p.student_id) : p as OffPlace);
+  // The row can be hidden by a filter: the form then stands above the rows
+  const inRow = !!mine && 'time_id' in mine && rows.some((r) => timeOf(r)?.time_id === mine.time_id);
   const batch = cls.batch_id ? look.batches.get(cls.batch_id) : undefined;
   return (
     <article className="bg-surface border border-border rounded-lg px-4 pt-3 pb-1.5 mt-3">
@@ -126,7 +128,7 @@ const ClassCard: React.FC<{ shown: ShownClass; look: Lookup }> = ({ shown: { cls
       {mine && !inRow && box}
       {rows.map(({ on, ...p }) => {
         const s = look.students.get(p.student_id);
-        const time = on ? saved?.students.find((x) => x.student_id === p.student_id) : p as OffPlace;
+        const time = timeOf({ ...p, on });
         return (
           <React.Fragment key={p.student_id}>
             <div className={cx('wk-row', saved && 'wk-edit')}>
@@ -152,7 +154,7 @@ export const AddTime: React.FC<{ look: Lookup; label: string; about?: string; st
 export const LooseBox: React.FC<{ classes: ShownClass[]; look: Lookup }> = ({ classes, look }) => {
   const draft = look.edit?.change.draft;
   if (!draft || classes.some((c) => c.cls.key === hostOf(draft))) return null;
-  return <div className="bg-surface border border-border rounded-lg px-4 py-3 mt-3"><ChangeBox key={`loose-${draft.kind}`} change={look.edit!.change} week={look.edit!.week} look={look} /></div>;
+  return <div className="bg-surface border border-border rounded-lg px-4 py-3 mt-3"><ChangeBox key={look.edit!.change.form} change={look.edit!.change} week={look.edit!.week} look={look} /></div>;
 };
 
 /** The classes, under a heading that says what was chosen. */
@@ -214,7 +216,7 @@ export const MissingList: React.FC<{ missing: StudentWeek[]; plan: WeeklyPlan; h
                 </ul>
               ) : <p className="mt-1">Possible with a second coach: {short.second_coach.map((p) => secondCoach(p, look)).join(' · ')}</p>
             )}
-            {look.edit && w.state === 'short' && w.waiting === 0 && <p className="mt-2"><AddTime look={look} label="Add a time" about={studentName(s.id, look)} student={s} /></p>}
+            {look.edit && w.state === 'short' && w.given + w.waiting < (w.student.monthly ?? 0) && <p className="mt-2"><AddTime look={look} label="Add a time" about={studentName(s.id, look)} student={s} /></p>}
           </article>
         );
       })}
