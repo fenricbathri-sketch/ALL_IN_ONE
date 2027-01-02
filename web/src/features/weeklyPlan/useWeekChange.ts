@@ -183,11 +183,15 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
     if (switching || saving) return;
     setSwitching(timeId);
     try {
-      const r = await post<Saved>('/api/weekly-plan/apply', { ...body, seen: now.current?.revisions ?? {} });
+      const known = now.current?.revisions ?? {};
+      // Only looked at first: a refused save is a line in the audit log and a message on every Admin's screen
+      if (problem && !mayBeSaved((await post<ChangeResult>('/api/weekly-plan/preview', { ...body, seen: known })).problems, '')) return problem();
+      const r = await post<Saved>('/api/weekly-plan/apply', { ...body, seen: known });
       await plan.reload();
       told(r.id, said, r.dropped.length);
     } catch (e) {
-      if (problem && e instanceof ApiError && e.code === 'does_not_fit') problem();
+      // Asleep: the form waits for the engine and then says more
+      if (problem && e instanceof ApiError && (e.code === 'does_not_fit' || e.code === 'scheduler_waking')) problem();
       else toast.show('Nothing was changed', { tone: 'danger', detail: text(e), timeout: 12_000 });
       if (isUnanswered(e) || (e instanceof ApiError && e.code === 'stale')) await plan.reload();
     } finally {

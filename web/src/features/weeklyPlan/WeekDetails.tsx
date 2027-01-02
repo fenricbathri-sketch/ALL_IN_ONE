@@ -158,7 +158,7 @@ export const AddTime: React.FC<{ look: Lookup; label: string; about?: string; st
 export const LooseBox: React.FC<{ classes: ShownClass[]; look: Lookup }> = ({ classes, look }) => {
   const draft = look.edit?.change.draft;
   if (!draft || classes.some((c) => c.cls.key === hostOf(draft))) return null;
-  return <div className="bg-surface border border-border rounded-lg px-4 pb-3 mt-3"><ChangeBox key={`loose-${draft.kind}`} change={look.edit!.change} week={look.edit!.week} look={look} /></div>;
+  return <div className="bg-surface border border-border rounded-lg px-4 py-3 mt-3"><ChangeBox key={`loose-${draft.kind}`} change={look.edit!.change} week={look.edit!.week} look={look} /></div>;
 };
 
 /** The classes, under a heading that says what was chosen. */

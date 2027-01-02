@@ -23,7 +23,7 @@ import { boxKey, failText, playersOf, typeColours, usualQuota, type PageState, t
 import { useWeeklyPlan, type WeeklyPlanState } from './useWeeklyPlan';
 import { HeatWaiting, Legend, WeekHeat, type Choice } from './WeekHeat';
 import { AddTime, ClassList, LooseBox, MissingList, studentMeta, type Lookup } from './WeekDetails';
-import { asPlan, newerThan, startIn, startsOn, type Newer } from './changeLogic';
+import { NEW, NEW_TOURNAMENT, asPlan, newerThan, startIn, startsOn, type Newer } from './changeLogic';
 import { LastChanges } from './LastChanges';
 import { useWeekChange, type WeekChange } from './useWeekChange';
 import type { SavedClass } from '../../../shared/weeklyChange';
@@ -375,7 +375,7 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState; change: WeekChan
     const meta = `${plural(list.filter((x) => x.places.length).length, 'class', 'classes')}, ${plural(list.reduce((n, x) => n + monthOf(x.places), 0), 'class', 'classes')} a month, ${plural(students, 'student')}, ${plural(list.reduce((n, x) => n + freeSeats(x.cls, config), 0), 'free seat')}`;
     const day = choice.kind === 'row' ? null : choice.day;
     const add = edit && day !== null && (
-      <AddTime primary look={look} label="Add a class" about={title} at={{ weekday: day, start: row ? startIn(startsOn(config, day, data.week), row) : '', ...(coach && coach !== COACH_NEEDED ? { coach_id: coach } : {}), ...(chosen.length === 1 ? { batch_type: chosen[0] } : {}) }} />
+      <AddTime primary look={look} label="Add a class" about={title} at={{ weekday: day, into: day === 6 && config.tournaments.enabled !== false ? NEW_TOURNAMENT : NEW, start: row ? startIn(startsOn(config, day, data.week), row) : '', ...(coach && coach !== COACH_NEEDED ? { coach_id: coach } : {}), ...(chosen.length === 1 ? { batch_type: chosen[0] } : {}) }} />
     );
     return <ClassList title={title} meta={list.length ? meta : ''} classes={list} look={look} empty="No class here." add={add} />;
   }
