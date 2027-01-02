@@ -206,6 +206,20 @@ export async function listRequests(ctx: RouteContext, deps: { admin?: any; rpc?:
 /** ISO date + n days. */
 const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/**
+ * The class log of Finish class: only what was sent. A detail that is left out stays as it is stored, so a waiting request that is sent
+ * again never takes back what an Admin corrected meanwhile (finish_class, 20261231262000). Topics bring their own text: theirs replaces it.
+ */
+export function finishLog(log: any, topics?: unknown[]): Record<string, unknown> {
+  return {
+    ...(log.topic !== undefined || topics ? { topic: text(log.topic, 500) ?? '' } : {}),
+    ...(log.homework !== undefined ? { homework: text(log.homework, 2000) ?? '' } : {}),
+    ...(log.notes !== undefined ? { notes: text(log.notes, 2000) ?? '' } : {}),
+    ...(log.class_type !== undefined ? { class_type: log.class_type === 'demo' ? 'demo' : 'general' } : {}),
+    ...(topics ? { topics } : {}),
+  };
+}
+
 export const attendanceRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -279,13 +293,7 @@ export const attendanceRoutes: RouteDef[] = [
         p_session_id: session,
         p_manual: man,
         p_student_ids: ids,
-        p_log: {
-          topic: text(log.topic, 500) ?? '',
-          homework: text(log.homework, 2000) ?? '',
-          notes: text(log.notes, 2000) ?? '',
-          class_type: log.class_type === 'demo' ? 'demo' : 'general',
-          ...(topics ? { topics } : {}),
-        },
+        p_log: finishLog(log, topics),
       });
       return ok({ success: true, ...res }, 201);
     },

@@ -5,11 +5,11 @@ import { PersonPicker } from '../../components/people/PersonPicker';
 import { Alert, Button, Drawer, Field, Input, Select, Textarea } from '../../components/ui';
 import { TopicPicker } from '../../components/classForm/TopicPicker';
 import { StudentName } from '../students/StudentPanel';
-import { ClassTopic, Curriculum, fetchCurriculum, topicPayload } from '../../lib/curriculum';
+import { ClassTopic, Curriculum, fetchCurriculum } from '../../lib/curriculum';
 import { getSupabase } from '../../lib/supabase';
 import { attendanceApi, NotMarkable } from './api';
 import { useLatest } from '../../lib/useLatest';
-import { editedAttendance, fetchClassLog } from './editRequest';
+import { changedLog, editedAttendance, EMPTY_LOG, fetchClassLog } from './editRequest';
 import type { AttendanceRequest } from './api';
 import type { ClassSession } from '../sessions/api';
 import { clock } from '../sessions/api';
@@ -29,7 +29,8 @@ interface StudentLite {
  * notes) and the attendance request are submitted together. Roster comes pre-filled from the schedule,
  * everyone ticked; untick absentees, add a make-up / guest student. Without a session = "Log a class".
  * `editing` = the class's request that still waits (Edit): the form opens with what was submitted, never blank, because a
- * submit replaces the whole request and its class log. Until the class log is loaded, nothing can be submitted.
+ * submit replaces the students of the request. Of the class log only what was changed here is sent, so an Admin's correction stays.
+ * Until the class log is loaded, nothing can be submitted.
  */
 export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?: AttendanceRequest | null; onClose: () => void; onDone: (msg: string) => void }> = ({ session, editing = null, onClose, onDone }) => {
   const roster: StudentLite[] = useMemo(() => (session?.students || []).map((s) => ({ id: s.id, full_name: s.full_name, level: s.level, compensation: s.compensation || null })), [session]);
@@ -46,6 +47,8 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?:
   const [notes, setNotes] = useState('');
   const [curriculum, setCurriculum] = useState<Curriculum | null>(null);
   const [curriculumError, setCurriculumError] = useState('');
+  /** The class log as this form got it: only what differs from it is sent. */
+  const [openedLog, setOpenedLog] = useState(EMPTY_LOG);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   /** DB-01: students the database says cannot be marked on this class's date (not current, not joined yet, on a break). */
@@ -63,6 +66,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?:
       setHomework(log.homework);
       setNotes(log.notes);
       setTopics(log.topics);
+      setOpenedLog(log);
       setLogState('ready');
     } catch {
       setLogState('failed');
@@ -135,12 +139,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; editing?:
         session_id: session?.id || null,
         manual: session ? null : { date, start_time: start, batch_label: label || undefined },
         student_ids: [...present],
-        log: {
-          class_type: classType,
-          homework,
-          notes,
-          topics: topicPayload(topics),
-        },
+        log: changedLog(openedLog, { class_type: classType, homework, notes, topics }),
       });
       onDone(r.replaced ? 'Updated — your request is still waiting for approval.' : `Submitted for approval (${present.size} student${present.size > 1 ? 's' : ''}).`);
     } catch (e: any) {
