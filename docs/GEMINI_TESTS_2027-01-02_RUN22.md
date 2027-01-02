@@ -1,0 +1,76 @@
+# Test run 22, 2027-01-02: the corrections of the code review (step L4b)
+
+For the tester, ChatGPT "Astra 6.3". Commands about 2 minutes, then a short browser part. This run decides whether L4a and L4b may go live.
+
+**What was changed since run 21:** only four files of the page, `web/src/features/weeklyPlan/`. A code review found mistakes that show only when an answer comes late or not at all, for example: Save pressed, another box clicked, the save refused, and nobody was told.
+
+**Read `docs/GEMINI_TESTS_2027-01-02_RUN20.md` first** (same folder as this file). Its section 1 (rules) and the beginning of its section 5 (the stand-in, the two windows, "A window nobody uses …", "Where things are") count here too, with `clevermate-run22` for the temporary folder and RUN22 for the report, log and pictures. Do not run its commands or rows again, only those below. Something fails: no second run (except the two cases of its rule 8), no repair.
+
+## 1. Start
+
+```bash
+ls /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes | grep RUN22
+export T="$TEMP/clevermate-run22"; mkdir -p "$T"; ls "$T"
+cd /c/Users/Bathrinath/Downloads/Clevermate-test/web; pwd; git rev-parse --short HEAD
+git diff --quiet d945df1 -- . ../scheduler && echo "code is right"
+git diff --name-only 337dcff -- . ../scheduler
+git status --short
+python -c "import psutil; print(round(psutil.virtual_memory().available/2**30,1), 'GB memory free')"
+netstat -ano | grep LISTEN | grep -E ":(3300|3301|3302|3303) "
+```
+
+Must be: nothing from both `ls`; `/c/Users/Bathrinath/Downloads/Clevermate-test/web`; `d945df1`; "code is right"; exactly four files, `ChangeBox.tsx`, `WeekDetails.tsx`, `WeeklySection.tsx`, `useWeekChange.ts`; nothing from `git status`; at least 4 GB; nothing from `netstat`. Anything else: stop and tell Bathri (the owner).
+
+## 2. The commands
+
+```bash
+time npm run lint > "$T/lint.log" 2>&1; echo "types, exit code: $?" | tee -a "$T/lint.log"
+time npx tsx --test server/lib/*.test.ts > "$T/unit.log" 2>&1; echo "unit, exit code: $?" | tee -a "$T/unit.log"; grep -E "^(#|ℹ) (tests|pass|fail|skipped)" "$T/unit.log"
+time npx tsx scripts/security-offline.ts > "$T/security.log" 2>&1; echo "security, exit code: $?" | tee -a "$T/security.log"; tail -3 "$T/security.log"
+time npm run check:contrast > "$T/contrast.log" 2>&1; echo "contrast, exit code: $?" | tee -a "$T/contrast.log"; tail -2 "$T/contrast.log"
+time npm run build > "$T/build.log" 2>&1; echo "build, exit code: $?" | tee -a "$T/build.log"; tail -3 "$T/build.log"
+```
+
+Must come out: exit code 0 everywhere; unit **609** passed, security **77**, nothing failed, nothing skipped. The database and engine tests are not run: nothing there changed since run 20.
+
+## 3. The browser
+
+Start the stand-in and the windows A and B as in run 20, section 5. Then row 1 of run 20 (take over the proposal), **and load the page in A again**, so that the message with Undo of the whole week is gone.
+
+**Late and lost answers.** These two lines go into your script; they change only the page that is open, and `normal()` or a reload ends it:
+
+```python
+DELAY = """(o) => { const f = window.__f || (window.__f = window.fetch.bind(window)); window.fetch = async (u, i) => { if (new RegExp(o.re).test(String(u.url || u))) { await new Promise((r) => setTimeout(r, o.ms)); if (o.fail === 'lost') throw new TypeError('Failed to fetch'); if (o.fail) return new Response(JSON.stringify(o.fail), { status: 409, headers: { 'Content-Type': 'application/json' } }); } return f(u, i); }; }"""
+def delay(what, ms, fail=None): A.evaluate(DELAY, {'re': what, 'ms': ms, 'fail': fail})
+def normal(): A.evaluate("() => { if (window.__f) window.fetch = window.__f; }")
+REFUSED = {'success': False, 'error': 'The week has changed. Look again', 'message': 'The week has changed. Look again', 'code': 'stale'}
+```
+
+Call `normal()` after each row, and Cancel a form that is still open.
+
+| Row | In A | Must be |
+|---|---|---|
+| 1 | A student, **Weeks**, take one week away, wait until Save can be pressed. `delay('weekly-plan/apply', 1200, REFUSED)`, Save, and at once click another box | A red message "Not saved" with "The week has changed. Look again" |
+| 2 | The same with `delay('weekly-plan/apply', 1200)`: Save, and at once **Move** of another student in the same box | The message with Undo comes (the weeks are saved), and the form "Move …" is still open. Then Undo |
+| 3 | `delay('weekly-plan/preview', 0, 'lost')`, then **Move** of a student with all fields chosen: "The connection was lost. Nothing was saved." and "Check again". Now `normal()`, `delay('weekly-plan$', 1500)`, press "Check again" and at once choose another Day. Wait 3 seconds | The Day you chose last is still there |
+| 4 | The same up to "Check again", but then at once **Cancel**. Wait 3 seconds | No form comes back |
+| 5 | `delay('weekly-plan/apply', 0, 'lost')`, switch a student OFF | "The connection was lost", "It is not known whether this was saved. Look at the week before you try again." Nowhere "Nothing was changed" |
+| 6 | The day **Sunday**, a tournament with students of two batch types. **Weeks** of the first one, then above the heatmap the button of the **other** batch type | The form is still there. Cancel, then "All" |
+| 7 | "… not covered", **Add a time** of the first student, then **Add a time** of the last one | The form is for the last student, in sight, and the keyboard is in its field Day (`document.activeElement`) |
+| 8 | **Delete** of a student, then only the key Escape. The same with **Weeks** | The form is closed, the keyboard is on the button you had pressed |
+| 9 | In a page of its own `http://127.0.0.1:3301/__engine?is=fail`, then `…/__settings?monthly_quota=10`. Move the mouse in A every few seconds, up to a minute | The fixed week stays. A yellow line: "… Your fixed week stays as it is." with "Search again". Then `…/__engine?is=ok` and `…/__settings?monthly_quota=12` |
+
+**Once more from run 20, exactly as written there,** because these files were changed: its rows **3, 6, 7, 11, 13, 14**, in this order. Both windows must have the page open; row 9 is over.
+
+**In all rows:** an empty page or an answer 500 makes the row `failed`. Failed requests in the console in rows 1, 3, 4, 5 and 9 are made on purpose.
+
+**End:** `http://127.0.0.1:3301/__stop`. After half a minute the `netstat` line must print nothing.
+
+## 4. The report
+
+```bash
+tail -n +1 "$T"/*.log > /c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_LOG_RUN22.txt
+git -C /c/Users/Bathrinath/Downloads/Clevermate-test status --short
+```
+
+`git status` must print nothing. The report: `/c/Users/Bathrinath/Downloads/Clevermate/docs/fixes/GEMINI_REPORT_2027-01-02_RUN22.md`, in it: commit and memory; one row for each command (exit code, passed, failed, skipped, time); one row for each of the 9 rows and the 6 rows of run 20 (what you saw, for the six also the seconds until B had it, one word of rule 6); each failure complete, with a picture in `docs/fixes/GEMINI_PICTURES_RUN22/`; "Anything strange". Tell Bathri in three lines: what passed, what failed, where the report is.

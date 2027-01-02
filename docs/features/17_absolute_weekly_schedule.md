@@ -717,7 +717,7 @@ The saved week is changed below the heatmap, where its classes stand. Nothing in
 - **The form opens in the card it is about,** a new time above the cards. One form at a time; choosing another box, view or student closes it.
 - **The check runs by itself** 0.3 seconds after the last choice: the classes afterwards, classes a month before and after, the covered number, what speaks against it. Red = nobody may, Save stays off. Yellow = an Admin may, with one reason for all of them. Grey = only to know, also a third coach and more classes with the second coach than Settings say (section 15).
 - **OFF and ON are saved at once,** with Undo in the message. When something speaks against ON, its form opens.
-- **A full week:** one more time only in the place of another one; the form asks which.
+- **A full week:** one more time only in the place of another one; the form asks which. Switching ON is refused then; the way is "Add a time".
 
 **Rules for whoever changes this**
 
@@ -727,9 +727,11 @@ The saved week is changed below the heatmap, where its classes stand. Nothing in
 - **`reload()` of `useWeeklyPlan` waits for the newest load:** the change counters start one at the same moment, and only the newest one is shown.
 - A list never moves under the finger: a class that is switched off completely stays in its place.
 - Nothing that saves is ever repeated by itself. Is the connection lost while saving, the page says that it does not know, and loads the week.
-- What was chosen is never thrown away by somebody else's change, also not when the class itself is gone: the form then stands above the cards (`LooseBox`).
-- A class in which everybody is switched off has no number in the heatmap, but stands in the details of its box, so it can be switched on again.
+- **An answer belongs to the form it was asked for** (`form`, another number for each form): is that form closed or another one open meanwhile, a message says what came of it, and the open form stays as it is. "Look again" works on what the form holds when the week has loaded, and never brings back a form that was closed.
+- What was chosen is never thrown away by somebody else's change or by a filter, also not when the class, the row or the marked student is gone: the form then stands above the rows or the cards (`LooseBox`). Only exception: somebody takes the whole fixed week back; then there is nothing left to change.
+- The keyboard goes into the form when it opens: the first field, or Cancel when there is nothing to fill in.
+- A class in which everybody is switched off has no number in the heatmap, but keeps its row and stands in the details of its box, so it can be switched on again.
 - **No `new_key`** (planned in section 10 for taking over single proposals): a proposed second coach only fills in the form, and the person chooses the class or a new one. So there is nothing to guess.
 - **The tab keeps its own repeats** (`repeatIn`): the shared check (`lib/missedReloads.ts`) repeats only what a counter started, not the first load and not the search.
 
-Not here: the switch for one date (L4d), the list of real dates (L4c1), the free times of a student (L4v).
+Not here: the marks "Coach needed" and "Needs a new time" from today's data for a coach who stopped or a time that no longer fits, and a mark for a break in the class rows (L4d3); own coach's batches first in the list of classes (section 14, L4d1); the switch for one date (L4d), the list of real dates (L4c1), the free times of a student (L4v).
