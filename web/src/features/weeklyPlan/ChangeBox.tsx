@@ -36,6 +36,12 @@ export const ChangeBox: React.FC<{ change: WeekChange; week: SavedClass[]; look:
     box.current?.querySelector<HTMLElement>('input:not([type="checkbox"]), select, button')?.focus({ preventScroll: true });
     box.current?.scrollIntoView({ block: 'nearest' });
   }, []);
+  // The check makes the form taller: its end, with Save, stays in sight
+  const state = change.look.state;
+  useEffect(() => {
+    const el = box.current;
+    if (el && state !== 'rest' && state !== 'checking' && el.offsetHeight < window.innerHeight * 0.85) el.scrollIntoView({ block: 'nearest' });
+  }, [state]);
   const title = titleOf(d, week, look);
   const said = () => savedText(d, week, { student: (id) => studentName(id, look), when: (w, s) => at(w, s, look), weeks: weeksText });
   const destroys = d.kind === 'delete' || d.kind === 'delete_class';
@@ -58,6 +64,7 @@ export const ChangeBox: React.FC<{ change: WeekChange; week: SavedClass[]; look:
             <span>The week has changed while this was open. What you have chosen is still here.</span><Button size="sm" onClick={change.lookAgain}>Look again</Button>
           </Alert>
         )}
+        {seen.state === 'gone' && <Alert tone="warning">Somebody else has deleted this or switched it on or off meanwhile, so there is nothing left to save here. Close the form and look at the week.</Alert>}
         {seen.state === 'ready' && <Checked result={seen.result} d={d} change={change} week={week} look={look} />}
         {change.error && <Alert tone="danger">{change.error}</Alert>}
       </div>

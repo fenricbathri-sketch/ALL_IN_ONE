@@ -366,7 +366,10 @@ const Week: React.FC<{ data: PlanAnswer; plan: WeeklyPlanState; change: WeekChan
     }
     const inRow = (c: WeeklyClass) => !row || (row.from <= toMinutes(c.start) && toMinutes(c.start) < row.to);
     // A class in which everybody is switched off has no number in the heatmap, but it must be found to be switched on again
-    const list = [...shown, ...allOff].filter((x) => (choice.kind === 'row' || x.cls.weekday === choice.day) && inRow(x.cls)).sort((a, b) => order(a.cls) - order(b.cls));
+    // … and it stays in its place: a list that moves under the finger makes the next click hit somebody else
+    const place = new Map(week.classes.map((c, i) => [c.key, i]));
+    const list = [...shown, ...allOff].filter((x) => (choice.kind === 'row' || x.cls.weekday === choice.day) && inRow(x.cls))
+      .sort((a, b) => order(a.cls) - order(b.cls) || place.get(a.cls.key)! - place.get(b.cls.key)!);
     const title = choice.kind === 'row' ? `${timeText(choice.from, view.h24)}, all days` : choice.kind === 'day' ? WEEKDAYS[choice.day] : `${WEEKDAYS[choice.day]} ${timeText(choice.from, view.h24)}`;
     const students = new Set(list.flatMap((x) => x.places.map((p) => p.student_id))).size;
     const meta = `${plural(list.filter((x) => x.places.length).length, 'class', 'classes')}, ${plural(list.reduce((n, x) => n + monthOf(x.places), 0), 'class', 'classes')} a month, ${plural(students, 'student')}, ${plural(list.reduce((n, x) => n + freeSeats(x.cls, config), 0), 'free seat')}`;

@@ -77,7 +77,7 @@ const PlaceButtons: React.FC<{ cls: SavedClass; place: { time_id: string; studen
     <div className="wk-acts">
       {on && button('Weeks', () => change.open({ kind: 'weeks', ...d }))}
       {on && button('Move', () => change.open({ kind: 'move', ...d, weekday: cls.weekday, start: '', into: '', batch_type: cls.batch_type ?? look.students.get(place.student_id)?.batch_type ?? '', coach_id: cls.coach_id ?? '', minutes: cls.minutes }))}
-      {button('Delete', () => change.open({ kind: 'delete', class_id: cls.key, time_id: place.time_id, student_id: place.student_id }), 'text-danger-700')}
+      {button('Delete', () => change.open({ kind: 'delete', class_id: cls.key, time_id: place.time_id, student_id: place.student_id }), 'text-danger-700!')}
       <Toggle checked={on} disabled={!!change.switching || change.saving} label={<><span aria-hidden>{on ? 'ON' : 'OFF'}</span><span className="sr-only">Fixed time of {who}</span></>}
         onChange={(next) => (next ? change.on({ kind: 'on', ...d }, `${at} is on again.`) : change.off(place.time_id, `${at} is off. The seat is free.`))} />
     </div>
@@ -114,7 +114,7 @@ const ClassCard: React.FC<{ shown: ShownClass; look: Lookup }> = ({ shown: { cls
           <span className="flex flex-wrap gap-1 ml-auto max-md:ml-0">
             <Button size="sm" className="max-md:h-11" aria-label={`Add a student: ${when(cls, look.h24)}`} onClick={() => change!.open(newTime(look.config, look.edit!.week, undefined, { weekday: cls.weekday, start: cls.start, into: cls.key }))}>Add student</Button>
             <Button size="sm" className="max-md:h-11" aria-label={`Change the class: ${when(cls, look.h24)}`} onClick={() => change!.open({ kind: 'class', class_id: cls.key, tournament, weekday: cls.weekday, start: cls.start, minutes: cls.minutes, coach_id: cls.coach_id ?? '' })}>{tournament ? 'Change time' : 'Change time or coach'}</Button>
-            <Button size="sm" variant="ghost" className="max-md:h-11 text-danger-700" aria-label={`Delete the class: ${when(cls, look.h24)}`} onClick={() => change!.open({ kind: 'delete_class', class_id: cls.key })}>Delete class</Button>
+            <Button size="sm" variant="ghost" className="max-md:h-11 text-danger-700!" aria-label={`Delete the class: ${when(cls, look.h24)}`} onClick={() => change!.open({ kind: 'delete_class', class_id: cls.key })}>Delete class</Button>
           </span>
         )}
       </div>

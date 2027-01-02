@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  asPlan, classesAt, coachNotes, coachOf, countsOf, fromProposal, hostOf, isFull, mayBeSaved, NEW, NEW_TOURNAMENT, newerThan, newTime, placeOf, problemLines, reasonsFor,
+  asPlan, classesAt, coachNotes, coachOf, countsOf, fromProposal, hostOf, isFull, mayBeSaved, NEW, NEW_TOURNAMENT, newerThan, newTime, placeOf, problemLines, reasonsFor, rebind,
   savedText, settle, startIn, startsOn, wanted, weekAfter, weeksFor, type Draft,
 } from '../../src/features/weeklyPlan/changeLogic';
 import { TEMPLATES } from '../../shared/academyTemplates';
@@ -115,6 +115,37 @@ test('another day or start: a class that does not start then is not chosen any m
   assert.equal(settle(add({ into: NEW, start: '18:00' }), week).into, NEW);
   assert.equal(settle(add({ into: NEW_TOURNAMENT, weekday: 6, start: '09:00' }), week).into, NEW_TOURNAMENT);
   assert.equal(settle(add({ into: NEW_TOURNAMENT, weekday: 1 }), week).into, '', 'a tournament is on a Sunday');
+});
+
+test('"Look again": the form goes on with the newest week, and a changed time has another id there', () => {
+  const at = { class_id: 'tue', time_id: 'anna@tue', student_id: 'anna' };
+  const students = (weeks: number) => [{ ...tue.students[0], time_id: 'new id', weeks }, tue.students[1]];
+  const now = [{ ...tue, students: students(7) }, thu];
+  const move: Draft = { ...add(), ...at, kind: 'move', weekday: 3, start: '18:00', into: 'thu' };
+  assert.deepEqual(rebind(move, week, now), { ...move, time_id: 'new id', weeks: 7 }, 'the weeks were not touched: those of the other person count');
+  assert.deepEqual(rebind({ ...move, weeks: 5 }, week, now), { ...move, time_id: 'new id', weeks: 5 }, 'chosen by this person: stays');
+  assert.equal((rebind(move, week, [now[0]]) as typeof move).into, '', 'the class it should go into is gone: choose again');
+  assert.deepEqual(rebind({ kind: 'weeks', ...at, weeks: 5 }, week, now), { kind: 'weeks', ...at, time_id: 'new id', weeks: 5 });
+  assert.deepEqual(rebind({ kind: 'delete', ...at }, week, now), { kind: 'delete', ...at, time_id: 'new id' });
+  assert.equal((rebind(add({ replaces: 'anna@tue', into: 'thu', weekday: 3, start: '18:00' }), week, now) as any).replaces, 'new id');
+  assert.equal((rebind(add({ replaces: 'anna@tue', into: 'thu', weekday: 3, start: '18:00' }), week, [thu]) as any).replaces, '', 'the time it should replace is gone');
+});
+
+test('"Look again": what the form is about is gone, or switched the other way by somebody else', () => {
+  const at = { class_id: 'tue', time_id: 'anna@tue', student_id: 'anna' };
+  const off = [{ ...tue, students: [tue.students[1]], off: [{ time_id: 'off id', student_id: 'anna', weeks: 15, since: '2030-01-01' }] }, thu];
+  assert.equal(rebind({ kind: 'weeks', ...at, weeks: 5 }, week, off), null);
+  assert.deepEqual(rebind({ kind: 'delete', ...at }, week, off), { kind: 'delete', ...at, time_id: 'off id' }, 'a switched-off time can still be deleted');
+  assert.equal(rebind({ kind: 'on', ...at, time_id: 'off id', weeks: 15 }, off, week), null, 'it is on already');
+  assert.deepEqual([rebind({ kind: 'delete_class', class_id: 'tue' }, week, [thu]), rebind({ kind: 'weeks', ...at, weeks: 5 }, week, [thu])], [null, null]);
+});
+
+test('"Look again" at a class: only what this person chose is kept, the change of the other one is not taken back', () => {
+  const d: Draft = { kind: 'class', class_id: 'tue', tournament: false, weekday: 1, start: '17:00', minutes: 60, coach_id: 'beta' };
+  const now = [{ ...tue, start: '19:00' }, thu];
+  const next = rebind(d, week, now)!;
+  assert.deepEqual(next, { ...d, start: '19:00' });
+  assert.deepEqual(wanted(next, now), { op: 'class', class_id: 'tue', coach_id: 'beta' });
 });
 
 test('a new time is filled in as far as it is known: the coach of most classes, and the weeks that are missing', () => {

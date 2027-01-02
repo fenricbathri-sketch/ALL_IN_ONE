@@ -96,6 +96,41 @@ export function settle<T extends Target>(t: T, week: SavedClass[]): T {
   return t.into && t.into !== NEW && !(t.into === NEW_TOURNAMENT && t.weekday === 6) && !classesAt(week, t.weekday, t.start, null).some((c) => c.key === t.into) ? { ...t, into: '' } : t;
 }
 
+/** The same place in the newest week: a changed time gets another id, but a student stands only once in a class. */
+const sameTime = (timeId: string, was: SavedClass[], now: SavedClass[]): { time_id: string; weeks: number; on: boolean } | undefined => {
+  const cls = was.find((c) => [...c.students, ...c.off].some((p) => p.time_id === timeId)), student = placeOf(was, timeId)?.student_id;
+  const today = now.find((c) => c.key === cls?.key);
+  const on = today?.students.find((p) => p.student_id === student), off = today?.off.find((p) => p.student_id === student);
+  return on ? { time_id: on.time_id, weeks: on.weeks, on: true } : off && { time_id: off.time_id, weeks: off.weeks, on: false };
+};
+/**
+ * "Look again": the form on the newest week (`was`: the week it was filled in on). What the person chose stays; what they left alone becomes
+ * what it is now, so nobody's change is taken back unasked. null: what the form is about is gone, there is nothing left to save.
+ */
+export function rebind(d: Draft, was: SavedClass[], now: SavedClass[]): Draft | null {
+  const cls = d.kind === 'add' ? undefined : now.find((c) => c.key === d.class_id);
+  if (d.kind !== 'add' && !cls) return null;
+  const weeks = (mine: number, timeId: string, newest: number): number => (mine === placeOf(was, timeId)?.weeks ? newest : mine);
+  switch (d.kind) {
+    case 'add': return settle({ ...d, replaces: d.replaces && (sameTime(d.replaces, was, now)?.time_id ?? '') }, now);
+    case 'delete_class': return d;
+    case 'class': {
+      const before = was.find((c) => c.key === d.class_id);
+      return {
+        ...d, weekday: d.weekday === before?.weekday ? cls!.weekday : d.weekday, start: d.start === before?.start ? cls!.start : d.start,
+        minutes: d.minutes === before?.minutes ? cls!.minutes : d.minutes, coach_id: d.coach_id === (before?.coach_id ?? '') ? cls!.coach_id ?? '' : d.coach_id,
+      };
+    }
+    default: {
+      const t = sameTime(d.time_id, was, now);
+      if (!t || (d.kind !== 'delete' && t.on !== (d.kind !== 'on'))) return null;
+      if (d.kind === 'delete') return { ...d, time_id: t.time_id };
+      const next = { ...d, time_id: t.time_id, weeks: weeks(d.weeks, d.time_id, t.weeks) };
+      return next.kind === 'move' ? settle(next, now) : next;
+    }
+  }
+}
+
 /** The weeks of one more time for a student who has `missing` classes a month too few (section 15: 0.25, 0.50, 0.75). */
 export const weeksFor = (missing: number): number => (missing === 1 ? 1 : missing === 2 ? 5 : missing === 3 ? 7 : 15);
 

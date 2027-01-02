@@ -1,7 +1,8 @@
 /**
  * One change of the saved week at a time (step L4b; docs/features/17_absolute_weekly_schedule.md, section 18): the form, the check, saving, Undo.
  *   - `seen`, what this person knew of the week, is taken when the form opens and renewed only by "Look again". The week on the screen loads
- *     again by itself every few seconds; taking it from there would hide that somebody else changed the class meanwhile
+ *     again by itself every few seconds; taking it from there would hide that somebody else changed the class meanwhile. "Look again" also
+ *     puts the form on the newest week (rebind)
  *   - every change of the form is checked by the server (a moment after the last key). Save works only on the check that belongs to the form
  *   - nothing that saves is ever repeated by itself
  */
@@ -10,7 +11,7 @@ import { ApiError, apiFetch, isUnanswered } from '../../lib/api';
 import { useLatest } from '../../lib/useLatest';
 import { toast } from '../../components/ui';
 import type { ChangeProblem, ChangeResult } from '../../../shared/weeklyChange';
-import { hostOf, isFull, mayBeSaved, reasonsFor, wanted, type Draft, type Wanted } from './changeLogic';
+import { hostOf, isFull, mayBeSaved, reasonsFor, rebind, wanted, type Draft, type Wanted } from './changeLogic';
 import type { PlanAnswer } from './logic';
 import type { WeeklyPlanState } from './useWeeklyPlan';
 
@@ -23,7 +24,9 @@ type Look =
   | { state: 'rest' | 'checking' | 'waking' }
   | { state: 'ready'; of: string; result: ChangeResult }
   | { state: 'failed'; of: string; text: string }
-  | { state: 'stale' };
+  | { state: 'stale' }
+  /** What the form is about is not there any more. */
+  | { state: 'gone' };
 
 export interface WeekChange {
   draft: Draft | null;
@@ -62,6 +65,9 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
   now.current = data;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [seen, setSeen] = useState<Record<string, number>>({});
+  /** The week the form was filled in on. */
+  const filledIn = useRef<PlanAnswer['week']>([]);
+  const [gone, setGone] = useState(false);
   const [look, setLook] = useState<Look>({ state: 'rest' });
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
@@ -84,7 +90,7 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
     const ids = [hostOf(draft), 'into' in draft ? draft.into : null, ...(look.state === 'ready' ? look.result.before.map((c) => c.key) : [])];
     return ids.some((id) => !!id && seen[id] !== undefined && data.revisions[id] !== seen[id]);
   }, [draft, data, look, seen, saving]);
-  const shown: Look = moved ? { state: 'stale' } : look;
+  const shown: Look = gone ? { state: 'gone' } : moved ? { state: 'stale' } : look;
 
   // ── The check ──
   useEffect(() => {
@@ -126,13 +132,14 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
       if (back instanceof HTMLElement && back.isConnected && document.activeElement === document.body) back.focus({ preventScroll: true });
     }, 0);
   };
-  const open = (d: Draft, problem?: ChangeResult) => {
+  const open = (d: Draft) => {
     opener.current = document.activeElement;
+    filledIn.current = now.current?.week ?? [];
+    setGone(false);
     setSeen(now.current?.revisions ?? {});
     setReason('');
     setError(null);
     setDraft(d);
-    if (problem) setLook({ state: 'checking' });
   };
 
   const told = (id: string, said: string, dropped = 0) =>
@@ -191,10 +198,16 @@ export function useWeekChange(plan: WeeklyPlanState): WeekChange {
   return {
     draft, ready: !!change, look: shown, reason, saving, switching, error,
     canSave: !!change && !saving && shown.state === 'ready' && shown.of === key && mayBeSaved(shown.result.problems, reason),
-    open: (d) => open(d), set: setDraft, setReason, close,
+    open, set: setDraft, setReason, close,
     lookAgain: () => void plan.reload().then(() => {
-      setSeen(plan.newest()?.revisions ?? {});
+      const newest = plan.newest();
+      if (!newest || !draft) return;
+      const next = rebind(draft, filledIn.current, newest.week);
       setError(null);
+      if (!next) return setGone(true);
+      filledIn.current = newest.week;
+      setSeen(newest.revisions);
+      setDraft(next);
       setAgain((n) => n + 1);
     }),
     save: (said) => void save(said),
