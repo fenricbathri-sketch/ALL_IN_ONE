@@ -1,6 +1,6 @@
 # 17 · Absolute Weekly Schedule: the design to build
 
-Status 2026-12-30: **allowed by Bathri ("all 18 accepted , and Build B also"); the tables and the class length in the engine are built on the branch, nothing is live.** The building steps, Action Center and live updates are in `ABSOLUTE_WEEKLY_SCHEDULE.md` (main folder).
+Status 2027-01-02: **allowed by Bathri ("all 18 accepted , and Build B also"). Live: the tab, only to look at (L2), and the trial run (L3). On the branch: changing the saved week (L4a, section 17).** The building steps, Action Center and live updates are in `ABSOLUTE_WEEKLY_SCHEDULE.md` (main folder).
 The rules, the reasons and Bathri's two design texts word for word are in `docs/PLAN_absolute_weekly_schedule_2026-12-29.md` ("the plan file"): rules 5.2, example month 5.3, points for the builder 5.8, ten answers 7.1, 18 accepted defaults 7.3, order 8.
 Marks: **[Bathri]** asked for by them, **[mine]** my proposal, they see it in the sample page of step L1 before it is built.
 
@@ -149,12 +149,12 @@ Code name `weekly_plan`, because "absolute" already means the saved month of the
 
 **Rules the database keeps itself** (they belong to the functions that change the week; those are built in **L4**, not in L2)
 - **Nothing overlaps, checked for the days of the period,** not only for rows without an end: the terms of one class; the places of one student in one class; a student's classes on one weekday; a coach's classes by minutes, with today's rule for parallel classes. Two times clash only when their periods overlap **and** they share a week (`weeks & weeks <> 0`): Wednesday 5 PM in the 1st and 3rd and Wednesday 6:30 PM in the 2nd and 4th week is allowed.
-- **Locks, always in this order:** students, then coaches, then classes, each sorted by id. The coach is locked too, otherwise two Admins could give one coach two classes at the same time.
+- **Locks, always in this order:** students, then coaches, each sorted by id, then **one lock for the whole week** (L4a; planned was one for each class). A change takes milliseconds, so nobody notices the waiting, and no order of class locks can go wrong. The function of a later step that changes a student or a coach first (L4d3) holds those rows already when it comes to the week.
 - **A change on the day a row starts** (or before it starts) empties that row: `valid_to = valid_from - 1`. An empty row is history only. **When today's class of the old time is already frozen** (started or with attendance), the old row ends today and the new one starts tomorrow.
-- **A replacement always sets `previous_id`** (not only ON), and ends or empties the later rows of the same time too. Undo starts on the later of today and the first day of the change it takes back.
+- **A replacement always sets `previous_id`** (not only ON), and ends or empties the later rows of the same time too. Undo: section 17.
 - **The monthly number** (`app_private.monthly_count`) refuses a change only when the change **raises** the student above it. When the number goes down later, the week stays and shows "12 of 8", and switching one time off or moving one is still possible. Seats are counted **for each of the 4 weeks**, never by adding weights.
 - **Two people:** a change carries the `revision` of each **class** it touches. Older: "The week has changed, look again" (409), nothing is saved. The revision of the whole plan is never compared, so two Admins with different students and classes do not stop each other (plan 5.7).
-- Every writing function writes the audit row in the same transaction and moves the counters: `weekly_plan` always (new: one row in `live_counters`, the key `weekly_plan_version` in `live_version()`; the same one system), the engine's `scheduler.data_version` only when the real week changes (L4). **A proposal moves only `weekly_plan`:** the other one makes the engine drop all its caches.
+- Every writing function writes the audit row in the same transaction and moves the counters: `weekly_plan` always (new: one row in `live_counters`, the key `weekly_plan_version` in `live_version()`; the same one system), the engine's `scheduler.data_version` only when the real week changes (not in L4a: no month follows the week yet; L4c1 decides it). **A proposal moves only `weekly_plan`:** the other one makes the engine drop all its caches.
 - **Open for L4:** the monthly number of a month in which it changed (12 becomes 8 on 15 January: this month 10; or "from the 1st"). Then a small dated table (`student_id`, number, from) is needed, read by the maker and by the check at saving. It is an additional table and changes none of these.
 
 **When something is deleted**
@@ -182,7 +182,7 @@ Code name `weekly_plan`, because "absolute" already means the saved month of the
 
 ```
  Settings, students, coaches ──► search (engine) ──► weekly_proposals ──► drawer (L2, only to look at)
-                                                          │ accepted (L6)
+                                                          │ taken over (L4a)
                                                           ▼
  Admin's change ──► check + trial run ──► weekly_classes / terms / times ──► maker (engine) ──► saved month
                                                           │                      │                 │
@@ -215,7 +215,7 @@ plan = { version: 1,
 summary = { students, covered, covered_with_second_coach, half_times, classes_week, classes_month, solver_status, seconds }
 ```
 - **Only ids, never a name.** `batch_id` = the batch most of its students are in (a tie: the lowest id). `summary` is worked out with `weeklyPlan.ts`, like the page.
-- One JSON value, not rows: nobody changes a part of it. L6 turns the accepted one into rows. Kept: the newest ten, and the accepted one always. `kept` and `questions` are empty in L2; they are for the first real week (plan 7.3, question 7).
+- One JSON value, not rows: nobody changes a part of it. Taking it over (L4a, section 17) turns it into rows. Kept: the newest ten, and the accepted one always. `kept` and `questions` are empty in L2; they are for the first real week (plan 7.3, question 7).
 - **Life of a search:** `POST` saves a row `running` (a unique index allows one), starts the task in the engine's queue (the way of `web/server/routes/planning.ts`, task type `weekly_plan_search`, `emits_change=False`) and answers at once. `GET` looks a running task up and saves its answer. Not known any more (the engine was restarted) or older than 10 minutes = `failed`, with a message.
 - While a search runs, the drawer asks again every 3 seconds. This is the only exception to "no own timer", as for a Build.
 - **By itself:** the drawer sends `POST { auto: true }` when the newest good proposal does not fit today's `input_hash`; never as a side effect of `GET`. The server refuses it when the newest search or the newest good proposal has this hash, in whatever state it ended, so it can never go round in a circle (since cycle 22; an older row does not count, so a change that is taken back is searched again). The button "Search again" sends `auto: false`.
@@ -223,7 +223,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 
 | Database function (server's key only) | What |
 |---|---|
-| `weekly_plan_read()` | state, newest good proposal, last search |
+| `weekly_plan_read()` | state, the saved week of today with the revision of every class (L4a), newest good proposal, last search |
 | `weekly_plan_search_start(p_actor, p_auto, p_hash)` | Admin or Super Admin; one at a time; audit row `weekly_plan.search` |
 | `weekly_plan_search_task(p_id, p_task)` | remembers the engine's task |
 | `weekly_plan_search_finish(p_id, p_state, p_plan, p_summary, p_message)` | saves the answer, moves `weekly_plan`, keeps the newest ten |
@@ -232,7 +232,7 @@ summary = { students, covered, covered_with_second_coach, half_times, classes_we
 |---|---|---|
 | `GET /api/weekly-plan` | Admin, Super Admin | `{ mode, proposal or null, last_search, out_of_date, students (id, code, name, type, level, monthly number, on a break), coaches (id, name), batches (id, name), config }`. No contact data. No proposal yet = 200 with `null` |
 | `POST /api/weekly-plan/search` | Admin, Super Admin | search; 409 when one runs, 502 when the engine does not take it |
-| `POST /api/weekly-plan/preview`, `/apply` (L4) | Admin, Super Admin | the check with the list of dates; save; Undo as every change set |
+| `POST /api/weekly-plan/preview`, `/apply`, `/take-over` (L4a) | Admin, Super Admin | section 17: the check; save; a proposal becomes the week. Undo: `POST /api/change-sets/:id/undo`, as every change. The list of real dates comes with L4c1 |
 | coaches, families | | no route to the plan. They see their own classes as today |
 
 ### Built in L2f (2026-12-30), and what the page has to do with it
@@ -638,3 +638,58 @@ Known and left: (1) in the saved month a make-up seat counts for the rule "one c
 *The web server:* `web/server/core/weeklyPlan.ts` and `routes/weeklyPlan.ts`. The way back beside `planFrom` (name for example `planTo`): `identity()` has `code(id)` (empty text = no code) and `coachKey(id)` (null = none); the type `Identity` takes only `idByCode` and `coachId` and must get both, also in the stand-in `ids` of `server/lib/weeklyPlanRoutes.test.ts`. Engine's type code: `allBatchTypes(config)`, `engine_code`. Month: this one or the next by `academyToday`. Answer of a task: as `GET /api/planning/tasks/:id` (`routes/planning.ts`, end), but its own task type and never the engine's own error text. No proposal yet = 409. `scripts/security-offline.ts:240` covers every path below `/api/weekly-plan` already. `scripts/stand-in.ts` knows only the search; the trial run is added there in L3e, with the page.
 
 **Left out on purpose:** one-time changes such as a substitute, for whom the class is not lost (L3d); a monthly number that changes inside a month (L4; `numbers` is its place). A date is never moved into another month.
+
+## 17. Changing the saved week (L4a, 2027-01-02; on the branch, its tests: run 19)
+
+The week can be saved and changed: a proposal is taken over; classes and students are added, moved, switched off and on, deleted; each change can be undone. Database, engine check and server only: **no button yet (L4b), no month follows the week yet (L4c1).** In one picture: `docs/samples/absolute_schedule/change.svg`. How it was built, with the table of all operations and their fields: `docs/PLAN_L4_2027-01-02.md`, L4a.
+
+| Where | What |
+|---|---|
+| `web/supabase/migrations/20261231263000_weekly_plan_changes.sql` | the only place that writes the week; the rules the database keeps itself; Undo |
+| `scheduler/app/engine_v2/weekly_fit.py`, `POST /api/v2/weekly-plan/check` | the rule book about the changed classes, before and after; saves nothing |
+| `web/server/core/weeklyChange.ts` | `readChange`, `previewChange`, `saveChange`, `takeOver` |
+| `web/shared/weeklyChange.ts` | the types, `allows()`, and `problemText()`: every rule in words, for the page and the tests |
+| Tests | `web/scripts/db/weeklyPlanChange.test.ts`, `web/server/lib/weeklyChangeRoutes.test.ts`, `scheduler/tests/test_weekly_fit.py` |
+
+### How one change runs
+
+1. **The browser sends** the operation, `seen` (the revision of each class it knows) and, where something has to pass, `allow` (the problem and a reason). Nothing else is taken from it; what it says it has checked is thrown away.
+2. **Look.** The database does the whole change and takes it back. So the preview can never say something else than what is saved. Answer: the changed classes before and after, the problems, and what was planned for later and ends now (`dropped`).
+3. **The engine** is asked about the week of that look, in its own codes, on a model month of four weeks without holidays, leave and breaks. OFF, Delete and Undo make no new problem, so they do not ask and work while it sleeps.
+4. **Save.** Steps 2 and 3 run again on the server, then it is saved with the revision of that look (`checked`). Did somebody save in between ("moved_on"), all three steps run again, at most four times.
+5. In one transaction: the rows, the change record (`change_sets`, kind `weekly_plan`), the audit row, the revisions, the counter `weekly_plan`.
+
+| Answer of `apply` | Meaning for the page (L4b) |
+|---|---|
+| 200 | saved; `id` is for Undo; `before` and `after` with the new revisions |
+| 409 `does_not_fit` | `details` = a whole preview: show the problems and, where `override` is `with_reason`, a field for the reason |
+| 409 `stale` | "The week has changed. Look again": load again, keep what was typed |
+| 409 `no_student_code`, `no_coach_key` | this student or coach is not set up yet; the text says it |
+| 409, 502 `engine_refused` · 503 `scheduler_waking` · 504 `scheduler_slow` | nothing was saved; try again in a moment |
+| 400 `invalid` | a request that cannot be a change, in words |
+
+### What counts as a problem
+
+- **Two places know the rules,** each rule stands in one of them only. The database: size, two classes at once, classes a day, the monthly number, a coach's classes side by side, a coach who stopped, a break, a student who left. The engine: all the others (`LEFT_OUT` in `weekly_fit.py` is the list of what it does not ask; a test fails when a new rule is in neither list).
+- **Only what the change adds counts.** An old problem, or one that gets smaller, never blocks a change of something else. Looked at are the first day and every later day on which something starts or ends.
+- **`never`** = nobody may: two classes at once, above the monthly number, a coach's classes that cannot stand side by side, a coach who stopped, a student on a break or who left. For one date the rule book lets an Admin pass some of these with a reason; for every week it makes no sense. **`with_reason`** = an Admin may: the size of a class, a second class a day, and every rule the engine is asked about. **`note`** = only to know (times a coach prefers).
+- **A reason is for exactly this problem:** the same rule, student, coach, `value` (for example day and start), and not for a bigger one. It is saved with the row it is about (`allowed`) and in the audit.
+- `allowed` in the tables is **history and only grows**: it can name old times and deleted students. L4b and L4c may use it only through `allows()` against a problem of today.
+
+### Decided here (the reasons: `docs/DECISIONS.md`, 2027-01-02)
+
+- *While the week is only a plan* (`mode = proposal`), every change counts from the 1st of this month. A day from the browser is not used. In the real week (`on`): the chosen day, today at the earliest, and tomorrow when a class of today has begun or has attendance.
+- *What is planned later:* OFF and Delete end the later rows of the same class only. Move and weeks replace the time, so they end the whole chain, also in another class, and the answer names it (`dropped`).
+- *A class without students* is not shown and blocks no coach, so a new class needs at least one student. A class in which everybody is only switched off is still in the list.
+- *A student who was switched off in a class* and is added to it again goes on from there; the list never shows one person twice.
+- *ON asks again* for a reason that was given before: the week around it may be another one.
+- *Length:* a regular class is as long as Settings say, or stays as long as it was. Only a tournament may have its own length. A tournament is on a Sunday and has no fixed coach here. A regular class on a Sunday needs a reason when the academy keeps its Sundays for tournaments.
+- *A class ends on the day it starts.*
+- *Undo:* while nothing of the change has run (always so in a plan), its rows are put back exactly, so several changes can be undone, the newest first. Otherwise what it made ends, and what it had ended starts again, from today. Refused when one of its classes was changed since (a fingerprint of each class), or when the old place does not fit any more. What was let pass before the change may come back with it.
+- *Taking over* again replaces the whole week. It is refused when the proposal is older than the data, and when a week is there and the page did not say which one it saw (`replace`).
+
+### For the next steps
+
+- **L4b:** a class that is new has another id in every preview: look names up in `after`. `STUDENT_WINDOW` and `SLOT_ALLOWED` can come for many students at once: one line with the names. `students` of `GET /api/weekly-plan` has only current students, so a class can hold somebody the page does not know: a neutral word. Ids only in every answer, never a name.
+- **L4c1:** the week with `mode = on` was tried in the database, not yet over HTTP. An exact Undo removes the classes it made; dates written from them must go too. `scheduler.data_version` is not moved yet. A later change of the class length in Settings leaves the saved classes as they are.
+- **L4d3:** until then a student who leaves or takes a break keeps the rows. Such a place is no problem for other changes of the class, because it was there before.

@@ -105,8 +105,9 @@ RLS is enabled on every table listed. Unless the table is noted as having a poli
 ### Engine v2 and Action Center
 `engine_waiting_list` (one open entry per student+weekday+start), `engine_moves` (append-only by grants), `engine_events` (**append-only**, filled by triggers on `audit_logs` and `attendance_audit`, 209000000:16-192), `engine_event_repairs`, `schedule_clash_cards`, `engine_policy`. None of them is visible to the browser.
 
-### Absolute Weekly Schedule (257000, 258000 live; 260000 on the branch `absolute-week`)
+### Absolute Weekly Schedule (257000, 258000, 260000 live; 263000 on the branch `absolute-week`)
 `weekly_classes`, `weekly_class_terms`, `weekly_times`, `weekly_choices`, `weekly_months` (empty until step L4), `weekly_proposals` (one running search at a time, the newest ten stay), `weekly_plan_state` (one row). Row security without a policy, no grants: only `weekly_plan_read / _names / _input_hash / _search_start / _search_task / _search_finish` (service role) reach them. Counter `weekly_plan` in `live_version()`.
+263000 (L4a) writes the week, and only it: `weekly_plan_change(actor, change, save)`, `weekly_plan_take_over`, `weekly_plan_undo` (service role), all through `app_private.weekly_plan_run` (locks, first day, before / after, problems, change set of kind `weekly_plan`, audit). What does not fit: `weekly_plan_problems(days)`; the week on one day: `weekly_plan_week(day)`; the first day on which a class may still change: `class_date_frozen(session key)`. Features/17, section 17.
 
 ### Schema `scheduler` (engine; not exposed through the Data API)
 Tables ported 1:1 from SQLite: `schedules, batches, active_metadata, absolute_baselines, exception_records, assignments_layer, deleted_records, activity_log, historical_coaches, student_prefs (required_classes), coach_rules, data_version, engine_shadow_runs (+proposal_json)`.

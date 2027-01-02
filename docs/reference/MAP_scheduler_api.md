@@ -119,6 +119,7 @@ GET `/api/action-center` 352 (Fix now / Your decision / FYI plus a health score)
 ### engine_v2/api.py (`/api/v2/*`)
 GET `rules` 34 · POST `rules/check` 54 R/O · POST `prefs/infer` 89 R/O · GET `policy/defaults` 99 · POST `policy/validate` 109 · GET `shadow/{month}` 149, `shadow/{month}/runs/{run_id}` 156 · POST `waiting/board` 210, `events/repair` 250, `reschedule/options` 284, `reschedule/check` 301 (all R/O) · GET `action-center` 324 · POST `action-center/fix` 339, `fix-all` 359, `reschedule/clash` 370 (R/O) · GET `capacity` 391 · POST `planning/whatif` 404, `hiring` 421, `horizon` 438, `sandbox` 456, `forecast` 518 (R/O, run through the task queue) · POST `explain/smallest` 487 R/O · GET `learning` 502 R/O · GET `switchover` 531 · POST `reoptimise/board` 543, `vacant-batches/board` 565, `vacant-batches/plan` 584 (R/O). Background tasks are registered with `register_tasks` (`main.py:1890`).
 POST `weekly-plan/search` R/O: one fixed week for the whole academy as a queued task (`engine_v2/weekly_search.py`, features/17 section 10).
+POST `weekly-plan/check` R/O: what one change of the saved week adds to the rule book's problems, in codes and numbers; answers at once (`engine_v2/weekly_fit.py`, features/17 section 17).
 
 ## 4. Storage (`app/storage/`)
 

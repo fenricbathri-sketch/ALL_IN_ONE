@@ -258,6 +258,12 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
   3. `git merge absolute-week`, build, push `main` to both copies.
   4. Look: the tab opens, "Try as a month" ends with a report for this month and the next one, the saved month is the same as before, a coach gets 403.
   **Take back:** put `web` (without `web/supabase/migrations`) and `scheduler` back to the `main` before it, as one new commit. The view may stay.
+- **Absolute Weekly Schedule, changing the saved week (L4a; NOT live, on the branch `absolute-week`; needs Bathri's yes).** `docs/features/17_absolute_weekly_schedule.md`,
+  section 17. Migration `20261231263000_weekly_plan_changes.sql`: new functions only, and three checks of tables (`weekly_class_terms` loses the one on level numbers and
+  gets "a class ends on the day it starts"; `change_sets` knows the kind `weekly_plan`). No row or value changes. No new variable. No page uses it before L4b, so it can go
+  out together with L4b. Order: **engine, migration, website**, because the server asks an address of the new engine and functions of the new database. Steps as for L3 above;
+  right in the dry run is: exactly the one file, no row or value changed, the engine's configuration unchanged.
+  **Take back:** the website and the engine as for L3. The functions may stay: nobody calls them then. A week that was saved meanwhile stays in its tables and changes no month.
 
 ## 6. Keeping the Railway bill under $0.50
 
