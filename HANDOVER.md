@@ -53,7 +53,7 @@ do not ask me again, do nothing twice. Then raise the cycle by one, add its log 
 
 Work fast. Before each part tell me in one line how long it takes.
 NEXT STEP: steps 6 and 7 in docs/PLAN_L4_2027-01-02.md, "Where L4b stands": read the tester's short report,
-docs/fixes/GEMINI_REPORT_2027-01-02_RUN21.md, tick L4b, then release L4a and L4b together (30 to 45 minutes).
+docs/fixes/GEMINI_REPORT_2027-01-02_RUN21.md, tick L4b, then release L4a and L4b together.
 Is the report not there yet? Tell me and stop. Do not build L4b again.
 After that stop: L4c1 comes in a session of its own (effort xhigh).
 Skills: as the table in HANDOVER.md, section 4, says.
