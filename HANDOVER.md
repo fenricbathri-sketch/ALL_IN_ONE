@@ -52,9 +52,8 @@ Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules and decisions are i
 do not ask me again, do nothing twice. Then raise the cycle by one, add its log line, commit.
 
 Work fast. Before each part tell me in one line how long it takes.
-NEXT STEP: step 7, points b and c, in docs/PLAN_L4_2027-01-02.md, "Where L4b stands": work the tester's report in,
-docs/fixes/GEMINI_REPORT_2027-01-02_RUN22.md, then release L4a and L4b together. The reviews are done.
-Is the report not there yet? Tell me and stop. Do not build L4b again.
+NEXT STEP: step 7, point c, in docs/PLAN_L4_2027-01-02.md, "Where L4b stands": release L4a and L4b together
+and look at it on the live site. All tests and reviews are done. Do not build or test L4b again.
 After that stop: L4c1 comes in a session of its own (effort xhigh).
 Skills: as the table in HANDOVER.md, section 4, says.
 ALLOWED: work on this computer, on the branch absolute-week; the release of step 7 once my yes is in HANDOVER.md.
@@ -66,7 +65,7 @@ what is done, what is left, what you need from me. Then give me the prompt for t
 and the next prompt in this same form.
 ```
 
-**The prompt for the tester, run 22** (given to Bathri in cycle 56):
+**The prompt for the tester, run 22** (done, all passed; only the pattern for the next one. Nothing is waiting for the tester until L4c1 is built):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate-test (Windows 11, Git Bash).
@@ -333,4 +332,4 @@ Cycles 1 to 51: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | 54 | 2027-01-02 | **The file for run 20 is ready.** Two helpers found about twenty places, all worked in; the worst: row 10 would have taken back the whole fixed week, a message with Undo is gone before the second window follows, a window nobody uses asks less often. Rows 1, 6, 7, 10, 11, 12, 17, 18 tried in the stand-in: right. Prompt for the tester given to Bathri |
 | 55 | 2027-01-02 | **Run 20 worked in: L4b passed in the browser, all 20 rows.** One new test failed: it closed Sunday in `hours`, but the app reads `windows`; the test is corrected (`337dcff`), no mistake in the app. Short run 21 written for it. Bathri asked about the release of L4a and L4b |
 | 56 | 2027-01-02 | **Run 21 passed completely, L4b ticked. Its two reviews done:** no security finding, ten mistakes, most with late or lost answers, corrected (up to `bcfdb69`), seen in the browser. Run 22 written for the tester; the release waits for it and for Bathri's yes |
-| 57 | 2027-01-02 | **Run 22 worked in: everything passed.** Started at step 7, point b |
+| 57 | 2027-01-02 | **Run 22 worked in: everything passed.** Started at step 7, point b. The release is prepared (order looked at, both GitHub copies on `0a08f70`); nothing pushed, no migration run. Bathri asked for the yes |
