@@ -3,10 +3,10 @@
 **Cycle 51 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 51).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. **(3) Finish class keeps an Admin's correction: built, a gap closed, every case seen in the stand-in with three people (`0a08f70`, not live). Its test file, run 18, waits for the tester; no test has run yet.** Everything is committed, no program is running.
+**Where we are now (cycle 51).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
-1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. Steps 2 to 4 are done. Next is its step 5: work in the report of run 18 (`docs/fixes/GEMINI_REPORT_2027-01-02_RUN18.md`; not there yet = Bathri has to give the tester the prompt of section 4), then step 6, the release. Folder `../Clevermate-forms`, branch `finish-class-keeps`.
+1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. **Done and live, 2027-01-02.** Open, for the L4 chat: merge `main` (`0a08f70`) into `absolute-week`, after one of its own commits. For Bathri: sync Multi-Branch (text in section 6).
 2. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only. Its migrations start at `20261231263000`.
 
 **WORK FAST (Bathri, 2027-01-02): everything that is left gets built now, one part after the other, each with a target of 1 to 2 hours.** Tokens do not matter. The targets are aims: no test, no security check and no "ask first" is left out for them; a part that takes longer is told to Bathri at once, and the work goes on.
@@ -22,16 +22,16 @@ Bathri is the owner of the academy and of this app; the words of the project are
 | L6 | Everything ready for turning on; the turning on itself waits for Bathri's yes | 1 h |
 
 The L4 chat may cut L4a to L4d differently after looking into the code. **L6 comes after L4c and L4d:** a place that does not write the week would lose its change in the next month (plan 5.8, point 5). Until L6 the week is only a plan, so each tested part can go live by itself. While the tester tests one part, the next one is built. Multi-Branch: one sync after Finish class is live, one at the end.
-**Finish class (run 18) is released by the chat of cycle 50,** in `../Clevermate-forms`. The L4 chat does not touch that folder or `main`.
+**Finish class is released** (2027-01-02, from `../Clevermate-forms`). The L4 chat merges `main` into `absolute-week` after one of its own commits.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
 **Decided by Bathri, 2027-01-02 ("we are always go with the last update"):** (1) **Contacts: nothing to build,** the last save counts, as today. (2) **Finish class:** what an Admin corrected in the class log stays when the coach sends the waiting request again, and the coach sees the corrected value too ("it shows only page 12"), in the waiting request and after the approval. **No question box there** ("we don't do confusion things"). If the coach changes that detail afterwards, the coach's is the last update and counts.
 **The tester is now ChatGPT "Astra 6.3" (Bathri, 2027-01-02), no longer Gemini:** big test files are fine, browser tests too. The rules stay: it only tests. "Gemini" in older text means the tester.
 
-**The folder `../Clevermate-forms`** now stands on the branch `finish-class-keeps` (point 1). Its old branch `forms-no-overwrite` is live and no longer needed. When point 1 is live: `git worktree remove ../Clevermate-forms`.
+**The folder `../Clevermate-forms`** now stands on the branch `finish-class-keeps` (point 1). Its old branch `forms-no-overwrite` is live and no longer needed. Point 1 is live, so the folder is no longer needed: `git worktree remove ../Clevermate-forms` (not done yet).
 
-**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `9b7aa08` everywhere: here and on both GitHub copies; `absolute-week` holds the same code (merged on 2027-01-02).
+**The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `0a08f70` everywhere: here and on both GitHub copies; `absolute-week` holds the code up to `9b7aa08`, Finish class still has to be merged into it.
 
 **Warning:** the next part of task L goes live only with a new yes from Bathri. A small fix of the live site is made on `main`, then merged into `absolute-week`.
 
@@ -97,7 +97,7 @@ and the next prompt in this same form.
 - Never put real names, phones, family codes, keys or PINs in files, tests, commits or this file.
 - Never read `.env*`, `.ssh` or credentials. `gh` and `git remote` are blocked. Do not work around a refused command. "The automatic check" in this file is Claude Code's own check of each command.
 - A migration goes live only after a dry run; if it would change or remove existing rows in a way the task did not ask for, ask first.
-- Live migrations are never edited (all up to `20261231261000`). A fix is a new, later file.
+- Live migrations are never edited (all up to `20261231262000`). A fix is a new, later file.
 - Leave these untracked files alone, they are not Claude's: `.claude/`, `.vscode/`, `ACADEMY_TEST_PLAN.md`,
   `CLAUDE_CODE_FULL_PROJECT_FIX.md`, `CLAUDE_CODE_LOGICAL_FIXES.md`, `docs/qa/`, root `package-lock.json`. Stage files by name, never `git add -A`.
 
@@ -105,7 +105,7 @@ and the next prompt in this same form.
 
 ## 3. What is done
 
-Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last code commit that is **seen** live: `9b7aa08` (2027-01-02), the same on both GitHub copies; live database: all migrations up to `20261231261000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
+Everything up to cycle 13 is **live and tested** (family app, My coaching, the full-colour boxes, monthly quota per batch type). Last code commit that is **seen** live: `0a08f70` (2027-01-02), the same on both GitHub copies; live database: all migrations up to `20261231262000`. Details, test lists and the finished tasks A to K: `docs/HANDOVER_ARCHIVE_2026-12-30.md` (search in it, do not read it at the start).
 
 **Task L. L2 (the tab only to look at) is live since 2026-12-30, `acefc81`; its parts and commits: archive, "Moved here in cycle 34".** After it:
 
@@ -209,7 +209,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231263000` (`20261231261000_no_silent_overwrite_forms.sql` is the last live one; `262000` is on the branch `finish-class-keeps`). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231263000` (`20261231262000_finish_class_keeps_corrections.sql` is the last live one). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -248,7 +248,7 @@ new achievement.
 environment: `PORT`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, made-up keys, and `SCHEDULER_URL` to a dead address. Stop everything you started afterwards. The whole `scripts/test-security.ts` runs against it in half a
 minute (`TEST_API_BASE`, a made-up `TEST_DELETE_PIN`): do that before a live run. Embedded selects (`a(b)`) must be answered too. With `TRUST_PROXY=1` and a different `X-Forwarded-For` for each request the request limit does not slow it down.
 Three checks fail there only because it has no file storage and no login blocking.
-- **The whole app without live data (since cycle 22): `cd web && npx tsx scripts/stand-in.ts`**, sign-in and switches stand at the top of that file; end with `http://127.0.0.1:3301/__stop`. Its engine knows only the weekly search: Break, Student left, batches and building a month end with "Scheduler is waking up" there. **`--engine` starts the real engine on the same made-up database; proven in cycle 48** (batches; building a month takes 6 seconds), up in half a minute. `/__class?start=09:00` gives zz_coach a class of today (Finish class, Edit; on the branch `finish-class-keeps`). Each window of a browser script needs an address of its own (`X-Forwarded-For`), or the limit of 120 requests a minute stops it. `--watch` shows a changed page file at once.
+- **The whole app without live data (since cycle 22): `cd web && npx tsx scripts/stand-in.ts`**, sign-in and switches stand at the top of that file; end with `http://127.0.0.1:3301/__stop`. Its engine knows only the weekly search: Break, Student left, batches and building a month end with "Scheduler is waking up" there. **`--engine` starts the real engine on the same made-up database; proven in cycle 48** (batches; building a month takes 6 seconds), up in half a minute. `/__class?start=09:00` gives zz_coach a class of today (Finish class, Edit; on `main`). Each window of a browser script needs an address of its own (`X-Forwarded-For`), or the limit of 120 requests a minute stops it. `--watch` shows a changed page file at once.
 - Measuring contrast in the test browser: switch transitions off first (`*{transition:none!important}`). What is below the edge is not painted and keeps its old colours for a second or more, which looks like 1.02 : 1.
 - With `DISABLE_HMR=true` the local web server keeps old files: restart it after a change (then the Settings PIN is asked again).
 - The Playwright browser can be held by an older Claude session ("Browser is already in use"): ask Bathri before closing that Chrome window. The sign-in stays saved.
@@ -257,18 +257,18 @@ Three checks fail there only because it has no file storage and no login blockin
 
 ## 6. Text for the Multi-Branch project
 
-Up to date on 2027-01-02 (live code `9b7aa08`).
+Up to date on 2027-01-02 (live code `0a08f70`).
 
 Update the last commit here before giving it to Bathri. Commits that change only documents may be left out of the list.
 
 ```
-Sync from Clevermate. Its last code commit is 9b7aa08 (repository fenricbathri-sketch/ALL_IN_ONE).
+Sync from Clevermate. Its last code commit is 0a08f70 (repository fenricbathri-sketch/ALL_IN_ONE).
 Read docs/branch/README.md, "The family app", first. Keep this order:
 1. Sync normally up to 222bb12 (four older commits are still waiting) and run the tests.
 2. Run: git merge -s ours e2ceda6
    Use exactly e2ceda6, never main. This marks Clevermate's 6 family commits as already
    here, because this project has its own copy of the family app.
-3. Sync the rest as usual, up to 9b7aa08: commits that change only documents, 1 sign-in fix (4422cc9),
+3. Sync the rest as usual, up to 0a08f70: commits that change only documents, 1 sign-in fix (4422cc9),
    "My coaching" for Admin + Coach and Super Admin + Coach (cd7a031), three corrected
    texts (80bb939), the fix of Edit on a waiting class (c90869a, its test e205315), the workspace by
    account type (e062ddb), one shared full-colour layer behind every box (251c926, dd76f2d) and a text in Change role
@@ -284,6 +284,8 @@ Read docs/branch/README.md, "The family app", first. Keep this order:
    "Try as a month" (up to 668d592, migration 20261231260000: one view, no row changed): engine first, then the migration, then the website.
    Then the same protection in six more forms (up to 9b7aa08, migration 20261231261000: only new functions, no row changed): the engine
    (aeb673b) first, then the migration, then the website.
+   Then Finish class keeps an Admin's correction (60267d5, 0a08f70; migration 20261231262000: only the function finish_class, no row
+   changed): the migration first, then the website. If this project has its own version of finish_class, keep it and add only `changed`.
 4. Keep this project's own FAMILY_TOKEN_PEPPER, and never allow CLEV as an academy code.
 Run all tests. Ask me before you change the live database or push to main.
 ```

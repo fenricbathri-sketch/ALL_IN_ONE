@@ -10,7 +10,7 @@
 
 ## Where
 
-Folder `C:\Users\Bathrinath\Downloads\Clevermate-forms`, branch **`finish-class-keeps`**, made from `main` (`9b7aa08`), commits `60267d5`, `0a08f70`. Not pushed, not live. The engine (`scheduler/`) is not touched.
+Folder `C:\Users\Bathrinath\Downloads\Clevermate-forms`, branch **`finish-class-keeps`**, made from `main` (`9b7aa08`), commits `60267d5`, `0a08f70`. **Live since 2027-01-02.** The engine (`scheduler/`) is not touched.
 
 | File (in `web/`) | What |
 |---|---|
@@ -34,14 +34,24 @@ Folder `C:\Users\Bathrinath\Downloads\Clevermate-forms`, branch **`finish-class-
   - Row 3 "not proven" only because the Admin's form "Edit" shows neither the note nor who attended; the Super Admin saw both right. Nothing is open.
   - Row 11 (phone, dark) works; marked **"failed" for one thing only:** the grey hint in the guest field is cut off at "(name or Student" at 390 wide. The same text is live today (`9b7aa08`), not from this change; the field works. Looked at in the picture `11-top.png`. Shorten it some day with another change.
   - Under "strange": 429 (request limit, known), 409 and 400 in the console where the app refuses on purpose.
-- [ ] 6. **The release. Only from `../Clevermate-forms`,** because another chat builds L4 in the folder `Clevermate` (branch `absolute-week`) at the same time. Never switch the branch there, never run `db:migrate` there: it would take unfinished L4 migrations along. Bathri's yes for a release with the cut-off hint: the prompt below, when Bathri sends it. No engine step (`scheduler/` unchanged).
+- [x] 6. **The release (done 2027-01-02, result below).** Only from `../Clevermate-forms`,** because another chat builds L4 in the folder `Clevermate` (branch `absolute-week`) at the same time. Never switch the branch there, never run `db:migrate` there: it would take unfinished L4 migrations along. Bathri's yes for a release with the cut-off hint: the prompt below, when Bathri sends it. No engine step (`scheduler/` unchanged).
   1. In `../Clevermate-forms`: branch `finish-class-keeps`, `git status --short` empty, `git diff --quiet 0a08f70 -- scheduler web && echo ok`. Look at both GitHub copies (HANDOVER, section 5, step 2, with `finish-class-keeps` instead of `main`): both "ok".
   2. Local `main` forward without a checkout: `git fetch . finish-class-keeps:main` (refuses by itself when it is no fast-forward).
   3. Database, in `../Clevermate-forms/web` (it has no `.env`; the script gets the one of the main folder, never open or print it): `npx tsx --env-file=../../Clevermate/web/.env scripts/migrate.ts --dry-run`. **It must name exactly one new file, `20261231262000_finish_class_keeps_corrections.sql`, and no changed row or value.** Anything else: stop, tell Bathri. Then the same line without `--dry-run`. The automatic check refuses it: do not work around it, tell Bathri.
   4. `npm run build` there; push `main:main` to both copies, the official one first (addresses: HANDOVER, section 5, step 3), never with force.
   5. Live check: the `assets/index-*.js` name on the live page equals `web/dist/assets`, `/api/health` 200, the page opens. Finish class itself needs a class of a published month or "Log a class": with a `zz_test_` class only if it can be taken away again afterwards; otherwise write "seen in the stand-in only".
   6. `main` into `absolute-week` is done by the L4 chat, after one of its own commits: write that here as open.
-- [ ] 7. Write the result here and tick it. In `HANDOVER.md` change only the lines about Finish class (top, point 1; section 3: last live commit and migration; section 6: newest commit), directly before the commit and with a new look at the file, because the L4 chat writes in it too; do not raise the cycle. Commit by name: `git commit -m "…" -- <files>`. Then tell Bathri: also that Multi-Branch can be synced now.
+- [x] 7. Write the result here and tick it. In `HANDOVER.md` change only the lines about Finish class (top, point 1; section 3: last live commit and migration; section 6: newest commit), directly before the commit and with a new look at the file, because the L4 chat writes in it too; do not raise the cycle. Commit by name: `git commit -m "…" -- <files>`. Then tell Bathri: also that Multi-Branch can be synced now.
+
+## Result of the release, 2027-01-02
+
+- **Before:** folder clean, code equal to `0a08f70`; both GitHub copies stood at `9b7aa08`, both "ok". Local `main` moved forward without a checkout.
+- **Database:** the dry run named only `20261231262000_finish_class_keeps_corrections.sql`; 3030 rows before and after, no value changed. Applied; a second dry run: "Every migration is already applied".
+- **Website:** built, pushed without force to both copies (`9b7aa08` to `0a08f70`), official one first. New version on the live page after about 45 seconds.
+- **Live check:** `/api/health` 200; the live page serves `index-C7LB2OxB.js`. The build of point 4 has another name (`index-wfeofyDC.js`), because that folder has no `.env` and so no public Supabase address. Built once more with it, the name is the same as live. For the next release from such a folder, in `web/`: `node --env-file=../../Clevermate/web/.env node_modules/vite/bin/vite.js build --outDir <temporary folder>`, and compare that name.
+- **In the browser:** Today opens in the new version, no failed request, no error. The test browser held the old version until its service worker and caches were removed (known).
+- **Finish class itself: seen in the stand-in only.** The signed-in account has no Coach role (`/my-classes` is refused, as it should be), and no test class was made on the live site.
+- **Open:** `main` into `absolute-week`: the L4 chat, after one of its own commits. Multi-Branch can be synced (HANDOVER, section 6). The folder `../Clevermate-forms` can go. The cut-off hint in the guest field: some day, with another change.
 
 ## The prompt for the release (a new session, beside the L4 chat)
 
