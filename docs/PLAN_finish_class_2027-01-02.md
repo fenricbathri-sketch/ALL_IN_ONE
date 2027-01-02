@@ -30,6 +30,35 @@ Folder `C:\Users\Bathrinath\Downloads\Clevermate-forms`, branch **`finish-class-
 - [x] 3. `docs/GEMINI_TESTS_2027-01-02_RUN18.md` written (2027-01-02, cycle 50): the new tests (8 and 4), types, security 77, unit 566, database 612, contrast, build; then the browser: 11 rows for Finish class, a short look at the six forms. Without the engine suites, golden snapshot and KPI gate: the engine has not changed.
 - [x] 4. Read by both helpers and corrected (22 points). The one who read the code traced all 12 new tests by hand: all should pass, no mistake in the function, no older test breaks. That is reading, not a test run. After the corrections the changed browser steps were tried once in the stand-in with `--engine`: the build, a compensation request, the topic search, and both rounds in all six forms: right every time ("Use theirs" in five, "Keep mine" in the class log). Once a row of the results list was not there within 7 seconds while three scripts ran together; not seen again. The prompt: HANDOVER, section 4. **Waiting for the tester.**
   Accepted, as before: every send of the coach sets the class to "completed", also when an Admin had set another status.
-- [ ] 5. Work the report in, each number compared with the log. A failed new test can be a mistake in the test: look first.
-- [ ] 6. Release, only when nothing failed (Bathri's yes for tested work: HANDOVER, top). No engine step. Look at both GitHub copies; `main` forward to this branch; `npm run db:migrate:dry` (only one function: no row, no value), `npm run db:migrate`; push to both; live check; then `main` into `absolute-week`.
-- [ ] 7. Tell Bathri, then L4.
+- [x] 5. The report of run 18 worked in (2027-01-02, 14:35; each number compared with the log). **Every automatic test passed:** new ones 8 and 4, types, security 77, unit 566, database 186 + 234 + 192 = 612, contrast, build. **Browser:** rows 1, 2, 4 to 10 passed (7 in the second try: the first had picked the same student twice); all six forms passed, both rounds and "Keep mine".
+  - Row 3 "not proven" only because the Admin's form "Edit" shows neither the note nor who attended; the Super Admin saw both right. Nothing is open.
+  - Row 11 (phone, dark) works; marked **"failed" for one thing only:** the grey hint in the guest field is cut off at "(name or Student" at 390 wide. The same text is live today (`9b7aa08`), not from this change; the field works. Looked at in the picture `11-top.png`. Shorten it some day with another change.
+  - Under "strange": 429 (request limit, known), 409 and 400 in the console where the app refuses on purpose.
+- [ ] 6. **The release. Only from `../Clevermate-forms`,** because another chat builds L4 in the folder `Clevermate` (branch `absolute-week`) at the same time. Never switch the branch there, never run `db:migrate` there: it would take unfinished L4 migrations along. Bathri's yes for a release with the cut-off hint: the prompt below, when Bathri sends it. No engine step (`scheduler/` unchanged).
+  1. In `../Clevermate-forms`: branch `finish-class-keeps`, `git status --short` empty, `git diff --quiet 0a08f70 -- scheduler web && echo ok`. Look at both GitHub copies (HANDOVER, section 5, step 2, with `finish-class-keeps` instead of `main`): both "ok".
+  2. Local `main` forward without a checkout: `git fetch . finish-class-keeps:main` (refuses by itself when it is no fast-forward).
+  3. Database, in `../Clevermate-forms/web` (it has no `.env`; the script gets the one of the main folder, never open or print it): `npx tsx --env-file=../../Clevermate/web/.env scripts/migrate.ts --dry-run`. **It must name exactly one new file, `20261231262000_finish_class_keeps_corrections.sql`, and no changed row or value.** Anything else: stop, tell Bathri. Then the same line without `--dry-run`. The automatic check refuses it: do not work around it, tell Bathri.
+  4. `npm run build` there; push `main:main` to both copies, the official one first (addresses: HANDOVER, section 5, step 3), never with force.
+  5. Live check: the `assets/index-*.js` name on the live page equals `web/dist/assets`, `/api/health` 200, the page opens. Finish class itself needs a class of a published month or "Log a class": with a `zz_test_` class only if it can be taken away again afterwards; otherwise write "seen in the stand-in only".
+  6. `main` into `absolute-week` is done by the L4 chat, after one of its own commits: write that here as open.
+- [ ] 7. Write the result here and tick it. In `HANDOVER.md` change only the lines about Finish class (top, point 1; section 3: last live commit and migration; section 6: newest commit), directly before the commit and with a new look at the file, because the L4 chat writes in it too; do not raise the cycle. Commit by name: `git commit -m "…" -- <files>`. Then tell Bathri: also that Multi-Branch can be synced now.
+
+## The prompt for the release (a new session, beside the L4 chat)
+
+```
+Model and effort I set: Opus 5.6, high. If you are not running on it, tell me first.
+Folder: c:\Users\Bathrinath\Downloads\Clevermate. Only the release of Finish class, nothing else.
+Read docs/PLAN_finish_class_2027-01-02.md completely, then HANDOVER.md, sections 2, 5 and 6.
+My rules and decisions are in them: follow them, do not ask me again, do nothing twice.
+
+Astra's report (run 18) is finished and worked in: all tests passed. The only "failed" is a hint text that
+is cut off on a phone; it is live like that today. I say yes: release it with that.
+NEXT STEP: steps 6 and 7 of that plan, in their order, exactly as written.
+Another chat builds L4 in the folder Clevermate, branch absolute-week, at the same time: change no code
+there, switch no branch there, run no db:migrate there, do not raise the cycle.
+ALLOWED: the release from ../Clevermate-forms: one migration (262000), push to both GitHub copies, live check.
+ASK ME FIRST: what cannot be undone, and when the dry run shows more than that one migration.
+
+Save the result in the plan file and commit. At the end tell me in simple words: what is live, what is left,
+what you need from me.
+```
