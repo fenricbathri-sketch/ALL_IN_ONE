@@ -3,18 +3,18 @@
 **Cycle 49 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 49).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. Everything is committed, no program is running, nobody is testing.
+**Where we are now (cycle 49).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4, L4v, L5 and L6 are not built. **(3) Finish class keeps an Admin's correction: code and tests written (`60267d5`, not live), no test has run; stopped there by Bathri.** Everything is committed, no program is running, nobody is testing.
 
 **Exactly what is left, in this order:**
-1. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only.
-2. **Before L4: Finish class keeps an Admin's correction** (decided below). Build it in `../Clevermate-forms`, not here; first `git merge --ff-only main` there. Next free migration number; L4 takes the one after.
+1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. Next is its step 2 (look at it in the stand-in), then the file for run 18. Folder `../Clevermate-forms`, branch `finish-class-keeps`.
+2. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5), in a chat of its own. First cut it into L4a, L4b … there, with the advisor; then build the first part only. Its migrations start at `20261231263000`.
 
 **Bathri's yes, 2027-01-02, in the chat: "yes u can deploy in railway and check, release, do whatever you want. i give you full permission".** Used for 5 c, L3 and the forms. Not covered, as before: what cannot be undone (section 2), a new golden snapshot, turning the fixed week on for a real month.
 
 **Decided by Bathri, 2027-01-02 ("we are always go with the last update"):** (1) **Contacts: nothing to build,** the last save counts, as today. (2) **Finish class:** what an Admin corrected in the class log stays when the coach sends the waiting request again, and the coach sees the corrected value too ("it shows only page 12"), in the waiting request and after the approval. **No question box there** ("we don't do confusion things"). If the coach changes that detail afterwards, the coach's is the last update and counts.
 **The tester is now ChatGPT "Astra 6.3" (Bathri, 2027-01-02), no longer Gemini:** big test files are fine, browser tests too. The rules stay: it only tests. "Gemini" in older text means the tester.
 
-**The folder `../Clevermate-forms`** (branch `forms-no-overwrite`) is merged and no longer needed; it can stay for the two forms above. Remove it later with `git worktree remove ../Clevermate-forms`.
+**The folder `../Clevermate-forms`** now stands on the branch `finish-class-keeps` (point 1). Its old branch `forms-no-overwrite` is live and no longer needed. When point 1 is live: `git worktree remove ../Clevermate-forms`.
 
 **The newest version of this file is on the branch `absolute-week`** (check with `git branch --show-current`). Work on task L goes on there. `main` is `9b7aa08` everywhere: here and on both GitHub copies; `absolute-week` holds the same code (merged on 2027-01-02).
 
@@ -37,11 +37,13 @@ are in them: follow them, do not ask me about them again, do nothing twice.
 Right after reading, before any other work, raise the cycle in HANDOVER.md (49 becomes 50), add its
 log line and commit (its section 7).
 
-NEXT STEP: "Exactly what is left" at the top of HANDOVER.md: L4, its first part. First cut L4 into
-parts in ABSOLUTE_WEEKLY_SCHEDULE.md, section 5, then build only the first one. Code only in this folder.
+NEXT STEP: "Exactly what is left" at the top of HANDOVER.md, point 1: Finish class. Do the open steps of
+docs/PLAN_finish_class_2027-01-02.md in their order, from step 2 on. Code only in the folder
+../Clevermate-forms, branch finish-class-keeps. Never begin L4 in this chat.
 Skills: as the table in HANDOVER.md, section 4, says.
 Chat too long? Stop after a finished tick box, never in the middle.
-ALLOWED: work on this computer, on this branch. Nothing of L4 goes live (no push, no live migration).
+ALLOWED: work on this computer, on these two branches. The release of Finish class (push, migration)
+when the report of run 18 is worked in and nothing failed.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
 
 I often delete the whole chat. So after each point, and before you stop, save everything in these two
@@ -197,7 +199,7 @@ new achievement.
 2. Look at both GitHub copies before anything goes live: `git fetch origin main`, then `git merge-base --is-ancestor FETCH_HEAD main && echo ok`; the same with
    `git fetch https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main`. No "ok" means somebody else pushed: stop, push nothing, look at the new commits, tell Bathri.
 3. A new migration: `npm run db:migrate:dry`, read the report (only the changes you meant), then `npm run db:migrate`. The database goes **before** the code. The next free
-   number is `20261231262000` (`20261231261000_no_silent_overwrite_forms.sql` is the last live one). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
+   number is `20261231263000` (`20261231261000_no_silent_overwrite_forms.sql` is the last live one; `262000` is on the branch `finish-class-keeps`). If `scheduler/` changed too, that goes first of all: push only that commit (`git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git <commit>:main`), wait for `npm run engine:live -- <commit>`, then migrate, then push the rest.
    Then push without force to both: `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git main:main` (official; **a push here deploys the live site**, about 1 minute)
    and `git push origin main:main` (the `Bathri-X` copy, does not deploy).
    The automatic check sometimes refuses the push. Then update and commit this file first, and make the same push once more as the last call of the turn, so Bathri can allow it.
@@ -308,4 +310,4 @@ Cycles 1 to 47: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 | Cycle | Date | In one line |
 |---|---|---|
 | 48 | 2027-01-02 | **Forms, boxes 6, 7 and 8 done.** The stand-in with the real engine is proven; all forms seen with two people. Corrected: a mixture in results and compensation requests (`b3f73aa`), the question out of sight on a phone (`47d9807`). The file for run 16 is written, checked by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor twice; `deep-research`, `archify` not needed (table in section 4), the `egm` skills only as two helpers |
-| 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Before it: migration, server routes and engine read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
+| 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Then Finish class begun (Bathri's answer), stopped by Bathri after the code and tests were written, none run. Before it: migration, server routes and engine read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
