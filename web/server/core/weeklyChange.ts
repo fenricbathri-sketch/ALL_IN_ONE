@@ -15,8 +15,9 @@ import { SEARCH_PROGRAM, weeklyPlanDeps as deps, type Identity } from './weeklyP
 import { allBatchTypes, toMinutes, type AcademyConfig } from '../../shared/academyConfig';
 import { allows, type Allowed, type ChangeProblem, type ChangeResult, type PlaceWanted, type SavedClass, type WeeklyChange } from '../../shared/weeklyChange';
 
-/** What weekly_plan_change answers without saving: also the whole week after it, and the revision of the week it was worked out on. */
-interface Looked extends ChangeResult { week: SavedClass[]; revision: number }
+/** What weekly_plan_change answers without saving. Beside the page's part: `weeks`, for every day on which the week is another one the whole week after
+ *  the change and the changed classes before it; the ids of the changed classes; the revision of the week it was worked out on. */
+interface Looked extends ChangeResult { weeks: { day: string; week: SavedClass[]; before: SavedClass[] }[]; touched: string[]; revision: number }
 /** Without problems: what was left is a note or has its reason, and the person saw it before. */
 export type Saved = Omit<ChangeResult, 'problems'> & { id: string };
 
@@ -87,7 +88,7 @@ export function readChange(body: any): WeeklyChange {
       };
     }
     case 'weeks': return { ...all, op: 'weeks', time_id: time(body.time_id), weeks: weeks(body.weeks) };
-    case 'on': return { ...all, op: 'on', time_id: time(body.time_id), ...(given(body.weeks) ? { weeks: weeks(body.weeks) } : {}) };
+    case 'on': return { ...all, op: 'on', time_id: time(body.time_id) };
     case 'off':
     case 'delete': return { ...all, op: body.op, time_ids: [...new Set(list(body.time_ids, 'Choose at least one time.').map(time))] };
     case 'class': {
@@ -105,12 +106,12 @@ export function readChange(body: any): WeeklyChange {
 // ── What speaks against it ───────────────────────────────────────────────────
 
 /** The week in the engine's codes. Only what the change itself names has to have one: a student without a Student ID or a coach who is not set
- *  up, somewhere else in the week, is no reason to refuse this change. */
+ *  up, somewhere else in the week, is no reason to refuse this change. A tournament goes without its coach: they are chosen for each Sunday. */
 function forEngine(classes: SavedClass[], ids: Identity, config: AcademyConfig) {
   const types = new Map(allBatchTypes(config).map((b) => [b.code, b.engine_code]));
   return classes.map((c) => ({
     key: c.key, kind: c.kind, batch_type: c.kind === 'regular' ? types.get(c.batch_type ?? '') ?? null : null, weekday: c.weekday, start: c.start, minutes: c.minutes,
-    coach: ids.coachKey(c.coach_id), students: c.students.map((s) => ({ student: ids.code(s.student_id), weeks: s.weeks })).filter((s) => s.student),
+    coach: c.kind === 'regular' ? ids.coachKey(c.coach_id) : null, students: c.students.map((s) => ({ student: ids.code(s.student_id), weeks: s.weeks })).filter((s) => s.student),
   }));
 }
 
@@ -122,24 +123,24 @@ async function askEngine(actor: Actor, change: WeeklyChange, found: Looked): Pro
   if (named && !ids.coachKey(named)) throw new HttpError(409, TEXT.noKey, 'no_coach_key');
   let answer: any;
   try {
-    answer = await deps.enginePost('/api/v2/weekly-plan/check', { week: forEngine(found.week, ids, config), before: forEngine(found.before, ids, config), touched: found.after.map((c) => c.key) },
-      actor, 'check this change', 20_000);
+    answer = await deps.enginePost('/api/v2/weekly-plan/check', {
+      days: found.weeks.map((w) => ({ day: w.day, week: forEngine(w.week, ids, config), before: forEngine(w.before, ids, config) })), touched: found.touched,
+    }, actor, 'check this change', 20_000);
   } catch (err) {
     if (!(err instanceof HttpError) || err.code === 'scheduler_waking' || err.code === 'scheduler_slow' || err.code === 'scheduler_not_configured') throw err;
     throw new HttpError(err.status === 409 ? 409 : 502, err.status === 409 ? TEXT.unknown : TEXT.answer, 'engine_refused');        // its own text can hold a code
   }
-  const classes = new Map(found.after.map((c) => [c.key, c]));
-  const people = new Map(found.after.flatMap((c) => c.students.map((s) => [ids.code(s.student_id), s.student_id] as const)));
   try {
     if (!Array.isArray(answer?.problems)) throw new Error('no list');
     return answer.problems.map((p: any): ChangeProblem => {
-      const cls = classes.get(p.class), who = p.student == null ? null : people.get(String(p.student).toUpperCase());
-      if (!cls || who === undefined || !/^[A-Z_]+$/.test(p.rule) || !Number.isInteger(p.amount) || !['hard', 'needs_ok', 'soft'].includes(p.kind) || !['never', 'with_reason'].includes(p.override)) {
+      const who = p.student == null ? null : ids.idByCode(p.student), whose = ids.coachId(p.coach);
+      if (!found.touched.includes(p.class) || (p.student != null && !who) || (p.coach != null && !whose) || !/^[A-Z_]+$/.test(p.rule) || !Number.isInteger(p.amount)
+          || !isRealDate(p.day) || !['hard', 'needs_ok', 'soft'].includes(p.kind) || !['never', 'with_reason'].includes(p.override)) {
         throw new Error(`a problem of ${JSON.stringify(p?.rule)}`);
       }
       return {
-        rule: p.rule, override: p.kind === 'soft' ? 'note' : p.override, class_id: cls.key, student_id: who, coach_id: p.coach == null ? null : cls.coach_id,
-        value: String(p.value ?? ''), amount: p.amount, facts: p.facts ?? {}, allowed: false,
+        rule: p.rule, override: p.kind === 'soft' ? 'note' : p.override, class_id: p.class, student_id: who, coach_id: whose,
+        value: String(p.value ?? ''), amount: p.amount, day: p.day, facts: p.facts ?? {}, allowed: false,
       };
     });
   } catch (err: any) {

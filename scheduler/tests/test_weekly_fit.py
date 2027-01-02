@@ -42,12 +42,16 @@ def said(problems):
                                       f"{p['amount']}>{p['facts']['most']}" if "most" in p["facts"] else p["amount"])) for p in problems]
 
 
+def day(week, before=(), on="2027-01-01"):
+    return {"day": on, "week": list(week), "before": list(before)}
+
+
 @pytest.fixture
 def ask(use):  # noqa: F811
     """ask(week, touched, before=[], **settings): what the change adds, in one line each."""
     def go(week, touched, before=(), people=PEOPLE, **settings):
         cfg = use(document(**settings), STAFF)
-        return said(F.problems_of(week, list(before), touched, people.values(), STAFF, cfg, TODAY))
+        return said(F.problems_of([day(week, before)], touched, people.values(), STAFF, cfg, TODAY))
     return go
 
 
@@ -96,6 +100,24 @@ def test_only_what_the_change_adds(ask):
     assert ask([cls("a", TUE, "ANNA"), cls("b", MON, "NO_MONDAY")], ["a"]) == [], "a class nobody touched is not judged"
 
 
+def test_every_day_on_which_the_week_is_another_one(use):  # noqa: F811
+    cfg = use(document(), STAFF)
+
+    def found(*days):
+        return [(said([p])[0], p["day"]) for p in F.problems_of(days, ["a"], PEOPLE.values(), STAFF, cfg, TODAY)]
+    fine, six = cls("a", TUE, "ANNA"), cls("a", TUE, "SIX")
+    later, latest = "2027-02-01", "2027-03-01"
+    assert found(day([fine]), day([cls("a", MON, "NO_MONDAY")], on=later)) == [("STUDENT_WINDOW a NO_MONDAY 0 17:00 1", later)], "only from February on"
+    assert found(day([six]), day([six], on=later)) == [("COACH_QUALIFIED a TRAINER1 6 1", "2027-01-01")], "the same one on both days: once, with the first day"
+    three = [fine, cls("b", TUE, "BEN", start="18:00"), cls("c", TUE, "CARL", start="19:00")]
+    four = [*three, cls("d", TUE, "FOUR", start="20:00")]
+    assert found(day(three), day(four, on=later), day(four, on=latest)) == [("COACH_DAILY_CAP a TRAINER1 1 4>2", later)], "the biggest one, with its first day"
+    assert found(day([fine]), day([six], [six], on=later)) == [], "on the later day it was so before"
+    with pytest.raises(ValueError):
+        found(day([fine]), day([cls("a", TUE, "ZZ_NOBODY")], on=later))
+    assert found() == []
+
+
 def test_one_level_apart_needs_an_ok(ask):
     assert ask([cls("a", TUE, "ANNA", "FOUR", coach=None)], ["a"], mixing="mixed") == ["LEVEL_ONE_APART a - 4,5 1"]
     assert ask([cls("a", TUE, "SIX", "FOUR", coach=None)], ["a"], mixing="mixed") == ["LEVEL_MIX a - 4,6 1"]
@@ -106,6 +128,7 @@ def test_a_tournament(ask):
     assert ask([game("t", "ANNA", "BEN", "SIX")], ["t"], people=people, tournaments=True) == [], "Levels 5 and 6 play together"
     assert ask([game("t", "ANNA", "FOUR")], ["t"], people=people, tournaments=True) == ["TOURNAMENT_LEVELS t - 4,5 1"]
     assert ask([game("t", "ANNA", "CARL")], ["t"], people=people, tournaments=True) == [], "the rule book never asks for a student's own times in a tournament"
+    assert ask([cls("a", SUN, "ANNA", start="11:00", coach=None)], ["a"], people=people, tournaments=True) == [], "a person may put a regular class on a Sunday; the engine never does"
 
 
 def test_only_what_is_true_every_week(ask):
@@ -118,14 +141,15 @@ def test_the_answer_has_codes_and_numbers_only_and_changes_nothing(use):  # noqa
     cfg, people = use(document(), STAFF), copy.deepcopy(list(PEOPLE.values()))
     week = [cls("a", TUE, "ANNA", "SIX")]
     was = copy.deepcopy((people, STAFF, week))
-    answer = F.problems_of(week, [], ["a"], people, STAFF, cfg, TODAY)
-    assert answer[1] == {"rule": "COACH_QUALIFIED", "kind": "hard", "override": "with_reason", "class": "a", "student": None, "coach": "TRAINER1", "value": "6", "amount": 1, "facts": {}}
+    answer = F.problems_of([day(week)], ["a"], people, STAFF, cfg, TODAY)
+    assert answer[1] == {"rule": "COACH_QUALIFIED", "kind": "hard", "override": "with_reason", "class": "a", "student": None, "coach": "TRAINER1", "value": "6", "amount": 1, "facts": {},
+                         "day": "2027-01-01"}
     assert "Pupil" not in str(answer)
     assert (people, STAFF, week) == was
     with pytest.raises(ValueError) as e:
-        F.problems_of([cls("a", TUE, "ANNA", "ZZ_NOBODY")], [], ["a"], people, STAFF, cfg, TODAY)
+        F.problems_of([day([cls("a", TUE, "ANNA", "ZZ_NOBODY")])], ["a"], people, STAFF, cfg, TODAY)
     assert "ZZ_NOBODY" not in str(e.value)
-    assert F.problems_of([cls("a", TUE, "ANNA", "ZZ_NOBODY"), cls("b", TUE, "BEN", start="18:00")], [], ["b"], people, STAFF, cfg, TODAY) == [], "somewhere else in the week"
+    assert F.problems_of([day([cls("a", TUE, "ANNA", "ZZ_NOBODY"), cls("b", TUE, "BEN", start="18:00")])], ["b"], people, STAFF, cfg, TODAY) == [], "somewhere else in the week"
 
 
 def test_the_route(fresh_db, use, monkeypatch):  # noqa: F811
@@ -139,7 +163,7 @@ def test_the_route(fresh_db, use, monkeypatch):  # noqa: F811
     client = TestClient(m.app)
 
     def post(week, touched=("a",), before=()):
-        return client.post("/api/v2/weekly-plan/check", json={"week": week, "before": list(before), "touched": list(touched)})
+        return client.post("/api/v2/weekly-plan/check", json={"days": [day(week, before)], "touched": list(touched)})
     r = post([cls("a", TUE, "ANNA", "SIX")])
     assert (r.status_code, said(r.json()["problems"])) == (200, ["LEVEL_MIX a - 5,6 1", "COACH_QUALIFIED a TRAINER1 6 1"])
     assert post([cls("a", TUE, "ANNA")]).json() == {"problems": []}

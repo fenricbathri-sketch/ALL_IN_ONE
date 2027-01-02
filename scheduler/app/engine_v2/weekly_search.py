@@ -65,9 +65,16 @@ def last_day(month: str) -> date:
     return (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
 
 
+def every_week(record: Dict[str, Any]) -> Dict[str, Any]:
+    """A copy of the student without anything that is only true for some dates."""
+    prefs = record.get("schedule_prefs")
+    if isinstance(prefs, dict):
+        prefs = {**prefs, "temporary_overrides": []}
+    return {**record, "breaks": None, "start_date": None, "replan_from": None, "schedule_prefs": prefs}
+
+
 def weekly_students(records: Iterable[Dict[str, Any]], today: date) -> List[Any]:
-    """The students the week is for, as copies without anything that is only true for some dates. Not: on a break, left, or starting
-    after the end of next month. Always the full monthly number, also for somebody who starts in the middle of a month."""
+    """The students the week is for, as copies for every week. Not: on a break, left, or starting after the end of next month. Always the full monthly number, also for somebody who starts in the middle of a month."""
     from app.engine.student_status import current_break, is_left
     from app.models.student import StudentModel
     end = last_day(next_month(today)).isoformat()
@@ -75,10 +82,7 @@ def weekly_students(records: Iterable[Dict[str, Any]], today: date) -> List[Any]
     for rec in records:
         if is_left(rec) or rec.get("is_active") is False or current_break(rec, today) or str(rec.get("start_date") or "")[:10] > end:
             continue
-        prefs = rec.get("schedule_prefs")
-        if isinstance(prefs, dict):
-            prefs = {**prefs, "temporary_overrides": []}
-        out.append(StudentModel(**{**rec, "breaks": None, "start_date": None, "replan_from": None, "schedule_prefs": prefs}))
+        out.append(StudentModel(**every_week(rec)))
     return sorted(out, key=lambda s: s.student_id)
 
 

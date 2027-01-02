@@ -14,10 +14,11 @@ import type { WeeklyClass, WeeklyPlace } from './weeklyPlan';
 
 /** An entry let something pass; `value` and `amount` as in the problem it was for. */
 export interface Allowed { rule: string; student_id: string | null; coach_id: string | null; value: string; amount: number; reason: string }
-export interface SavedPlace extends WeeklyPlace { time_id: string; allowed: Allowed[] }
+/** `until`: the last day, when an end is planned. */
+export interface SavedPlace extends WeeklyPlace { time_id: string; until: string | null; allowed: Allowed[] }
 /** Switched off: no seat any more, but still in the list. `since`: the first day without it. */
 export interface OffPlace { time_id: string; student_id: string; weeks: number; since: string }
-export interface SavedClass extends WeeklyClass { revision: number; allowed: Allowed[]; students: SavedPlace[]; off: OffPlace[] }
+export interface SavedClass extends WeeklyClass { revision: number; until: string | null; allowed: Allowed[]; students: SavedPlace[]; off: OffPlace[] }
 
 // ── A change ─────────────────────────────────────────────────────────────────
 
@@ -44,7 +45,7 @@ export type WeeklyChange = {
 } & (
   | { op: 'add'; class: { class_id: string } | NewWeeklyClass; students: PlaceWanted[] }
   | { op: 'weeks'; time_id: string; weeks: number }
-  | { op: 'on'; time_id: string; weeks?: number }
+  | { op: 'on'; time_id: string }
   | { op: 'off' | 'delete'; time_ids: string[] }
   | { op: 'class'; class_id: string; weekday?: number; start?: string; minutes?: number; coach_id?: string }
   | { op: 'delete_class'; class_id: string }
@@ -59,7 +60,9 @@ export interface ChangeProblem {
   student_id: string | null;
   coach_id: string | null;
   value: string;
+  /** How much, where it is biggest: counted for each week of the month. `day`: the first day on which it is that much. */
   amount: number;
+  day: string;
   facts: { most?: number | null; weekday?: number; why?: 'overlap' | 'alone' | 'level' | 'classes' | 'students'; same_class?: boolean; levels?: number[] };
   allowed: boolean;
 }
@@ -115,7 +118,6 @@ export function problemText(p: ChangeProblem, words: ChangeWords): string {
     case 'TOURNAMENT_ELIGIBLE': return `${student} does not play on Sundays: the level or the batch type is not marked for it.`;
     case 'TOURNAMENT_BATCH_TYPES': return `${student} is ${studentType}; this batch type does not play tournaments.`;
     case 'TOURNAMENT_LEVELS': return `${levelsText(p.facts.levels)} do not play the same tournament.`;
-    case 'TOURNAMENT_COACH': return `${coach} never runs a tournament.`;
     case 'COACH_ACTIVE': return `${coach} does not teach any more.`;
     case 'COORDINATOR_NO_REGULAR': return `${coach} only runs tournaments.`;
     case 'COACH_QUALIFIED': return `${coach} is not listed for ${Number(p.value) ? levelLabel(Number(p.value)) : 'this level'}.`;
@@ -125,12 +127,11 @@ export function problemText(p: ChangeProblem, words: ChangeWords): string {
     case 'COACH_WEEKLY_CAP': return `${coach} would have ${p.amount} classes a week; the most allowed is ${most}.`;
     case 'COACH_IN_A_ROW': return `${coach} would have ${p.amount} classes in a row on ${weekday}; the most allowed is ${most}.`;
     case 'ENDS_BY_CLOSING': return `A class on ${when} would end after closing time.`;
-    case 'SUNDAY_TOURNAMENTS_ONLY': return 'On Sundays there are only tournaments.';
     case 'COACH_NO_OVERLAP': switch (p.facts.why) {
       case 'alone': return `${coach} would have two classes at once on ${weekday}, and one of their batch types runs only alone.`;
       case 'level': return `${coach} would have classes of different levels at once on ${weekday}; the settings do not allow that.`;
-      case 'classes': return `${coach} would have ${p.amount} classes at once on ${weekday}; the most allowed is ${most}.`;
-      case 'students': return `${coach} would have ${p.amount} students at once on ${weekday}; the most allowed is ${most}.`;
+      case 'classes': return `${coach} would have ${p.amount} classes at once on ${when}; the most allowed is ${most}.`;
+      case 'students': return `${coach} would have ${p.amount} students at once on ${when}; the most allowed is ${most}.`;
       default: return `${coach} already has a class at that time on ${weekday}.`;
     }
     default: return `A rule of the academy speaks against it (${p.rule.toLowerCase().replace(/_/g, ' ')}).`;

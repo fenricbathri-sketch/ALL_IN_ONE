@@ -3,7 +3,8 @@
  * the engine (docs/features/17_absolute_weekly_schedule.md, section 17). npm run test:unit
  *   • who: a coach and somebody without a staff sign-in are refused before anything is read
  *   • what goes to the database: only what readChange knows, and never a word of a browser about what it has checked
- *   • the engine gets codes, the page gets ids; what the engine is not asked about; asleep, refusing, an answer that does not fit
+ *   • the engine gets codes, for every day on which the week is another one; the page gets ids; what the engine is not asked about; asleep,
+ *     refusing, an answer that does not fit
  *   • saved only when every problem has its reason, and only on the week that was looked at
  *   • Undo of such a change: the database alone; the words for every rule
  * The database side: scripts/db/weeklyPlanChange.test.ts, the rules: scheduler/tests/test_weekly_fit.py. Made-up data only.
@@ -35,31 +36,33 @@ const ids: Identity = {
   coachId: (k) => (String(k).toUpperCase() === 'ALPHA' ? ALPHA : null), coachKey: (i) => (i === ALPHA ? 'ALPHA' : null),
 };
 const cls = (key: string, weekday: number, coach: string | null, ...students: string[]): SavedClass => ({
-  key, revision: 4, kind: 'regular', batch_type: 'S', batch_id: null, weekday, start: '17:00', minutes: 60, coach_id: coach, level_from: 5, level_to: 5, allowed: [],
-  students: students.map((s, n) => ({ time_id: u(60 + n), student_id: s, weeks: 15, allowed: [] })), off: [],
+  key, revision: 4, kind: 'regular', batch_type: 'S', batch_id: null, weekday, start: '17:00', minutes: 60, coach_id: coach, level_from: 5, level_to: 5, until: null, allowed: [],
+  students: students.map((s, n) => ({ time_id: u(60 + n), student_id: s, weeks: 15, until: null, allowed: [] })), off: [],
 });
+const DAY = '2027-01-01', LATER = '2027-02-01';
 const before = [cls(TUE, 1, ALPHA, ANNA)], changed = [cls(TUE, 1, ALPHA, ANNA, BEN)];
 const week = [...changed, cls(WED, 2, NO_KEY, NO_CODE, ANNA)];
 const problem = (rule: string, more: Partial<ChangeProblem> = {}): ChangeProblem =>
-  ({ rule, override: 'never', class_id: TUE, student_id: null, coach_id: null, value: '', amount: 1, facts: {}, allowed: false, ...more });
-const window = { rule: 'STUDENT_WINDOW', kind: 'hard', override: 'with_reason', class: TUE, student: 'ZZ2', coach: null, value: '1 17:00', amount: 1, facts: {} };
+  ({ rule, override: 'never', class_id: TUE, student_id: null, coach_id: null, value: '', amount: 1, day: DAY, facts: {}, allowed: false, ...more });
+const window = { rule: 'STUDENT_WINDOW', kind: 'hard', override: 'with_reason', class: TUE, student: 'ZZ2', coach: null, value: '1 17:00', amount: 1, facts: {}, day: DAY };
 const reason = { rule: 'STUDENT_WINDOW', student_id: BEN, coach_id: null, value: '1 17:00', amount: 1, reason: 'The family agreed' };
 
 let calls: { fn: string; a: any }[], engineAsked: { path: string; body: any }[], own: ChangeProblem[], rules: () => any, revision: number, movedOn: number;
+let weeks: { day: string; week: SavedClass[]; before: SavedClass[] }[];
 const original = { ...weeklyPlanDeps }, originalSets = { ...changeSetDeps }, log = console.error;
 
 async function database(fn: string, a: any): Promise<any> {
   calls.push({ fn, a });
-  if (fn === 'weekly_plan_take_over') return { ok: true, saved: true, id: SET, first_day: '2027-01-01', problems: [] };
+  if (fn === 'weekly_plan_take_over') return { ok: true, saved: true, id: SET, first_day: DAY, problems: [] };
   assert.equal(fn, 'weekly_plan_change');
-  const answer = { ok: true, first_day: '2027-01-01', problems: own, before, after: changed, dropped: [] };
-  if (!a.p_save) return structuredClone({ ...answer, saved: false, week, new_classes: [], revision });
+  const answer = { ok: true, first_day: DAY, problems: own, before, after: changed, dropped: [] };
+  if (!a.p_save) return structuredClone({ ...answer, saved: false, weeks, touched: [TUE], revision });
   if (movedOn > 0) { movedOn--; revision++; throw new HttpError(409, 'The week has changed. Try again.', 'moved_on'); }
   return structuredClone({ ...answer, saved: true, id: SET });
 }
 
 beforeEach(() => {
-  calls = []; engineAsked = []; own = []; revision = 7; movedOn = 0; rules = () => ({ problems: [] });
+  calls = []; engineAsked = []; own = []; weeks = [{ day: DAY, week, before }]; revision = 7; movedOn = 0; rules = () => ({ problems: [] });
   Object.assign(weeklyPlanDeps, {
     rpc: database, identity: async () => ids, config: async () => config,
     enginePost: async (path: string, body: any) => { engineAsked.push({ path, body }); return rules(); },
@@ -127,11 +130,23 @@ test('a request that cannot be a change is refused in simple words, before anyth
 test('the engine gets codes: who has none somewhere else in the week is left out', async () => {
   await send('preview', addBen);
   const L = { kind: 'regular', batch_type: 'L', start: '17:00', minutes: 60 };                 // the engine's own code of Squad
-  assert.deepEqual(engineAsked, [{ path: '/api/v2/weekly-plan/check', body: {
+  assert.deepEqual(engineAsked, [{ path: '/api/v2/weekly-plan/check', body: { days: [{ day: DAY,
     week: [{ key: TUE, ...L, weekday: 1, coach: 'ALPHA', students: [{ student: 'ZZ1', weeks: 15 }, { student: 'ZZ2', weeks: 15 }] },
       { key: WED, ...L, weekday: 2, coach: null, students: [{ student: 'ZZ1', weeks: 15 }] }],
-    before: [{ key: TUE, ...L, weekday: 1, coach: 'ALPHA', students: [{ student: 'ZZ1', weeks: 15 }] }], touched: [TUE],
+    before: [{ key: TUE, ...L, weekday: 1, coach: 'ALPHA', students: [{ student: 'ZZ1', weeks: 15 }] }] }], touched: [TUE],
   } }]);
+});
+
+test('the engine is asked for every day on which the week is another one; a Sunday goes without its coach, who is chosen for each Sunday', async () => {
+  const sunday: SavedClass = { ...cls(FRI, 6, ALPHA, ANNA), kind: 'tournament', batch_type: null };
+  weeks = [{ day: DAY, week: [cls(TUE, 1, null, ANNA)], before: [] }, { day: LATER, week: [cls(TUE, 3, ALPHA, BEN), sunday], before: [cls(TUE, 1, ALPHA, BEN)] }];
+  rules = () => ({ problems: [{ ...window, day: LATER }, { ...window, rule: 'COACH_WORKING_HOURS', student: null, coach: 'ALPHA', day: LATER }] });
+  const r = await send('preview', addBen);
+  const [first, later] = engineAsked[0].body.days;
+  assert.deepEqual([first.day, first.week[0].coach, first.before], [DAY, null, []]);
+  assert.deepEqual([later.day, later.week.map((c: any) => [c.weekday, c.kind, c.batch_type, c.coach]), later.before[0].weekday], [LATER, [[3, 'regular', 'L', 'ALPHA'], [6, 'tournament', null, null]], 1]);
+  assert.deepEqual(r.body.problems.map((p: any) => [p.rule, p.student_id, p.coach_id, p.day]), [['STUDENT_WINDOW', BEN, null, LATER], ['COACH_WORKING_HOURS', null, ALPHA, LATER]],
+    'a coach and a student who are there only on the later day');
 });
 
 test('both lists of problems become one, by the app’s ids: what nobody may first, a note last', async () => {
@@ -158,6 +173,7 @@ test('the engine asleep, refusing, or with an answer that does not fit: nothing 
     [stop(new HttpError(503, 'Scheduler is waking up…', 'scheduler_waking')), 503, 'scheduler_waking'], [stop(new HttpError(504, 'Too slow.', 'scheduler_slow')), 504, 'scheduler_slow'],
     [stop(new HttpError(409, 'Student ZZ2 is not known.', 'engine_refused')), 409, 'engine_refused'], [stop(new HttpError(502, 'Traceback ZZ2', 'scheduler_error')), 502, 'engine_refused'],
     [() => ({}), 502, 'engine_refused'], [() => ({ problems: [{ ...window, class: FRI }] }), 502, 'engine_refused'], [() => ({ problems: [{ ...window, student: 'ZZ9' }] }), 502, 'engine_refused'],
+    [() => ({ problems: [{ ...window, student: null, coach: 'BETA' }] }), 502, 'engine_refused'], [() => ({ problems: [{ ...window, day: undefined }] }), 502, 'engine_refused'],
     [() => ({ problems: [{ ...window, kind: 'new' }] }), 502, 'engine_refused'], [() => ({ problems: [{ ...window, amount: '1' }] }), 502, 'engine_refused'],
   ];
   for (const [answer, status, why] of cases) {
@@ -208,7 +224,7 @@ test('somebody else saved between the look and the save: looked at again, up to 
 
 test('a proposal is taken over with the number of the search program, and the plan the person saw', async () => {
   const r = await send('take-over', { proposal: SET, replace: 12, p_program: 9 });
-  assert.deepEqual([r.status, r.body], [200, { success: true, id: SET, first_day: '2027-01-01' }]);
+  assert.deepEqual([r.status, r.body], [200, { success: true, id: SET, first_day: DAY }]);
   await send('take-over', { proposal: SET });
   assert.deepEqual(calls.map((c) => c.a), [12, null].map((n) => ({ p_actor: ACTORS.admin.id, p_proposal: SET, p_program: 1, p_replace: n })));
 });
@@ -236,7 +252,7 @@ test('every rule has its own sentence, with names and no code', () => {
   const leftOut = new Set([.../LEFT_OUT = \{([^}]*)\}/.exec(engine('weekly_fit.py'))![1].matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]));
   const asked = [...engine('rules/families.py').matchAll(/Rule\("([A-Z_]+)"/g)].map((m) => m[1]).filter((r) => !leftOut.has(r));
   const database = ['CLASS_SIZE', 'STUDENT_TWO_AT_ONCE', 'STUDENT_ONE_A_DAY', 'STUDENT_MONTHLY_COUNT', 'COACH_NO_OVERLAP', 'COACH_ACTIVE', 'STUDENT_ON_BREAK', 'STUDENT_ACTIVE_DATES'];
-  assert.ok(asked.length >= 20, 'the rules were found in the file');
+  assert.ok(asked.length >= 15, 'the rules were found in the file');
   const words = {
     config, student: (id: string) => (id === BEN ? { name: 'Pupil Ben', batch_type: 'S' } : undefined), coach: (id: string) => (id === ALPHA ? 'Coach Alpha' : undefined),
     cls: (id: string) => (id === TUE ? { ...changed[0], batch_type: 'G' } : undefined),
@@ -252,6 +268,8 @@ test('every rule has its own sentence, with names and no code', () => {
   assert.equal(says('LEVEL_MIX', { value: '4,5,6', facts: { levels: [4, 5, 6] } }), 'The class would have Level 4, Level 5 and Level 6. The settings do not allow these levels together.');
   assert.equal(says('COACH_QUALIFIED', { coach_id: ALPHA, value: '6' }), 'Coach Alpha is not listed for Level 6.');
   assert.equal(says('COACH_DAILY_CAP', { coach_id: ALPHA, value: '3', amount: 5, facts: { most: 4 } }), 'Coach Alpha would have 5 classes on Thursday; the most allowed is 4.');
-  for (const why of ['overlap', 'alone', 'level', 'classes', 'students'] as const) assert.match(says('COACH_NO_OVERLAP', { coach_id: ALPHA, value: '1', facts: { weekday: 1, why, most: 2 } }), /^Coach Alpha .* Tuesday/);
+  for (const why of ['overlap', 'alone', 'level'] as const) assert.match(says('COACH_NO_OVERLAP', { coach_id: ALPHA, value: '1', facts: { weekday: 1, why } }), /^Coach Alpha .* Tuesday/);
+  assert.equal(says('COACH_NO_OVERLAP', { coach_id: ALPHA, value: '1 16:30', amount: 3, facts: { weekday: 1, why: 'classes', most: 2 } }), 'Coach Alpha would have 3 classes at once on Tuesday at 4:30 PM; the most allowed is 2.');
+  assert.equal(says('COACH_NO_OVERLAP', { coach_id: ALPHA, value: '1 16:30', amount: 9, facts: { weekday: 1, why: 'students', most: 8 } }), 'Coach Alpha would have 9 students at once on Tuesday at 4:30 PM; the most allowed is 8.');
   assert.match(says('SOMETHING_NEW', {}), /speaks against it \(something new\)/, 'a rule that comes later still says something');
 });

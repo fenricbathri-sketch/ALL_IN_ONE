@@ -186,7 +186,7 @@ def rows_of(month: Month, records: Dict[str, Dict[str, Any]], config: Any) -> Li
 
 # ── 3. The rule book ──
 
-def _about_a_coach(rule: Any) -> bool:
+def about_a_coach(rule: Any) -> bool:
     return rule.scope == "coach" or rule.id.startswith("COACH_")
 
 
@@ -197,7 +197,7 @@ def ask_the_rules(classes: List[Dict[str, Any]], class_of: Dict[str, str], recor
     hours, the daily and weekly limit and classes in a row are silently left out."""
     ctx = context_for_month(config, classes, records.values(), coaches, today=date.fromisoformat(today))
     always = [r.id for r in RULES if r.id not in NOT_ASKED]
-    nobody = [r.id for r in RULES if r.id not in NOT_ASKED and not _about_a_coach(r)]        # a Sunday without a coach has its card already
+    nobody = [r.id for r in RULES if r.id not in NOT_ASKED and not about_a_coach(r)]        # a Sunday without a coach has its card already
     hits: Dict[Tuple[str, str], Tuple[Set[str], Set[str]]] = defaultdict(lambda: (set(), set()))
     one_of: Dict[str, Placement] = {}                                # coach -> a regular class of theirs
     for row in classes:

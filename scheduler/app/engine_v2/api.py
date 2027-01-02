@@ -550,8 +550,9 @@ def weekly_plan_trial_api(req: WeeklyTrialRequest):
     return {"task": task.to_dict()}
 
 
-# POST /api/v2/weekly-plan/check    {week, before, touched}: the whole week after a change, the changed classes before it -> what the change
-#                                   adds to the rule book's problems (weekly_fit.py). Answers at once, saves nothing
+# POST /api/v2/weekly-plan/check    {days: [{day, week, before}], touched}: for every day on which the week is another one the whole week after a
+#                                   change and the changed classes before it -> what the change adds to the rule book's problems (weekly_fit.py).
+#                                   Answers at once, saves nothing
 class FitPlace(BaseModel):
     student: str
     weeks: int = Field(ge=1, le=15)
@@ -564,13 +565,18 @@ class FitClass(BaseModel):
     weekday: int = Field(ge=0, le=6)
     start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     minutes: int = Field(ge=1, le=1440)
-    coach: Optional[str] = None
+    coach: Optional[str] = None                       # none for a tournament
     students: List[FitPlace]
 
 
-class WeeklyFitRequest(BaseModel):
+class FitDay(BaseModel):
+    day: str
     week: List[FitClass]
     before: List[FitClass] = []
+
+
+class WeeklyFitRequest(BaseModel):
+    days: List[FitDay]
     touched: List[str]
 
 
@@ -581,8 +587,8 @@ def weekly_plan_check_api(req: WeeklyFitRequest):
     m = _m()
     m.ensure_active_data(max_age_s=5.0)
     try:
-        return {"problems": problems_of([c.model_dump() for c in req.week], [c.model_dump() for c in req.before], req.touched,
-                                        m.ACTIVE_DATA["students"], m.ACTIVE_DATA["coaches"], m.CURRENT_CONFIG, clock.today())}
+        return {"problems": problems_of([d.model_dump() for d in req.days], req.touched, m.ACTIVE_DATA["students"], m.ACTIVE_DATA["coaches"],
+                                        m.CURRENT_CONFIG, clock.today())}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

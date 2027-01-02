@@ -63,6 +63,7 @@ const problems = (list: any[]) => [...new Set(list.map((p) => [p.rule, names.get
 /** An answer in one line: "before => after", or why it was refused. */
 const line = (r: any): string => (r.ok ? `${says(r.before)} => ${says(r.after)}` : `${r.error}: ${r.details?.problems ? problems(r.details.problems) : r.message}`);
 const now = async () => says((await read()).week);
+const weekOn = async (day: string): Promise<any[]> => (await sql(`select app_private.weekly_plan_week($1) as w`, [day]))[0].w;
 /** Everything that is written about the week, the days too. */
 const rows = async () => JSON.stringify([
   await sql(`select class_id, weekday, start_time, minutes, coach_id, valid_from::text, valid_to::text from public.weekly_class_terms order by class_id, valid_from, created_at, id`),
@@ -114,6 +115,11 @@ week('weeks of the month: who shares a seat, who does not', async () => {
   const e = (weeks: number) => look({ op: 'add', class: { class_id: key }, students: [{ student_id: S.E, weeks }] });
   assert.equal(problems((await e(10)).problems), '', 'A in weeks 1 and 3, E in weeks 2 and 4: four at a time');
   assert.equal(problems((await e(3)).problems), 'CLASS_SIZE 5 with_reason', 'both in week 1');
+  assert.equal((await into(key, 'E', { students: [{ student_id: S.E, weeks: 1 }], allow: allow('CLASS_SIZE', 5) })).ok, true);
+  const f = (weeks: number) => look({ op: 'add', class: { class_id: key }, students: [{ student_id: S.F, weeks }] });
+  assert.equal(problems((await f(2)).problems), '', 'week 2 has three');
+  assert.equal(problems((await f(4)).problems), 'CLASS_SIZE 5 with_reason', 'five in week 1 were agreed, in week 3 nobody was asked');
+  assert.equal(problems((await f(13)).problems), 'CLASS_SIZE 6 with_reason', 'one line, with the week that gets fullest');
   assert.equal(problems((await look({ op: 'add', class: cls(1, '17:30', c2), students: [{ student_id: S.A, weeks: 10 }] })).problems), '', 'the other weeks are free');
   assert.equal(problems((await look({ op: 'add', class: cls(1, '17:30', c2), students: [{ student_id: S.A, weeks: 4 }] })).problems), 'STUDENT_ONE_A_DAY A 2 with_reason; STUDENT_TWO_AT_ONCE A 1 never');
 });
@@ -157,7 +163,9 @@ week('every operation, and Undo from the last to the first: each time exactly as
     [async () => ({ op: 'add', class: cls(2, '17:00', c2), students: [{ student_id: S.A, replaces: await time('A') }] }), 'Tue 17:00 c1 [A B C] => Tue 17:00 c1 [B C] | Wed 17:00 c2 [A]'],
     [async () => ({ op: 'weeks', time_id: await time('B'), weeks: 5 }), 'Tue 17:00 c1 [B C] => Tue 17:00 c1 [B/5 C]'],
     [async () => ({ op: 'off', time_ids: [await time('C')] }), 'Tue 17:00 c1 [B/5 C] => Tue 17:00 c1 [B/5] off[C]'],
-    [async () => ({ op: 'on', time_id: await offTime('C'), weeks: 10 }), 'Tue 17:00 c1 [B/5] off[C] => Tue 17:00 c1 [B/5 C/10]'],
+    [async () => ({ op: 'on', time_id: await offTime('C') }), 'Tue 17:00 c1 [B/5] off[C] => Tue 17:00 c1 [B/5 C]'],
+    [async () => ({ op: 'off', time_ids: [await time('C')] }), 'Tue 17:00 c1 [B/5 C] => Tue 17:00 c1 [B/5] off[C]'],
+    [async () => ({ op: 'add', class: { class_id: key }, students: [{ student_id: S.C, weeks: 10 }] }), 'Tue 17:00 c1 [B/5] off[C] => Tue 17:00 c1 [B/5 C/10]'],
     [async () => ({ op: 'off', time_ids: [await time('C')] }), 'Tue 17:00 c1 [B/5 C/10] => Tue 17:00 c1 [B/5] off[C/10]'],
     [async () => ({ op: 'delete', time_ids: [await offTime('C')] }), 'Tue 17:00 c1 [B/5] off[C/10] => Tue 17:00 c1 [B/5]'],
     [async () => ({ op: 'class', class_id: key, weekday: 4, start: '18:00' }), 'Tue 17:00 c1 [B/5] => Fri 18:00 c1 [B/5]'],
@@ -186,7 +194,8 @@ week('a preview writes nothing; a save moves only its own counter and writes one
     await sql('select count(*)::int from public.change_sets'), await sql('select count(*)::int from public.audit_logs')]);
   const was = await all();
   const r = await look({ op: 'add', class: cls(2, '17:00', c2), students: [{ student_id: S.A, replaces: await time('A') }] });
-  assert.deepEqual([r.saved, r.id, says(r.week), r.new_classes.length, r.revision], [false, undefined, 'Wed 17:00 c2 [A]', 1, (await read()).revision], 'the whole week after it; a class without students is not shown');
+  assert.deepEqual([r.saved, r.id, r.weeks.map((w: any) => [w.day, says(w.before), says(w.week)]), r.touched.length, r.revision],
+    [false, undefined, [['2030-01-01', 'Tue 17:00 c1 [A]', 'Wed 17:00 c2 [A]']], 2, (await read()).revision], 'for the engine: the whole week after it; a class without students is not shown');
   for (const input of [{ op: 'class', class_id: key, weekday: 3 }, { op: 'off', time_ids: [await time('A')] }, { op: 'delete_class', class_id: key }]) assert.equal((await look(input)).saved, false);
   assert.equal(await all(), was);
 
@@ -225,6 +234,27 @@ week('a coach with several classes at once: as Settings and the coach’s own ru
   await sql(`update public.coach_scheduling set parallel_mode = 'one_only' where profile_id = $1`, [c2]);
   assert.equal(line(await at('16:30', 'E')), no('overlap'));
   assert.equal((await add(cls(5, '17:00', c2), 'E')).ok, true, 'what is there already does not block another day');
+});
+
+week('a coach with more at once than is allowed today: another time of that day is looked at for itself; who goes is in nobody’s way', async () => {
+  await settings('one_class_at_a_time = false, max_parallel_classes = 3');
+  await sql(`update public.academy_batch_types set can_run_parallel = true where code = 'S'`);
+  for (const who of 'ABC') await add(cls(4, '17:00', c2), who);
+  await settings('max_parallel_classes = 2');
+  for (const who of 'DE') await add(cls(4, '19:00', c2), who);
+  const r = await look({ op: 'add', class: cls(4, '19:00', c2), students: [{ student_id: S.F }] });
+  assert.deepEqual([problems(r.problems), r.problems[0].value], ['COACH_NO_OVERLAP c2 classes 3 never', '4 19:00']);
+
+  await sql(`update public.students set level = 4 where id in ($1, $2)`, [S.G, S.H]);
+  const two = (await change({ op: 'add', class: cls(5, '17:00', c2), students: [{ student_id: S.A }, { student_id: S.G }] })).after[0].key;
+  assert.equal((await add(cls(5, '17:00', c2), 'BH')).ok, true, 'Level 3 and 4 in both');
+  const off = await change({ op: 'off', time_ids: [(await read()).week.find((c: any) => c.key === two).students.find((x: any) => x.student_id === S.G).time_id] });
+  assert.equal(line(off), 'Sat 17:00 c2 [A G] => Sat 17:00 c2 [A] off[G]', 'now they have other levels side by side, but taking out is never refused');
+  assert.equal((await undo(off)).ok, true);
+  await sql(`update public.students set level_unresolved = true where id = $1`, [S.C]);
+  assert.equal(problems((await look({ op: 'add', class: cls(0, '17:00', c2), students: [{ student_id: S.C }] })).problems), '');
+  await add(cls(0, '17:00', c2), 'D');
+  assert.equal(problems((await look({ op: 'add', class: cls(0, '17:00', c2), students: [{ student_id: S.C }] })).problems), 'COACH_NO_OVERLAP c2 level 1 never', 'nobody knows the level yet');
 });
 
 week('people: a coach who stopped, a student who left, is on a break, or does not exist', async () => {
@@ -285,6 +315,18 @@ week('tournaments: on a Sunday, without a coach, as long as somebody says. Every
   assert.equal(says((await change({ op: 'class', class_id: usual.after[0].key, start: '18:00' })).after), 'Thu 18:00 c1 [A]', 'an older class keeps its length');
 });
 
+week('the audit names every student a change is about', async () => {
+  const about = async (r: any) => (await sql(`select metadata -> 'students' as who from public.audit_logs where target_id = $1 order by action = 'weekly_plan.undone' desc limit 1`, [r.id]))[0].who?.map((id: string) => names.get(id)).sort().join('');
+  const made = await add(cls(1, '17:00'), 'AB'), key = made.after[0].key;
+  assert.equal(await about(made), 'AB');
+  assert.equal(await about(await into(key, 'C')), 'C', 'not the ones who were there already');
+  assert.equal(await about(await change({ op: 'class', class_id: key, weekday: 3 })), 'ABC', 'the class itself is another one: all of them');
+  const gone = await change({ op: 'delete_class', class_id: key });
+  assert.equal(await about(gone), 'ABC');
+  await undo(gone);
+  assert.equal(await about(gone), 'ABC', 'Undo too');
+});
+
 week('a proposal becomes the week: once, in place of another one, undone, too old, in use', async () => {
   const proposal = async (classes: any[], hash?: string): Promise<string> => one(`insert into public.weekly_proposals (state, input_hash, started_at, finished_at, plan, summary)
     values ('ok', $1, clock_timestamp(), now(), $2::jsonb, '{}') returning id`, [hash ?? await one('select public.weekly_plan_input_hash(1)'), JSON.stringify({ version: 1, short: [], classes: classes.map((c, n) => ({ key: `c${n}`, kind: 'regular',
@@ -310,6 +352,16 @@ week('a proposal becomes the week: once, in place of another one, undone, too ol
   assert.equal(line(await take(await proposal([tue, { ...tue, start: '17:30', students: [['C', 15]] }]), await revision())), 'does_not_fit: COACH_NO_OVERLAP c1 overlap 1 never');
   await assert.rejects(take(await proposal([]), await revision()), (e: any) => e.code === '22023');
   assert.equal(await now(), 'Thu 18:00 c2 [C]');
+
+  // the academy's Excel: two tournaments at the same time with the same wish, a coach who has stopped since, and more players than Settings say
+  await sql(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [c2]);
+  await settings('tournament_max_size = 2');
+  const sundays = [{ ...sun, coach_id: c2, students: [['A', 15], ['B', 15], ['C', 15]] }, { ...sun, coach_id: c2, students: [['D', 15], ['E', 15]] }];
+  const r3 = await take(await proposal([tue, ...sundays]), await revision());
+  assert.deepEqual([r3.ok, problems(r3.problems), await now()], [true, 'CLASS_SIZE 3 with_reason', 'Tue 17:00 c1 [A B/5] | Sun 11:00 c2 [A B C] | Sun 11:00 c2 [D E]']);
+  assert.equal(line(await into(r3.after?.[0]?.key ?? (await read()).week.find((c: any) => c.weekday === 1).key, 'C')), 'Tue 17:00 c1 [A B/5] => Tue 17:00 c1 [A B/5 C]', 'and nothing of it is in the way of another change');
+  assert.equal(line(await take(await proposal([{ ...tue, coach_id: c2 }]), await revision())), 'does_not_fit: COACH_ACTIVE c2 1 never', 'for a regular class it is');
+
   const good = await proposal([tue]);
   await real('2030-01-01');
   assert.equal((await take(good, await revision())).error, 'week_is_on');
@@ -364,6 +416,55 @@ week('the real week: ON that is undone later, and a class that begins later', as
   assert.equal(says((await change({ op: 'class', class_id: key, weekday: 0 })).after), 'Mon 17:00 c1 [A B]');
 });
 
+week('the real week: what is planned for later ends with an OFF and is named; an end that is planned stays', async () => {
+  const key = (await add(cls(1, '17:00'), 'ABCD')).after[0].key;
+  await real('2030-01-01');
+  const later = '2030-02-01', dropped = (r: any) => r.dropped.map((d: any) => `${names.get(d.student_id) ?? 'class'} ${d.from}`).join(', ');
+  const places = async (day: string) => says(await weekOn(day));
+  const a = await time('A'), move = await change({ op: 'add', class: cls(2, '17:00', c2), students: [{ student_id: S.A, replaces: a }], from: later });
+  assert.equal(await places(later), 'Tue 17:00 c1 [B C D] | Wed 17:00 c2 [A]');
+  const was = await rows(), off = await change({ op: 'off', time_ids: [a] });
+  assert.deepEqual([line(off), dropped(off), await places(later)], ['Tue 17:00 c1 [A B C D] => Tue 17:00 c1 [B C D] off[A]', `A ${later}`, 'Tue 17:00 c1 [B C D] off[A]']);
+  await undo(off);
+  assert.equal(await rows(), was, 'the planned Wednesday too');
+  await undo(move);
+
+  await change({ op: 'off', time_ids: [await time('B')], from: later });
+  const weeks = await change({ op: 'weeks', time_id: await time('B'), weeks: 5 });
+  assert.deepEqual([says(weeks.after), weeks.after[0].students.find((s: any) => s.student_id === S.B).until, await places(later)],
+    ['Tue 17:00 c1 [A B/5 C D]', '2030-01-31', 'Tue 17:00 c1 [A C D] off[B/5]'], 'the OFF of February is still planned');
+  const end = await change({ op: 'delete_class', class_id: key, from: later });
+  assert.deepEqual([end.first_day, (await read()).week[0].until], [later, '2030-01-31']);
+  const out = await change({ op: 'add', class: cls(3, '17:00', c2), students: [{ student_id: S.C, replaces: await time('C') }] });
+  assert.deepEqual([await now(), await places(later)], ['Tue 17:00 c1 [A B/5 D] | Thu 17:00 c2 [C]', 'Thu 17:00 c2 [C]'], 'who is moved out of a class that ends does not end with it');
+  const into = await change({ op: 'add', class: { class_id: key }, students: [{ student_id: S.C, replaces: out.after.find((c: any) => c.key !== key).students[0].time_id }] });
+  assert.deepEqual([await places(later), into.after.find((c: any) => c.key === key).students.find((s: any) => s.student_id === S.C).until], ['nothing', '2030-01-31'], 'and a place ends with its class');
+});
+
+week('the real week: an ON that is planned and taken back again', async () => {
+  const key = (await add(cls(1, '17:00'), 'AB')).after[0].key;
+  await real('2030-01-01');
+  await change({ op: 'off', time_ids: [await time('A')] });
+  const later = '2030-02-01', since = async (day: string) => (await weekOn(day))[0].off.map((o: any) => `${names.get(o.student_id)} ${o.since}`).join();
+  await change({ op: 'on', time_id: await offTime('A'), from: later });
+  assert.deepEqual([await since('2030-01-20'), await since('2030-02-05'), says(await weekOn('2030-02-05'))], ['', '', 'Tue 17:00 c1 [A B]']);
+  const planned = await time('A'), was = await rows();
+  const off = await change({ op: 'off', time_ids: [planned] });
+  assert.deepEqual([await since('2030-01-20'), await since('2030-02-05')], ['A 2030-01-16', 'A 2030-01-16'], 'once in the list, and since the first OFF');
+  const on = await change({ op: 'on', time_id: await offTime('A') });
+  assert.deepEqual([on.first_day, await now()], ['2030-01-16', 'Tue 17:00 c1 [A B]']);
+  await undo(on); await undo(off);
+  assert.equal(await rows(), was);
+  const gone = await change({ op: 'delete', time_ids: [planned] });
+  assert.deepEqual([says(await weekOn('2030-01-20')), says(await weekOn('2030-02-05'))], ['Tue 17:00 c1 [B]', 'Tue 17:00 c1 [B]'], 'out of the list, not back to the first OFF');
+  await undo(gone);
+  assert.equal(await rows(), was);
+  await change({ op: 'class', class_id: key, coach_id: c2, from: '2030-02-25' });
+  const r = await look({ op: 'add', class: { class_id: key }, students: [{ student_id: S.C }] });
+  assert.deepEqual(r.weeks.map((w: any) => `${w.day} ${says(w.before)} => ${says(w.week)}`), ['2030-01-16 Tue 17:00 c1 [B] => Tue 17:00 c1 [B C]',
+    `${later} Tue 17:00 c1 [A B] => Tue 17:00 c1 [A B C]`, '2030-02-25 Tue 17:00 c2 [A B] => Tue 17:00 c2 [A B C]'], 'the engine is asked for each of these days');
+});
+
 week('the real week: a class of today that has begun, or has attendance, counts from tomorrow', async () => {
   await today('2026-12-01');                                                        // a Tuesday the clock has passed: every time of it is over
   await real('2026-11-01');
@@ -383,6 +484,10 @@ week('the real week: a class of today that has begun, or has attendance, counts 
   assert.equal(await day(), '2030-01-15', 'it has not begun');
   await sql(`insert into public.attendance_requests (session_key, coach_id, class_date, start_time) values ($1, $2, '2030-01-15', '17:00')`, [`wk:${key}:2030-01-15`, c1]);
   assert.equal(await day(), '2030-01-16', 'attendance waits for approval');
+  await sql(`update public.attendance_requests set status = 'withdrawn'`);
+  assert.equal(await day(), '2030-01-15', 'the coach took it back');
+  await sql(`insert into public.attendance_records (student_id, class_date, session_key, coach_id, source) values ($1, '2030-01-15', $2, $3, 'direct')`, [S.B, `wk:${key}:2030-01-15`, c1]);
+  assert.equal(await day(), '2030-01-16', 'an approver wrote it down directly');
 });
 
 week('a plan that is undone in a later month is exactly as before', async () => {
