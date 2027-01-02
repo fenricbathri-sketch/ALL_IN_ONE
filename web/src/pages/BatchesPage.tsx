@@ -10,10 +10,14 @@ import { Link } from 'react-router-dom';
 import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, Select, Textarea, RefreshButton } from '../components/ui';
 import { BarChart, C, ChartCard, Donut, MeterList, slot, StatTile } from '../components/charts';
+import { FormConflict } from '../components/FormConflict';
 import { PersonPicker } from '../components/people/PersonPicker';
 import type { PersonOption } from '../features/people/api';
+import { BATCH_BOX, type Batch, type BatchBoxes, batchSeen, batchValues, boxesOf } from '../features/schedule/batchChanges';
 import { engine } from '../features/schedule/engineApi';
 import { EngineView, useEngine } from '../features/schedule/useEngine';
+import { ApiError } from '../lib/api';
+import { same } from '../lib/formChanges';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { useAcademyConfig } from '../features/academy/api';
 import { useBatchTypes } from '../features/academy/batchTypes';
@@ -26,20 +30,6 @@ import { WEEKDAYS } from '../../shared/academyConfig';
 import { StudentName, StudentNames } from '../features/students/StudentPanel';
 import { zoned } from '../../shared/zone';
 import { compareLevels, levelLabel, levelNumber, levelSearchTerms, levelsInText, levelText, removedMark } from '../../shared/levels';
-
-interface Batch {
-  batch_id: string;
-  batch_name: string;
-  batch_type: string;
-  level: string;
-  fixed_trainer?: string;
-  capacity_min?: number;
-  capacity_max?: number;
-  weekly_slots?: string[];
-  student_ids?: string[];
-  students?: { student_id: string; student_name?: string }[];
-  notes?: string;
-}
 
 const statusOf = (b: Batch, max: number, min: number) => {
   const n = (b.student_ids || []).length;
@@ -193,6 +183,9 @@ export const BatchesPage: React.FC = () => {
   );
 };
 
+const LABELS = { batch_name: 'Name', batch_type: 'Batch type', level: 'Level', capacity_min: 'Minimum', capacity_max: 'Maximum', fixed_trainer: 'Fixed trainer',
+  weekly_slots: 'Weekly slots', student_ids: 'Students', notes: 'Notes' };
+
 /** CUST-06: " (removed)" for a level removed in Settings; only for the exact form "Level N" (a name is never read as a number). */
 const removedOf = (t: string | null | undefined) => (/^Level \d{1,2}$/.test(String(t ?? '')) ? removedMark(levelNumber(t)) : '');
 
@@ -200,11 +193,15 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
   const { config } = useAcademyConfig();
   const types = useBatchTypes();
   const coaches = useCoaches();
-  const [f, setF] = useState({
-    id: batch?.batch_id || '', name: batch?.batch_name || '', type: batch?.batch_type || '', level: batch?.level || '', trainer: batch?.fixed_trainer || 'Unassigned',
-    min: String(batch?.capacity_min ?? ''), max: String(batch?.capacity_max ?? ''), slots: (batch?.weekly_slots || []).join('\n'), notes: batch?.notes || '',
-  });
-  const [roster, setRoster] = useState<{ id: string; name: string }[]>((batch?.student_ids || []).map((id) => ({ id, name: String(names.get(id) || id) })));
+  // Two people, one batch (2027-01-02): only what was changed since `base` is saved; the engine asks when somebody else changed the same
+  const [base, setBase] = useState(batch);
+  const [conflict, setConflict] = useState<Partial<Batch> | null>(null);
+  const [id, setId] = useState(batch?.batch_id || '');
+  // Chosen once: Save pressed again after a lost answer is the same new batch, never a second one
+  const [newId] = useState(() => `B-${Date.now().toString(36).toUpperCase()}`);
+  const [f, setF] = useState<BatchBoxes>(() => boxesOf(batch));
+  const people = (ids: string[]) => ids.map((x) => ({ id: x, name: String(names.get(x) || x) }));
+  const [roster, setRoster] = useState<{ id: string; name: string }[]>(() => people(batch?.student_ids || []));
   const [picker, setPicker] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -221,7 +218,7 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
   // CUST-05: a trainer kept from before (another level, or made inactive) stays visible and must be resolved, unless this edit
   // keeps both the level and the trainer as saved (an unrelated edit keeps the history)
   const trainerOk = f.trainer === 'Unassigned' || eligible.some((c) => c.engine_key === f.trainer);
-  const trainerKept = Boolean(batch) && f.trainer === (batch?.fixed_trainer || 'Unassigned') && f.level === (batch?.level || '');
+  const trainerKept = Boolean(base) && f.trainer === (base?.fixed_trainer || 'Unassigned') && f.level === (base?.level || '');
   const trainerName = coaches.find((c) => c.engine_key === f.trainer);
   const trainerError = trainerOk || trainerKept ? '' : `${trainerName ? displayCoachName(trainerName.full_name, trainerName.name_keep_exact) : f.trainer} ${trainerName && !trainerName.active ? 'is not an active coach' : `does not teach ${levelNum ? levelLabel(levelNum) : 'this level'}`}. Choose a fixed trainer for this level, or Not fixed.`;
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -232,34 +229,73 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
     max: x.max === '' || Number(x.max) === type.max_size ? '' : x.max,
   }));
 
+  /** The other person's values are known now: put into the form, or left alone. Either way the next Save is checked against them. */
+  const settle = (theirs: Partial<Batch>, take: boolean) => {
+    const next = { ...base!, ...theirs };
+    if (take) {
+      const boxes = boxesOf(next);
+      setF((x) => ({ ...x, ...Object.fromEntries(Object.keys(theirs).filter((k) => BATCH_BOX[k]).map((k) => [BATCH_BOX[k], boxes[BATCH_BOX[k]]])) }));
+      if (theirs.student_ids) setRoster(people(theirs.student_ids));
+    }
+    setBase(next);
+    setConflict(null);
+    setError('');
+  };
+  const coachText = (key: unknown) => {
+    const c = coaches.find((x) => x.engine_key === key);
+    return !key || key === 'Unassigned' ? 'not fixed' : c ? displayCoachName(c.full_name, c.name_keep_exact) : String(key);
+  };
+  const shown = (key: string, v: unknown): string | undefined => {
+    if (key === 'student_ids') return ((v as string[]) || []).map((x) => displayStudentName(roster.find((r) => r.id === x)?.name || String(names.get(x) || x))).sort().join(', ') || 'no students';
+    if (key === 'weekly_slots') return ((v as string[]) || []).join(', ') || undefined;
+    if (key === 'batch_type') return types.name(String(v ?? ''));
+    if (key === 'level') return v ? `${levelText(String(v))}${removedOf(String(v))}` : undefined;
+    if (key === 'fixed_trainer') return coachText(v);
+    if (key === 'capacity_min' || key === 'capacity_max') return v == null ? "the batch type's own size" : String(v);
+    return undefined;
+  };
+  const mine = () => batchValues({ ...f, type: f.type || type.engine_code }, roster.map((r) => r.id));
+  const conflictBox = () => {
+    if (!conflict) return null;
+    const now = mine() as Record<string, unknown>;
+    // Two that belong together are answered together; the half that is the same needs no line
+    const theirs = Object.fromEntries(Object.entries(conflict).filter(([k, v]) => !same(v, now[k]) && (shown(k, v) === undefined || shown(k, v) !== shown(k, now[k]))));
+    return (
+      <FormConflict theirs={theirs} mine={now} labels={LABELS} show={shown} onTake={() => settle(conflict, true)} onKeep={() => settle(conflict, false)} />
+    );
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (conflict) return;
     if (!f.name.trim() || !f.level) return setError('Give the batch a name and a level.');
     if (sizeError) return setError(sizeError);
     if (trainerError) return setError(trainerError);
     if (roster.length > max) return setError(`This batch holds at most ${max} students.`);
+    const seen = base && batchSeen(base, mine());
+    if (seen && !Object.keys(seen).length) return onSaved('Nothing was changed.');
     setBusy(true);
     try {
+      // `seen` names the changed fields; the engine keeps every other field as it is stored now. An ID typed for a new batch must be free
       await engine.saveBatch({
-        batch_id: f.id.trim() || `B-${Date.now().toString(36).toUpperCase()}`, batch_name: f.name.trim(), batch_type: type.engine_code, level: f.level,
-        capacity_min: f.min === '' ? null : Number(f.min), capacity_max: f.max === '' ? null : Number(f.max), fixed_trainer: f.trainer || 'Unassigned',
-        weekly_slots: f.slots.split('\n').map((x) => x.trim()).filter(Boolean), student_ids: roster.map((r) => r.id), notes: f.notes, remove_from_other_batches: true,
+        batch_id: id.trim() || newId, ...mine(), remove_from_other_batches: true, ...(seen ? { seen } : id.trim() ? { is_new: true } : {}),
       });
       onSaved(batch ? 'Batch saved.' : 'Batch created.');
     } catch (err: any) {
-      setError(err.message);
+      if (err instanceof ApiError && err.code === 'stale' && err.details?.current) setConflict(err.details.current);
+      else setError(err.message);
     } finally {
       setBusy(false);
     }
   };
   return (
     <Drawer open onClose={onClose} size="lg" title={batch ? `Edit batch · ${batch.batch_name}` : 'New batch'}
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="batch-form" loading={busy}>Save</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="batch-form" loading={busy} disabled={Boolean(conflict)}>Save</Button></>}>
       <form id="batch-form" onSubmit={save} className="space-y-3" noValidate>
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Name" htmlFor="bf-name" required hint={`The standard pattern, e.g. “${types.main.engine_code} Level 3 Batch 1”`}><Input id="bf-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
-          <Field label="Batch ID" htmlFor="bf-id" hint="Leave empty to generate"><Input id="bf-id" value={f.id} disabled={Boolean(batch)} onChange={(e) => set('id', e.target.value)} /></Field>
+          <Field label="Batch ID" htmlFor="bf-id" hint="Leave empty to generate"><Input id="bf-id" value={id} disabled={Boolean(batch)} onChange={(e) => setId(e.target.value)} /></Field>
           <Field label="Batch type" htmlFor="bf-type"><Select id="bf-type" value={type.engine_code} onChange={(e) => setType(e.target.value)}>{types.all.filter((b) => b.active !== false || b.code === type.code).map((b) => <option key={b.code} value={b.engine_code}>{b.name} ({batchSizeText(b)}{config ? ` · ${defaultMonthlyQuota(config, b.code).count} a month` : ''})</option>)}</Select></Field>
           <Field label="Level" htmlFor="bf-level" required><Select id="bf-level" value={f.level} onChange={(e) => set('level', e.target.value)}><option value="">Choose a level</option>{(config?.levels || []).filter((l) => l.active || l.number === levelNum).map((l) => <option key={l.number} value={`Level ${l.number}`}>{levelLabel(l.number, l.name)}</option>)}</Select></Field>
           <Field label="Fixed trainer" htmlFor="bf-tr" hint={levelNum ? `Coaches who teach ${levelLabel(levelNum)}` : undefined}><Select id="bf-tr" value={f.trainer} onChange={(e) => set('trainer', e.target.value)}><option value="Unassigned">Not fixed</option>{!trainerOk && <option value={f.trainer}>{trainerName ? displayCoachName(trainerName.full_name, trainerName.name_keep_exact) : f.trainer} (not for this level now)</option>}{eligible.map((c) => <option key={c.profile_id} value={c.engine_key}>{displayCoachName(c.full_name, c.name_keep_exact)}</option>)}</Select></Field>
@@ -276,6 +312,7 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
           </div>
         </Field>
         <Field label="Notes" htmlFor="bf-notes"><Textarea id="bf-notes" rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+        {conflictBox()}
         {error && <Alert tone="danger">{error}</Alert>}
       </form>
     </Drawer>

@@ -9,6 +9,7 @@ import { GraduationCap, Edit3, Save, X, CalendarClock, Users, History } from 'lu
 import { Batch, CoachProfile, UserProfile, rolesLabel } from '../types';
 import { getTodayString, sortBatchesByTime } from '../lib/dateUtils';
 import { updateMyProfile } from '../lib/coaches';
+import { useAccountDetails } from '../features/people/useAccountDetails';
 import { Link } from 'react-router-dom';
 import { academyZone } from '../../shared/zone';
 
@@ -28,6 +29,7 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
   const [form, setForm] = useState({ availability: '', phone: '', contact_email: '', specialization: '', experience: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const details = useAccountDetails(form, (v) => setForm((f) => ({ ...f, ...v })), 'Save');
   const today = getTodayString();
 
   const upcoming = useMemo(() => {
@@ -53,13 +55,15 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
   }, [batches, today]);
 
   const startEdit = () => {
-    setForm({
+    const start = {
       availability: profile.availability || '',
       phone: profile.phone || '',
       contact_email: profile.contact_email || '',
       specialization: coachProfile?.specialization || '',
       experience: coachProfile?.experience || '',
-    });
+    };
+    setForm(start);
+    details.start(start);
     setError('');
     setEditing(true);
   };
@@ -69,12 +73,12 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
     setBusy(true);
     setError('');
     try {
-      const { specialization, experience, ...contact } = form;
-      await updateMyProfile(coachProfile ? form : contact);
+      const { fields, seen } = details.change();   // without a coach profile the two coach boxes are not shown, so they never change
+      if (Object.keys(fields).length) await updateMyProfile({ ...fields, seen });
       setEditing(false);
       onSaved();
     } catch (err: any) {
-      setError(err.message);
+      if (!details.isConflict(err)) setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -147,9 +151,10 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
               <input type="email" value={form.contact_email} onChange={set('contact_email')} maxLength={254} className={input} />
             </label>
           </div>
+          {details.box}
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={() => setEditing(false)} className="px-3 py-1.5 rounded bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700 inline-flex items-center gap-1"><X className="w-3.5 h-3.5" /> Cancel</button>
-            <button id="my-coach-save" type="submit" disabled={busy} className="px-3 py-1.5 rounded bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1"><Save className="w-3.5 h-3.5" /> {busy ? 'Saving…' : 'Save'}</button>
+            <button id="my-coach-save" type="submit" disabled={busy || details.asking} className="px-3 py-1.5 rounded bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1"><Save className="w-3.5 h-3.5" /> {busy ? 'Saving…' : 'Save'}</button>
           </div>
         </form>
       ) : (

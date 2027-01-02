@@ -26,6 +26,7 @@ import { randomUUID } from 'node:crypto';
 import { HttpError, ok } from '../core/http';
 import type { Actor } from '../core/actor';
 import type { RouteContext, RouteDef } from '../core/router';
+import { seenFields } from '../core/seen';
 import { getAdmin, rpc } from '../core/supabase';
 import { applyChangeSet, discardChangeSet, enginePost, engineClock, hhmm, identity, optionOp, previewChangeSet } from '../core/changeSets';
 import type { EngineOp } from '../core/changeSets';
@@ -343,15 +344,20 @@ export const compensationRequestRoutes: RouteDef[] = [
     method: 'PUT',
     path: '/api/compensation-requests/:id',
     auth: 'staff',
-    summary: 'Edit a compensation request (count, times, Sunday override, note)',
+    summary: 'Edit a compensation request (count, times, Sunday override, note): the changed ones, and in `seen` what they were; 409 "stale" when somebody else changed one of them since',
     handler: async (ctx) => {
       const b = ctx.body || {};
-      const sunday = await sundayAllowed(b);
-      const count = input(() => checkCount(b.count));
-      const timings = input(() => checkTimings(b.windows, sunday));
-      const res = await deps.rpc<any>('compensation_request_update', {
-        p_actor: ctx.actor.id, p_id: uuid(ctx.params.id, 'request id'), p_count: count, p_timings: timings, p_sunday: sunday,
-        p_note: b.note ? String(b.note).slice(0, 500) : null,
+      const fields: Record<string, unknown> = {};
+      if ('count' in b) fields.count = input(() => checkCount(b.count));
+      // the times and the Sunday override are checked, saved and compared together
+      if ('windows' in b || 'sunday_override' in b) {
+        const sunday = await sundayAllowed(b);
+        fields.windows = input(() => checkTimings(b.windows, sunday));
+        fields.sunday_override = sunday;
+      }
+      if ('note' in b) fields.note = b.note ? String(b.note).slice(0, 500) : null;
+      const res = await deps.rpc<any>('compensation_request_update_checked', {
+        p_actor: ctx.actor.id, p_id: uuid(ctx.params.id, 'request id'), p_fields: fields, p_seen: seenFields(b, ['count', 'windows', 'sunday_override', 'note']),
       });
       return ok({ success: true, request: view(res.request) });
     },

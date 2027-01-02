@@ -8,10 +8,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Badge, Button, Field, Input, Modal, Select, Spinner, Textarea, Toggle } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
+import { FormConflict } from '../../components/FormConflict';
+import { ApiError } from '../../lib/api';
+import { valueText } from '../../lib/auditText';
+import { changedFields, differing } from '../../lib/formChanges';
 import { displayCoachName } from '../../../shared/names';
 import { useAcademyConfig } from '../academy/api';
 import { addMonths, monthLabel, todayISO } from '../schedule/shared';
-import { CompensationRequest, RequestInput, StudentForm, availabilityToTimings, compensation, timingsCount, timingsToAvailability } from './api';
+import { CompensationRequest, RequestInput, StudentForm, Timings, availabilityToTimings, compensation, timingsCount, timingsToAvailability } from './api';
 import type { Availability } from '../../../shared/academyConfig';
 import { teachesOnSunday } from '../../../shared/academyConfig';
 import { levelLabel } from '../../../shared/levels';
@@ -22,6 +26,11 @@ export type FindTarget =
   | { kind: 'replace'; request: CompensationRequest; slotId: string };
 
 const MONTHS_AHEAD = 6;
+
+/** What can be edited, as the database has it: two people edit one request, so only what was changed here is sent, with what it was. */
+interface Saved { count: number; windows: Timings; sunday_override: boolean; note: string | null }
+const savedOf = (r: CompensationRequest): Saved => ({ count: r.requested_count, windows: r.available_timings, sunday_override: r.sunday_override, note: r.note });
+const LABELS = { count: 'Classes owed', windows: 'When the student can come', sunday_override: 'Sunday override', note: 'Note' };
 
 export const RequestDialog: React.FC<{
   open: boolean;
@@ -46,6 +55,8 @@ export const RequestDialog: React.FC<{
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [base, setBase] = useState<Saved | null>(null);
+  const [conflict, setConflict] = useState<Partial<Saved> | null>(null);
 
   const months = useMemo(() => Array.from({ length: MONTHS_AHEAD }, (_, i) => addMonths(todayISO().slice(0, 7), i)), []);
 
@@ -55,6 +66,8 @@ export const RequestDialog: React.FC<{
     setCtx(null);
     setCtxErr(null);
     setTouched(Boolean(request));
+    setConflict(null);
+    setBase(request ? savedOf(request) : null);
     if (request) {
       setStudentId(request.student_id);
       setMo(request.scheduling_month);
@@ -105,13 +118,37 @@ export const RequestDialog: React.FC<{
 
   const input = (): RequestInput => ({ student_id: studentId!, month: mo, count: n, windows: timings, sunday_override: onSunday, note: note.trim() || undefined });
 
+  /** The values as this form sends them (an academy that teaches on Sundays always has the override on). */
+  const asSent = (v: Saved): Record<string, unknown> => {
+    const sun = v.sunday_override || teaches;
+    return { count: v.count, windows: availabilityToTimings(timingsToAvailability(v.windows), sun), sunday_override: sun, note: v.note || '' };
+  };
+  const mine = (): Record<string, unknown> => ({ count: n, windows: timings, sunday_override: onSunday, note: note.trim() });
+  /** Their values as this form writes them; of the times and the Sunday override only what is different from mine. */
+  const question = (theirs: Partial<Saved>) => {
+    const all = asSent({ ...base!, ...theirs });
+    return differing(Object.fromEntries(Object.keys(theirs).map((k) => [k, all[k]])), mine());
+  };
+  /** The other person's values are known now: put into the form, or left alone. Either way the next Save is checked against them. */
+  const settle = (theirs: Partial<Saved>, take: boolean) => {
+    if (take) {
+      if ('count' in theirs) setCount(String(theirs.count));
+      if ('windows' in theirs) setAv(timingsToAvailability(theirs.windows!));
+      if ('sunday_override' in theirs) setSunday(theirs.sunday_override!);
+      if ('note' in theirs) setNote(theirs.note || '');
+    }
+    setBase((b) => (b ? { ...b, ...theirs } : b));
+    setConflict(null);
+  };
+
   const save = async (find: boolean) => {
     if (problem) return setErr(problem);
     setBusy(true);
     setErr(null);
     try {
-      if (request) {
-        const r = (await compensation.update(request.id, { count: n, windows: timings, sunday_override: onSunday, note: note.trim() })).request;
+      if (request && base) {
+        const change = changedFields({ fields: asSent(base), seen: { ...base } }, mine(), { groups: [['windows', 'sunday_override']] });
+        const r = (await compensation.update(request.id, { ...change.fields, seen: change.seen })).request;
         if (find) onFind({ kind: 'saved', request: r });
         else onSaved(r, 'Request updated.');
       } else if (find) {
@@ -121,7 +158,8 @@ export const RequestDialog: React.FC<{
         onSaved(r, `Request saved for ${r.student_name} — nothing is booked yet.`);
       }
     } catch (e: any) {
-      setErr(e.message);
+      if (e instanceof ApiError && e.code === 'stale' && e.details?.current) setConflict(e.details.current);
+      else setErr(e.message);
     } finally {
       setBusy(false);
     }
@@ -132,11 +170,16 @@ export const RequestDialog: React.FC<{
       description="Ask for classes a student is owed. The search below only suggests — nothing changes until you approve."
       footer={<>
         <Button variant="secondary" onClick={onClose}>Close</Button>
-        <Button loading={busy} disabled={Boolean(problem)} onClick={() => save(false)}>{editing ? 'Save changes' : 'Save without searching'}</Button>
-        <Button variant="primary" loading={busy} disabled={Boolean(problem)} onClick={() => save(true)}>{editing ? 'Save and find classes' : 'Find classes'}</Button>
+        <Button loading={busy} disabled={Boolean(problem || conflict)} onClick={() => save(false)}>{editing ? 'Save changes' : 'Save without searching'}</Button>
+        <Button variant="primary" loading={busy} disabled={Boolean(problem || conflict)} onClick={() => save(true)}>{editing ? 'Save and find classes' : 'Find classes'}</Button>
       </>}>
       <div className="space-y-4">
         {err && <Alert tone="danger">{err}</Alert>}
+        {conflict && (
+          <FormConflict theirs={question(conflict)} mine={mine()} labels={LABELS} button={`"Save changes"`}
+            show={(k, v) => (k === 'windows' && v ? valueText(timingsToAvailability(v as Timings)) ?? undefined : undefined)}
+            onTake={() => settle(conflict, true)} onKeep={() => settle(conflict, false)} />
+        )}
         <div className="grid gap-3 sm:grid-cols-[1fr_12rem_8rem]">
           <Field label="Student" required htmlFor="cmp-student">
             {editing
