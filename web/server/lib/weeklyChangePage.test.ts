@@ -92,7 +92,7 @@ test('the start times of a day: the academy’s, and every time at which a class
   assert.deepEqual(startsOn(config, 1, week), ['17:00', '18:00', '19:00', '20:00']);
   assert.deepEqual(startsOn(config, 1, [...week, cls('odd', 1, '17:30', 'beta', ['ben'])]), ['17:00', '17:30', '18:00', '19:00', '20:00']);
   const closed = structuredClone(config);
-  closed.hours = closed.hours.map((d) => (d.weekday === 6 ? { ...d, is_open: false } : d));
+  closed.windows = closed.windows!.filter((w) => w.weekday !== 6); // the windows are the opening times; the database works the hours out from them
   assert.deepEqual(startsOn(closed, 6, []), ['09:00', '10:00', '11:00'], 'closed on Sunday, but tournaments are played');
   closed.tournaments.sunday_enabled = false;
   assert.deepEqual(startsOn(closed, 6, []), []);
