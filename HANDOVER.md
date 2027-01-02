@@ -31,7 +31,6 @@ Bathri is the owner of the academy and of this app; the words of the project are
 ```
 Model and effort I set: Opus 5.6, high. If you are not running on it, tell me first.
 Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
-
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules, my decisions and the finished work
 are in them: follow them, do not ask me about them again, do nothing twice.
 Right after reading, before any other work, raise the cycle in HANDOVER.md (49 becomes 50), add its
@@ -42,14 +41,13 @@ docs/PLAN_finish_class_2027-01-02.md in their order, from step 2 on. Code only i
 ../Clevermate-forms, branch finish-class-keeps. Never begin L4 in this chat.
 Skills: as the table in HANDOVER.md, section 4, says.
 Chat too long? Stop after a finished tick box, never in the middle.
-ALLOWED: work on this computer, on these two branches. The release of Finish class (push, migration)
-when the report of run 18 is worked in and nothing failed.
+ALLOWED: work on this computer, on these two branches. Release Finish class when run 18 has no failure.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
 
 I often delete the whole chat. So after each point, and before you stop, save everything in these two
 files as section 7 says, also the prompt for the next cycle, and commit.
-At the end tell me in simple words: what is done, what is left, what you need from me.
-Then give me the Gemini prompt if there is a new one, and the next prompt in this same short form.
+At the end tell me in simple words: what is done, what is left, what you need from me. Then give me the
+prompt for the tester (ChatGPT Astra 6.3) if there is a new one, and the next prompt in this same form.
 ```
 
 ---
