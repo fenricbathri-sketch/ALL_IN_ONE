@@ -107,12 +107,12 @@ Start a script with `PYTHONIOENCODING=utf-8 python "$T/name.py"`. Put your scrip
 
 ### 5a. Each change, seen in both windows
 
-Both windows show the same box (row 2 on). Do the change in **A**. Measure the seconds from the click on Save (or the switch) until **B shows the new state by itself, without a reload and without a click** (row 1: "Your fixed week"; rows 3 and 4: gone from the old box). Limit: 30 seconds. After that you may click a box in B to see the rest. Then do what "Then" says; B must follow again (no time needed). "Undo" = in the message, or, when the message is gone already (10 seconds), the first line of "Last changes". Both are right.
+Both windows show the same box (row 2 on). Do the change in **A**. Measure the seconds from the click on Save (or the switch) until **B shows the new state by itself, without a reload and without a click** (row 1: "Your fixed week"; rows 3 and 4: gone from the old box). Limit: 30 seconds. After that you may click a box in B to see the rest. Then do what "Then" says; B must follow again (no time needed). "Undo" = in the message, or, when the message is gone already (10 seconds), the first line of "Last changes" that still has an Undo button. Both are right.
 
 | Row | In A | Must be, in A at once and in B within 30 seconds | Then |
 |---|---|---|---|
 | 1 | Wait until "Use as the fixed week" can be pressed (up to a minute), press it, "Use it" | "Your fixed week"; buttons below the heatmap after a click on a box | keep |
-| 2 | A box with a Squad or Group class: a student with "12 of 12", **Weeks**, take one week away, Save | other weeks beside the student, one class a month less ("11 of 12") | Undo |
+| 2 | A box with a Squad or Group class (rows 2 to 9: Monday to Saturday, never a tournament): a student with "12 of 12", **Weeks**, take one week away, Save | other weeks beside the student, one class a month less ("11 of 12") | Undo |
 | 3 | The same student, **Move** to a day on which they have no class, Start of your choice, Class "A new class", Save | gone from this box; the new box counts one class more | Undo |
 | 4 | A class, **Change time or coach**: another day, Save | the class stands in the box of the new day | Undo |
 | 5 | The same class: another coach of the list, best the one with the same name with or without "_ASSIST", not ZZ COACH, Save | the new coach in the card | Undo |

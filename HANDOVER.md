@@ -3,7 +3,7 @@
 **Cycle 54 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 53).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a: done, run 19 passed completely, not live. L4b (the buttons): code, tests and documents finished (`fc050b2`), every operation seen in the browser with two windows, ten mistakes found and corrected; its tests were never run. The file for run 20 is written; open is only: two helpers read it, then it goes to the tester.** Exactly: `docs/PLAN_L4_2027-01-02.md`, "Where L4b stands", step 5. L4c1 to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
+**Where we are now (cycle 54).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a: done, run 19 passed completely, not live. L4b (the buttons): code, tests and documents finished (`fc050b2`), every operation seen in the browser with two windows, ten mistakes found and corrected; its tests were never run. The file for run 20 is read by two helpers, corrected and tried in the stand-in: it is with the tester. Open is only: work the report in.** Exactly: `docs/PLAN_L4_2027-01-02.md`, "Where L4b stands", step 6. L4c1 to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
 1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. **Done and live, 2027-01-02;** merged into `absolute-week` (`979f79e`). For Bathri: sync Multi-Branch (text in section 6).
@@ -52,10 +52,9 @@ Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules and decisions are i
 do not ask me again, do nothing twice. Then raise the cycle by one, add its log line, commit.
 
 Work fast. Before each part tell me in one line how long it takes.
-NEXT STEP: step 5 in docs/PLAN_L4_2027-01-02.md, "Where L4b stands" (20 minutes): let the two helpers read
-docs/GEMINI_TESTS_2027-01-02_RUN20.md, correct it, give me the prompt for the tester. Do not build L4b again.
-Is docs/fixes/GEMINI_REPORT_2027-01-02_RUN20.md there already? Then skip that and do step 6: work the report in.
-After that stop: L4c1 comes in a session of its own (effort xhigh).
+NEXT STEP: step 6 in docs/PLAN_L4_2027-01-02.md, "Where L4b stands": work the tester's report in,
+docs/fixes/GEMINI_REPORT_2027-01-02_RUN20.md. Is it not there yet? Tell me and stop. Do not build L4b again.
+After that ask me whether L4a and L4b go live together, then stop: L4c1 comes in a session of its own (effort xhigh).
 Skills: as the table in HANDOVER.md, section 4, says.
 ALLOWED: work on this computer, on the branch absolute-week.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
@@ -65,7 +64,7 @@ what is done, what is left, what you need from me. Then give me the prompt for t
 and the next prompt in this same form.
 ```
 
-**The prompt for the tester, run 20** (give it out only after the two helpers have read the file, step 5):
+**The prompt for the tester, run 20** (the two helpers have read the file; given to Bathri in cycle 54):
 
 ```
 You are the tester of the project in C:\Users\Bathrinath\Downloads\Clevermate-test (Windows 11, Git Bash).
@@ -329,4 +328,4 @@ Cycles 1 to 51: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 52 | 2027-01-02 | **L4a finished** (the last check passed; run 19 written, asked of the advisor, read by two helpers, corrected; folder `../Clevermate-test` made). **L4b: the code is written, not yet looked at.** Stopped by Bathri before the chat got full: "we never going to allow this to make a autocompact" |
 | 53 | 2027-01-02 | **Run 19 worked in: L4a passed completely. L4b finished in code** (`fc050b2`): tests, section 18 of the 17 file, decisions, maps; tried in the browser with two windows, ten mistakes corrected; `design:accessibility-review`, `design:design-critique` and the advisor asked, worked in. The file for run 20 is written. Stopped by Bathri ("stop here") before the two helpers had read it |
-| 54 | 2027-01-02 | Started at step 5 of L4b: two helpers read the file for run 20 |
+| 54 | 2027-01-02 | **The file for run 20 is ready.** Two helpers found about twenty places, all worked in; the worst: row 10 would have taken back the whole fixed week, a message with Undo is gone before the second window follows, a window nobody uses asks less often. Rows 1, 6, 7, 10, 11, 12, 17, 18 tried in the stand-in: right. Prompt for the tester given to Bathri |
