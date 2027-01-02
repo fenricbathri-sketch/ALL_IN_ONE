@@ -3,13 +3,13 @@
 **Cycle 51 · last updated 2027-01-02.** Bathri often deletes the whole chat, so this file is the memory between sessions.
 Bathri is the owner of the academy and of this app; the words of the project are explained in CLAUDE.md. This file is never deleted. Every session reads it first and updates it before it stops (section 7).
 
-**Where we are now (cycle 51).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a is being built:** database (`20261231263000`), engine check and server are written and committed; what is still open in it stands in `docs/PLAN_L4_2027-01-02.md`, "Where L4a stands". L4b to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
+**Where we are now (cycle 51).** **(1) No silent overwriting in six more forms (point 5 d): LIVE and checked, 2027-01-02, `9b7aa08`.** **(2) Task L, the Absolute Weekly Schedule:** L2 and L3 ("Try as a month", saves nothing) are live since 2027-01-01. L4 is cut into seven parts (section 5 there). **L4a is built, both reviews are worked in (`a3dad9b`), everything was tried once by hand and worked;** left: one small check, the test file for run 19, the tester's folder (about 30 minutes), then the tester. Exactly: `docs/PLAN_L4_2027-01-02.md`, "Where L4a stands". L4b to L4d3, L4v, L5 and L6 are not begun. **(3) Finish class keeps an Admin's correction: LIVE since 2027-01-02, `0a08f70`, migration `20261231262000`; run 18 passed.** On the live site only the version and the page Today were looked at; Finish class itself was seen in the stand-in only. Everything is committed, no program is running.
 
 **Exactly what is left, in this order:**
 1. **Finish class keeps an Admin's correction.** Plan, state and every step: **`docs/PLAN_finish_class_2027-01-02.md`**. **Done and live, 2027-01-02;** merged into `absolute-week` (`979f79e`). For Bathri: sync Multi-Branch (text in section 6).
 2. **L4** (`ABSOLUTE_WEEKLY_SCHEDULE.md`, section 5; how: `docs/PLAN_L4_2027-01-02.md`), one part after the other. Next free migration number: `20261231264000`.
 
-**WORK FAST (Bathri, 2027-01-02): everything that is left gets built now, one part after the other, each with a target of 1 to 2 hours.** Tokens do not matter. The targets are aims: no test, no security check and no "ask first" is left out for them; a part that takes longer is told to Bathri at once, and the work goes on.
+**WORK FAST (Bathri, 2027-01-02): everything that is left gets built now, one part after the other, each with a target of 1 to 2 hours.** Tokens do not matter. **Measured: L4a took 3 hours instead of 2;** told to Bathri on 2027-01-02: everything after it is about 12 to 17 hours (L4b 2 to 3, L4c 3 to 5, L4d 3 to 5, L4v 1 to 2, L5 1, L6 1), so the deadline of 3 January 17:30 is not safe for all of it. **Say before each part how long it takes, and what is left after it; Bathri is tired of long silent work.** The targets are aims: no test, no security check and no "ask first" is left out for them; a part that takes longer is told to Bathri at once, and the work goes on.
 
 | Part | What | Target |
 |---|---|---|
@@ -44,15 +44,15 @@ The L4 chat may cut L4a to L4d differently after looking into the code. **L6 com
 **It stays this short, under 20 lines (Bathri, 2026-12-30: "why everytime this much of big prompt"), and has nothing to fill in** (twice the < > came back empty). Only the model line, the cycle numbers, NEXT STEP, ALLOWED and ASK ME FIRST change; the lines about raising the cycle and saving stay in every prompt (Bathri: "we often delete the entire session"). Rules go into section 2, decisions into `ABSOLUTE_WEEKLY_SCHEDULE.md`, section 2, finished work into section 3: never into the prompt.
 
 ```
-Model and effort I set: Opus 5.6, max. If you are not running on it, tell me first.
+Model and effort I set: Opus 5.6, high. If you are not running on it, tell me first.
 Folder: c:\Users\Bathrinath\Downloads\Clevermate, branch absolute-week.
 Read HANDOVER.md, then ABSOLUTE_WEEKLY_SCHEDULE.md. My rules and decisions are in them: follow them,
 do not ask me again, do nothing twice. Then raise the cycle by one, add its log line, commit.
 
-Work fast: the table under "WORK FAST" at the top of HANDOVER.md, 1 to 2 hours for each part. I say yes to it.
-NEXT STEP: a new report of the tester first. Then the first part of L4 that is not ticked in section 5
-(L4a, b, c1, c2, d1, d2, d3), from where docs/PLAN_L4_2027-01-02.md says it stands; then the next part.
-When a part is ready for the tester, write its test file and give me its prompt.
+Work fast. Before each part tell me in one line how long it takes.
+NEXT STEP: finish L4a; what is open stands in docs/PLAN_L4_2027-01-02.md, "Where L4a stands" (30 minutes).
+Give me the prompt for the tester at once. While it is tested, build L4b, the buttons in the tab
+"Absolute Schedule". I say yes to both. L4c comes in a session of its own.
 Skills: as the table in HANDOVER.md, section 4, says.
 ALLOWED: work on this computer, on the branch absolute-week.
 ASK ME FIRST: what cannot be undone, a new golden snapshot, turning it on for a real month.
@@ -323,4 +323,4 @@ Cycles 1 to 48: `docs/HANDOVER_ARCHIVE_2026-12-30.md`.
 |---|---|---|
 | 49 | 2027-01-02 | **Runs 16 and 17 worked in, nothing failed; the six forms released and checked live (`9b7aa08`).** Then Finish class begun (Bathri's answer), stopped by Bathri after the code and tests were written, none run. Before it: migration, server routes and engine read once more, no mistake; a trap in the order of the release found and the exact order written; run 17 written, two helpers found 17 points, all corrected. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
 | 50 | 2027-01-02 | **Finish class, steps 2 to 4 of its plan.** Found by reading and closed: after a withdrawal the class log would have been saved empty (`0a08f70`). Every case seen with three people. The file for run 18 is written, read by two helpers and corrected. Nothing pushed, nothing live. Skills: the advisor, two `egm` helpers, as Bathri named them; `deep-research` and `archify` not needed (table in section 4) |
-| 51 | 2027-01-02 | Started at step L4: cut it into parts with the advisor, then build L4a |
+| 51 | 2027-01-02 | **L4 cut into seven parts with the advisor; L4a built (database, engine, server), not yet tested by the tester.** Every operation tried in memory and over HTTP. Two reviews found eight mistakes that counted (an OFF could be refused, seats not counted for each week, a stopped Sunday coach blocked a whole proposal, the engine asked about the first day only, students missing in the audit …), all corrected in `a3dad9b`. Skills as Bathri named them; not installed: grill-me, improve-codebase-architecture, goal, debug, run-skill-generator, skill-finder, skill-doctor. The 5-hour limit was reached once (16:50). Stopped by Bathri: "give me a prompt so that i can continue this in next session" |

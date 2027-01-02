@@ -646,7 +646,7 @@ The week can be saved and changed: a proposal is taken over; classes and student
 | Where | What |
 |---|---|
 | `web/supabase/migrations/20261231263000_weekly_plan_changes.sql` | the only place that writes the week; the rules the database keeps itself; Undo |
-| `scheduler/app/engine_v2/weekly_fit.py`, `POST /api/v2/weekly-plan/check` | the rule book about the changed classes, before and after; saves nothing |
+| `scheduler/app/engine_v2/weekly_fit.py`, `POST /api/v2/weekly-plan/check` | the rule book about the changed classes, before and after, on every day on which the week is another one; saves nothing |
 | `web/server/core/weeklyChange.ts` | `readChange`, `previewChange`, `saveChange`, `takeOver` |
 | `web/shared/weeklyChange.ts` | the types, `allows()`, and `problemText()`: every rule in words, for the page and the tests |
 | Tests | `web/scripts/db/weeklyPlanChange.test.ts`, `web/server/lib/weeklyChangeRoutes.test.ts`, `scheduler/tests/test_weekly_fit.py` |
@@ -655,7 +655,7 @@ The week can be saved and changed: a proposal is taken over; classes and student
 
 1. **The browser sends** the operation, `seen` (the revision of each class it knows) and, where something has to pass, `allow` (the problem and a reason). Nothing else is taken from it; what it says it has checked is thrown away.
 2. **Look.** The database does the whole change and takes it back. So the preview can never say something else than what is saved. Answer: the changed classes before and after, the problems, and what was planned for later and ends now (`dropped`).
-3. **The engine** is asked about the week of that look, in its own codes, on a model month of four weeks without holidays, leave and breaks. OFF, Delete and Undo make no new problem, so they do not ask and work while it sleeps.
+3. **The engine** is asked about the week of that look, for every day on which it is another one (`weeks`), in its own codes, on a model month of four weeks without holidays, leave and breaks. OFF, Delete and Undo make no new problem, so they do not ask and work while it sleeps.
 4. **Save.** Steps 2 and 3 run again on the server, then it is saved with the revision of that look (`checked`). Did somebody save in between ("moved_on"), all three steps run again, at most four times.
 5. In one transaction: the rows, the change record (`change_sets`, kind `weekly_plan`), the audit row, the revisions, the counter `weekly_plan`.
 
@@ -672,6 +672,10 @@ The week can be saved and changed: a proposal is taken over; classes and student
 
 - **Two places know the rules,** each rule stands in one of them only. The database: size, two classes at once, classes a day, the monthly number, a coach's classes side by side, a coach who stopped, a break, a student who left. The engine: all the others (`LEFT_OUT` in `weekly_fit.py` is the list of what it does not ask; a test fails when a new rule is in neither list).
 - **Only what the change adds counts.** An old problem, or one that gets smaller, never blocks a change of something else. Looked at are the first day and every later day on which something starts or ends.
+- **Counted for each of the four weeks of the month:** seats, classes a day, a coach's classes side by side. Five in week 1 that were agreed are no answer for week 2. Of the same problem in several weeks or on several days the biggest one is shown, with its first day (`day`).
+- **Taking out is never refused:** OFF, Delete and a deleted class are asked about nothing. Who goes is in nobody's way.
+- **The coach of a tournament is not judged here.** They are chosen for each Sunday (L4c1); the name in the academy's Excel is only a wish.
+- **A proposal is accepted as a whole:** only a `never` stops it. What an Admin may let pass stands in `problems` of the database's answer.
 - **`never`** = nobody may: two classes at once, above the monthly number, a coach's classes that cannot stand side by side, a coach who stopped, a student on a break or who left. For one date the rule book lets an Admin pass some of these with a reason; for every week it makes no sense. **`with_reason`** = an Admin may: the size of a class, a second class a day, and every rule the engine is asked about. **`note`** = only to know (times a coach prefers).
 - **A reason is for exactly this problem:** the same rule, student, coach, `value` (for example day and start), and not for a bigger one. It is saved with the row it is about (`allowed`) and in the audit.
 - `allowed` in the tables is **history and only grows**: it can name old times and deleted students. L4b and L4c may use it only through `allows()` against a problem of today.
@@ -679,17 +683,17 @@ The week can be saved and changed: a proposal is taken over; classes and student
 ### Decided here (the reasons: `docs/DECISIONS.md`, 2027-01-02)
 
 - *While the week is only a plan* (`mode = proposal`), every change counts from the 1st of this month. A day from the browser is not used. In the real week (`on`): the chosen day, today at the earliest, and tomorrow when a class of today has begun or has attendance.
-- *What is planned later:* OFF and Delete end the later rows of the same class only. Move and weeks replace the time, so they end the whole chain, also in another class, and the answer names it (`dropped`).
+- *What is planned later:* OFF, Delete, a deleted class, Move and Weeks end everything that was planned after this time, also in another class, and the answer names it (`dropped`). An end that is planned already (an OFF, a break) stays when the weeks or the class change; `until` is its last day. A place ends with its class; who is moved out of a class that ends goes on.
 - *A class without students* is not shown and blocks no coach, so a new class needs at least one student. A class in which everybody is only switched off is still in the list.
 - *A student who was switched off in a class* and is added to it again goes on from there; the list never shows one person twice.
 - *ON asks again* for a reason that was given before: the week around it may be another one.
-- *Length:* a regular class is as long as Settings say, or stays as long as it was. Only a tournament may have its own length. A tournament is on a Sunday and has no fixed coach here. A regular class on a Sunday needs a reason when the academy keeps its Sundays for tournaments.
-- *A class ends on the day it starts.*
+- *Length:* a regular class is as long as Settings say, or stays as long as it was. Only a tournament may have its own length. A tournament is on a Sunday and has no fixed coach here. A person may put a regular class on a Sunday without a reason, only the engine never plans one (Bathri, 2026-11-22); the hours still count.
+- *A class ends on the day it starts.* A change can begin within a year. A class of today has attendance also when an approver wrote it down directly.
 - *Undo:* while nothing of the change has run (always so in a plan), its rows are put back exactly, so several changes can be undone, the newest first. Otherwise what it made ends, and what it had ended starts again, from today. Refused when one of its classes was changed since (a fingerprint of each class), or when the old place does not fit any more. What was let pass before the change may come back with it.
 - *Taking over* again replaces the whole week. It is refused when the proposal is older than the data, and when a week is there and the page did not say which one it saw (`replace`).
 
 ### For the next steps
 
-- **L4b:** a class that is new has another id in every preview: look names up in `after`. `STUDENT_WINDOW` and `SLOT_ALLOWED` can come for many students at once: one line with the names. `students` of `GET /api/weekly-plan` has only current students, so a class can hold somebody the page does not know: a neutral word. Ids only in every answer, never a name.
+- **L4b:** the server answers a take-over with `id` and `first_day` only; `problems` has to be passed on to be shown. Nobody checks by hand changes for a third coach of one student, or for the most classes a month with the second coach (section 15): show a note. A class that is new has another id in every preview: look names up in `after`. `STUDENT_WINDOW` and `SLOT_ALLOWED` can come for many students at once: one line with the names. `students` of `GET /api/weekly-plan` has only current students, so a class can hold somebody the page does not know: a neutral word. Ids only in every answer, never a name.
 - **L4c1:** the week with `mode = on` was tried in the database, not yet over HTTP. An exact Undo removes the classes it made; dates written from them must go too. `scheduler.data_version` is not moved yet. A later change of the class length in Settings leaves the saved classes as they are.
 - **L4d3:** until then a student who leaves or takes a break keeps the rows. Such a place is no problem for other changes of the class, because it was there before.

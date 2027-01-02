@@ -1,6 +1,6 @@
 # Absolute Weekly Schedule: the one file to build it from
 
-**Status 2027-01-02 (cycle 51): L0 to L3 done and LIVE: the tab "Absolute Schedule" and in it "Try as a month" (released 2027-01-01, `668d592`; nothing is saved by it). L4 is cut into parts (section 5); L4a is being built.** **In a branch as before (`absolute-week`); each later release needs its own yes.** This file holds the order of work and the progress (section 5). Tick a step here when it is done, and correct "Where we are now" in `HANDOVER.md`.
+**Status 2027-01-02 (cycle 51): L0 to L3 done and LIVE: the tab "Absolute Schedule" and in it "Try as a month" (released 2027-01-01, `668d592`; nothing is saved by it). L4 is cut into parts (section 5); L4a is built and tried, its test (run 19) and two small steps are left; then L4b.** **In a branch as before (`absolute-week`); each later release needs its own yes.** This file holds the order of work and the progress (section 5). Tick a step here when it is done, and correct "Where we are now" in `HANDOVER.md`.
 
 **Read:** `HANDOVER.md`, then this file. The two design files are long; read only the parts a step names: `docs/features/17_absolute_weekly_schedule.md` (sections: 2 place, 3 heatmap, 4 numbers, 5 changing, 8 tables, 10 search, proposal, routes and the tab, 11 rows and covered, 13 vacant batches, 14 the switch and the order of suggestions, 15 second coach and days a week) and `docs/PLAN_absolute_weekly_schedule_2026-12-29.md` (rules 5.2, example month 5.3, points for the builder 5.8, ten answers 7.1, 18 accepted defaults 7.3; needed for L3 and L4).
 If two files do not agree: Bathri's own words win, then this file, then the 17 file, then the plan file. Never ask again what is decided there.
@@ -147,7 +147,8 @@ Not proven yet: a break, a student who leaves, holidays, coach leave (since cycl
 | L0, L1 design and sample page | Opus 5.6 | high | medium |
 | L2 tables, search, heatmap | Opus 5.6 | high | large |
 | L3 the maker | Opus 5.6 | xhigh | large |
-| L4 changing and the switch | Opus 5.6 | high | very large, several sessions |
+| L4a, L4b, L4d1 to d3, L4v | Opus 5.6 | high | very large, several sessions |
+| L4c1, L4c2 the real months | Opus 5.6 | xhigh | large, a session of its own |
 | L5 attendance numbers | Opus 5.6 | medium | medium |
 | L6 turning it on | Opus 5.6 | high | small |
 | Small corrections, texts, running tests again | Sonnet 5.6 | medium | small |
